@@ -142,7 +142,7 @@ fn compiled(text: &str, o: &Options) -> Result<Regex, String> {
 fn args(text: &str, o: &Options) -> serde_json::Value {
     json!({"text":text,"matchCase":o.match_case,"wholeWord":o.whole_word,"regex":o.regex,
         "special":o.special||o.regex,"wildcards":false,"matchPrefix":false,"matchSuffix":false,
-        "ignorePunct":false,"ignoreSpace":false,"highlight":false})
+        "ignorePunct":false,"ignoreSpace":false})
 }
 pub fn query(s: &mut Session, text: &str, match_case: bool) -> Result<Vec<Hit>, String> {
     query_with(
@@ -413,6 +413,8 @@ fn replacement(
                 .map(str::to_owned)
         },
         clip,
+        // Quotes in the replacement stay as typed.
+        find_pattern::Quotes::Straight,
     );
     let out = if !o.special && !o.regex {
         out.replace("\r\n", "\r").replace('\n', "\r")
@@ -429,8 +431,13 @@ fn apply_hit(s: &mut Session, hit: &Hit, with: &str) -> Result<(), String> {
     // Run the engine's exact selected-match replacement; an explicit literal
     // encoding preserves paragraph versus soft breaks and never reinterprets $1.
     selection::select_range(s, &hit.start, &hit.end)?;
-    s.run("edit.replace",&json!({"text":encoded(&hit.matched),"with":encoded(with),"matchCase":true,
-        "wholeWord":false,"special":true,"regex":false,"wildcards":false,"ignorePunct":false,"ignoreSpace":false,"matchPrefix":false,"matchSuffix":false})).map_err(|e|e.to_string())?;
+    // The replacement is already final: quotes stay as typed, and text captured from
+    // the document is not curled again by AutoCorrect.
+    let smart_quotes = std::mem::replace(&mut s.prefs.autocorrect.smart_quotes, false);
+    let replaced = s.run("edit.replace",&json!({"text":encoded(&hit.matched),"with":encoded(with),"matchCase":true,
+        "wholeWord":false,"special":true,"regex":false,"wildcards":false,"ignorePunct":false,"ignoreSpace":false,"matchPrefix":false,"matchSuffix":false}));
+    s.prefs.autocorrect.smart_quotes = smart_quotes;
+    replaced.map_err(|e| e.to_string())?;
     Ok(())
 }
 pub fn replace_with(

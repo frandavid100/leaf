@@ -10,6 +10,13 @@ documentation is in English. No issues are closed. Publication waits for
 David's approval of this candidate. [Scope, measurements and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 27/12/2026 — WordCraft 0.22.0 update proposed
+
+The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its
+new location. #1, #99, #152 and #277 are not fixed by it; #281 improves only in part.
+Not merged or published; it needs a new candidate and David's testing.
+[Changes, validation and limits](docs/WORDCRAFT_022_REVIEW.md).
+
 ## 12/11/2026 — risk-free cleanup
 
 First PR of the size, speed and clarity review. The 44 alpha and sweep reports

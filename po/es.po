@@ -2945,6 +2945,9 @@ msgstr "Guarda como DOCX para conservar la estructura y el formato originales de
 msgid "Save as DOCX to preserve all table of contents and automatic field options."
 msgstr "Guarda como DOCX para conservar todas las opciones del índice y de los campos automáticos."
 
+msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
+msgstr "Guarda como ODT para conservar los grupos de botones de opción. Los archivos DOCX no pueden mantenerlos editables."
+
 msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 msgstr "Guarda como DOCX para conservar los efectos de las imágenes. El exportador ODT actual no puede conservarlos."
 

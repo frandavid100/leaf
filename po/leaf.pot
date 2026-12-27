@@ -2569,7 +2569,7 @@ msgstr ""
 msgid "Paste"
 msgstr ""
 
-#: src/format_painter.rs:133 src/gnome/context_clipboard.rs:112
+#: src/format_painter.rs:136 src/gnome/context_clipboard.rs:112
 msgid "Paste Formatting"
 msgstr ""
 
@@ -2817,7 +2817,7 @@ msgstr ""
 msgid "Repeated word: {word}"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/menus.rs:654 src/gnome/search.rs:331 src/search.rs:493
+#: src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/menus.rs:654 src/gnome/search.rs:331 src/search.rs:500
 msgid "Replace"
 msgstr ""
 
@@ -3041,23 +3041,23 @@ msgstr ""
 msgid "Save a Copy — DOCX or ODT"
 msgstr ""
 
-#: src/saving.rs:126
+#: src/saving.rs:133
 msgid "Save as DOCX to preserve all table of contents and automatic field options."
 msgstr ""
 
-#: src/saving.rs:41
+#: src/saving.rs:48
 msgid "Save as DOCX to preserve caption associations and hidden caption text."
 msgstr ""
 
-#: src/saving.rs:69
+#: src/saving.rs:76
 msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
 msgstr ""
 
-#: src/saving.rs:23
+#: src/saving.rs:30
 msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
 msgstr ""
 
-#: src/saving.rs:130
+#: src/saving.rs:137
 msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 msgstr ""
 
@@ -3065,32 +3065,36 @@ msgstr ""
 msgid "Save as DOCX to preserve the category."
 msgstr ""
 
-#: src/saving.rs:35
+#: src/saving.rs:42
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr ""
 
-#: src/saving.rs:28
+#: src/saving.rs:35
 msgid "Save as DOCX to preserve the following paragraph style. The current ODT exporter cannot keep it."
 msgstr ""
 
-#: src/saving.rs:122
+#: src/saving.rs:129
 msgid "Save as DOCX to preserve the original equation structure and formatting."
 msgstr ""
 
-#: src/saving.rs:52
+#: src/saving.rs:59
 msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
 msgstr ""
 
-#: src/saving.rs:74
+#: src/saving.rs:81
 msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
 msgstr ""
 
-#: src/saving.rs:79
+#: src/saving.rs:86
 msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
 msgstr ""
 
 #: src/gnome/menus.rs:421
 msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
+msgstr ""
+
+#: src/saving.rs:22
+msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr ""
 
 #: src/gnome/annotation_dialog.rs:116
@@ -3733,7 +3737,7 @@ msgstr ""
 msgid "The document has changed; open this dialog again."
 msgstr ""
 
-#: src/search.rs:285 src/search.rs:452
+#: src/search.rs:285 src/search.rs:459
 msgid "The document has changed; search results have been updated"
 msgstr ""
 
@@ -3761,7 +3765,7 @@ msgstr ""
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
-#: src/saving.rs:200
+#: src/saving.rs:207
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -3805,7 +3809,7 @@ msgstr ""
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
-#: src/pdf_export.rs:14 src/pictures.rs:38 src/pictures.rs:72 src/saving.rs:148 src/templates.rs:116
+#: src/pdf_export.rs:14 src/pictures.rs:38 src/pictures.rs:72 src/saving.rs:155 src/templates.rs:116
 msgid "The path is not UTF-8"
 msgstr ""
 
@@ -3817,7 +3821,7 @@ msgstr ""
 msgid "The requested page does not exist"
 msgstr ""
 
-#: src/search.rs:466
+#: src/search.rs:473
 msgid "The result is outside the selected search range."
 msgstr ""
 
@@ -3825,7 +3829,7 @@ msgstr ""
 msgid "The row does not exist"
 msgstr ""
 
-#: src/search.rs:368 src/search.rs:474
+#: src/search.rs:368 src/search.rs:481
 msgid "The search result no longer matches."
 msgstr ""
 
@@ -4097,7 +4101,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:144
+#: src/saving.rs:151
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -4197,7 +4201,7 @@ msgstr ""
 msgid "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
 msgstr ""
 
-#: src/saving.rs:185
+#: src/saving.rs:192
 msgid "WordCraft did not confirm that the document was saved"
 msgstr ""
 
@@ -4217,7 +4221,7 @@ msgstr ""
 msgid "Words Only"
 msgstr ""
 
-#: src/search.rs:458
+#: src/search.rs:465
 msgid "Zero-length matches cannot be replaced. Use a pattern that selects text."
 msgstr ""
 

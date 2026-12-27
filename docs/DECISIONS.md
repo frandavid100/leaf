@@ -1,5 +1,15 @@
 # Current decisions
 
+## 27/12/2026 — WordCraft 0.22.0
+
+David chooses to update the engine from 0.17.0 to 0.22.0 (#292). It is delivered
+as a PR: it is not merged, does not prepare a candidate and does not publish. Leaf's
+ODT preservation moves to craft-odf/craft-flow, where the engine now keeps that code.
+Kept as before: typed quotes are not curled by Replace, and hidden left-page headers
+stay in the file. Adopted from the engine: Inter as the font of new documents, a space
+when pasting words after a full stop, and Format Painter carrying paragraph formatting
+only from a caret, a whole paragraph or several. [Scope and limits](WORDCRAFT_022_REVIEW.md).
+
 ## 13/11/2026 — alpha.46 candidate prepared, not authorized for publication
 
 David asks for a release candidate with the review's merged changes. It is
