@@ -5,7 +5,7 @@ use wordcraft_doc::{
 };
 use wordcraft_engine::{Session, layout::cell_borders};
 use wordcraft_gnome::{
-    cell_borders::{change, state},
+    cell_borders::{change, repeat, state},
     selection, tables,
 };
 
@@ -264,4 +264,36 @@ fn one_margin_keeps_the_others_and_own_cell_margins_are_counted() {
     run(&mut s, "table.cellMargins", json!({"left":9.0}));
     assert_eq!(tables::cells_with_own_margins(&s), 1);
     assert_eq!(table(&s).rows[1].cells[1].props.margins, Some([1.0; 4]));
+}
+
+#[test]
+fn a_remembered_choice_repeats_on_cells_in_one_step() {
+    let mut s = bare();
+    select(&mut s, (0, 0), (1, 1));
+    let depth = s.undo_depth();
+    let chosen = json!({"kind":"inside","style":"dotted","width":1.5,"color":"FF0000"});
+    repeat(&mut s, &chosen, &Value::Null).unwrap();
+    assert_eq!(s.undo_depth(), depth + 1);
+    let v = state(&s, false).unwrap();
+    assert_eq!(
+        (&v["edges"]["insideH"], &v["edges"]["top"]),
+        (&json!(true), &json!(false))
+    );
+    // Only properties were chosen: no side appears.
+    let chosen = json!({"width":3.0,"color":"00FF00"});
+    let edges = v["edges"].clone();
+    repeat(&mut s, &chosen, &Value::Null).unwrap();
+    assert_eq!(s.undo_depth(), depth + 2);
+    let v = state(&s, false).unwrap();
+    assert_eq!((&v["width"], &v["color"]), (&json!(3.0), &json!("00FF00")));
+    assert_eq!((&v["edges"], &v["style"]), (&edges, &json!("dotted")));
+    // Borders remembered from a paragraph.
+    let line = json!({"style":"double","width":2.0,"color":[0, 0, 255],"space":1.0});
+    let paragraph = json!({"top":line,"bottom":line});
+    repeat(&mut s, &Value::Null, &paragraph).unwrap();
+    assert_eq!(s.undo_depth(), depth + 3);
+    assert_eq!(drawn(&s, 0, 0)[..2], [true, false]);
+    assert!(drawn(&s, 1, 1)[2] && !drawn(&s, 1, 1)[3]);
+    repeat(&mut s, &Value::Null, &json!({})).unwrap();
+    assert_eq!(state(&s, false).unwrap()["any"], false);
 }

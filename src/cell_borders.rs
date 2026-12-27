@@ -46,6 +46,45 @@ pub fn change(
     .map_err(|e| e.to_string())
 }
 
+/// Repeat a remembered border choice on the selected cells as one Undo step.
+/// `chosen` holds the last placement (`kind`) and line properties; without them,
+/// `paragraph` borders are placed side by side.
+pub fn repeat(s: &mut Session, chosen: &Value, paragraph: &Value) -> Result<(), String> {
+    let mark = s.undo_mark();
+    let snapshot = s.edit_snapshot();
+    let result = (|| {
+        if let Some(kind) = chosen["kind"].as_str() {
+            return change(s, false, Some(kind), None, chosen);
+        }
+        if chosen.is_object() {
+            for key in ["style", "width", "color"] {
+                if !chosen[key].is_null() {
+                    let property = Some((key, chosen[key].clone()));
+                    change(s, false, None, property, &Value::Null)?;
+                }
+            }
+            return Ok(());
+        }
+        let borders: Borders =
+            serde_json::from_value(paragraph.clone()).map_err(|e| e.to_string())?;
+        if !borders.any_visible() {
+            return change(s, false, Some("none"), None, &Value::Null);
+        }
+        for (i, kind) in SIDES.iter().enumerate() {
+            if let Some(b) = side(&borders, i).filter(Border::is_visible) {
+                let line = json!({"style":b.style.ooxml(),"width":b.width,"color":b.color.map(|c| c.hex())});
+                change(s, false, Some(kind), None, &line)?;
+            }
+        }
+        Ok(())
+    })();
+    match result {
+        Ok(()) => s.merge_undo_since(mark),
+        Err(_) => s.restore(snapshot),
+    }
+    result
+}
+
 fn edit(s: &mut Session, args: &Value) -> CmdResult {
     let whole = args["whole"] == true;
     if let Some(kind) = args["placement"].as_str() {

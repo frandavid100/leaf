@@ -13,8 +13,8 @@ which was not published. Publication waits for David's approval of this candidat
 
 Table Properties places borders on the selected cells or the whole table, with line
 style, thickness, color and a preview, and edits the margins the table gives its cells.
-Both issues stay open. #265 lacks cell scope in the paragraph Borders menu and separate
-inside-horizontal/vertical choices. #268 lacks margins per cell (WordCraft 0.22 only
+The Borders menu in Paragraph, and its repeat button, act on the cells when whole cells
+are selected. Both issues stay open. #265 lacks separate inside-horizontal/vertical choices. #268 lacks margins per cell (WordCraft 0.22 only
 edits the table's), the accessible description and the rest of the toolbar entries.
 The PR waits for alpha.46: merging earlier would invalidate that candidate.
 

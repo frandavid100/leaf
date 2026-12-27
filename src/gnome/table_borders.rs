@@ -30,6 +30,18 @@ fn edges_of(kind: &str) -> &'static [&'static str] {
     }
 }
 
+/// Whether the target already looks like this placement.
+pub(super) fn shows(state: &Value, kind: &str) -> bool {
+    if kind == "none" {
+        return state.is_object() && state["any"] != true;
+    }
+    let mut edges = edges_of(kind)
+        .iter()
+        .filter_map(|edge| state["edges"].get(*edge))
+        .peekable();
+    edges.peek().is_some() && edges.all(|shown| *shown == true)
+}
+
 /// Draw the edges: `Some(true)` solid, `None` mixed (dashed), the rest as a faint grid.
 fn draw(
     widget: &gtk::DrawingArea,
@@ -123,19 +135,14 @@ impl BorderControls {
         self.picker
             .sync_state(color.as_str().filter(|c| *c != "auto"), color.is_null());
         for (kind, button) in &self.placements {
-            let edges = edges_of(kind);
-            let present: Vec<_> = edges
-                .iter()
-                .filter_map(|edge| state["edges"].get(*edge))
-                .collect();
             if *kind == "inside" {
-                button.set_sensitive(!present.is_empty());
+                button.set_sensitive(
+                    edges_of(kind)
+                        .iter()
+                        .any(|edge| state["edges"].get(*edge).is_some()),
+                );
             }
-            let on = if *kind == "none" {
-                state.is_object() && !any
-            } else {
-                !present.is_empty() && present.iter().all(|v| **v == true)
-            };
+            let on = shows(&state, kind);
             button.update_state(&[gtk::accessible::State::Pressed(if on {
                 gtk::AccessibleTristate::True
             } else {

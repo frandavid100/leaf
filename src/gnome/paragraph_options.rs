@@ -1,6 +1,7 @@
 //! Focused paragraph editors. Read-only construction; public Session commands own edits.
 use super::*;
 use serde_json::{Value, json};
+use wordcraft_gnome::{cell_borders, paragraph_borders};
 
 fn heading(s: &ParagraphPopover, text: &str) {
     let l = gtk::Label::new(Some(text));
@@ -663,10 +664,70 @@ fn tabs(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
     ));
 }
 
+/// Paragraph state plus, with whole cells selected, what those cells' borders show.
+pub(super) fn selection_state(ui: &Rc<Ui>) -> Value {
+    let mut state = selection_paragraph(ui);
+    if state.is_object() {
+        if let Some(cells) = ui
+            .current
+            .borrow()
+            .as_ref()
+            .filter(|d| d.session.cell_range().is_some())
+            .and_then(|d| cell_borders::state(&d.session, false))
+        {
+            state["_cellBorders"] = cells;
+        }
+    }
+    state
+}
+/// Apply the remembered border choice where the paragraph properties alone do not
+/// say what to do: on selected cells, or when the choice was made on cells.
+pub(super) fn repeat_borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, config: &Value) -> bool {
+    let chosen = &config["chosen"];
+    let on_cells = selection_state(ui)["_cellBorders"].is_object();
+    if !on_cells && config["props"].is_object() {
+        return false;
+    }
+    let done = tools_change(ui, |session| {
+        if on_cells {
+            return cell_borders::repeat(session, chosen, &config["props"]["borders"]);
+        }
+        if let Some(kind) = chosen["kind"].as_str() {
+            return paragraph_borders::change(session, Some(kind), None, chosen);
+        }
+        let mark = session.undo_mark();
+        for key in ["style", "width", "color"] {
+            if !chosen[key].is_null() {
+                let property = (key, chosen[key].clone());
+                paragraph_borders::change(session, None, Some(&property), chosen)?;
+            }
+        }
+        session.merge_undo_since(mark);
+        Ok(())
+    });
+    if done {
+        if let Some(pop) = s.popover.upgrade() {
+            close_format_popover(&pop);
+        }
+        if !ui.format_group.pinned.get() {
+            ui.document_box.grab_focus();
+        }
+    }
+    true
+}
+
 fn border_color(s: &Rc<ParagraphPopover>, _ui: &Rc<Ui>, state: &Value) {
-    let current = state["borders"]
-        .as_object()
-        .and_then(|b| b.values().find_map(|v| rgb_value_hex(&v["color"])));
+    let cells = &state["_cellBorders"];
+    let current = if cells.is_object() {
+        cells["color"]
+            .as_str()
+            .filter(|c| *c != "auto")
+            .map(|c| format!("#{c}"))
+    } else {
+        state["borders"]
+            .as_object()
+            .and_then(|b| b.values().find_map(|v| rgb_value_hex(&v["color"])))
+    };
     let weak = Rc::downgrade(s);
     let picker =
         embedded_color_chooser("paragraph-border-chooser", current.as_deref(), move |hex| {
@@ -686,12 +747,51 @@ fn change_edges(
     let Some(ui) = s.ui.upgrade() else {
         return false;
     };
-    let recipe = s.border.borrow().clone();
+    let mut recipe = s.border.borrow().clone();
+    let cells = selection_state(&ui)["_cellBorders"].take();
+    if cells["any"] == true {
+        // A new line looks like the ones shown, unless this very edit changes them.
+        for key in ["style", "width", "color"] {
+            if !cells[key].is_null() && property.as_ref().is_none_or(|(k, _)| *k != key) {
+                recipe[key] = cells[key].clone();
+            }
+        }
+    }
+    if recipe["color"] == "auto" {
+        recipe["color"] = Value::Null;
+    }
     let ok = tools_change(&ui, |session| {
-        wordcraft_gnome::paragraph_borders::change(session, placement, property.as_ref(), &recipe)
+        if cells.is_object() {
+            cell_borders::change(session, false, placement, property.clone(), &recipe)
+        } else {
+            paragraph_borders::change(session, placement, property.as_ref(), &recipe)
+        }
     });
     if ok {
-        s.remember_property("para.borders", &recipe, &ui);
+        let mut chosen = s
+            .groups
+            .borrow()
+            .get("borders")
+            .map(|config| config["chosen"].clone())
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}));
+        if let Some(kind) = placement {
+            chosen = recipe.clone();
+            chosen["kind"] = json!(kind);
+        }
+        if let Some((key, value)) = &property {
+            chosen[*key] = value.clone();
+        }
+        if cells.is_object() {
+            s.groups
+                .borrow_mut()
+                .insert("borders".into(), json!({"chosen":chosen}));
+        } else {
+            s.remember_property("para.borders", &recipe, &ui);
+            if let Some(config) = s.groups.borrow_mut().get_mut("borders") {
+                config["chosen"] = chosen;
+            }
+        }
         if !ui.format_group.pinned.get() {
             if let Some(pop) = s.popover.upgrade() {
                 close_format_popover(&pop);
@@ -701,12 +801,27 @@ fn change_edges(
     ok
 }
 fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
-    heading(s, wordcraft_gnome::t!("Paragraph borders"));
-    if state["borders"].is_null()
-        && state["_mixed"]
-            .as_array()
-            .is_some_and(|m| m.iter().any(|v| v == "borders"))
-    {
+    let cells = &state["_cellBorders"];
+    let in_cells = cells.is_object();
+    heading(
+        s,
+        if in_cells {
+            wordcraft_gnome::t!("Borders of the Selected Cells")
+        } else {
+            wordcraft_gnome::t!("Paragraph borders")
+        },
+    );
+    let mixed = if in_cells {
+        cells["edges"]
+            .as_object()
+            .is_some_and(|edges| edges.values().any(|v| v.is_null()))
+    } else {
+        state["borders"].is_null()
+            && state["_mixed"]
+                .as_array()
+                .is_some_and(|m| m.iter().any(|v| v == "borders"))
+    };
+    if mixed {
         note(s, wordcraft_gnome::t!("Mixed"));
     }
     for (title, kind) in [
@@ -715,9 +830,17 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         (wordcraft_gnome::t!("Left"), "left"),
         (wordcraft_gnome::t!("Right"), "right"),
         (wordcraft_gnome::t!("Outside"), "outside"),
+        (wordcraft_gnome::t!("Inside"), "inside"),
         (wordcraft_gnome::t!("All"), "all"),
         (wordcraft_gnome::t!("No Borders"), "none"),
     ] {
+        // Only a block of cells has lines inside.
+        if kind == "inside"
+            && cells["edges"].get("insideH").is_none()
+            && cells["edges"].get("insideV").is_none()
+        {
+            continue;
+        }
         let b = style_menu_button(title);
         b.set_widget_name(&format!("paragraph-border-{kind}"));
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -742,9 +865,13 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
                     c.line_to(x2, y2);
                 }
             }
-            if kind == "all" {
+            if matches!(kind, "all" | "inside") {
                 c.move_to(3., 12.);
                 c.line_to(21., 12.);
+                if in_cells {
+                    c.move_to(12., 3.);
+                    c.line_to(12., 21.);
+                }
             }
             if kind == "none" {
                 c.move_to(2., 22.);
@@ -757,7 +884,12 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         label.set_hexpand(true);
         label.set_xalign(0.);
         row.append(&label);
-        if state["borders"][kind].is_object() {
+        let shown = if in_cells {
+            table_borders::shows(cells, kind)
+        } else {
+            state["borders"][kind].is_object()
+        };
+        if shown {
             row.append(&gtk::Label::new(Some("✓")));
         }
         b.set_child(Some(&row));
@@ -782,6 +914,11 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         .first()
         .copied()
         .filter(|v| widths.iter().all(|w| (v - w).abs() < 0.001));
+    let (width, any) = if in_cells {
+        (cells["width"].as_f64(), cells["any"] == true)
+    } else {
+        (width, !widths.is_empty())
+    };
     let n = s.number(
         wordcraft_gnome::t!("Thickness (pt)"),
         width.unwrap_or(0.5),
@@ -789,7 +926,7 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         6.,
     );
     n.set_widget_name("paragraph-border-thickness");
-    if width.is_none() && !widths.is_empty() {
+    if width.is_none() && any {
         n.set_text("");
     }
     let weak = Rc::downgrade(s);
@@ -826,6 +963,11 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         .first()
         .copied()
         .filter(|v| current.iter().all(|w| v == w));
+    let style = if in_cells {
+        cells["style"].as_str()
+    } else {
+        style
+    };
     mode.set_selected(
         style
             .and_then(|v| styles.iter().position(|x| *x == v))

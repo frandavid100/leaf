@@ -3978,3 +3978,6 @@ msgstr "Celdas seleccionadas"
 
 msgid "Whole Table"
 msgstr "Toda la tabla"
+
+msgid "Borders of the Selected Cells"
+msgstr "Bordes de las celdas seleccionadas"

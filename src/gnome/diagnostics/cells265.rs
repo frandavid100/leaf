@@ -30,6 +30,71 @@ async fn show_page(dialog: &adw::PreferencesDialog, name: &str) {
     settle().await;
 }
 
+/// Paragraph ▸ Borders acts on the selected cells, and its main button repeats there.
+async fn paragraph_menu(ui: &Rc<Ui>, window: &ApplicationWindow, from: &Pos, to: &Pos) {
+    let para = ui.paragraph.borrow().as_ref().unwrap().clone();
+    let pop = para.popover.upgrade().unwrap();
+    let click = |name: &str| {
+        find_widget(&pop, name)
+            .and_downcast::<gtk::Button>()
+            .unwrap_or_else(|| panic!("missing {name}"))
+            .emit_clicked()
+    };
+    let select = |from: &Pos, to: &Pos| {
+        let mut c = ui.current.borrow_mut();
+        selection::select_range(&mut c.as_mut().unwrap().session, from, to).unwrap();
+    };
+    select(from, to);
+    refresh_selection(ui);
+    let before = selection_paragraph(ui)["borders"].clone();
+    format_bar::open_group(ui, "paragraph", Some("borders"));
+    settle().await;
+    para.header.pin.set_active(true);
+    settle().await;
+    capture(window, &pop.child().unwrap(), "cells265-paragraph").await;
+    let depth = document(ui).1;
+    click("paragraph-border-none");
+    settle().await;
+    assert_eq!(borders(ui, false)["any"], false);
+    para.page("borders");
+    click("paragraph-border-inside");
+    settle().await;
+    assert_eq!(document(ui).1, depth + 2);
+    let v = borders(ui, false);
+    assert_eq!(
+        (&v["edges"]["insideH"], &v["edges"]["top"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(
+        selection_paragraph(ui)["borders"],
+        before,
+        "paragraphs untouched"
+    );
+    // Repeat on the last two columns; the first keeps what it had.
+    let mut start = from.clone();
+    start.path.0[2] = 2;
+    let mut end = to.clone();
+    end.path.0[2] = 3;
+    select(&start, &end);
+    refresh_selection(ui);
+    para.repeat_group("borders");
+    settle().await;
+    assert_eq!(borders(ui, false)["edges"]["insideV"], true);
+    assert_eq!(document(ui).1, depth + 3);
+    // With only a caret the same choice goes to the paragraph.
+    select(from, from);
+    refresh_selection(ui);
+    para.page("borders");
+    assert!(find_widget(&pop, "paragraph-border-inside").is_none());
+    click("paragraph-border-bottom");
+    settle().await;
+    assert!(selection_paragraph(ui)["borders"]["bottom"].is_object());
+    apply_user_edit(ui, Edit::Undo);
+    para.header.pin.set_active(false);
+    pop.popdown();
+    settle().await;
+}
+
 pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) {
     let (ui, window, app) = (ui.clone(), window.clone(), app.clone());
     glib::spawn_future_local(async move {
@@ -135,6 +200,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         capture(&window, &window, "cells265-margins").await;
         dialog.close();
         settle().await;
+        paragraph_menu(&ui, &window, &from, &to).await;
         {
             let mut c = ui.current.borrow_mut();
             selection::set_caret(&mut c.as_mut().unwrap().session, &from, false).unwrap();

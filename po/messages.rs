@@ -77,6 +77,7 @@ pub const MESSAGES: &[&str] = &[
     "Bookmarks can only be added to the editable document body.",
     "Bookmark…",
     "Borders",
+    "Borders of the Selected Cells",
     "Bottom",
     "Bottom (%)",
     "Bottom (mm)",
