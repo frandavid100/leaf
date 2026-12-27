@@ -361,7 +361,7 @@ msgstr ""
 msgid "Bullets"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:133 src/gnome/comment_composer.rs:65 src/gnome/diagnostics/alpha43.rs:480 src/gnome/document_properties_dialog.rs:87 src/gnome/files.rs:18 src/gnome/headers.rs:124 src/gnome/image_options.rs:31 src/gnome/links.rs:67 src/gnome/references.rs:105 src/gnome/templates.rs:397
+#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:133 src/gnome/comment_composer.rs:65 src/gnome/diagnostics/alpha43.rs:480 src/gnome/document_properties_dialog.rs:87 src/gnome/files.rs:18 src/gnome/headers.rs:124 src/gnome/image_options.rs:31 src/gnome/links.rs:67 src/gnome/references.rs:105 src/gnome/templates.rs:398
 msgid "Cancel"
 msgstr ""
 
@@ -481,7 +481,7 @@ msgstr ""
 msgid "Choose Dictionary Folder…"
 msgstr ""
 
-#: src/gnome/templates.rs:778 src/gnome/templates.rs:798
+#: src/gnome/templates.rs:779 src/gnome/templates.rs:799
 msgid "Choose Templates Folder"
 msgstr ""
 
@@ -721,7 +721,7 @@ msgstr ""
 msgid "Could Not Export PDF"
 msgstr ""
 
-#: src/gnome/templates.rs:424 src/gnome/templates.rs:604 src/gnome/templates.rs:721
+#: src/gnome/templates.rs:425 src/gnome/templates.rs:605 src/gnome/templates.rs:722
 msgid "Could Not Load Recovery List"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 msgid "Could Not Open Save Dialog: {e}"
 msgstr ""
 
-#: src/gnome/templates.rs:687
+#: src/gnome/templates.rs:688
 msgid "Could Not Open Template"
 msgstr ""
 
@@ -853,7 +853,7 @@ msgstr ""
 msgid "Custom Widths"
 msgstr ""
 
-#: src/gnome/templates.rs:774
+#: src/gnome/templates.rs:775
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr ""
 
@@ -1037,7 +1037,7 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows38.rs:539 src/gnome/files.rs:19 src/gnome/templates.rs:398
+#: src/gnome/diagnostics/workflows38.rs:539 src/gnome/files.rs:19 src/gnome/templates.rs:399
 msgid "Discard"
 msgstr ""
 
@@ -1045,11 +1045,11 @@ msgstr ""
 msgid "Discard All"
 msgstr ""
 
-#: src/gnome/templates.rs:396
+#: src/gnome/templates.rs:397
 msgid "Discard Recovery?"
 msgstr ""
 
-#: src/gnome/templates.rs:552
+#: src/gnome/templates.rs:553
 msgid "Discard recovery of “{name}”"
 msgstr ""
 
@@ -1153,7 +1153,7 @@ msgstr ""
 msgid "Documents (.docx, .odt)"
 msgstr ""
 
-#: src/gnome/templates.rs:195
+#: src/gnome/templates.rs:196
 msgid "Documents to Recover"
 msgstr ""
 
@@ -2253,7 +2253,7 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:69 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:913 src/gnome/templates.rs:647 src/gnome/workspace.rs:304
+#: src/gnome/diagnostics/alpha43.rs:69 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:913 src/gnome/templates.rs:648 src/gnome/workspace.rs:304
 msgid "New Document"
 msgstr ""
 
@@ -2461,7 +2461,7 @@ msgstr ""
 msgid "Open Local Font File…"
 msgstr ""
 
-#: src/gnome/templates.rs:342 src/gnome/templates.rs:353
+#: src/gnome/templates.rs:343 src/gnome/templates.rs:354
 msgid "Open Templates Folder"
 msgstr ""
 
@@ -2697,7 +2697,7 @@ msgstr ""
 msgid "RGB Color, for Example 2266AA"
 msgstr ""
 
-#: src/gnome/templates.rs:518 src/gnome/templates.rs:645 src/gnome/workspace.rs:497
+#: src/gnome/templates.rs:519 src/gnome/templates.rs:646 src/gnome/workspace.rs:497
 msgid "Recovered Document"
 msgstr ""
 
@@ -3629,11 +3629,11 @@ msgstr ""
 msgid "Target"
 msgstr ""
 
-#: src/gnome/templates.rs:193 src/gnome/templates.rs:757
+#: src/gnome/templates.rs:194 src/gnome/templates.rs:758
 msgid "Templates"
 msgstr ""
 
-#: src/gnome/templates.rs:759
+#: src/gnome/templates.rs:760
 msgid "Templates Folder"
 msgstr ""
 
@@ -3681,7 +3681,7 @@ msgstr ""
 msgid "Text Wrapping"
 msgstr ""
 
-#: src/gnome/templates.rs:365
+#: src/gnome/templates.rs:366
 msgid "The Templates folder is unavailable."
 msgstr ""
 
@@ -3813,7 +3813,7 @@ msgstr ""
 msgid "The path is not UTF-8"
 msgstr ""
 
-#: src/gnome/templates.rs:390
+#: src/gnome/templates.rs:391
 msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
 msgstr ""
 
@@ -4017,7 +4017,7 @@ msgstr ""
 msgid "UPPERCASE"
 msgstr ""
 
-#: src/gnome/templates.rs:764 src/gnome/templates.rs:843
+#: src/gnome/templates.rs:765 src/gnome/templates.rs:844
 msgid "Unavailable"
 msgstr ""
 
@@ -4097,7 +4097,7 @@ msgstr ""
 msgid "Use DOCX to preserve changes to the following paragraph style."
 msgstr ""
 
-#: src/gnome/templates.rs:782
+#: src/gnome/templates.rs:783
 msgid "Use System Templates Folder"
 msgstr ""
 
@@ -4245,7 +4245,7 @@ msgstr ""
 msgid "Zoom Out (Ctrl+-)"
 msgstr ""
 
-#: src/gnome/templates.rs:799
+#: src/gnome/templates.rs:800
 msgid "_Use Folder"
 msgstr ""
 
