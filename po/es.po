@@ -325,6 +325,9 @@ msgstr "No se guardaron las preferencias: {e}"
 msgid "Could Not Save: {e}"
 msgstr "No se ha guardado: {e}"
 
+msgid "This file is read-only. Save a copy to keep your changes."
+msgstr "Este archivo es de solo lectura. Guarda una copia para conservar los cambios."
+
 msgid "Create Style"
 msgstr "Crear estilo"
 

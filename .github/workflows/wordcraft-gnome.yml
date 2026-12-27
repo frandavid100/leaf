@@ -462,6 +462,7 @@ jobs:
         python tools/create_launch_fixture.py /tmp/launch-test.docx
         XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) GSK_RENDERER=cairo xvfb-run -a timeout 90s ./target/release/wordcraft-gnome --save-current-file-test /tmp/launch-test.docx 2>&1 | tee save-current-file.log
         grep -q SAVE_CURRENT_FILE_UI_OK save-current-file.log
+        xvfb-run -a bash tools/save-read-only-test.sh
       if: ${{ matrix.group == 'text' }}
     - name: Host-only performance regression
       run: |

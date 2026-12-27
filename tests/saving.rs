@@ -53,3 +53,20 @@ fn failed_save_does_not_clear_pending_changes_or_change_the_path() {
     assert_eq!(s.path, previous);
     assert!(saving::save(&mut s, std::path::Path::new("unexpected.pdf")).is_err());
 }
+
+#[test]
+fn only_a_refused_destination_offers_another_one() {
+    let denied = if cfg!(windows) { 5 } else { 13 };
+    let error = |code| {
+        let error = std::io::Error::from_raw_os_error(code);
+        format!("/run/user/1000/doc/3LxSbY/file.docx: {error}")
+    };
+    assert!(saving::write_denied(&error(denied)));
+    // The engine adds advice after the system error when the folder refuses new files.
+    assert!(saving::write_denied(&format!(
+        "{}. Use Save As to save the document in another folder.",
+        error(denied)
+    )));
+    assert!(!saving::write_denied(&error(2)));
+    assert!(!saving::write_denied("Use a .docx or .odt extension"));
+}
