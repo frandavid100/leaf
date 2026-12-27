@@ -1,5 +1,5 @@
-//! Bridge entre la selección de WordCraft y la representación GTK.
-//! El código es independiente de egui y de GTK.
+//! Bridge between WordCraft's selection and its GTK representation.
+//! This module does not depend on GTK.
 use serde_json::json;
 use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::Session;
@@ -127,9 +127,12 @@ pub fn select_all(session: &mut Session) -> Result<(), String> {
 
 /// In addition to plain text, WordCraft also provides HTML and MathML.
 pub fn copy_text(session: &mut Session) -> Result<String, String> {
-    let copied = session
-        .run("edit.copy", &json!({}))
-        .map_err(|e| e.to_string())?;
+    let copied = match session.run("edit.copy", &json!({})) {
+        Ok(copied) => copied,
+        // The command is unavailable without a selection, which has no text.
+        Err(wordcraft_engine::CmdError::Disabled(_)) => return Ok(String::new()),
+        Err(error) => return Err(error.to_string()),
+    };
     Ok(copied
         .get("text")
         .and_then(|v| v.as_str())

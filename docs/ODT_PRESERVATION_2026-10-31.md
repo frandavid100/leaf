@@ -6,7 +6,7 @@ This follows the [original one-off audit](CORPUS_AUDIT_2026-10-31.md). It concer
 
 The ODT exporter previously wrote empty master pages, discarding header/footer stories. Alpha.4 writes those blocks with the existing ODT Writer, including nested tables, automatic styles and embedded image resources. It resolves linked section headers and keeps parts belonging to unused imported page styles in unreferenced master pages, so their content survives without appearing in the body. ODT conversion now distinguishes explicit repeated rows from visual first-row styling.
 
-Only wordcraft-formats is overridden, from the same pinned upstream revision. The source diff, dependency boundary and update procedure are recorded in [patches/](../patches/README.md). Other engine crates and the renderer are unchanged.
+At that time only wordcraft-formats was overridden, from the same pinned upstream revision; since WordCraft 0.22 it is craft-odf and craft-flow. The source diff, dependency boundary and update procedure are recorded in [patches/](../patches/README.md). Other engine crates and the renderer are unchanged.
 
 ## Validation
 

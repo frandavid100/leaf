@@ -17,6 +17,26 @@ fn literal_search_replace_is_undoable() {
     s.run("edit.undo", &json!({})).unwrap();
     assert_eq!(s.doc.plain_text(StoryRef::Body), "Hola ñ Hola");
 }
+/// A real exit releases the record's lock with the process. Dropping the session only tells its
+/// worker thread to stop, and the next session scans once, skipping records still locked after
+/// 100 ms. So wait for the old worker, as the exit this test simulates would.
+fn wait_for_released_record(root: &std::path::Path) {
+    let lock = std::fs::read_dir(root)
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|x| x.path().join("owner.lock"))
+        .find(|x| x.is_file())
+        .expect("the recovery record has no owner lock");
+    let file = std::fs::File::open(lock).unwrap();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while file.try_lock().is_err() {
+        assert!(
+            std::time::Instant::now() < end,
+            "the dropped session still holds its recovery record"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
 #[test]
 fn engine_recovery_keeps_an_unsaved_document_and_discards_on_request() {
     let root = std::env::temp_dir().join(format!("gnome-recovery-{}", std::process::id()));
@@ -44,6 +64,7 @@ fn engine_recovery_keeps_an_unsaved_document_and_discards_on_request() {
         std::thread::sleep(std::time::Duration::from_millis(30));
     }
     drop(s); // Simulate a host exit without explicit save or discard.
+    wait_for_released_record(&root);
     let mut s = Session::new(Document::new());
     s.enable_recovery(root.clone(), std::sync::Arc::new(|| {}))
         .unwrap();

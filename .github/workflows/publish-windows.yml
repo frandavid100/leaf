@@ -53,8 +53,8 @@ jobs:
           $archive = "${folder}-portable.zip"
           Expand-Archive $archive "$PWD/dist/windows"
           $executableHash = (Get-FileHash "$folder/bin/leaf.exe" -Algorithm SHA256).Hash
-          New-Item "$folder/share/licenses/WordCraft" -ItemType Directory -Force | Out-Null
-          Copy-Item vendor/wordcraft-formats/LICENSE-* "$folder/share/licenses/WordCraft/"
+          New-Item "$folder/share/licenses" -ItemType Directory -Force | Out-Null
+          Copy-Item vendor/licenses/* "$folder/share/licenses/" -Recurse -Force
           Copy-Item data/icons/ICON_DEV_KIT_LICENSE.md,data/THEME_SELECTOR_SOURCES.md "$folder/share/licenses/Leaf/"
           $manifest = Get-Content "$folder/BUILD.json" -Raw | ConvertFrom-Json
           $manifest | Add-Member -NotePropertyName package_source -NotePropertyValue $env:GITHUB_SHA -Force

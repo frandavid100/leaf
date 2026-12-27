@@ -772,6 +772,7 @@ pub const MESSAGES: &[&str] = &[
     "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them.",
     "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association.",
     "Save as DOCX to use this break. The current ODT exporter cannot preserve it.",
+    "Save as ODT to preserve option button groups. DOCX files cannot keep them editable.",
     "Save comments as DOCX. ODT does not preserve them.",
     "Scale (%)",
     "Search",
