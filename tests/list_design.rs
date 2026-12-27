@@ -1,5 +1,8 @@
 use serde_json::json;
-use wordcraft_doc::{Document, Pos, StoryRef, numbering::Counters};
+use wordcraft_doc::{
+    Document, Pos, StoryRef,
+    numbering::{Counters, ListKind},
+};
 use wordcraft_engine::Session;
 use wordcraft_gnome::{list_design, selection};
 fn number(s: &Session, index: usize) -> String {
@@ -141,4 +144,135 @@ fn removing_list_keeps_authored_indents_style_shading_and_text() {
     assert_eq!(s.doc.plain_text(StoryRef::Body), "Keep this text");
     s.run("edit.undo", &json!({})).unwrap();
     assert_eq!(s.doc, before);
+}
+
+/// "(d)", "(e)"… with "§1" below.
+fn custom_list(s: &mut Session) {
+    s.run(
+        "list.define",
+        &json!({"levels":[
+            {"format":"lowerLetter","text":"(%1)","start":4},
+            {"format":"decimal","text":"§%2"}
+        ]}),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_custom_design_is_reused_without_its_list_or_numbers() {
+    let mut s = Session::new(Document::from_text("One\nTwo\n\nOther\nMore\nLast"));
+    selection::select_range(&mut s, &Pos::body(0, 0), &Pos::body(1, 3)).unwrap();
+    custom_list(&mut s);
+    assert_eq!([number(&s, 0), number(&s, 1)], ["(d)", "(e)"]);
+    let design = list_design::custom(&s).unwrap();
+    assert_eq!(list_design::category(&design), Some("numbering"));
+    assert_eq!(list_design::labels(&design).unwrap(), ["(a)", "(b)", "(c)"]);
+    let args = json!({"levels":design});
+
+    // On its own list it changes nothing.
+    let before = s.doc.clone();
+    let depth = s.undo_depth();
+    list_design::apply(&mut s, "para.numbering", &args).unwrap();
+    assert_eq!((&s.doc, s.undo_depth()), (&before, depth));
+
+    // Elsewhere it makes a list of its own, from 1.
+    selection::select_range(&mut s, &Pos::body(3, 0), &Pos::body(4, 4)).unwrap();
+    list_design::apply(&mut s, "para.numbering", &args).unwrap();
+    assert_eq!(s.undo_depth(), depth + 1);
+    let labels = |s: &Session| [0, 1, 3, 4].map(|i| number(s, i));
+    assert_eq!(labels(&s), ["(d)", "(e)", "(a)", "(b)"]);
+    assert_eq!(list_design::custom(&s), Some(design.clone()));
+    // The next paragraph goes on with it.
+    selection::set_caret(&mut s, &Pos::body(5, 0), false).unwrap();
+    list_design::apply(&mut s, "para.numbering", &args).unwrap();
+    assert_eq!(number(&s, 5), "(c)");
+
+    for name in ["own.docx", "own.odt"] {
+        let path = std::env::temp_dir().join(format!("leaf-261-{}-{name}", std::process::id()));
+        wordcraft_gnome::saving::save(&mut s, &path).unwrap();
+        let reopened = wordcraft_gnome::open_document(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(labels(&reopened), labels(&s), "{name}");
+    }
+    s.run("edit.undo", &json!({})).unwrap();
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc, before);
+}
+
+#[test]
+fn a_custom_design_changes_a_numbered_list_in_place() {
+    let mut source = Session::new(Document::from_text("One"));
+    custom_list(&mut source);
+    let args = json!({"levels":list_design::custom(&source).unwrap()});
+    let mut s = Session::new(Document::from_text("One\nNested\nThree\nPlain"));
+    selection::select_range(&mut s, &Pos::body(0, 0), &Pos::body(2, 5)).unwrap();
+    list_design::apply(&mut s, "para.numbering", &json!({"kind":"numbered"})).unwrap();
+    selection::set_caret(&mut s, &Pos::body(1, 0), false).unwrap();
+    s.run("para.listLevel", &json!({"level":1})).unwrap();
+    selection::set_caret(&mut s, &Pos::body(2, 0), false).unwrap();
+    list_design::start_at(&mut s, 7).unwrap();
+    let before = s.doc.clone();
+    selection::select_range(&mut s, &Pos::body(0, 0), &Pos::body(2, 5)).unwrap();
+    assert!(list_design::can_apply_custom(&s, &args["levels"]));
+    list_design::apply(&mut s, "para.numbering", &args).unwrap();
+    assert_eq!([0, 1, 2].map(|i| number(&s, i)), ["(a)", "§1", "(g)"]);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc, before);
+
+    // Part numbered, part not: refused, as the galleries' designs.
+    s.run("select.all", &json!({})).unwrap();
+    assert!(!list_design::can_apply_custom(&s, &args["levels"]));
+    assert!(list_design::apply(&mut s, "para.numbering", &args).is_err());
+    assert_eq!(s.doc, before);
+}
+
+#[test]
+fn a_custom_bullet_and_the_galleries_designs_are_told_apart() {
+    let mut s = Session::new(Document::from_text("One\nTwo"));
+    s.run("select.all", &json!({})).unwrap();
+    assert_eq!(list_design::custom(&s), None);
+    for kind in list_design::KINDS {
+        list_design::apply(&mut s, "para.bullets", &json!({"off":true})).unwrap();
+        let command = if ListKind::parse(kind).unwrap().is_bullet() {
+            "para.bullets"
+        } else {
+            "para.numbering"
+        };
+        list_design::apply(&mut s, command, &json!({"kind":kind})).unwrap();
+        assert!(list_design::matches(&s, kind), "{kind}");
+        assert_eq!(list_design::custom(&s), None, "{kind}");
+    }
+    list_design::apply(&mut s, "para.bullets", &json!({"off":true})).unwrap();
+    s.run(
+        "list.define",
+        &json!({"levels":[{"format":"bullet","text":"★"}]}),
+    )
+    .unwrap();
+    let design = list_design::custom(&s).unwrap();
+    assert_eq!(list_design::category(&design), Some("bullets"));
+    // Bullets replace numbering, as the galleries' do.
+    list_design::apply(&mut s, "para.bullets", &json!({"off":true})).unwrap();
+    list_design::apply(&mut s, "para.numbering", &json!({"kind":"numbered"})).unwrap();
+    list_design::apply(&mut s, "para.numbering", &json!({"levels":design})).unwrap();
+    assert_eq!([number(&s, 0), number(&s, 1)], ["★", "★"]);
+}
+
+#[test]
+fn a_block_of_cells_gets_one_list() {
+    let mut source = Session::new(Document::from_text("One"));
+    custom_list(&mut source);
+    let design = list_design::custom(&source).unwrap();
+    let mut s = Session::new(Document::new());
+    s.run("insert.table", &json!({"rows":2,"cols":2})).unwrap();
+    s.run("table.selectTable", &json!({})).unwrap();
+    assert!(s.cell_range().is_some());
+    list_design::apply(&mut s, "para.numbering", &json!({"levels":design})).unwrap();
+    let nums: std::collections::BTreeSet<_> = s
+        .doc
+        .para_paths(StoryRef::Body)
+        .iter()
+        .filter_map(|p| s.doc.para(StoryRef::Body, p)?.props.numbering)
+        .map(|n| n.num)
+        .collect();
+    assert_eq!(nums.len(), 1);
 }

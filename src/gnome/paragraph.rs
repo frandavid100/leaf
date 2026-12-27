@@ -21,6 +21,8 @@ pub(super) struct ParagraphPopover {
             document_properties::ColumnScope,
         )>,
     >,
+    /// The last custom list design used, which its gallery goes on offering.
+    pub(super) own_list: RefCell<Option<serde_json::Value>>,
     active_page: RefCell<Option<String>>,
     displayed: RefCell<serde_json::Value>,
 }
@@ -311,6 +313,9 @@ impl ParagraphPopover {
                 return;
             }
         } else if group == "list" {
+            if let Some(design) = args.get("levels") {
+                self.own_list.replace(Some(design.clone()));
+            }
             serde_json::json!({"command":command,"args":args})
         } else {
             serde_json::json!({"props":props,"clearShading":group=="shading" && state["shading"].is_null()})
@@ -372,8 +377,8 @@ impl ParagraphPopover {
                             s.join_next_undo();
                         }
                         if let Some(command) = args["command"].as_str() {
-                            s.run(command, &args["args"]).map_err(|e| e.to_string())?;
-                            s.join_next_undo();
+                            // Never toggles the list off or restarts it, as the design alone.
+                            wordcraft_gnome::list_design::apply(s, command, &args["args"])?;
                             s.run(
                                 "para.listLevel",
                                 &serde_json::json!({"level":args["listLevel"]}),
@@ -513,6 +518,8 @@ impl ParagraphPopover {
         let list_label = saved.as_ref().map(|v| {
             if v["args"]["off"] == true {
                 wordcraft_gnome::t!("No List").to_owned()
+            } else if let Some(design) = v["args"].get("levels") {
+                list_options::design_label(design)
             } else {
                 match v["args"]["kind"].as_str() {
                     Some("numbered") => "1. 2. 3.".into(),
@@ -1410,6 +1417,7 @@ pub(super) fn install_paragraph_popover(
         border: RefCell::new(serde_json::json!({"kind":"outside","width":0.5,"color":"000000"})),
         groups: RefCell::new(std::collections::HashMap::new()),
         last_columns: RefCell::new(None),
+        own_list: RefCell::new(None),
         active_page: RefCell::new(None),
         displayed: RefCell::new(serde_json::Value::Null),
     });

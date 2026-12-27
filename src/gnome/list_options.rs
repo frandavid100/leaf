@@ -198,6 +198,19 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
             }
         });
     }
+    // The design of the selected list, or the last one used, when no gallery has it.
+    let own = gtk::Button::new();
+    own.set_widget_name(&format!("paragraph-list-own-{category}"));
+    own.set_child(Some(&own_design_content()));
+    gallery.insert(&own, -1);
+    let weak = Rc::downgrade(s);
+    own.connect_clicked(move |_| {
+        if let Some(s) = weak.upgrade()
+            && let Some(design) = offered_design(&s)
+        {
+            s.execute("para.numbering", json!({"levels":design}));
+        }
+    });
     let status = gtk::Label::new(None);
     status.set_widget_name("paragraph-list-state");
     status.set_xalign(0.);
@@ -282,6 +295,100 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
     });
     sync(s, state);
     true
+}
+/// The custom design the galleries offer: the selected list's, or the last one used.
+fn offered_design(s: &ParagraphPopover) -> Option<Value> {
+    let ui = s.ui.upgrade()?;
+    let current = ui.current.borrow();
+    wordcraft_gnome::list_design::custom(&current.as_ref()?.session)
+        .or_else(|| s.own_list.borrow().clone())
+}
+/// A design's short description: "(a) (b) (c)".
+pub(super) fn design_label(design: &Value) -> String {
+    let labels = wordcraft_gnome::list_design::labels(design).unwrap_or_default();
+    let labels = labels.join(" ");
+    if labels.trim().is_empty() {
+        wordcraft_gnome::t!("Custom Design").into()
+    } else {
+        labels
+    }
+}
+fn own_design_content() -> gtk::Box {
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 3);
+    let sample = gtk::Label::new(None);
+    sample.set_xalign(0.);
+    sample.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    col.append(&sample);
+    let check = gtk::Label::new(None);
+    check.set_halign(gtk::Align::End);
+    col.append(&check);
+    col
+}
+fn sync_own_design(s: &ParagraphPopover, session: &Session, mixed: bool) {
+    use wordcraft_gnome::list_design;
+    let Some((button, category)) =
+        ["bullets", "numbering", "multilevel"]
+            .into_iter()
+            .find_map(|c| {
+                find_widget(&s.detail, &format!("paragraph-list-own-{c}"))
+                    .and_downcast::<gtk::Button>()
+                    .map(|b| (b, c))
+            })
+    else {
+        return;
+    };
+    let current = list_design::custom(session);
+    let design = current
+        .clone()
+        .or_else(|| s.own_list.borrow().clone())
+        .filter(|d| list_design::category(d) == Some(category));
+    // The gallery wraps each choice; hiding the wrapper leaves no gap.
+    if let Some(slot) = button.parent() {
+        slot.set_visible(design.is_some());
+    }
+    let Some(design) = design else { return };
+    let on = current.is_some();
+    let labels = list_design::labels(&design).unwrap_or_default();
+    let sample = labels
+        .iter()
+        .enumerate()
+        .map(|(i, label)| {
+            let indent = if category == "multilevel" { i * 2 } else { 0 };
+            format!("{}{label}  Abc", " ".repeat(indent))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut child = button.child().and_then(|c| c.first_child());
+    for text in [sample.as_str(), if on { "✓" } else { "" }] {
+        let Some(label) = child.and_downcast::<gtk::Label>() else {
+            break;
+        };
+        label.set_text(text);
+        child = label.next_sibling();
+    }
+    let name = wordcraft_gnome::i18n::interpolate(
+        wordcraft_gnome::t!("{label}: {value}"),
+        &[
+            ("label", wordcraft_gnome::t!("Custom Design").into()),
+            ("value", labels.join(" ")),
+        ],
+    );
+    let enabled = list_design::can_apply_custom(session, &design);
+    button.set_tooltip_text(Some(if enabled {&name}else{wordcraft_gnome::t!("Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List.")}));
+    accessible_name(&button, &name);
+    button.set_sensitive(enabled);
+    if on {
+        button.add_css_class("current-style");
+    } else {
+        button.remove_css_class("current-style");
+    }
+    button.update_state(&[gtk::accessible::State::Pressed(if mixed {
+        gtk::AccessibleTristate::Mixed
+    } else if on {
+        gtk::AccessibleTristate::True
+    } else {
+        gtk::AccessibleTristate::False
+    })]);
 }
 pub(super) fn customize(ui: &Rc<Ui>) {
     let Some(host) = ui.host.upgrade() else {
@@ -440,8 +547,21 @@ pub(super) fn customize(ui: &Rc<Ui>) {
                 .map(|_| ())
                 .map_err(|e| e.to_string())
         }) {
+            // The edited design is the one the List button applies next.
+            let design = ui
+                .current
+                .borrow()
+                .as_ref()
+                .and_then(|d| wordcraft_gnome::list_design::custom(&d.session));
             if let Some(p) = ui.paragraph.borrow().as_ref() {
-                p.groups.borrow_mut().remove("list");
+                match design {
+                    Some(design) => {
+                        p.remember_property("para.numbering", &json!({"levels":design}), &ui)
+                    }
+                    None => {
+                        p.groups.borrow_mut().remove("list");
+                    }
+                }
             }
             w.close();
         }
@@ -488,42 +608,19 @@ pub(super) fn sync(s: &ParagraphPopover, state: &Value) {
     }
     if let Some(label) = find_widget(&s.detail, "paragraph-list-state").and_downcast::<gtk::Label>()
     {
-        let builtin = [
-            "•",
-            "○",
-            "▪",
-            "–",
-            "numbered",
-            "numberedParen",
-            "upperLetter",
-            "lowerLetter",
-            "lowerRoman",
-            "legal",
-            "outline",
-        ]
-        .iter()
-        .any(|kind| wordcraft_gnome::list_design::matches(&d.session, kind));
+        let builtin = wordcraft_gnome::list_design::KINDS
+            .iter()
+            .any(|kind| wordcraft_gnome::list_design::matches(&d.session, kind));
         label.set_text(if mixed {
             wordcraft_gnome::t!("Mixed")
         } else if valid_list && !builtin {
-            wordcraft_gnome::t!("Custom")
+            wordcraft_gnome::t!("Custom Design")
         } else {
             ""
         });
     }
-    for kind in [
-        "•",
-        "○",
-        "▪",
-        "–",
-        "numbered",
-        "numberedParen",
-        "upperLetter",
-        "lowerLetter",
-        "lowerRoman",
-        "legal",
-        "outline",
-    ] {
+    sync_own_design(s, &d.session, mixed);
+    for kind in wordcraft_gnome::list_design::KINDS {
         if let Some(b) =
             find_widget(&s.detail, &format!("paragraph-list-{kind}")).and_downcast::<gtk::Button>()
         {

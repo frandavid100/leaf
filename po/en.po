@@ -1558,7 +1558,6 @@ msgstr "Enter a Style Name"
 msgid "The style no longer exists"
 msgstr "The style no longer exists"
 
-
 msgid "Alignment"
 msgstr "Alignment"
 
@@ -3255,7 +3254,6 @@ msgstr "_Use Folder"
 msgid "The templates folder must be readable without write access."
 msgstr "The templates folder must be readable without write access."
 
-
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 
@@ -4059,3 +4057,6 @@ msgstr "Delete Cell"
 
 msgid "Cell Margins"
 msgstr "Cell Margins"
+
+msgid "Custom Design"
+msgstr "Custom Design"

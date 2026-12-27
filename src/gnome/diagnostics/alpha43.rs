@@ -374,6 +374,54 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             }
         );
         settle().await;
+        // A custom design is offered, remembered and applied again as the built-in ones are.
+        let own = |category: &str| {
+            find_widget(&para_pop, &format!("paragraph-list-own-{category}")).unwrap()
+        };
+        assert!(!own("numbering").is_mapped());
+        click(&para_pop, "paragraph-list-custom");
+        settle().await;
+        let custom = window.visible_dialog().unwrap();
+        find_widget(&custom, "list-custom-template")
+            .unwrap()
+            .downcast::<gtk::Entry>()
+            .unwrap()
+            .set_text("(%1)");
+        click(&custom, "list-custom-apply");
+        settle().await;
+        assert!(own("numbering").is_mapped());
+        assert!(own("numbering").has_css_class("current-style"));
+        capture(&window, &para_pop, "alpha43-list-own").await;
+        paragraph.page("bullets");
+        settle().await;
+        assert!(!own("bullets").is_mapped());
+        paragraph.page("numbering");
+        settle().await;
+        let design = || {
+            let current = ui.current.borrow();
+            wordcraft_gnome::list_design::custom(&current.as_ref().unwrap().session)
+        };
+        let chosen = design().unwrap();
+        click(&para_pop, "paragraph-list-none");
+        settle().await;
+        assert_eq!(design(), None);
+        assert!(own("numbering").is_mapped());
+        assert!(!own("numbering").has_css_class("current-style"));
+        click(&para_pop, "paragraph-list-own-numbering");
+        settle().await;
+        assert_eq!(design(), Some(chosen.clone()));
+        {
+            let mut c = ui.current.borrow_mut();
+            let s = &mut c.as_mut().unwrap().session;
+            s.run("edit.undo", &json!({})).unwrap();
+        }
+        refresh_selection(&ui);
+        settle().await;
+        assert_eq!(design(), None);
+        // The List button itself.
+        paragraph.repeat_group("list");
+        settle().await;
+        assert_eq!(design(), Some(chosen));
         paragraph.header.pin.set_active(false);
         para_pop.popdown();
         settle().await;
