@@ -23,11 +23,11 @@ path = "src/main.rs"
 
 [dependencies]
 # Anclado a una revisión concreta para reproducir cada compilación.
-wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "156beebe80515c21ba67d43f0a948133a4de1ab1" }
-wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "156beebe80515c21ba67d43f0a948133a4de1ab1" }
-wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "156beebe80515c21ba67d43f0a948133a4de1ab1" }
-wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "156beebe80515c21ba67d43f0a948133a4de1ab1" }
-wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "156beebe80515c21ba67d43f0a948133a4de1ab1" }
+wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "e8c0a29b94a35cac3706d9085e9b32f15499adbd" }
+wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "e8c0a29b94a35cac3706d9085e9b32f15499adbd" }
+wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "e8c0a29b94a35cac3706d9085e9b32f15499adbd" }
+wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "e8c0a29b94a35cac3706d9085e9b32f15499adbd" }
+wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "e8c0a29b94a35cac3706d9085e9b32f15499adbd" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
 serde_json = "1"
@@ -39,6 +39,11 @@ ureq = "3.5"
 unicode-segmentation = "1.13"
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"], optional = true }
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional = true }
+
+[dev-dependencies]
+# Already locked through WordCraft: tests read the parts of a saved package.
+zip = { version = "9.8", default-features = false, features = ["deflate-flate2"] }
+
 
 # WordCraft usa un backend PDF modificado. Los [patch] de una dependencia
 # no se heredan: el proyecto consumidor debe declarar el mismo reemplazo.
@@ -54,7 +59,7 @@ codegen-units = 1
 strip = "symbols"
 
 # These snapshots retain only the deltas in patches/README.md: ODT compatibility in the
-# first two, picture outlines in DOCX in the others.
+# first two, picture outlines in DOCX in the others and words-only underlining in all four.
 [patch."https://github.com/storytold/craft-libs"]
 craft-odf = { path = "vendor/craft-odf" }
 craft-flow = { path = "vendor/craft-flow" }

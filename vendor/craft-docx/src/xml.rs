@@ -58,8 +58,13 @@ pub const NAMESPACES: &[(&str, &str)] = &[
 pub const DECORATIVE_EXT: &str = "{C183D7F6-B498-43B3-948B-1728B52AA6E4}";
 pub const DECORATIVE_NS: &str = "http://schemas.microsoft.com/office/drawing/2017/decorative";
 
+/// Leaf's own namespace, for what WordprocessingML can't say (`w:u/@leaf:words`).
+const LEAF_NS: &str = "https://github.com/frandavid100/leaf/ns/docx/1.0";
+
 /// Namespaces that only appear in non-body parts, or that the reader reads but never writes.
 const OTHER_NAMESPACES: &[(&str, &str)] = &[
+    // Only in a part that uses it: see [`W::into_bytes`].
+    ("leaf", LEAF_NS),
     // A locked canvas, read into a drawing group (wordcraft#5060).
     ("lc", "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"),
     ("b", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),
@@ -610,7 +615,17 @@ impl W {
     pub fn raw(&mut self, s: &str) {
         self.s.push_str(s);
     }
-    pub fn into_bytes(self) -> Vec<u8> {
+    /// The part. One with a `leaf:` attribute declares its namespace, as one Word may ignore; the
+    /// others stay as they would be without it.
+    pub fn into_bytes(mut self) -> Vec<u8> {
+        const IGNORABLE: &str = " mc:Ignorable=\"";
+        // Quotes are escaped in text, so this is an attribute.
+        if self.s.contains(" leaf:words=\"")
+            && let Some(at) = self.s.find(IGNORABLE)
+        {
+            self.s.insert_str(at + IGNORABLE.len(), "leaf ");
+            self.s.insert_str(at, &format!(" xmlns:leaf=\"{LEAF_NS}\""));
+        }
         self.s.into_bytes()
     }
 }

@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `156beebe80515c21ba67d43f0a948133a4de1ab1` of
+- Engine/doc/render: `e8c0a29b94a35cac3706d9085e9b32f15499adbd` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -15,7 +15,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
-  [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines to and from DOCX.
+  [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
+  words-only underlining to and from DOCX.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -41,6 +42,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
 | Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
+| Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

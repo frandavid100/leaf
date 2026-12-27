@@ -2,7 +2,7 @@
 
 use craft_wordmodel::props::{
     Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, VAlign, VMerge, VertAlign,
+    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge, VertAlign,
 };
 
 use crate::units::{n, twips};
@@ -84,6 +84,25 @@ fn rfonts(w: &mut W, c: &CharProps) {
     }
 }
 
+/// `w:u/@w:val`, and `leaf:words` for what it can't say: the line that skips the spaces between
+/// words (`words` is a plain one only), or `0` for one that doesn't though its style's does.
+fn underline_attrs(c: &CharProps) -> (Option<&'static str>, Option<&'static str>) {
+    let val = c.underline.map(Underline::ooxml);
+    match (c.underline, c.underline_words) {
+        (Some(Underline::Single | Underline::Words), Some(true)) => (Some("words"), None),
+        (Some(Underline::Words), Some(false)) => (Some("single"), Some("0")),
+        (_, Some(true)) => (val, Some(val.unwrap_or(""))),
+        (_, Some(false)) => (val, Some("0")),
+        (_, None) => (val, None),
+    }
+}
+
+/// The line under `c`'s words when it skips the spaces between them and Word has no name for it:
+/// its spaces are then written as runs without a line, so that every application shows it so.
+pub fn line_by_word(c: &CharProps) -> Option<&'static str> {
+    underline_attrs(c).1.filter(|line| !matches!(*line, "" | "0" | "none"))
+}
+
 /// `w:rPr` content (without the wrapper). Link and revision marks are not run properties.
 pub fn rpr_inner(w: &mut W, c: &CharProps) {
     if let Some(s) = &c.style {
@@ -134,12 +153,13 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
     if let Some(h) = c.highlight {
         w.val("w:highlight", if h == Highlight::None { "none" } else { h.ooxml() });
     }
-    match (c.underline, c.underline_color) {
-        (Some(u), Some(col)) => w.empty("w:u", &[("w:val", u.ooxml()), ("w:color", &col.hex())]),
-        (Some(u), None) => w.val("w:u", u.ooxml()),
-        // A colour-only w:u, as read: keep it without inventing an underline
-        (None, Some(col)) => w.empty("w:u", &[("w:color", &col.hex())]),
-        (None, None) => {}
+    // A colour-only w:u, as read: keep it without inventing an underline
+    let color = c.underline_color.map(|col| col.hex());
+    let (val, words) = underline_attrs(c);
+    let attrs: Vec<(&str, &str)> =
+        [("w:val", val), ("w:color", color.as_deref()), ("leaf:words", words)].into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
+    if !attrs.is_empty() {
+        w.empty("w:u", &attrs);
     }
     if let Some(b) = &c.border {
         border_el(w, "w:bdr", b);

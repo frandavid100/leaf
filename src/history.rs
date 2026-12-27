@@ -74,7 +74,19 @@ impl RepeatAction {
             }) {
                 return None;
             }
-            ("format.set".into(), json!({"props":{key:value}}))
+            if key == "underline" {
+                // The line and the spaces it skips are two properties set by one command.
+                let words = first.get("underlineWords")?.clone();
+                if !props.iter().all(|p| words == p.underline_words) {
+                    return None;
+                }
+                (
+                    id.clone(),
+                    json!({"value":value != "none", "style":value, "words":words}),
+                )
+            } else {
+                ("format.set".into(), json!({"props":{key:value}}))
+            }
         } else {
             let allowed = match id.as_str() {
                 "format.set" => vec!["props"],
@@ -207,6 +219,7 @@ impl RepeatAction {
             }
         } else {
             match self.command.as_str() {
+                "format.underline" => crate::t!("Underline"),
                 "format.font" => crate::t!("Font"),
                 "format.size" => crate::t!("Font Size"),
                 "format.color" => crate::t!("Text Color"),

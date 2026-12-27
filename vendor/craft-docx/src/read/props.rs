@@ -327,6 +327,11 @@ impl PropCtx {
                 "w:u" => {
                     // w:val has no default in the schema: without it Word draws no underline
                     c.underline = k.attr("w:val").map(Underline::from_ooxml);
+                    // Leaf's line under words only: its spaces are runs without a line.
+                    c.underline_words = k.attr("leaf:words").map(|line| line != "0");
+                    if let Some(line) = k.attr("leaf:words").filter(|line| !matches!(*line, "" | "0")) {
+                        c.underline = Some(Underline::from_ooxml(line));
+                    }
                     c.underline_color =
                         self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
                 }

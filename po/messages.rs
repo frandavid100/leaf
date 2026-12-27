@@ -1107,7 +1107,6 @@ pub const MESSAGES: &[&str] = &[
     "WordCraft did not confirm that the document was saved",
     "WordCraft does not use a dictionary with this language or filename.",
     "WordCraft returned an incomplete image",
-    "WordCraft supports words-only with a single underline; other line styles cannot yet combine with it.",
     "Words Only",
     "Zero-length matches cannot be replaced. Use a pattern that selects text.",
     "Zoom In",
