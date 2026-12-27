@@ -160,7 +160,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
         };
         let b = gtk::Button::new();
         b.set_widget_name(&format!("paragraph-list-{kind}"));
-        b.set_tooltip_text(Some(if enabled {label}else{wordcraft_gnome::t!("WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead.")}));
+        b.set_tooltip_text(Some(if enabled {label}else{wordcraft_gnome::t!("Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List.")}));
         b.set_sensitive(enabled);
         accessible_name(&b, label);
         let col = gtk::Box::new(gtk::Orientation::Vertical, 3);

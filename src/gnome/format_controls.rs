@@ -19,7 +19,7 @@ pub(super) fn format_execute(
         ) {
             wordcraft_gnome::list_design::apply(&mut doc.session, command, &args)?;
         } else {
-            doc.session.run(command, &args).map_err(|e| e.to_string())?;
+            wordcraft_gnome::shading_padding::format(&mut doc.session, command, &args)?;
         }
         doc.session.rev() != rev
     };
@@ -278,6 +278,18 @@ pub(super) fn selection_character(ui: &Rc<Ui>) -> serde_json::Value {
     }
     state
 }
+/// The space inside the shading is stored as borders but shown as a property of its own.
+fn paragraph_state(mut p: wordcraft_doc::resolve::ResolvedPara) -> Option<serde_json::Value> {
+    use wordcraft_gnome::shading_padding;
+    let [top, bottom] = shading_padding::space(p.borders, p.shading);
+    if let Some(borders) = p.borders.as_mut() {
+        shading_padding::take(borders, p.shading);
+    }
+    let mut state = serde_json::to_value(p).ok()?;
+    state["shadingTop"] = serde_json::json!(top);
+    state["shadingBottom"] = serde_json::json!(bottom);
+    Some(state)
+}
 pub(super) fn selection_paragraph(ui: &Rc<Ui>) -> serde_json::Value {
     let value = ui.current.borrow();
     let Some(doc) = value.as_ref() else {
@@ -286,9 +298,10 @@ pub(super) fn selection_paragraph(ui: &Rc<Ui>) -> serde_json::Value {
     let mut states = wordcraft_gnome::text_properties::paragraph_positions(&doc.session)
         .into_iter()
         .filter_map(|pos| {
-            doc.session.doc.para_at(&pos).and_then(|p| {
-                serde_json::to_value(doc.session.doc.styles.resolve_para(&p.props)).ok()
-            })
+            doc.session
+                .doc
+                .para_at(&pos)
+                .and_then(|p| paragraph_state(doc.session.doc.styles.resolve_para(&p.props)))
         });
     let Some(mut state) = states.next() else {
         return serde_json::json!({});

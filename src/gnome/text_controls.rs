@@ -91,7 +91,7 @@ pub(super) fn immediate_format(
             d.session.join_next_undo();
         }
         let dirty = d.session.dirty;
-        d.session.run(command, &args).map_err(|e| e.to_string())?;
+        wordcraft_gnome::shading_padding::format(&mut d.session, command, &args)?;
         ui.format_sequence.replace(Some(FormatSequence {
             document: id,
             revision: d.session.rev(),

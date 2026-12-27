@@ -3751,8 +3751,8 @@ msgstr "Top (%)"
 msgid "Use %1 through %9 for level numbers, or a bullet character."
 msgstr "Use %1 through %9 for level numbers, or a bullet character."
 
-msgid "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
-msgstr "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
+msgid "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
+msgstr "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
 
 msgid "At Least"
 msgstr "At Least"
@@ -3993,3 +3993,15 @@ msgstr "Whole Table"
 
 msgid "Borders of the Selected Cells"
 msgstr "Borders of the Selected Cells"
+
+msgid "Space inside the shading"
+msgstr "Space inside the shading"
+
+msgid "Above the text (pt)"
+msgstr "Above the text (pt)"
+
+msgid "Below the text (pt)"
+msgstr "Below the text (pt)"
+
+msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+msgstr "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
