@@ -1,6 +1,7 @@
 //! Mutaciones del documento ejecutadas exclusivamente por WordCraft.
 //! No usamos GtkTextBuffer para remaquetar DOCX.
 use serde_json::json;
+use wordcraft_doc::Pos;
 use wordcraft_engine::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,8 +32,54 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::Undo => ("edit.undo", json!({})),
         Edit::Redo => ("edit.redo", json!({})),
     };
+    if matches!(command, "text.delete" | "text.backspace")
+        && let Some((start, end)) = whole_paragraphs(session)
+    {
+        delete_whole_paragraphs(session, command, &start, &end)?;
+        return Ok(session.rev() != rev);
+    }
     session
         .run(command, &args)
         .map_err(|error| error.to_string())?;
     Ok(session.rev() != rev)
+}
+
+/// The selection when it runs from the start of a paragraph with content to the start of a
+/// later one in the same container, as a triple click does. Tracked deletions keep the
+/// paragraphs, and table cells and column selections have their own deletion rules.
+fn whole_paragraphs(s: &Session) -> Option<(Pos, Pos)> {
+    if s.doc.settings.track_changes || s.column_segments().is_some() || s.cell_range().is_some() {
+        return None;
+    }
+    let (start, end) = s.sel.ordered();
+    (start.story == end.story
+        && start.off == 0
+        && end.off == 0
+        && start.path != end.path
+        && start.path.parent() == end.path.parent()
+        && s.doc.para_at(&start).is_some_and(|p| !p.is_empty()))
+    .then_some((start, end))
+}
+
+/// WordCraft keeps the first paragraph's format when a deletion joins two paragraphs, unless
+/// that paragraph is already empty. Empty it first, as deleting by hand in two steps does, so
+/// the paragraph that stays keeps its own format (#152). Both deletions are one undo step.
+fn delete_whole_paragraphs(
+    s: &mut Session,
+    command: &str,
+    start: &Pos,
+    end: &Pos,
+) -> Result<(), String> {
+    let label = s.registry.get(command).map_or("Delete", |spec| spec.label);
+    let text_end = Pos {
+        off: s.doc.para_at(start).map_or(0, |p| p.len()),
+        ..start.clone()
+    };
+    crate::operations::atomic(s, label, |s| {
+        for to in [&text_end, end] {
+            crate::selection::select_range(s, start, to)?;
+            s.run(command, &json!({})).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })
 }

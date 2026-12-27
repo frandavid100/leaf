@@ -55,6 +55,7 @@ Do not introduce a second editable model or patch the engine for UI convenience.
 | Area | Contract | Evidence / affected checks |
 | --- | --- | --- |
 | Tables | Existing-cell navigation uses pure caret/selection commands; upstream text.tab mutates when adding a final row. Preserve dirty/redo boundaries. | tables tests and real keyboard Tab/Shift+Tab. |
+| Whole-paragraph deletion | Leaf empties the first selected paragraph before removing the range, so the next paragraph keeps its format (#152). Remove this once the engine keeps it in a single deletion. | paragraph_deletion tests; `delete_whole_paragraphs` in src/editing.rs. |
 | Styles | Preview on an isolated sample/session, never the live document. CRUD uses public commands. | styles tests and native popover diagnostics. |
 | Headers/fields | Edit the story displayed on the requested page; preserve page hints, body return selection, linked-part semantics and existing footer content when inserting a number. | [Headers](docs/HEADERS_FOOTERS.md), header_footer/page_options/odt_geometry tests. |
 | Formatting/page setup | Preserve selection/pending format and use atomic undo/rollback for multi-section operations. | document_tools/page_options/advanced_formatting tests. |
