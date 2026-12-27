@@ -241,6 +241,7 @@ fn extra_of(e: &CharProps) -> Option<Box<CharProps>> {
         strike: e.strike.filter(|b| !*b),
         underline: e.underline.filter(|u| *u != Underline::Single),
         underline_color: e.underline_color,
+        underline_words: e.underline_words,
         double_strike: set(e.double_strike),
         caps: e.caps,
         small_caps: e.small_caps,

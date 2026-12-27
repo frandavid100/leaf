@@ -1,7 +1,7 @@
 use super::*;
 
 // Native table controls. Document changes remain upstream commands.
-fn use_table_target(s: &mut Session) -> Result<(), String> {
+pub(super) fn use_table_target(s: &mut Session) -> Result<(), String> {
     if wordcraft_gnome::tables::in_table(s) {
         return Ok(());
     }
@@ -23,9 +23,17 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
         if command.starts_with("table.") {
             use_table_target(s)?;
         }
+        if command == "leaf.clearCells" {
+            use_table_target(s)?;
+            return wordcraft_gnome::tables::clear_contents(s);
+        }
         s.run(command, &args).map_err(|e| e.to_string())?;
         Ok(())
     });
+    after_table_command(ui);
+}
+
+fn after_table_command(ui: &Rc<Ui>) {
     if !ui.format_group.pinned.get() {
         caret_ensure_visible(ui);
         ui.document_box.grab_focus();
@@ -37,6 +45,11 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
             refresh_table_controls(ui, &pop);
         }
     }
+}
+
+pub(super) fn join_next_table(ui: &Rc<Ui>) {
+    tools_change(ui, wordcraft_gnome::tables::join_next);
+    after_table_command(ui);
 }
 
 pub(super) fn table_navigate(ui: &Rc<Ui>, backwards: bool, literal: bool) {
@@ -198,6 +211,7 @@ pub(super) fn table_measurement(
     label: &str,
     value: f64,
     min: f64,
+    max: f64,
     ui: &Rc<Ui>,
     w: &adw::PreferencesDialog,
     command: &'static str,
@@ -206,9 +220,10 @@ pub(super) fn table_measurement(
 ) {
     let row = adw::ActionRow::new();
     row.set_title(label);
-    let n = gtk::SpinButton::with_range(min / (72. / 2.54), 1584.0 / (72. / 2.54), 0.1);
+    let n = gtk::SpinButton::with_range(min / (72. / 2.54), max / (72. / 2.54), 0.1);
     n.set_widget_name(&format!("tool-control-{command}-{key}"));
     n.set_digits(3);
+    n.set_width_chars(6);
     n.set_value(value / (72. / 2.54));
     n.set_valign(gtk::Align::Center);
     accessible_name(&n, label);
@@ -281,6 +296,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Table Width (cm)"),
         state["width"].as_f64().unwrap_or(72.),
         6.,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -292,6 +308,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Table Indent (cm)"),
         state["indent"].as_f64().unwrap_or(0.),
         -1584.,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -333,6 +350,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Column Width"),
         state["columnWidth"].as_f64().unwrap_or(72.0),
         6.0,
+        1584.,
         ui,
         &w,
         "table.columnWidth",
@@ -407,6 +425,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Row Height"),
         state["row"]["height"].as_f64().unwrap_or(18.0),
         1.0,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -466,7 +485,9 @@ pub(super) fn show_table_properties(
         "table.textDirection",
         "value",
     );
+    let margins = table_margins::build(&p, ui, &w);
     let p = panel_page(&w, wordcraft_gnome::t!("Appearance"));
+    let borders = table_borders::build(&p, ui, &w);
     let g = panel_group(&p, wordcraft_gnome::t!("Selected Cell Background"));
     panel_color(
         &g,
@@ -483,77 +504,7 @@ pub(super) fn show_table_properties(
         "table.shading",
         serde_json::json!({"color":null}),
     );
-    let g = panel_group(&p, wordcraft_gnome::t!("Whole Table Borders"));
-    panel_choice(
-        &g,
-        wordcraft_gnome::t!("Borders"),
-        &[
-            (wordcraft_gnome::t!("All"), "all"),
-            (wordcraft_gnome::t!("Outside"), "outside"),
-            (wordcraft_gnome::t!("Inside"), "inside"),
-            (wordcraft_gnome::t!("None"), "none"),
-            (wordcraft_gnome::t!("Top"), "top"),
-            (wordcraft_gnome::t!("Bottom"), "bottom"),
-            (wordcraft_gnome::t!("Left"), "left"),
-            (wordcraft_gnome::t!("Right"), "right"),
-        ],
-        ui,
-        &w,
-        "table.borders",
-        "kind",
-    );
-    let width = panel_number(
-        &g,
-        wordcraft_gnome::t!("Border Width (pt)"),
-        0.5,
-        0.25,
-        12.0,
-    );
-    let color = panel_entry(&g, wordcraft_gnome::t!("Border Color (RRGGBB)"), "808080");
-    let border_entry = color.downgrade();
-    let picker = embedded_color_chooser("element-border-chooser", Some("#808080"), move |hex| {
-        if let Some(entry) = border_entry.upgrade() {
-            entry.set_text(hex);
-            true
-        } else {
-            false
-        }
-    });
-    g.add(&picker.widget);
-    let b = gtk::Button::with_label(wordcraft_gnome::t!("Apply to All Borders"));
-    g.add(&b);
-    {
-        let ui = ui.clone();
-        let w = w.clone();
-        let valid = panel_target(&ui, &w);
-        b.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            #[weak]
-            w,
-            move |_| {
-                if !valid() {
-                    return;
-                }
-                width.update();
-                let c = color.text().trim().to_string();
-                if c.len() != 6 || !c.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    w.add_toast(Toast::new(wordcraft_gnome::t!(
-                        "Enter Six Hexadecimal Characters, for Example 808080"
-                    )));
-                    return;
-                }
-                if let Err(e) = format_execute(
-                    &ui,
-                    "table.borders",
-                    serde_json::json!({"kind":"all","width":width.value(),"color":c}),
-                ) {
-                    w.add_toast(Toast::new(&e));
-                }
-            }
-        ));
-    }
-    table_properties::bind_refresh(ui, &w);
+    table_properties::bind_refresh(ui, &w, margins, borders);
     w.present(Some(parent));
     w
 }
@@ -605,6 +556,19 @@ pub(super) fn show_split_cells(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     }
     w.present(Some(parent));
 }
+
+/// The Delete menus. The first entry empties cells; the others remove structure, and
+/// deleting a cell says where the rest of its row goes.
+pub(super) const DELETE: [(fn() -> &'static str, &str); 5] = [
+    (|| wordcraft_gnome::t!("Cell Contents"), "leaf.clearCells"),
+    (
+        || wordcraft_gnome::t!("Cell, Shifting the Rest Left"),
+        "table.deleteCells",
+    ),
+    (|| wordcraft_gnome::t!("Row"), "table.deleteRow"),
+    (|| wordcraft_gnome::t!("Column"), "table.deleteColumn"),
+    (|| wordcraft_gnome::t!("Table"), "table.deleteTable"),
+];
 
 fn table_submenu(
     ui: &Rc<Ui>,
@@ -776,11 +740,7 @@ pub(super) fn install_table_controls(
         (
             wordcraft_gnome::t!("Delete"),
             "table-delete",
-            vec![
-                (wordcraft_gnome::t!("Row"), "table.deleteRow"),
-                (wordcraft_gnome::t!("Column"), "table.deleteColumn"),
-                (wordcraft_gnome::t!("Table"), "table.deleteTable"),
-            ],
+            DELETE.map(|(title, command)| (title(), command)).to_vec(),
         ),
     ] {
         context.append(&table_submenu(ui, parent, &pop, title, name, &items));
@@ -810,6 +770,20 @@ pub(super) fn install_table_controls(
             (wordcraft_gnome::t!("Split Table"), "table.splitTable"),
         ],
     ));
+    let join = gtk::Button::with_label(wordcraft_gnome::t!("Join with Next Table"));
+    join.set_widget_name("table-join");
+    join.add_css_class("flat");
+    let weak = Rc::downgrade(ui);
+    let outer = pop.downgrade();
+    join.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            if let Some(p) = outer.upgrade() {
+                close_format_popover(&p);
+            }
+            join_next_table(&ui);
+        }
+    });
+    context.append(&join);
     let properties = gtk::Button::with_label(wordcraft_gnome::t!("Table Properties"));
     properties.set_widget_name("table-properties");
     properties.add_css_class("flat");
@@ -831,6 +805,21 @@ pub(super) fn install_table_controls(
             }
         ));
     }
+    let description = gtk::Button::with_label(wordcraft_gnome::t!("Table Description…"));
+    description.set_widget_name("table-description");
+    description.add_css_class("flat");
+    context.append(&description);
+    {
+        let (weak, pop) = (Rc::downgrade(ui), pop.downgrade());
+        description.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                if let Some(pop) = pop.upgrade() {
+                    close_format_popover(&pop);
+                }
+                table_description::show(&ui);
+            }
+        });
+    }
     context.append(&caption);
     {
         let ui = ui.clone();
@@ -846,7 +835,9 @@ pub(super) fn install_table_controls(
         "table-delete",
         "table-merge",
         "table-split",
+        "table-join",
         "table-properties",
+        "table-description",
         "table-caption",
     ] {
         let name = if id == "table-caption" {
@@ -900,9 +891,26 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
         );
     }
     if let Some(w) = find_widget(&root, "table-merge") {
-        w.set_sensitive(
-            doc.is_some_and(|d| wordcraft_gnome::tables::selected_cells(&d.session) > 1),
-        );
+        let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
+        w.set_sensitive(merge);
+        w.set_tooltip_text((!merge).then_some(wordcraft_gnome::t!(
+            "Select a rectangle of two or more whole cells."
+        )));
+    }
+    if let Some(w) = find_widget(&root, "table-action-table.deleteCells") {
+        let delete = doc.is_some_and(|d| wordcraft_gnome::tables::can_delete_cell(&d.session));
+        w.set_sensitive(delete);
+        w.set_tooltip_text((!delete).then_some(wordcraft_gnome::t!(
+            "Only one unmerged cell can be deleted, and its row must have others."
+        )));
+    }
+    // Comparing the two tables measures their text: only do it for a menu being shown.
+    if let Some(w) = find_widget(&root, "table-join")
+        && (pop.is_visible() || root.is_mapped())
+    {
+        let reason = doc.and_then(|d| wordcraft_gnome::tables::join_unavailable(&d.session));
+        w.set_sensitive(reason.is_none());
+        w.set_tooltip_text(reason);
     }
     if let Some(button) =
         find_widget(&root, "table-show-caption").and_then(|w| w.downcast::<gtk::CheckButton>().ok())

@@ -1,0 +1,232 @@
+//! The engine changes Leaf carries on its WordCraft branch (docs/DECISIONS.md), through the
+//! application's own document paths. An engine upgrade must keep these passing.
+use serde_json::json;
+use wordcraft_doc::{Document, PartKind, Path, Pos, StoryRef};
+use wordcraft_engine::{Session, cmd::page, layout::Placed};
+use wordcraft_gnome::{
+    document_properties::{self, ColumnKind, ColumnScope, ColumnSetup, PageSetup},
+    header_footer::{self, Region},
+    saving, tables,
+};
+
+fn caret(s: &mut Session, path: &[u32]) {
+    let pos = Pos::new(StoryRef::Body, Path(path.to_vec()), 0);
+    s.run("caret.set", &json!({"pos": pos, "extend": false}))
+        .unwrap();
+}
+
+/// How many of the body's blocks are tables, and the rows of the first one.
+fn body_tables(s: &Session) -> (usize, usize) {
+    let mut found = s.doc.body.iter().filter_map(|b| b.as_table()).peekable();
+    let rows = found.peek().map_or(0, |t| t.rows.len());
+    (found.count(), rows)
+}
+
+fn split_table() -> Session {
+    let mut s = Session::new(Document::new());
+    s.run("insert.table", &json!({"rows":4,"cols":3})).unwrap();
+    for row in 0..4 {
+        caret(&mut s, &[0, row, 0, 0]);
+        s.run("text.insert", &json!({"text": format!("Fila {row}")}))
+            .unwrap();
+    }
+    caret(&mut s, &[0, 2, 0, 0]);
+    s.run("table.splitTable", &json!({})).unwrap();
+    caret(&mut s, &[0, 1, 0, 0]);
+    s
+}
+
+#[test]
+fn a_split_table_joins_again_as_one_undo_step() {
+    let mut s = split_table();
+    assert_eq!(body_tables(&s), (2, 2));
+    let split = s.doc.clone();
+    assert_eq!(tables::join_unavailable(&s), None);
+    assert_eq!(s.doc, split, "asking changes nothing");
+    tables::join_next(&mut s).unwrap();
+    assert_eq!(body_tables(&s), (1, 4));
+    assert_eq!(
+        s.sel.focus.path.cell().map(|(_, r, c)| (r, c)),
+        Some((2, 0))
+    );
+    let joined = s.doc.clone();
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc, split);
+    s.run("edit.redo", &json!({})).unwrap();
+    assert_eq!(s.doc, joined);
+}
+
+#[test]
+fn joining_works_on_reopened_documents_and_survives_saving() {
+    let root = std::env::temp_dir().join(format!("leaf-join-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for ext in ["docx", "odt"] {
+        let path = root.join(format!("split.{ext}"));
+        saving::save(&mut split_table(), &path).unwrap();
+        let mut s = wordcraft_gnome::open_document(&path).unwrap();
+        assert_eq!(body_tables(&s), (2, 2), "{ext}");
+        caret(&mut s, &[0, 0, 0, 0]);
+        assert_eq!(tables::join_unavailable(&s), None, "{ext}");
+        tables::join_next(&mut s).unwrap();
+        let text = s.doc.plain_text(StoryRef::Body);
+        saving::save(&mut s, &path).unwrap();
+        let reopened = wordcraft_gnome::open_document(&path).unwrap();
+        assert_eq!(body_tables(&reopened), (1, 4), "{ext}");
+        assert_eq!(reopened.doc.plain_text(StoryRef::Body), text, "{ext}");
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_refused_join_explains_why_and_changes_nothing() {
+    let refused = |s: &mut Session, reason: &str| {
+        let before = s.doc.clone();
+        assert_eq!(tables::join_unavailable(s), Some(reason));
+        assert_eq!(tables::join_next(s), Err(reason.to_string()));
+        assert_eq!(s.doc, before);
+    };
+    let mut s = split_table();
+    caret(&mut s, &[1]);
+    refused(
+        &mut s,
+        "Place the caret in the first table, without selecting cells.",
+    );
+    s.run("text.insert", &json!({"text":"In between"})).unwrap();
+    caret(&mut s, &[0, 0, 0, 0]);
+    refused(&mut s, "There is no table right after this one.");
+    let mut s = split_table();
+    s.run("table.insertColumnRight", &json!({})).unwrap();
+    refused(&mut s, "The columns of the two tables are different.");
+    let mut s = split_table();
+    s.run("table.properties", &json!({"align":"center"}))
+        .unwrap();
+    refused(
+        &mut s,
+        "The two tables have different styles or properties.",
+    );
+    let mut s = split_table();
+    s.doc.settings.track_changes = true;
+    refused(&mut s, "Accept or reject the tracked changes first.");
+    let mut s = split_table();
+    s.doc.settings.protection = Some("readOnly".into());
+    refused(&mut s, "The document is protected.");
+}
+
+/// #1: text running on into a column of another width takes the lines that column needs.
+#[test]
+fn a_paragraph_fills_each_column_to_its_own_width() {
+    let mut s = Session::new(Document::from_text(
+        &"Texto corrido para llenar dos columnas distintas. ".repeat(90),
+    ));
+    let width = page::sect(&s).text_width();
+    let (narrow, wide) = ((width - 18.0) * 0.3, (width - 18.0) * 0.7);
+    let setup = ColumnSetup {
+        count: 2,
+        space: 18.0,
+        separator: false,
+        kind: ColumnKind::Custom,
+        widths: vec![(narrow, 18.0), (wide, 0.0)],
+    };
+    document_properties::apply_columns(&mut s, &setup, ColumnScope::Document).unwrap();
+    let layout = s.layout();
+    let widest = |from: f32, to: f32| {
+        layout.pages[0]
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Placed::Lines {
+                    x, para, l0, l1, ..
+                } if *x >= from && *x < to => (*l0..*l1)
+                    .filter_map(|l| para.lines.get(l)?.xs.last().copied())
+                    .reduce(f32::max),
+                _ => None,
+            })
+            .fold(0.0, f32::max)
+    };
+    let left = page::sect(&s).margin_left;
+    let (first, second) = (
+        widest(left - 1.0, left + narrow),
+        widest(left + narrow, f32::MAX),
+    );
+    assert!(first <= narrow + 5.0, "{first} in {narrow}");
+    assert!(second > wide * 0.8, "{second} in {wide}");
+}
+
+/// #99: a footnote cited in a table row stays clear of the footer, whichever row cites it.
+#[test]
+fn footnotes_cited_in_a_table_stay_above_the_footer() {
+    let mut base = Session::new(Document::new());
+    let setup = PageSetup {
+        width: 595.3,
+        height: 841.9,
+        top: 28.35,
+        bottom: 28.35,
+        left: 28.35,
+        right: 28.35,
+    };
+    document_properties::apply(&mut base, setup, true).unwrap();
+    base.run("layout.columns", &json!({"count":2,"space":14.15}))
+        .unwrap();
+    base.run("insert.table", &json!({"rows":24,"cols":2}))
+        .unwrap();
+    for (row, col) in (0..24).flat_map(|row| [(row, 0), (row, 1)]) {
+        caret(&mut base, &[0, row, col, 0]);
+        base.run(
+            "text.insert",
+            &json!({"text":"Contenido corriente de una celda. ".repeat(4)}),
+        )
+        .unwrap();
+    }
+    header_footer::enter(&mut base, 0, Region::Footer).unwrap();
+    base.run("text.insert", &json!({"text":"Un pie de página"}))
+        .unwrap();
+    header_footer::close(&mut base).unwrap();
+    for row in 0..24 {
+        let mut s = Session::new(base.doc.clone());
+        caret(&mut s, &[0, row, 0, 0]);
+        s.run("references.footnote", &json!({"text":"Una nota breve."}))
+            .unwrap();
+        let (note, footer) = note_and_footer(&mut s);
+        assert!(note <= footer + 0.05, "row {row}: {note} over {footer}");
+    }
+}
+
+/// Where the only footnote ends and where the footer of its page starts, in points.
+fn note_and_footer(s: &mut Session) -> (f32, f32) {
+    let doc = s.doc.clone();
+    let footnote = |story: &StoryRef| match story {
+        StoryRef::Part(id) => doc
+            .parts
+            .get(id)
+            .is_some_and(|p| p.kind == PartKind::Footnote),
+        _ => false,
+    };
+    let layout = s.layout();
+    let found: Vec<_> = layout
+        .pages
+        .iter()
+        .filter_map(|p| {
+            let note = p.items.iter().find_map(|item| match item {
+                Placed::Lines {
+                    story,
+                    y,
+                    para,
+                    l0,
+                    l1,
+                    ..
+                } if footnote(story) && l1 > l0 => {
+                    let last = &para.lines[l1 - 1];
+                    Some(y + last.top - para.lines[*l0].top + last.height)
+                }
+                _ => None,
+            })?;
+            let footer = p.footer.iter().filter_map(|item| match item {
+                Placed::Lines { y, l0, l1, .. } if l1 > l0 => Some(*y),
+                _ => None,
+            });
+            Some((note, footer.fold(p.h, f32::min)))
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "the note is on one page");
+    found[0]
+}

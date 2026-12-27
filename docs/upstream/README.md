@@ -1,5 +1,9 @@
 # WordCraft contribution refresh — 10 November 2026
 
+> Superseded on 27/12/2026: Leaf now carries #1 and #99 on its own engine branch, see
+> [UPDATING_WORDCRAFT](../../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf). #152 is
+> solved in Leaf. These patches remain as the record of what was prepared for upstream.
+
 These are proposed changes for WordCraft, not Leaf engine patches. Leaf retains
 its stable 0.17.0 dependency and existing formats compatibility snapshot unchanged.
 No patch in this folder is applied by a Leaf build or release.

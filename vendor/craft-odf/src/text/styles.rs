@@ -107,7 +107,6 @@ fn underline_kind(a: &Attrs) -> Underline {
     let style = get(a, "style:text-underline-style").map(str::trim).unwrap_or("solid");
     let double = get(a, "style:text-underline-type").is_some_and(|t| t.trim() == "double");
     let bold = get(a, "style:text-underline-width").is_some_and(|w| matches!(w.trim(), "bold" | "thick" | "medium"));
-    let words = get(a, "style:text-underline-mode").is_some_and(|m| m.trim() == "skip-white-space");
     match style {
         "dotted" => Underline::Dotted,
         // A dash at a bold width is the heavy dash (`w:u w:val="dashedHeavy"`).
@@ -119,9 +118,13 @@ fn underline_kind(a: &Attrs) -> Underline {
         "wave" => Underline::Wave,
         _ if double => Underline::Double,
         _ if bold => Underline::Thick,
-        _ if words => Underline::Words,
+        _ if skips_spaces(a) => Underline::Words,
         _ => Underline::Single,
     }
+}
+
+fn skips_spaces(a: &Attrs) -> bool {
+    get(a, "style:text-underline-mode").is_some_and(|m| m.trim() == "skip-white-space")
 }
 
 /// The rest of a `style:text-properties` element: what only [`Fmt::extra`] holds.
@@ -173,6 +176,10 @@ fn extra_text_properties(a: &Attrs, d: &mut FmtDelta) {
     let x = &mut d.extra;
     if underlined {
         x.underline = Some(underline_kind(a));
+        // With a plain line it is the Words underline.
+        if skips_spaces(a) && x.underline != Some(Underline::Words) {
+            x.underline_words = Some(true);
+        }
         if let Some(c) = get(a, "style:text-underline-color").filter(|c| c.trim() != "font-color").and_then(model::parse_color) {
             x.underline_color = Some(c);
         }

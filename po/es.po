@@ -97,9 +97,6 @@ msgstr "Aplicar a"
 msgid "Apply and Manage Styles"
 msgstr "Aplicar y gestionar estilos"
 
-msgid "Apply to All Borders"
-msgstr "Aplicar a todos los bordes"
-
 msgid "Apply {label}"
 msgstr "Aplicar {label}"
 
@@ -135,12 +132,6 @@ msgstr "Negrita (Ctrl+B)"
 
 msgid "Bold, Italic, Underline and Font Size"
 msgstr "Negrita, cursiva, subrayado y tamaño de letra"
-
-msgid "Border Color (RRGGBB)"
-msgstr "Color de bordes (RRGGBB)"
-
-msgid "Border Width (pt)"
-msgstr "Grosor de bordes (pt)"
 
 msgid "Borders"
 msgstr "Bordes"
@@ -325,6 +316,9 @@ msgstr "No se guardaron las preferencias: {e}"
 msgid "Could Not Save: {e}"
 msgstr "No se ha guardado: {e}"
 
+msgid "This file is read-only. Save a copy to keep your changes."
+msgstr "Este archivo es de solo lectura. Guarda una copia para conservar los cambios."
+
 msgid "Create Style"
 msgstr "Crear estilo"
 
@@ -480,9 +474,6 @@ msgstr "Caracteres encerrados"
 
 msgid "Engraved"
 msgstr "Grabado"
-
-msgid "Enter Six Hexadecimal Characters, for Example 808080"
-msgstr "Introduce seis caracteres hexadecimales, por ejemplo 808080"
 
 msgid "Enter Six Hexadecimal Digits"
 msgstr "Introduce seis cifras hexadecimales"
@@ -1570,7 +1561,6 @@ msgstr "Escribe un nombre para el estilo"
 msgid "The style no longer exists"
 msgstr "El estilo ya no existe"
 
-
 msgid "Alignment"
 msgstr "Alineación"
 
@@ -2477,12 +2467,6 @@ msgstr "Título"
 msgid "Heading Levels"
 msgstr "Niveles de títulos"
 
-msgid "Image on Left, Text on Right"
-msgstr "Imagen a la izquierda, texto a la derecha"
-
-msgid "Image on Right, Text on Left"
-msgstr "Imagen a la derecha, texto a la izquierda"
-
 msgid "Image spacing must be between 0 and 144 points."
 msgstr "El espacio de la imagen debe estar entre 0 y 144 puntos."
 
@@ -3267,7 +3251,6 @@ msgstr "_Usar carpeta"
 msgid "The templates folder must be readable without write access."
 msgstr "La carpeta de plantillas debe permitir la lectura sin acceso de escritura."
 
-
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Las carpetas de plantillas personalizadas no están disponibles en el entorno aislado. Usa la carpeta de plantillas del sistema."
 
@@ -3661,9 +3644,6 @@ msgstr "Valor"
 msgid "Width (cm)"
 msgstr "Anchura (cm)"
 
-msgid "WordCraft supports words-only with a single underline; other line styles cannot yet combine with it."
-msgstr "WordCraft solo admite subrayar palabras con la línea sencilla; aún no puede combinarlo con los demás estilos."
-
 msgid "{name} ({number})"
 msgstr "{name} ({number})"
 
@@ -3763,11 +3743,8 @@ msgstr "Arriba (%)"
 msgid "Use %1 through %9 for level numbers, or a bullet character."
 msgstr "Usa %1 a %9 para los números de nivel, o un carácter de viñeta."
 
-msgid "Whole Table Borders"
-msgstr "Bordes de toda la tabla"
-
-msgid "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
-msgstr "WordCraft aún no puede cambiar este diseño sin reiniciar la numeración. Puedes personalizar la definición de la lista actual."
+msgid "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
+msgstr "Selecciona solo párrafos numerados o solo párrafos sin numerar. La numeración que viene de un estilo de título se cambia en Personalizar lista."
 
 msgid "At Least"
 msgstr "Mínimo"
@@ -3981,3 +3958,192 @@ msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
+
+msgid "Some Content Will Be Missing From the PDF"
+msgstr "Faltará contenido en el PDF"
+
+msgid "Characters that the installed fonts cannot display: {n}"
+msgstr "Caracteres que las fuentes instaladas no pueden mostrar: {n}"
+
+msgid "Pictures that could not be found or opened: {n}"
+msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
+
+msgid "Export Anyway"
+msgstr "Exportar de todos modos"
+
+msgid "Some cells have their own margins and keep them."
+msgstr "Algunas celdas tienen márgenes propios y los conservan."
+
+msgid "Selected Cells"
+msgstr "Celdas seleccionadas"
+
+msgid "Whole Table"
+msgstr "Toda la tabla"
+
+msgid "Borders of the Selected Cells"
+msgstr "Bordes de las celdas seleccionadas"
+
+msgid "Space inside the shading"
+msgstr "Espacio dentro del sombreado"
+
+msgid "Above the text (pt)"
+msgstr "Sobre el texto (pt)"
+
+msgid "Below the text (pt)"
+msgstr "Bajo el texto (pt)"
+
+msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+msgstr "Los párrafos seguidos con el mismo sombreado, bordes y sangrías forman un solo bloque, con este espacio solo en sus extremos."
+
+msgid "Between Paragraphs"
+msgstr "Entre párrafos"
+
+msgid "Between Rows"
+msgstr "Entre filas"
+
+msgid "Between Columns"
+msgstr "Entre columnas"
+
+msgid "Table Description"
+msgstr "Descripción de la tabla"
+
+msgid "Explain what the table shows for people who cannot see it. It is separate from the visible caption and does not mark header cells. DOCX files keep it; ODT and PDF files do not."
+msgstr "Explica qué muestra la tabla a quien no puede verla. Es independiente de la leyenda visible y no marca celdas de encabezado. Se conserva en DOCX, pero no en ODT ni en PDF."
+
+msgid "All these cells follow the table."
+msgstr "Todas estas celdas siguen los de la tabla."
+
+msgid "The selection has its own margins."
+msgstr "La selección tiene márgenes propios."
+
+msgid "Cell Margins (cm)"
+msgstr "Márgenes de celda (cm)"
+
+msgid "Use the Table's Margins"
+msgstr "Usar los márgenes de la tabla"
+
+msgid "Restore"
+msgstr "Restablecer"
+
+msgid "Cell Contents"
+msgstr "Contenido de las celdas"
+
+msgid "Cell, Shifting the Rest Left"
+msgstr "Celda, desplazando el resto a la izquierda"
+
+msgid "Table Description…"
+msgstr "Descripción de la tabla…"
+
+msgid "Select a rectangle of two or more whole cells."
+msgstr "Selecciona un rectángulo de dos o más celdas completas."
+
+msgid "Only one unmerged cell can be deleted, and its row must have others."
+msgstr "Solo se puede eliminar una celda sin combinar, y su fila debe tener otras."
+
+msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+msgstr "Guarda como DOCX para conservar las descripciones de las tablas. El exportador ODT actual no puede mantenerlas."
+
+msgid "Clear Cell Contents"
+msgstr "Vaciar celdas"
+
+msgid "Delete Cell"
+msgstr "Eliminar celda"
+
+msgid "Cell Margins"
+msgstr "Márgenes de celda"
+
+msgid "Custom Design"
+msgstr "Diseño personalizado"
+
+msgid "Join with Next Table"
+msgstr "Unir con la tabla siguiente"
+
+msgid "The document is protected."
+msgstr "El documento está protegido."
+
+msgid "Accept or reject the tracked changes first."
+msgstr "Acepta o rechaza antes los cambios registrados."
+
+msgid "Place the caret in the first table, without selecting cells."
+msgstr "Coloca el cursor en la primera tabla, sin seleccionar celdas."
+
+msgid "There is no table right after this one."
+msgstr "No hay ninguna tabla justo después de esta."
+
+msgid "The columns of the two tables are different."
+msgstr "Las columnas de las dos tablas son distintas."
+
+msgid "The two tables have different styles or properties."
+msgstr "Las dos tablas tienen estilos o propiedades distintos."
+
+msgid "The next table has header rows that repeat on each page."
+msgstr "La tabla siguiente tiene filas de encabezado que se repiten en cada página."
+
+msgid "Tables with captions can’t be joined."
+msgstr "Las tablas con leyenda no se pueden unir."
+
+msgid "Joining these tables would change their contents or layout."
+msgstr "Unir estas tablas cambiaría su contenido o su aspecto."
+
+msgid "Behind the Text"
+msgstr "Detrás del texto"
+
+msgid "Fit inside the current size"
+msgstr "Encajarla dentro del tamaño actual"
+
+msgid "Image Position"
+msgstr "Posición de la imagen"
+
+msgid "In Front of the Text"
+msgstr "Delante del texto"
+
+msgid "Keep the current size and crop the edges"
+msgstr "Mantener el tamaño actual y recortar los bordes"
+
+msgid "Keep the width and adapt the height"
+msgstr "Mantener el ancho y adaptar el alto"
+
+msgid "Text Around the Image"
+msgstr "Texto alrededor de la imagen"
+
+msgid "The new image has different proportions. Choose its size."
+msgstr "La imagen nueva tiene otras proporciones. Elige su tamaño."
+
+msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+msgstr "El texto sigue el contorno de esta imagen. Leaf lo conserva hasta que elijas otro ajuste."
+
+msgid "This image has its own position. Choose a side to align it."
+msgstr "Esta imagen tiene una posición propia. Elige un lado para alinearla."
+
+msgid "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+msgstr "Esta imagen está en línea con el texto y sigue la alineación de su párrafo. Elige otro ajuste del texto para colocarla."
+
+msgid "Use the original size of the new image"
+msgstr "Usar el tamaño original de la imagen nueva"
+
+msgid "Image Transparency"
+msgstr "Transparencia de la imagen"
+
+msgid "Transparency (%)"
+msgstr "Transparencia (%)"
+
+msgid "Image transparency must be between 0 and 100 percent."
+msgstr "La transparencia de la imagen debe estar entre el 0 y el 100 por ciento."
+
+msgid "Image Border"
+msgstr "Borde de la imagen"
+
+msgid "Border Color"
+msgstr "Color del borde"
+
+msgid "No Border"
+msgstr "Sin borde"
+
+msgid "Solid"
+msgstr "Continuo"
+
+msgid "Border Width (pt)"
+msgstr "Grosor de bordes (pt)"
+
+msgid "Image without a description"
+msgstr "Imagen sin descripción"

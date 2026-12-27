@@ -28,6 +28,12 @@ still available, then the insertion with the new text. No RefCell borrow is
 held during those notifications. Callbacks and the widget keep only weak
 references to the tab state; the index is cleared when the tab is closed.
 
+An image is one character in the document and is read as its alternative text,
+for example `[Image: A blue rectangle]`, in the place it is anchored. The whole
+description is one unit for character, word and selection queries, so moving over
+or selecting the image announces it once. An image without alternative text says
+so; a decorative one keeps the silent object mark. Nothing is added to the document.
+
 The read-only state reflects the document's general restrictions; the actual
 checks for editing and protected regions remain the engine's responsibility.
 The interface grants no additional permissions.
@@ -72,7 +78,7 @@ display. Public screenshots and Weblate remain the user's responsibility.
 Reading and editing of normal text by keyboard take priority. The index
 exposes the source text of the active story: it is not yet a complete
 structural representation of the document. Fields and objects keep their
-markers in the text; tables, images, relationships between cells, rich
+markers in the text, except images; tables, shapes, relationships between cells, rich
 attributes, filtering by revisions/hidden text and other structures need later
 work.
 

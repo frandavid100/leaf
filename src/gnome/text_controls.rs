@@ -90,7 +90,8 @@ pub(super) fn immediate_format(
         }) {
             d.session.join_next_undo();
         }
-        d.session.run(command, &args).map_err(|e| e.to_string())?;
+        let dirty = d.session.dirty;
+        wordcraft_gnome::shading_padding::format(&mut d.session, command, &args)?;
         ui.format_sequence.replace(Some(FormatSequence {
             document: id,
             revision: d.session.rev(),
@@ -98,7 +99,12 @@ pub(super) fn immediate_format(
             command: control,
             time: std::time::Instant::now(),
         }));
-        d.session.doc != before
+        let changed = d.session.doc != before;
+        if !changed {
+            // Formatting waiting at the caret is not a document change to save or recover.
+            d.session.dirty = dirty;
+        }
+        changed
     };
     if let Some(t) = ui.text_tools.borrow().as_ref() {
         t.remember_property(command, &args);

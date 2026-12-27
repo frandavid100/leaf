@@ -1184,6 +1184,7 @@ pub fn import_on(bytes: &[u8], page: &SectionProps) -> Result<Document, String> 
     if let Some(k) = doc.kept.get_mut() {
         (k.style_prints, k.pages_fp) = (prints, Some(pages));
     }
+    super::kept_link::store(&mut doc);
     Ok(doc)
 }
 

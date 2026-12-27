@@ -76,7 +76,7 @@ session while inspecting it.
 | Paragraph/text panels | [paragraph.rs](../src/gnome/paragraph.rs), [format_controls.rs](../src/gnome/format_controls.rs), [adaptive.rs](../src/gnome/adaptive.rs), [text_palette.rs](../src/gnome/text_palette.rs) | [formatting.rs](../src/formatting.rs); formatting tests, `--paragraph-ui-test`. |
 | Clipboard | [clipboard.rs](../src/gnome/clipboard.rs) | Public engine fragments plus HTML/RTF/plain text; one cancellable read per tab, weak ownership and identity/revision/selection leases. `--clipboard-ui-test` checks external providers, one-step Undo and stale reads. |
 | Context, pinning and contained pages | [context.rs](../src/gnome/context.rs), [popovers.rs](../src/gnome/popovers.rs) | Context pointer, `--pin-ui-test`, `--adaptive-ui-test` in CI. |
-| Tables | [tables.rs](../src/gnome/tables.rs), [table_pointer.rs](../src/gnome/table_pointer.rs) | [tables.rs](../src/tables.rs); tables tests, real Tab/Shift+Tab input and tools/table-pointer-test.sh (public engine hit targets, one edit per drag). |
+| Tables | [tables.rs](../src/gnome/tables.rs), [table_borders.rs](../src/gnome/table_borders.rs), [table_margins.rs](../src/gnome/table_margins.rs), [table_description.rs](../src/gnome/table_description.rs), [table_pointer.rs](../src/gnome/table_pointer.rs) | [tables.rs](../src/tables.rs), [cell_borders.rs](../src/cell_borders.rs), [cell_margins.rs](../src/cell_margins.rs) (`--cells265-ui-test`); tables tests, real Tab/Shift+Tab input and tools/table-pointer-test.sh (public engine hit targets, one edit per drag). |
 | Footnotes, contents, captions and cross-references | [references.rs](../src/gnome/references.rs) and [adapter](../src/references.rs) | Canonical engine stories/fields, section-aware note options, note/reference navigation and DOCX/history regressions. |
 | Images, page properties/metadata, PDF | [picture_controls.rs](../src/gnome/picture_controls.rs), [document_properties_dialog.rs](../src/gnome/document_properties_dialog.rs), [pdf_dialog.rs](../src/gnome/pdf_dialog.rs); [shared operations](../src/gnome/document_tools.rs) | [pictures.rs](../src/pictures.rs), [document_properties.rs](../src/document_properties.rs), [pdf_export.rs](../src/pdf_export.rs); document_tools tests. |
 | Headers, numbering, columns | [headers.rs](../src/gnome/headers.rs), [header_options.rs](../src/gnome/header_options.rs), [columns.rs](../src/gnome/columns.rs) | [header_footer.rs](../src/header_footer.rs), [page_options.rs](../src/page_options.rs); headers/page_options/columns tests. |
@@ -160,6 +160,9 @@ workers. `src/recovery.rs` inventories and restores through isolated canonical
 engine Sessions off GTK; it does not parse or maintain a second document model.
 The adopted Session retains its recovery record and is marked dirty in the host.
 Eligibility and identity/revision guard acceptance; focus follows the selected tab.
+The engine keeps a copy while `Session::dirty` is set, and closing asks while `Ui::dirty`
+is set. `show_unsaved_changes` keeps the tab from hiding engine changes before a copy is
+written or a document closes; otherwise a normal close leaves a copy offered later (#231).
 Overlapping refresh requests trigger a fresh scan after the current one.
 
 A native GtkRevealer owns the upward collapse. A temporary frame-clock handler
@@ -298,7 +301,7 @@ ownership. Element bodies keep their internal scrolling and fixed insertion foot
 
 `history.rs` owns bounded per-document replay intents, while WordCraft owns history
 and document state. `format_painter.rs` captures safe immutable appearance for an
-owned ordinary clipboard offer. `paragraph_borders.rs` and `list_design.rs` register
+owned ordinary clipboard offer. `paragraph_borders.rs`, `shading_padding.rs` and `list_design.rs` register
 public Session commands for targeted edits with normal engine transactions.
 GTK `color_chooser.rs`, `paragraph_options.rs`, `list_options.rs`, `image_options.rs`
 and `table_properties.rs` expose native controls and read-only current state;

@@ -3,6 +3,8 @@
 
 extern crate self as wordcraft_gnome;
 pub mod captions;
+pub mod cell_borders;
+pub mod cell_margins;
 pub mod clipboard_html;
 pub mod font_install;
 pub mod highlight;
@@ -168,6 +170,7 @@ pub mod printing;
 pub mod text_properties;
 
 pub mod selection_ink;
+pub mod shortcut_keys;
 
 pub mod history;
 
@@ -192,5 +195,6 @@ mod search_lines;
 pub mod toolbar;
 
 pub mod paragraph_borders;
+pub mod shading_padding;
 
 pub mod list_design;

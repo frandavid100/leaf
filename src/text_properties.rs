@@ -23,6 +23,10 @@ pub fn formatting_matches(s: &Session, command: &str, args: &serde_json::Value) 
                 wordcraft_doc::props::TextColor::Rgb(c) => c.hex().eq_ignore_ascii_case(color),
             })
         }),
+        "format.underline" => props.iter().all(|p| {
+            serde_json::to_value(p.underline).is_ok_and(|line| line == args["style"])
+                && (args["style"] == "none" || args["words"] == p.underline_words)
+        }),
         "format.set" => args["props"].as_object().is_some_and(|fields| {
             props.iter().all(|p| {
                 serde_json::to_value(p).ok().is_some_and(|v| {

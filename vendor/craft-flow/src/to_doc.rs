@@ -50,6 +50,7 @@ impl WithExtra for CharProps {
         }
         if f.underline {
             self.underline_color = x.underline_color;
+            self.underline_words = x.underline_words;
         }
         // Turned off on the text, over what the style of its paragraph or span turns on.
         if !f.bold && x.bold == Some(false) {

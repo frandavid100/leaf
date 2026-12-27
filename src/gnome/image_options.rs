@@ -20,7 +20,11 @@ fn valid(ui: &Rc<Ui>, identity: Option<(u64, u64)>, pos: &Pos) -> bool {
             .upgrade()
             .is_some_and(|h| selected_ui(&h).is_some_and(|u| Rc::ptr_eq(ui, &u)))
 }
-fn dialog(ui: &Rc<Ui>, title: &str, action: &str) -> Option<(adw::Dialog, gtk::Box, gtk::Button)> {
+pub(super) fn dialog(
+    ui: &Rc<Ui>,
+    title: &str,
+    action: &str,
+) -> Option<(adw::Dialog, gtk::Box, gtk::Button)> {
     let host = ui.host.upgrade()?;
     let window = adw::Dialog::new();
     window.set_title(title);

@@ -388,7 +388,7 @@ jobs:
     - name: Verify WordCraft boundary for this performance audit
       if: ${{ matrix.group == 'documents' && (contains(github.event.head_commit.message, '[perf-candidate]') || contains(github.event.pull_request.title, '[perf-candidate]'))
         }}
-      run: git diff --exit-code c6e7e89e36665775a0fe5294fb8cfd56afd42ba1 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
+      run: git diff --exit-code 80bbe6f27d1e27887933b30db1dceb471009631a -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
     - name: Verify alpha18 text, theme, navigation and table pointer controls
       run: |
         set -o pipefail
@@ -410,6 +410,21 @@ jobs:
             grep -q "${probe^^}_UI_OK" "$probe-$language.log"
           done
         done
+    - name: Verify shortcuts in non-Latin layouts, font size and the PDF warning
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 180s bash tools/layout300-key-test.sh 2>&1 | tee "layout300-$language.log"
+        done
+    - name: Verify the missing-font notice with failed, cancelled and live installations
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -euo pipefail
+        for language in en es; do
+          scale=1; if test "$language" = es; then scale=2; fi
+          LANGUAGE=$language GDK_SCALE=$scale GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- bash tools/font279-flow-test.sh ./target/release/wordcraft-gnome
+        done
     - name: Verify alpha43 shared controls and clipboard appearance
       if: ${{ matrix.group == 'text' }}
       run: |
@@ -418,6 +433,14 @@ jobs:
           mkdir -p "alpha43-captures/$language"
           XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language LEAF43_CAPTURE_DIR="$PWD/alpha43-captures/$language" GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- timeout 180s ./target/release/wordcraft-gnome --alpha43-ui-test 2>&1 | tee "alpha43-$language.log"
           grep -q ALPHA43_UI_OK "alpha43-$language.log"
+        done
+    - name: Verify cell borders and table cell margins
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language LEAF43_CAPTURE_DIR="$PWD/alpha43-captures/$language" GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- timeout 180s ./target/release/wordcraft-gnome --cells265-ui-test 2>&1 | tee "cells265-$language.log"
+          grep -q CELLS265_UI_OK "cells265-$language.log"
         done
     - name: Verify followup font input, links and paragraph gestures
       run: |
@@ -462,6 +485,7 @@ jobs:
         python tools/create_launch_fixture.py /tmp/launch-test.docx
         XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) GSK_RENDERER=cairo xvfb-run -a timeout 90s ./target/release/wordcraft-gnome --save-current-file-test /tmp/launch-test.docx 2>&1 | tee save-current-file.log
         grep -q SAVE_CURRENT_FILE_UI_OK save-current-file.log
+        xvfb-run -a bash tools/save-read-only-test.sh
       if: ${{ matrix.group == 'text' }}
     - name: Host-only performance regression
       run: |
@@ -509,15 +533,15 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code e942e97438d6a04f3e5105922ec8b68773e8b7d4 -- craft-i18n.rev vendor patches
+        git diff --exit-code 80bbe6f27d1e27887933b30db1dceb471009631a -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='e942e97438d6a04f3e5105922ec8b68773e8b7d4'
+        base='80bbe6f27d1e27887933b30db1dceb471009631a'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
-        # The reviewed base records David's explicitly authorized 0.22 upgrade.
+        # The base records WordCraft 0.22 plus Leaf's engine changes (UPDATING_WORDCRAFT.md).
         # Frontend work still preserves its existing dependencies and engine.
         assert expected_dependencies['adw']['features'] == ['v1_5']
         assert all(new['dependencies'].get(name)==spec for name,spec in expected_dependencies.items())

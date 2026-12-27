@@ -347,6 +347,18 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "table-clear-cells",
+                "edit-clear-symbolic",
+                crate::t!("Clear Cell Contents"),
+                false,
+            ),
+            (
+                "table-delete-cell",
+                "list-remove-symbolic",
+                crate::t!("Delete Cell"),
+                false,
+            ),
+            (
                 "table-delete-row",
                 "list-remove-symbolic",
                 crate::t!("Delete Row"),
@@ -374,6 +386,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "table-split-table",
                 "view-dual-symbolic",
                 crate::t!("Split Table"),
+                false,
+            ),
+            (
+                "table-join",
+                "view-dual-symbolic",
+                crate::t!("Join with Next Table"),
                 false,
             ),
             (
@@ -547,6 +565,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "table-description",
+                "image-alt-symbolic",
+                crate::t!("Table Description"),
+                false,
+            ),
+            (
                 "table-caption",
                 "format-text-rich-symbolic",
                 crate::t!("Table Caption"),
@@ -619,6 +643,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "cell-margins",
+                "format-indent-more-symbolic",
+                crate::t!("Cell Margins"),
+                false,
+            ),
+            (
                 "cell-shading",
                 "color-select-symbolic",
                 crate::t!("Cell Background"),
@@ -644,8 +674,14 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             (
                 "image-wrap",
-                "view-wrapped-symbolic",
+                "image-wrap-square-symbolic",
                 crate::t!("Text Wrapping"),
+                false,
+            ),
+            (
+                "image-position",
+                "image-position-symbolic",
+                crate::t!("Image Position"),
                 false,
             ),
             (
@@ -682,6 +718,18 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "image-crop",
                 "image-crop-symbolic",
                 crate::t!("Crop Image"),
+                false,
+            ),
+            (
+                "image-border",
+                "image-border-symbolic",
+                crate::t!("Image Border"),
+                false,
+            ),
+            (
+                "image-transparency",
+                "image-transparency-symbolic",
+                crate::t!("Image Transparency"),
                 false,
             ),
             (

@@ -49,6 +49,8 @@ pub(super) fn source_name(id: &str) -> Option<&'static str> {
         "table-insert-row-below" => "table-action-table.insertRowBelow",
         "table-insert-column-left" => "table-action-table.insertColumnLeft",
         "table-insert-column-right" => "table-action-table.insertColumnRight",
+        "table-clear-cells" => "table-action-leaf.clearCells",
+        "table-delete-cell" => "table-action-table.deleteCells",
         "table-delete-row" => "table-action-table.deleteRow",
         "table-delete-column" => "table-action-table.deleteColumn",
         "table-delete-all" => "table-action-table.deleteTable",
@@ -58,8 +60,10 @@ pub(super) fn source_name(id: &str) -> Option<&'static str> {
         "table-add" => "table-add",
         "table-delete" => "table-delete",
         "table-merge" => "table-merge",
+        "table-join" => "table-join",
         "table-split" => "table-split",
         "table-properties" => "table-properties",
+        "table-description" => "table-description",
         "table-caption" => "table-show-caption",
         "image-original" => "picture-original",
         "image-replace" => "picture-replace",
@@ -124,6 +128,9 @@ pub(super) fn enabled(ui: &Rc<Ui>, group: &str, id: &str) -> bool {
             && (id != "list-continue"
                 || wordcraft_gnome::list_design::previous_compatible(&d.session).is_some());
     }
+    if group == "elements" && id == "table-join" {
+        return wordcraft_gnome::tables::join_unavailable(&d.session).is_none();
+    }
     if group == "elements" && (id.starts_with("table-") || id.starts_with("cell-")) {
         return (wordcraft_gnome::tables::in_table(&d.session)
             || wordcraft_gnome::captions::table_target(&d.session).is_some())
@@ -163,6 +170,9 @@ pub(super) fn direct(group: &str, id: &str) -> bool {
                     | "image-size"
                     | "image-spacing"
                     | "image-wrap"
+                    | "image-position"
+                    | "image-border"
+                    | "image-transparency"
             ))
 }
 pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
@@ -261,6 +271,10 @@ pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
                     show_insert_table(ui, &host.window);
                     return;
                 }
+                "table-join" => {
+                    join_next_table(ui);
+                    return;
+                }
                 "insert-new-image" => {
                     gio::prelude::ActionGroupExt::activate_action(
                         &host.window,
@@ -330,8 +344,9 @@ fn open_table_property(ui: &Rc<Ui>, id: &str) {
         "table-split-rows" => "tool-control-table.properties-allowBreak",
         "cell-alignment" => "tool-control-table.properties-valign",
         "cell-direction" => "tool-control-table.textDirection-value",
+        "cell-margins" => "table-margin-top",
         "cell-shading" => "element-background-chooser",
-        "table-borders" => "tool-control-table.borders-kind",
+        "table-borders" => "table-border-all",
         _ => return,
     };
     if let Some(widget) = find_widget(&dialog, name) {
@@ -363,6 +378,15 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
         spin.set_text("");
     }
     accessible_name(&spin, wordcraft_gnome::t!("Font Size"));
+    // The − and + below step through the usual sizes and keep the differences
+    // in a mixed selection, so the entry's own pair would only repeat them.
+    let mut child = spin.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if widget.is::<gtk::Button>() {
+            widget.set_visible(false);
+        }
+    }
     row.append(&spin);
     let weak = Rc::downgrade(ui);
     bind_numeric(ui, &spin, move |value| {

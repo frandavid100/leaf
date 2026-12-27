@@ -16,8 +16,11 @@
 //! | `alpha31` | Incremental pending formatting, headers |
 //! | `alpha42` | Start view controls, search field, sidebar preference, tab breakpoints, document menu, closing with unsaved work |
 //! | `alpha43` | Image alt text, crop and decorative flag, picture placement, language search, list templates and start numbers, Redo history, table tool control
+//! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
+//! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
+//! | `issues300` | Shortcuts in non-Latin layouts (#300), toolbar font size (#284), incomplete PDF warning (#293) |
 //! | `maintenance45` | Zoom (#278), system font install (#279), picture delete (#280), style catalogue (#259) |
 //! | `navigation131` | Sidebar representations, independent scroll, return from Review and Search (issue #131) |
 //! | `review29` | Review panel filters, mixed items, apply, revisions, shared elements, table group history |
@@ -183,6 +186,12 @@ pub(super) mod alpha42_checks;
 pub(super) mod alpha43_checks;
 #[path = "capture_ready.rs"]
 pub(super) mod capture_ready;
+#[path = "cells265.rs"]
+pub(super) mod cells265_checks;
+#[path = "fonts279.rs"]
+pub(super) mod fonts279_checks;
+#[path = "issues300.rs"]
+pub(super) mod issues300_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
 #[path = "toolbar41.rs"]

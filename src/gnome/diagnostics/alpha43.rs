@@ -20,7 +20,11 @@ fn state(ui: &Ui) -> (wordcraft_doc::Document, usize) {
     let s = &c.as_ref().unwrap().session;
     (s.doc.clone(), s.undo_depth())
 }
-async fn capture(window: &ApplicationWindow, widget: &impl IsA<gtk::Widget>, name: &str) {
+pub(super) async fn capture(
+    window: &ApplicationWindow,
+    widget: &impl IsA<gtk::Widget>,
+    name: &str,
+) {
     let widget = widget.as_ref();
     let p = gtk::WidgetPaintable::new(Some(widget));
     settle().await;
@@ -134,6 +138,29 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                 text.header.label.text().as_str(),
                 wordcraft_gnome::t!("Underline")
             );
+        }
+        // Words Only goes with any line, and choosing another line keeps it.
+        for (name, expected, words) in [
+            ("underline-choice-double", "double", false),
+            ("underline-words-only", "double", true),
+            ("underline-choice-wave", "wave", true),
+            ("underline-choice-single", "words", true),
+            ("underline-choice-dotted", "dotted", true),
+            ("underline-words-only", "dotted", false),
+            ("underline-choice-none", "none", false),
+            ("underline-words-only", "dotted", true),
+            ("underline-choice-none", "none", false),
+        ] {
+            click(&pop, name);
+            settle().await;
+            let state = selection_character(&ui);
+            assert_eq!(state["underline"], expected, "{name}");
+            assert_eq!(state["underlineWords"], words, "{name}");
+            let check = find_widget(&pop, "underline-words-only")
+                .and_downcast::<gtk::CheckButton>()
+                .unwrap();
+            assert_eq!(check.is_active(), words, "{name}");
+            assert!(check.is_sensitive());
         }
         for page in [
             "strike",
@@ -273,6 +300,31 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             selection_paragraph(&ui)["borders"]["bottom"]["color"],
             json!([28, 113, 216])
         );
+        paragraph.page("shading");
+        settle().await;
+        test_choose_color(&para_pop, "paragraph-shading-chooser", "DDDDDD");
+        settle().await;
+        for name in ["paragraph-shading-top", "paragraph-shading-bottom"] {
+            let space = find_widget(&para_pop, name)
+                .unwrap()
+                .downcast::<gtk::SpinButton>()
+                .unwrap();
+            assert!(space.is_sensitive());
+            space.set_value(12.);
+            settle().await;
+        }
+        test_choose_color(&para_pop, "paragraph-shading-chooser", "FFFF00");
+        settle().await;
+        let shaded = selection_paragraph(&ui);
+        assert_eq!(shaded["shading"], json!([255, 255, 0]));
+        assert_eq!(shaded["shadingTop"], json!(12.));
+        assert_eq!(shaded["shadingBottom"], json!(12.));
+        assert_eq!(
+            shaded["borders"]["bottom"]["color"],
+            json!([28, 113, 216]),
+            "a visible border keeps its colour"
+        );
+        assert!(shaded["borders"]["top"].is_null());
         paragraph.page("bullets");
         settle().await;
         click(&para_pop, "paragraph-list-•");
@@ -314,6 +366,19 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                     .any(|(level, start)| *level == n.level && *start == 7)
             );
         }
+        click(&para_pop, "paragraph-list-upperLetter");
+        settle().await;
+        {
+            let current = ui.current.borrow();
+            let session = &current.as_ref().unwrap().session;
+            assert!(wordcraft_gnome::list_design::matches(
+                session,
+                "upperLetter"
+            ));
+            let p = session.doc.para_at(&session.sel.focus).unwrap();
+            let num = session.doc.numbering.num(p.props.numbering.unwrap().num);
+            assert!(num.unwrap().start_overrides.iter().any(|(_, n)| *n == 7));
+        }
         click(&para_pop, "paragraph-list-custom");
         settle().await;
         let custom = window.visible_dialog().unwrap();
@@ -332,6 +397,54 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             }
         );
         settle().await;
+        // A custom design is offered, remembered and applied again as the built-in ones are.
+        let own = |category: &str| {
+            find_widget(&para_pop, &format!("paragraph-list-own-{category}")).unwrap()
+        };
+        assert!(!own("numbering").is_mapped());
+        click(&para_pop, "paragraph-list-custom");
+        settle().await;
+        let custom = window.visible_dialog().unwrap();
+        find_widget(&custom, "list-custom-template")
+            .unwrap()
+            .downcast::<gtk::Entry>()
+            .unwrap()
+            .set_text("(%1)");
+        click(&custom, "list-custom-apply");
+        settle().await;
+        assert!(own("numbering").is_mapped());
+        assert!(own("numbering").has_css_class("current-style"));
+        capture(&window, &para_pop, "alpha43-list-own").await;
+        paragraph.page("bullets");
+        settle().await;
+        assert!(!own("bullets").is_mapped());
+        paragraph.page("numbering");
+        settle().await;
+        let design = || {
+            let current = ui.current.borrow();
+            wordcraft_gnome::list_design::custom(&current.as_ref().unwrap().session)
+        };
+        let chosen = design().unwrap();
+        click(&para_pop, "paragraph-list-none");
+        settle().await;
+        assert_eq!(design(), None);
+        assert!(own("numbering").is_mapped());
+        assert!(!own("numbering").has_css_class("current-style"));
+        click(&para_pop, "paragraph-list-own-numbering");
+        settle().await;
+        assert_eq!(design(), Some(chosen.clone()));
+        {
+            let mut c = ui.current.borrow_mut();
+            let s = &mut c.as_mut().unwrap().session;
+            s.run("edit.undo", &json!({})).unwrap();
+        }
+        refresh_selection(&ui);
+        settle().await;
+        assert_eq!(design(), None);
+        // The List button itself.
+        paragraph.repeat_group("list");
+        settle().await;
+        assert_eq!(design(), Some(chosen));
         paragraph.header.pin.set_active(false);
         para_pop.popdown();
         settle().await;
@@ -398,25 +511,156 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert!(elements.pop.is_visible());
         elements.prepare("image-wrap");
         settle().await;
-        click(&elements.pop, "picture-placement-left");
-        settle().await;
-        assert_eq!(
-            pictures::layout(&ui.current.borrow().as_ref().unwrap().session)
+        let press = |name: &str| {
+            find_widget(&elements.pop, name)
                 .unwrap()
-                .wrap,
-            wordcraft_doc::para::Wrap::Square
-        );
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .set_active(true)
+        };
+        let pressed = |name: &str| {
+            find_widget(&elements.pop, name)
+                .unwrap()
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .is_active()
+        };
+        let float = || pictures::layout(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        assert!(pressed("picture-wrap-inline"), "the current value is shown");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-wrap",
+        )
+        .await;
+        press("picture-wrap-square");
+        settle().await;
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
         assert!(
-            find_widget(&elements.pop, "picture-placement-left")
+            find_widget(&elements.pop, "picture-wrap-square")
                 .unwrap()
                 .is_mapped()
         );
+        elements.prepare("image-position");
+        settle().await;
+        assert!(pressed("picture-align-left"));
+        let depth = state(&ui).1;
+        press("picture-align-right");
+        settle().await;
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
+        assert_eq!(state(&ui).1, depth + 1, "one undo step");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-position",
+        )
+        .await;
+        // Replacement: nothing changes until the size choice is confirmed.
+        let replacement =
+            std::env::temp_dir().join(format!("leaf-replacement-{}.png", std::process::id()));
+        std::fs::write(
+            &replacement,
+            wordcraft_engine::cmd::insert::base64_decode(include_str!(
+                "../../../tests/fixtures/picture-tall.b64"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let before = state(&ui);
+        let frame = pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().expect("replacement size choice");
+        capture(
+            &window,
+            dialog.upcast_ref::<gtk::Widget>(),
+            "alpha43-image-replace",
+        )
+        .await;
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Cancel")
+        ));
+        settle().await;
+        assert_eq!(state(&ui), before, "cancelling keeps the image");
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().unwrap();
+        find_widget(&dialog, "picture-replace-fill")
+            .unwrap()
+            .downcast::<gtk::CheckButton>()
+            .unwrap()
+            .set_active(true);
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Replace")
+        ));
+        settle().await;
+        assert_eq!(state(&ui).1, before.1 + 1, "one undo step");
+        assert_eq!(
+            pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap(),
+            frame
+        );
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        std::fs::remove_file(&replacement).unwrap();
+        elements.prepare("image-transparency");
+        settle().await;
+        let opacity = find_widget(&elements.pop, "picture-transparency")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap();
+        assert!(opacity.is_mapped());
+        opacity.set_value(40.);
+        settle().await;
+        {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            assert_eq!(
+                pictures::transparency_of(s.doc.para_at(&p).unwrap().object_at(p.off).unwrap()),
+                Some(40.)
+            );
+        }
+        elements.prepare("image-border");
+        settle().await;
+        let outline = || {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            let object = s.doc.para_at(&p).unwrap().object_at(p.off).unwrap();
+            pictures::outline_of(object)
+        };
+        assert_eq!(outline(), None, "opening the page does not add a border");
+        let style = find_widget(&elements.pop, "picture-border-style")
+            .unwrap()
+            .downcast::<gtk::DropDown>()
+            .unwrap();
+        assert!(style.is_mapped());
+        style.set_selected(2);
+        settle().await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
+        find_widget(&elements.pop, "picture-border-width")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap()
+            .set_value(3.);
+        settle().await;
+        assert_eq!(outline().unwrap().points(), 3.);
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-border",
+        )
+        .await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
         elements.prepare("image");
         settle().await;
         assert!(
             picture.width.is_mapped(),
             "general Image page restores controls leased by individual tools"
         );
+        capture(&window, &elements.pop.child().unwrap(), "alpha43-image").await;
         elements.header.pin.set_active(false);
         elements.pop.popdown();
         settle().await;

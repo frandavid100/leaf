@@ -1,6 +1,7 @@
 //! Focused paragraph editors. Read-only construction; public Session commands own edits.
 use super::*;
 use serde_json::{Value, json};
+use wordcraft_gnome::{cell_borders, paragraph_borders};
 
 fn heading(s: &ParagraphPopover, text: &str) {
     let l = gtk::Label::new(Some(text));
@@ -127,6 +128,82 @@ fn page_link(s: &Rc<ParagraphPopover>, title: &str, page: &'static str) {
             s.page(page);
         }
     });
+}
+
+/// The way to the border color page, showing the current color.
+fn color_link(s: &Rc<ParagraphPopover>, color: Option<&str>, mixed: bool) {
+    page_link(s, wordcraft_gnome::t!("Color"), "border-color");
+    let Some(b) = s.detail.last_child().and_downcast::<gtk::Button>() else {
+        return;
+    };
+    let hex = color.map(|c| format!("#{}", c.trim_start_matches('#')));
+    let value = match (&hex, mixed) {
+        (Some(hex), _) => hex.as_str(),
+        (None, true) => wordcraft_gnome::t!("Mixed"),
+        (None, false) => wordcraft_gnome::t!("Automatic"),
+    };
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let label = gtk::Label::new(Some(wordcraft_gnome::t!("Color")));
+    label.set_hexpand(true);
+    label.set_xalign(0.);
+    row.append(&label);
+    let current = gtk::Label::new(Some(value));
+    current.set_widget_name("paragraph-border-color-value");
+    current.add_css_class("dim-label");
+    row.append(&current);
+    if let Some(color) = hex.as_deref().and_then(|hex| gdk::RGBA::parse(hex).ok()) {
+        let swatch = gtk::DrawingArea::new();
+        swatch.set_content_width(18);
+        swatch.set_content_height(18);
+        swatch.set_valign(gtk::Align::Center);
+        swatch.set_draw_func(move |_, c, _, _| table_borders::dot(c, 9., &color));
+        row.append(&swatch);
+    }
+    row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+    accessible_name(&b, &format!("{}: {value}", wordcraft_gnome::t!("Color")));
+    b.set_child(Some(&row));
+}
+
+/// Paragraph borders in the shape of `cell_borders::state`: the line between several
+/// paragraphs takes the place of the one between rows.
+fn paragraph_state(ui: &Rc<Ui>, state: &Value) -> Value {
+    let borders = &state["borders"];
+    let mixed = borders.is_null()
+        && state["_mixed"]
+            .as_array()
+            .is_some_and(|m| m.iter().any(|v| v == "borders"));
+    let several = ui.current.borrow().as_ref().is_some_and(|d| {
+        wordcraft_gnome::text_properties::paragraph_positions(&d.session).len() > 1
+    });
+    let mut edges = json!({});
+    for (edge, side) in [
+        ("top", "top"),
+        ("bottom", "bottom"),
+        ("left", "left"),
+        ("right", "right"),
+        ("insideH", "between"),
+    ] {
+        if edge != "insideH" || several {
+            edges[edge] = if mixed {
+                Value::Null
+            } else {
+                json!(borders[side].is_object())
+            };
+        }
+    }
+    let colors: Vec<_> = borders
+        .as_object()
+        .map(|o| o.values().filter(|line| line.is_object()))
+        .into_iter()
+        .flatten()
+        .map(|line| rgb_value_hex(&line["color"]).unwrap_or_else(|| "auto".into()))
+        .collect();
+    let same = colors.iter().all(|color| Some(color) == colors.first());
+    json!({
+        "edges": edges,
+        "any": mixed || !colors.is_empty(),
+        "color": colors.first().filter(|_| same),
+    })
 }
 
 pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &Value) -> bool {
@@ -663,10 +740,76 @@ fn tabs(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
     ));
 }
 
+/// Paragraph state plus, with whole cells selected, what those cells' borders show.
+pub(super) fn selection_state(ui: &Rc<Ui>) -> Value {
+    let mut state = selection_paragraph(ui);
+    if state.is_object() {
+        if let Some(cells) = ui
+            .current
+            .borrow()
+            .as_ref()
+            .filter(|d| d.session.cell_range().is_some())
+            .and_then(|d| cell_borders::state(&d.session, false))
+        {
+            state["_cellBorders"] = cells;
+        }
+    }
+    state
+}
+/// Apply the remembered border choice where the paragraph properties alone do not
+/// say what to do: on selected cells, or when the choice was made on cells.
+pub(super) fn repeat_borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, config: &Value) -> bool {
+    let chosen = &config["chosen"];
+    let on_cells = selection_state(ui)["_cellBorders"].is_object();
+    if !on_cells && config["props"].is_object() {
+        return false;
+    }
+    let done = tools_change(ui, |session| {
+        if on_cells {
+            return cell_borders::repeat(session, chosen, &config["props"]["borders"]);
+        }
+        if let Some(kind) = chosen["kind"].as_str() {
+            // Paragraphs have a line between them, and nothing like columns.
+            let kind = match kind {
+                "insideH" => "inside",
+                "insideV" => return Ok(()),
+                kind => kind,
+            };
+            return paragraph_borders::change(session, Some(kind), None, chosen);
+        }
+        let mark = session.undo_mark();
+        for key in ["style", "width", "color"] {
+            if !chosen[key].is_null() {
+                let property = (key, chosen[key].clone());
+                paragraph_borders::change(session, None, Some(&property), chosen)?;
+            }
+        }
+        session.merge_undo_since(mark);
+        Ok(())
+    });
+    if done {
+        if let Some(pop) = s.popover.upgrade() {
+            close_format_popover(&pop);
+        }
+        if !ui.format_group.pinned.get() {
+            ui.document_box.grab_focus();
+        }
+    }
+    true
+}
+
 fn border_color(s: &Rc<ParagraphPopover>, _ui: &Rc<Ui>, state: &Value) {
-    let current = state["borders"]
-        .as_object()
-        .and_then(|b| b.values().find_map(|v| rgb_value_hex(&v["color"])));
+    let cells = &state["_cellBorders"];
+    let current = if cells.is_object() {
+        cells["color"]
+            .as_str()
+            .filter(|c| *c != "auto")
+            .map(|c| format!("#{c}"))
+    } else {
+        state["borders"]
+            .as_object()
+            .and_then(|b| b.values().find_map(|v| rgb_value_hex(&v["color"])))
+    };
     let weak = Rc::downgrade(s);
     let picker =
         embedded_color_chooser("paragraph-border-chooser", current.as_deref(), move |hex| {
@@ -686,12 +829,51 @@ fn change_edges(
     let Some(ui) = s.ui.upgrade() else {
         return false;
     };
-    let recipe = s.border.borrow().clone();
+    let mut recipe = s.border.borrow().clone();
+    let cells = selection_state(&ui)["_cellBorders"].take();
+    if cells["any"] == true {
+        // A new line looks like the ones shown, unless this very edit changes them.
+        for key in ["style", "width", "color"] {
+            if !cells[key].is_null() && property.as_ref().is_none_or(|(k, _)| *k != key) {
+                recipe[key] = cells[key].clone();
+            }
+        }
+    }
+    if recipe["color"] == "auto" {
+        recipe["color"] = Value::Null;
+    }
     let ok = tools_change(&ui, |session| {
-        wordcraft_gnome::paragraph_borders::change(session, placement, property.as_ref(), &recipe)
+        if cells.is_object() {
+            cell_borders::change(session, false, placement, property.clone(), &recipe)
+        } else {
+            paragraph_borders::change(session, placement, property.as_ref(), &recipe)
+        }
     });
     if ok {
-        s.remember_property("para.borders", &recipe, &ui);
+        let mut chosen = s
+            .groups
+            .borrow()
+            .get("borders")
+            .map(|config| config["chosen"].clone())
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}));
+        if let Some(kind) = placement {
+            chosen = recipe.clone();
+            chosen["kind"] = json!(kind);
+        }
+        if let Some((key, value)) = &property {
+            chosen[*key] = value.clone();
+        }
+        if cells.is_object() {
+            s.groups
+                .borrow_mut()
+                .insert("borders".into(), json!({"chosen":chosen}));
+        } else {
+            s.remember_property("para.borders", &recipe, &ui);
+            if let Some(config) = s.groups.borrow_mut().get_mut("borders") {
+                config["chosen"] = chosen;
+            }
+        }
         if !ui.format_group.pinned.get() {
             if let Some(pop) = s.popover.upgrade() {
                 close_format_popover(&pop);
@@ -701,63 +883,67 @@ fn change_edges(
     ok
 }
 fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
-    heading(s, wordcraft_gnome::t!("Paragraph borders"));
-    if state["borders"].is_null()
-        && state["_mixed"]
-            .as_array()
-            .is_some_and(|m| m.iter().any(|v| v == "borders"))
+    let cells = &state["_cellBorders"];
+    let in_cells = cells.is_object();
+    heading(
+        s,
+        if in_cells {
+            wordcraft_gnome::t!("Borders of the Selected Cells")
+        } else {
+            wordcraft_gnome::t!("Paragraph borders")
+        },
+    );
+    let shown = if in_cells {
+        cells.clone()
+    } else {
+        paragraph_state(ui, state)
+    };
+    if shown["edges"]
+        .as_object()
+        .is_some_and(|edges| edges.values().any(|v| v.is_null()))
     {
         note(s, wordcraft_gnome::t!("Mixed"));
     }
-    for (title, kind) in [
-        (wordcraft_gnome::t!("Bottom"), "bottom"),
-        (wordcraft_gnome::t!("Top"), "top"),
-        (wordcraft_gnome::t!("Left"), "left"),
-        (wordcraft_gnome::t!("Right"), "right"),
-        (wordcraft_gnome::t!("Outside"), "outside"),
-        (wordcraft_gnome::t!("All"), "all"),
-        (wordcraft_gnome::t!("No Borders"), "none"),
+    let sample = gtk::DrawingArea::new();
+    sample.set_widget_name("paragraph-border-preview");
+    sample.set_accessible_role(gtk::AccessibleRole::Presentation);
+    sample.set_content_width(72);
+    sample.set_content_height(72);
+    sample.set_halign(gtk::Align::Center);
+    let edges = shown["edges"].clone();
+    sample.set_draw_func(move |w, c, _, _| {
+        table_borders::draw(w, c, (6., 6., 60.), |edge| {
+            table_borders::Edge::of(edges.get(edge))
+        });
+    });
+    s.detail.append(&sample);
+    for kind in [
+        "bottom", "top", "left", "right", "outside", "inside", "insideH", "insideV", "all", "none",
     ] {
+        // Lines inside need several cells or paragraphs, and only cells have columns.
+        let has = |edge: &str| shown["edges"].get(edge).is_some();
+        if match kind {
+            "inside" => !has("insideH") && !has("insideV"),
+            "insideH" => !in_cells || !has("insideH"),
+            "insideV" => !has("insideV"),
+            _ => false,
+        } {
+            continue;
+        }
+        let title = if kind == "inside" && !in_cells {
+            wordcraft_gnome::t!("Between Paragraphs")
+        } else {
+            table_borders::title(kind)
+        };
         let b = style_menu_button(title);
         b.set_widget_name(&format!("paragraph-border-{kind}"));
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let sample = gtk::DrawingArea::new();
-        sample.set_content_width(24);
-        sample.set_content_height(24);
-        sample.set_draw_func(move |w, c, _, _| {
-            let fg = w.color();
-            c.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.25);
-            c.rectangle(3., 3., 18., 18.);
-            let _ = c.stroke();
-            c.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 1.);
-            c.set_line_width(1.8);
-            for (side, x1, y1, x2, y2) in [
-                ("top", 3., 3., 21., 3.),
-                ("bottom", 3., 21., 21., 21.),
-                ("left", 3., 3., 3., 21.),
-                ("right", 21., 3., 21., 21.),
-            ] {
-                if side == kind || matches!(kind, "outside" | "all") {
-                    c.move_to(x1, y1);
-                    c.line_to(x2, y2);
-                }
-            }
-            if kind == "all" {
-                c.move_to(3., 12.);
-                c.line_to(21., 12.);
-            }
-            if kind == "none" {
-                c.move_to(2., 22.);
-                c.line_to(22., 2.);
-            }
-            let _ = c.stroke();
-        });
-        row.append(&sample);
+        row.append(&table_borders::icon(kind, in_cells));
         let label = gtk::Label::new(Some(title));
         label.set_hexpand(true);
         label.set_xalign(0.);
         row.append(&label);
-        if state["borders"][kind].is_object() {
+        if table_borders::shows(&shown, kind) {
             row.append(&gtk::Label::new(Some("✓")));
         }
         b.set_child(Some(&row));
@@ -782,6 +968,11 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         .first()
         .copied()
         .filter(|v| widths.iter().all(|w| (v - w).abs() < 0.001));
+    let (width, any) = if in_cells {
+        (cells["width"].as_f64(), cells["any"] == true)
+    } else {
+        (width, !widths.is_empty())
+    };
     let n = s.number(
         wordcraft_gnome::t!("Thickness (pt)"),
         width.unwrap_or(0.5),
@@ -789,7 +980,7 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         6.,
     );
     n.set_widget_name("paragraph-border-thickness");
-    if width.is_none() && !widths.is_empty() {
+    if width.is_none() && any {
         n.set_text("");
     }
     let weak = Rc::downgrade(s);
@@ -826,6 +1017,11 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         .first()
         .copied()
         .filter(|v| current.iter().all(|w| v == w));
+    let style = if in_cells {
+        cells["style"].as_str()
+    } else {
+        style
+    };
     mode.set_selected(
         style
             .and_then(|v| styles.iter().position(|x| *x == v))
@@ -842,10 +1038,67 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
             }
         }
     });
-    page_link(s, wordcraft_gnome::t!("Color"), "border-color");
+    let color = if shown["any"] == true {
+        shown["color"].clone()
+    } else {
+        s.border.borrow()["color"].clone()
+    };
+    let mixed = shown["any"] == true && color.is_null();
+    color_link(s, color.as_str().filter(|c| *c != "auto"), mixed);
 }
 
+const SHADING_SPACE: [(&str, &str, &str); 2] = [
+    ("paragraph-shading-top", "top", "shadingTop"),
+    ("paragraph-shading-bottom", "bottom", "shadingBottom"),
+];
+/// Space between the text and the ends of its shading; it needs a shading to be in.
+pub(super) fn shading_space(s: &Rc<ParagraphPopover>) {
+    let Some(ui) = s.ui.upgrade() else { return };
+    let state = selection_paragraph(&ui);
+    heading(s, wordcraft_gnome::t!("Space inside the shading"));
+    for (name, side, key) in SHADING_SPACE {
+        let title = if side == "top" {
+            wordcraft_gnome::t!("Above the text (pt)")
+        } else {
+            wordcraft_gnome::t!("Below the text (pt)")
+        };
+        let max = wordcraft_gnome::shading_padding::MAX as f64;
+        let n = s.number(title, state[key].as_f64().unwrap_or(0.), 0., max);
+        n.set_widget_name(name);
+        if state[key].is_null() {
+            n.set_text("");
+        }
+        n.set_sensitive(!state["shading"].is_null() || mixed(&state, "shading"));
+        let weak = Rc::downgrade(&ui);
+        bind_numeric(&ui, &n, move |v| {
+            let ui = weak.upgrade().ok_or("Document closed")?;
+            if tools_change(&ui, |session| {
+                wordcraft_gnome::shading_padding::set(session, side, v as f32)
+            }) {
+                Ok(())
+            } else {
+                Err("Cannot change shading".into())
+            }
+        });
+    }
+    note(
+        s,
+        wordcraft_gnome::t!(
+            "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+        ),
+    );
+}
+fn mixed(state: &Value, key: &str) -> bool {
+    state["_mixed"]
+        .as_array()
+        .is_some_and(|m| m.iter().any(|v| v == key))
+}
 pub(super) fn sync(s: &ParagraphPopover, state: &Value) {
+    for (name, _, _) in SHADING_SPACE {
+        if let Some(n) = find_widget(&s.detail, name) {
+            n.set_sensitive(!state["shading"].is_null() || mixed(state, "shading"));
+        }
+    }
     for value in ["left", "center", "right", "justify", "distribute"] {
         if let Some(b) = find_widget(&s.detail, &format!("paragraph-align-{value}"))
             .and_downcast::<gtk::Button>()

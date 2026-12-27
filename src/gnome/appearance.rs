@@ -104,7 +104,7 @@ splitbutton.leaf-format-split > button { border-top-right-radius: 0; border-bott
       button.search-replace { min-width: 24px; min-height: 24px; padding: 0; }
       .style-popover button, .format-popover button { font-weight: normal; }
       .bookmark-name { font-weight: normal; }
-      .style-row.current-style, .format-popover button.current-style { background: alpha(@window_fg_color, 0.14); border-radius: 6px; }
+      .style-row.current-style, .format-popover button.current-style, .table-borders button.current-style { background: alpha(@window_fg_color, 0.14); border-radius: 6px; }
       .format-popover button:checked:not(.split-action) { background: alpha(@window_fg_color, 0.14); }
       .format-popover .size-field { border: none; border-radius: 6px; }
       .format-popover .size-controls spinbutton { background: transparent; box-shadow: none; border: none; }

@@ -49,6 +49,11 @@ fn odt_structure_error(session: &Session) -> Option<&'static str> {
             "Save as DOCX to preserve caption associations and hidden caption text."
         ));
     }
+    if crate::tables::has_descriptions(&session.doc) {
+        return Some(wordcraft_gnome::t!(
+            "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+        ));
+    }
     if session.doc.sections().iter().any(|(_, section)| {
         section.gutter != 0.0
             || section.valign != wordcraft_doc::section::PageVAlign::Top
@@ -193,6 +198,19 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Whether [`save`] failed because the file or its folder cannot be written, so another
+/// destination can work. WordCraft returns text; Rust always ends an OS error with its code.
+pub fn write_denied(error: &str) -> bool {
+    #[cfg(windows)]
+    const CODES: &[i32] = &[5, 19]; // ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT
+    #[cfg(not(windows))]
+    const CODES: &[i32] = &[1, 13, 30]; // EPERM, EACCES, EROFS
+    CODES
+        .iter()
+        .any(|code| error.contains(&format!("(os error {code})")))
+        || (cfg!(windows) && error.ends_with("file is read-only"))
 }
 
 /// Do not silently choose a format from a dialog filter: the filename is explicit.

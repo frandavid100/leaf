@@ -21,6 +21,8 @@ pub(super) struct ParagraphPopover {
             document_properties::ColumnScope,
         )>,
     >,
+    /// The last custom list design used, which its gallery goes on offering.
+    pub(super) own_list: RefCell<Option<serde_json::Value>>,
     active_page: RefCell<Option<String>>,
     displayed: RefCell<serde_json::Value>,
 }
@@ -30,7 +32,7 @@ impl ParagraphPopover {
         let Some(pop) = self.popover.upgrade().filter(|p| p.is_visible()) else {
             return;
         };
-        let mut state = selection_paragraph(&ui);
+        let mut state = paragraph_options::selection_state(&ui);
         if self.active_page.borrow().as_deref() == Some("columns") {
             state["target"] = serde_json::json!(ui.current.borrow().as_ref().map(|d| (
                 d.session.document_id(),
@@ -311,6 +313,9 @@ impl ParagraphPopover {
                 return;
             }
         } else if group == "list" {
+            if let Some(design) = args.get("levels") {
+                self.own_list.replace(Some(design.clone()));
+            }
             serde_json::json!({"command":command,"args":args})
         } else {
             serde_json::json!({"props":props,"clearShading":group=="shading" && state["shading"].is_null()})
@@ -354,6 +359,9 @@ impl ParagraphPopover {
                     self.execute(command, args["args"].clone());
                     return;
                 }
+                if page == "borders" && paragraph_options::repeat_borders(self, &ui, &args) {
+                    return;
+                }
                 let clear = args["clearShading"] == true;
                 if tools_change(&ui, |s| {
                     let snapshot = s.edit_snapshot();
@@ -369,15 +377,23 @@ impl ParagraphPopover {
                             s.join_next_undo();
                         }
                         if let Some(command) = args["command"].as_str() {
-                            s.run(command, &args["args"]).map_err(|e| e.to_string())?;
-                            s.join_next_undo();
+                            // Never toggles the list off or restarts it, as the design alone.
+                            wordcraft_gnome::list_design::apply(s, command, &args["args"])?;
                             s.run(
                                 "para.listLevel",
                                 &serde_json::json!({"level":args["listLevel"]}),
                             )
                             .map_err(|e| e.to_string())?;
                         } else {
-                            s.run("para.set", &args).map_err(|e| e.to_string())?;
+                            wordcraft_gnome::shading_padding::preserving(
+                                s,
+                                wordcraft_gnome::t!("Paragraph Formatting"),
+                                |s| {
+                                    s.run("para.set", &args)
+                                        .map(|_| ())
+                                        .map_err(|e| e.to_string())
+                                },
+                            )?;
                         }
                         Ok(())
                     })();
@@ -471,7 +487,7 @@ impl ParagraphPopover {
         self.header.home();
         clear_box(&self.main);
         let Some(ui) = self.ui.upgrade() else { return };
-        let state = selection_paragraph(&ui);
+        let state = paragraph_options::selection_state(&ui);
         self.displayed.replace(state.clone());
         let mut launcher_state = state.clone();
         for config in self.groups.borrow().values() {
@@ -502,6 +518,8 @@ impl ParagraphPopover {
         let list_label = saved.as_ref().map(|v| {
             if v["args"]["off"] == true {
                 wordcraft_gnome::t!("No List").to_owned()
+            } else if let Some(design) = v["args"].get("levels") {
+                list_options::design_label(design)
             } else {
                 match v["args"]["kind"].as_str() {
                     Some("numbered") => "1. 2. 3.".into(),
@@ -579,7 +597,19 @@ impl ParagraphPopover {
         } else {
             wordcraft_gnome::t!("None").into()
         };
-        let border_value = if mixed("borders") {
+        let cells = &state["_cellBorders"];
+        let border_value = if cells.is_object() {
+            let mixed = cells["edges"]
+                .as_object()
+                .is_some_and(|edges| edges.values().any(|v| v.is_null()));
+            if mixed {
+                wordcraft_gnome::t!("Mixed")
+            } else if cells["any"] == true {
+                wordcraft_gnome::t!("Custom")
+            } else {
+                wordcraft_gnome::t!("None")
+            }
+        } else if mixed("borders") {
             wordcraft_gnome::t!("Mixed")
         } else if state["borders"].is_object()
             && state["borders"]
@@ -764,6 +794,7 @@ impl ParagraphPopover {
             "para.shading",
             serde_json::json!({"color":null,"paragraph":true}),
         );
+        paragraph_options::shading_space(self);
     }
     pub(super) fn page(self: &Rc<Self>, page: &str) {
         self.active_page.replace(Some(page.to_string()));
@@ -807,7 +838,7 @@ impl ParagraphPopover {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let state = selection_paragraph(&ui);
+        let state = paragraph_options::selection_state(&ui);
         if paragraph_options::build(self, &ui, page, &state) {
             self.stack.set_visible_child_name("detail");
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
@@ -1386,6 +1417,7 @@ pub(super) fn install_paragraph_popover(
         border: RefCell::new(serde_json::json!({"kind":"outside","width":0.5,"color":"000000"})),
         groups: RefCell::new(std::collections::HashMap::new()),
         last_columns: RefCell::new(None),
+        own_list: RefCell::new(None),
         active_page: RefCell::new(None),
         displayed: RefCell::new(serde_json::Value::Null),
     });

@@ -1,9 +1,40 @@
 # Alpha.46: WordCraft 0.22, speed and clarity
 
-Second candidate, prepared on 27/12/2026 at David's request. It adds the WordCraft
-0.22.0 update to the first candidate below, which was not published.
+Third candidate, prepared on 27/12/2026. Neither of the two earlier ones, described
+below, was published.
 
-## Second candidate
+## Third candidate
+
+It adds these pull requests to the second candidate. Each one records its own checks
+and limits.
+
+| PR | Change | Issues |
+| --- | --- | --- |
+| [#302](https://github.com/frandavid100/leaf/pull/302) | Shortcuts in non-Latin layouts, toolbar font size, warning before an incomplete PDF | #300, #284, #293 |
+| [#304](https://github.com/frandavid100/leaf/pull/304) | Borders on selected cells or the whole table, table cell margins | #265, #268 |
+| [#309](https://github.com/frandavid100/leaf/pull/309) | Separate inside lines, margins per cell, clear and delete cells, table description | #265, #268 |
+| [#305](https://github.com/frandavid100/leaf/pull/305) | No recovery offer for documents closed normally | #231, stays open until David confirms his cases |
+| [#306](https://github.com/frandavid100/leaf/pull/306) | Format kept after deleting a whole paragraph, numbering design changed in place, space inside shading | #152, #261, #281 |
+| [#312](https://github.com/frandavid100/leaf/pull/312) | Custom list designs remembered and reapplied | #261 |
+| [#307](https://github.com/frandavid100/leaf/pull/307) | Missing-font notice only for fonts really missing, refresh of every tab | #279, stays open for the FlatPark network permission |
+| [#310](https://github.com/frandavid100/leaf/pull/310) | Engine branch: unequal columns, footnotes in table rows, joining tables | #1, #99, #277 |
+| [#308](https://github.com/frandavid100/leaf/pull/308) | Image transparency and borders, separate wrapping and position, size when replacing | #267 |
+| [#313](https://github.com/frandavid100/leaf/pull/313) | Screen readers read alternative text in the document | #267 |
+| [#311](https://github.com/frandavid100/leaf/pull/311) | Words Only with every underline | #252 |
+| [#314](https://github.com/frandavid100/leaf/pull/314) | Save As when the open file is read-only | Found in David's test |
+| [#315](https://github.com/frandavid100/leaf/pull/315) | ODT files keep style borders, the bullet font, footer spacing and unused styles again | Found in the second candidate |
+| [#291](https://github.com/frandavid100/leaf/pull/291) | Redrawn application icons | None |
+| [#283](https://github.com/frandavid100/leaf/pull/283) | Experimental Ubuntu 26.10 deb tooling; does not change the application | None |
+| [#295](https://github.com/frandavid100/leaf/pull/295) | Experimental AppImage tooling; does not change the application | #285, stays open until an AppImage is published |
+
+- Issues closed on publication are listed in `data/releases/closures.json`.
+- Changing a style in Leaf rewrites it in the ODT without its border, as in alpha.45. After recovering an
+  interrupted session, the ODT is written without the markup kept from the original file.
+- David's testing is pending before any publication. Nothing was tried in Microsoft Word.
+
+## Second candidate, 27/12/2026
+
+Not published: saving an ODT lost formatting that alpha.45 kept.
 
 - Engine update #292 ([PR 301](https://github.com/frandavid100/leaf/pull/301)): changes,
   validation and limits in [WordCraft 0.22 update](WORDCRAFT_022_REVIEW.md).

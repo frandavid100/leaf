@@ -28,7 +28,7 @@ pub(super) fn enter_header(ui: &Rc<Ui>, region: Region) {
 /// The result distinguishes blank canvas from a page, so a gap cannot re-enter
 /// a header through the ordinary clamped page hit test.
 pub(super) fn leave_header_outside_at(ui: &Rc<Ui>, x: f64, y: f64) -> Option<bool> {
-    let inside_page = {
+    let (inside_page, changed) = {
         let mut value = ui.current.borrow_mut();
         let d = value.as_mut()?;
         let active = header_footer::active(&d.session)?;
@@ -54,12 +54,19 @@ pub(super) fn leave_header_outside_at(ui: &Rc<Ui>, x: f64, y: f64) -> Option<boo
             }
             break;
         }
-        if let Err(e) = header_footer::close(&mut d.session) {
-            ui.toasts.add_toast(Toast::new(&e));
-            return None;
+        match header_footer::close(&mut d.session) {
+            Ok(changed) => (in_page, changed),
+            Err(e) => {
+                ui.toasts.add_toast(Toast::new(&e));
+                return None;
+            }
         }
-        in_page
     };
+    if changed {
+        // Leaving an empty header removes it, even just after saving.
+        ui.dirty.set(true);
+        sync_tab(ui);
+    }
     Some(inside_page)
 }
 // Double-clicking an empty or inherited odd margin creates its editable story.

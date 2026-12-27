@@ -323,14 +323,15 @@ pub(super) fn show_document_context(
             },
         );
     }
-    let (selected, merge) = ui
+    let (selected, merge, delete_cell) = ui
         .current
         .borrow()
         .as_ref()
         .map(|d| {
             (
                 !d.session.sel.is_collapsed(),
-                wordcraft_gnome::tables::selected_cells(&d.session) > 1,
+                wordcraft_gnome::tables::can_merge(&d.session),
+                wordcraft_gnome::tables::can_delete_cell(&d.session),
             )
         })
         .unwrap_or_default();
@@ -494,11 +495,7 @@ pub(super) fn show_document_context(
                 (
                     wordcraft_gnome::t!("Delete"),
                     "delete",
-                    vec![
-                        (wordcraft_gnome::t!("Row"), "table.deleteRow"),
-                        (wordcraft_gnome::t!("Column"), "table.deleteColumn"),
-                        (wordcraft_gnome::t!("Table"), "table.deleteTable"),
-                    ],
+                    DELETE.map(|(title, command)| (title(), command)).to_vec(),
                 ),
             ] {
                 let sub = gio::Menu::new();
@@ -510,7 +507,7 @@ pub(super) fn show_document_context(
                         ui,
                         label,
                         &format!("{prefix}-{i}"),
-                        true,
+                        cmd != "table.deleteCells" || delete_cell,
                         move |u| table_command(u, cmd, serde_json::json!({})),
                     );
                 }
@@ -555,6 +552,20 @@ pub(super) fn show_document_context(
                 },
             );
             specific.append_submenu(Some(wordcraft_gnome::t!("Split")), &split);
+            let join =
+                ui.current.borrow().as_ref().is_some_and(|d| {
+                    wordcraft_gnome::tables::join_unavailable(&d.session).is_none()
+                });
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Join with Next Table"),
+                "join",
+                join,
+                join_next_table,
+            );
             let p = parent.downgrade();
             context_item(
                 &specific,

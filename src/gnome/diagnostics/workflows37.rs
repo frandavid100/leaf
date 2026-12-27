@@ -221,6 +221,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         }
         host.tabs.set_selected_page(&original_page);
         // Discard only this generated fixture after its Undo/source assertions.
+        blank.current.borrow_mut().as_mut().unwrap().session.dirty = false;
         blank.dirty.set(false);
         host.tabs.close_page(&blank_page);
         settle().await;

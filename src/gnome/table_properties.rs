@@ -65,7 +65,12 @@ pub(super) fn select_current(
         .map_or(0, |i| i as u32 + 1);
     row.set_selected(index);
 }
-pub(super) fn bind_refresh(ui: &Rc<Ui>, dialog: &adw::PreferencesDialog) {
+pub(super) fn bind_refresh(
+    ui: &Rc<Ui>,
+    dialog: &adw::PreferencesDialog,
+    margins: Rc<table_margins::MarginControls>,
+    borders: Rc<table_borders::BorderControls>,
+) {
     let weak = Rc::downgrade(ui);
     let window = dialog.downgrade();
     let previous = RefCell::new(None::<(u64, u64, String)>);
@@ -133,6 +138,8 @@ pub(super) fn bind_refresh(ui: &Rc<Ui>, dialog: &adw::PreferencesDialog) {
                 }
             }
         }
+        margins.refresh(&ui);
+        borders.refresh(&ui);
         select_current(
             &w,
             "tool-control-table.properties-align",

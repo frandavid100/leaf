@@ -1,6 +1,71 @@
 //! Native keyboard shortcuts and scroll-controller dispatch.
 use super::*;
 
+/// The Latin key at the pressed position while a Hebrew, Cyrillic, Greek or
+/// similar layout is active. GTK does this for its own accelerators only.
+fn latin_key(
+    controller: &gtk::EventControllerKey,
+    keycode: u32,
+    modifiers: gdk::ModifierType,
+) -> Option<gdk::Key> {
+    use wordcraft_gnome::shortcut_keys::{KeyMeaning, latin_character};
+    if !modifiers.intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK) {
+        return None;
+    }
+    let display = controller.widget()?.display();
+    let latin_layouts: Vec<_> = display
+        .map_keyval(gdk::Key::s)
+        .unwrap_or_default()
+        .iter()
+        .filter(|key| key.level() == 0)
+        .map(|key| key.group())
+        .collect();
+    let meanings: Vec<_> = display
+        .map_keycode(keycode)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|(key, value)| {
+            Some(KeyMeaning {
+                layout: key.group(),
+                level: key.level(),
+                character: value.to_unicode()?,
+            })
+        })
+        .collect();
+    latin_character(
+        controller.group() as i32,
+        &latin_layouts,
+        &meanings,
+        keycode,
+        modifiers.contains(gdk::ModifierType::SHIFT_MASK),
+    )
+    .map(|c| unsafe { glib::translate::from_glib(gdk::unicode_to_keyval(c as u32)) })
+}
+
+/// Run a menu shortcut that GTK cannot match in the active layout.
+fn activate_accelerator(
+    app: &Application,
+    window: &ApplicationWindow,
+    key: gdk::Key,
+    modifiers: gdk::ModifierType,
+) -> bool {
+    let mut modifiers = modifiers & gtk::accelerator_get_default_mod_mask();
+    if !key.to_unicode().is_some_and(char::is_alphabetic) {
+        // Shift already chose the symbol, as in Ctrl+?.
+        modifiers.remove(gdk::ModifierType::SHIFT_MASK);
+    }
+    let accel = gtk::accelerator_name(key.to_lower(), modifiers);
+    app.actions_for_accel(&accel).iter().any(|action| {
+        action
+            .strip_prefix("win.")
+            .and_then(|name| window.lookup_action(name))
+            .is_some_and(|action| {
+                action.activate(None);
+                true
+            })
+    })
+}
+
 pub(super) fn install_keyboard_input(
     ui: &Rc<Ui>,
     window: &ApplicationWindow,
@@ -96,12 +161,14 @@ pub(super) fn install_keyboard_input(
             open_button,
             #[upgrade_or]
             glib::Propagation::Proceed,
-            move |_, key, _, modifiers| {
+            move |controller, key, keycode, modifiers| {
                 // Adaptive dialogs share this root window. Their entries and
                 // shortcuts own input until libadwaita closes the modal surface.
                 if save_parent.visible_dialog().is_some() {
                     return glib::Propagation::Proceed;
                 }
+                let translated = latin_key(controller, keycode, modifiers);
+                let key = translated.unwrap_or(key);
                 if key == gdk::Key::Escape
                     && ui.document_box.has_focus()
                     && format_painter::cancel(&ui)
@@ -338,6 +405,8 @@ pub(super) fn install_keyboard_input(
                     gdk::Key::plus | gdk::Key::equal | gdk::Key::KP_Add => zoom_step(&ui, true),
                     gdk::Key::minus | gdk::Key::KP_Subtract => zoom_step(&ui, false),
                     gdk::Key::_0 | gdk::Key::KP_0 => fit_width(&ui),
+                    _ if translated.is_some()
+                        && activate_accelerator(&key_app, &save_parent, key, modifiers) => {}
                     _ => return glib::Propagation::Proceed,
                 }
                 glib::Propagation::Stop

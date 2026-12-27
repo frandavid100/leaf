@@ -118,6 +118,9 @@ pub fn open(path: &Path) -> Result<Session, String> {
     session
         .run("file.newFromTemplate", &serde_json::json!({"path":path}))
         .map_err(|e| e.to_string())?;
+    // WordCraft marks the copy as modified. Leaf shows it as unmodified and closes it
+    // without asking, so its recovery copy would be offered as lost work.
+    session.dirty = false;
     Ok(session)
 }
 

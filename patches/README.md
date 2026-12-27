@@ -6,16 +6,20 @@ WordCraft moved its ODT code to [craft-libs](https://github.com/storytold/craft-
 so the delta moved with it. Upstream: craft-libs at
 `c09cc994ba803972cbf7ae7f0c911035a6f43ce4`, the revision WordCraft 0.22.0
 (`e059dd7ec2d5477a367195d7789ad085a39a8368`) uses, crates craft-odf and craft-flow
-(MIT OR Apache-2.0). WordCraft's own crates are unmodified, wordcraft-formats included.
+(MIT OR Apache-2.0). WordCraft's own crates come from Leaf's branch, listed in
+[UPDATING_WORDCRAFT](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf); this file is
+only about the vendored craft-libs crates.
 
-[craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) is the whole source delta.
+[craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) and, applied after it,
+[craft-libs-0.22-kept-link.patch](craft-libs-0.22-kept-link.patch) are the whole source delta.
 The standalone Cargo manifests resolve upstream workspace dependencies at the same
 craft-libs revision, keep their ranges/features and are recorded separately.
 
 To reproduce: copy `src` and `README.md` of `crates/odf` and `crates/flow` at the revision
 above to `vendor/craft-odf` and `vendor/craft-flow`, copy LICENSE-MIT and LICENSE-APACHE
 from the repository root to both, write the standalone manifests, and run
-`patch -p1 < ../patches/craft-libs-0.22-compat.patch` from `vendor`.
+`patch -p1 < ../patches/craft-libs-0.22-compat.patch` and
+`patch -p1 < ../patches/craft-libs-0.22-kept-link.patch` from `vendor`.
 
 craft-flow changes by two lines: the flow model carries No Proof, which it dropped.
 Everything else is in craft-odf. The delta preserves:
@@ -31,6 +35,18 @@ Everything else is in craft-odf. The delta preserves:
   `fo:language="zxx"` interoperates with ODF readers; supplemental metadata retains
   the language for re-enabling review and accepts files from earlier Leaf releases.
 
+- Markup of the opened ODT that the model has no place for (kept-link patch). craft-odf
+  keeps it in `Document::kept`, but WordCraft 0.22.0 converts the document to its own
+  model and back (`crates/docx/src/model_bridge.rs`) and drops that field, so every save
+  rewrote the whole file: style borders, bullet fonts, footer spacing and unused styles
+  were lost. The reader now leaves a ticket in `Document::passthrough`, which does make
+  both trips, and the writer finds the markup with it. It is held in memory only while an
+  open document has the ticket, and never written to a file. What decides whether markup
+  can be written as read is unchanged. Drop this patch when upstream carries `kept`.
+
+The kept-link patch also makes the three places in upstream's tests that clear `kept`, to
+test writing from the model, drop the ticket too.
+
 One upstream test is changed on purpose: with Different Odd & Even Pages off, upstream
 removes the left pages' header from the file; Leaf keeps it hidden
 (`style:display="false"`) so that turning the option on again recovers it.
@@ -38,6 +54,42 @@ removes the left pages' header from the file; Leaf keeps it hidden
 The snapshots are not workspace members. To run upstream's own tests, apply the patch in
 a craft-libs checkout (`crates/odf`, `crates/flow`) and run
 `cargo test -p craft-odf -p craft-flow --features craft-odf/text`.
+
+### Picture outlines in DOCX
+
+[craft-libs-0.22-picture-outline.patch](craft-libs-0.22-picture-outline.patch) is a second,
+independent delta for #267, on crates/docx and crates/wordmodel of the same craft-libs
+revision, kept in `vendor/craft-docx` and `vendor/craft-wordmodel`. `PicFx` carries the
+outline of a picture's frame, and `a:ln` in `pic:spPr` is read (theme colors and
+`pic:style` included) and written; upstream drops it on opening. A custom dash pattern
+becomes the plain dash. The matching field and the drawing are in the engine branch's
+"Leaf #267" commit: both must change together, because the engine converts between the two
+models by field name.
+
+Reproduce it like the first one: copy `src` and `README.md` of both crates, add the
+licenses and standalone manifests, and run
+`patch -p1 < ../patches/craft-libs-0.22-picture-outline.patch` from `vendor`. Upstream's
+tests: apply it in a craft-libs checkout and run `cargo test -p craft-docx -p craft-wordmodel`.
+Drop it once WordCraft and craft-libs keep picture outlines themselves.
+
+### Underlining words only, with any line
+
+[craft-libs-0.22-words-underline.patch](craft-libs-0.22-words-underline.patch) is the
+delta for #252 on the four vendored crates. **Apply it last**, after the two above. Upstream has
+"words only" as one more underline style, so it could only be a single line. `CharProps`
+carries `underline_words`, which goes with any of them; the matching field is in the engine
+branch's "Leaf #252" commit and must change with it.
+
+- ODT has the property: `style:text-underline-mode="skip-white-space"`.
+- DOCX only has it for the single line (`w:val="words"`), used as before. For the others
+  the spaces are separate runs without a line, so that Word and other applications show the
+  same. `leaf:words` on `w:u` lets Leaf read it back as one property. It is in a namespace
+  of its own, listed in `mc:Ignorable` and declared only in the parts that use it: Word may
+  drop it; the text still looks the same, as words with a line and spaces without.
+
+To run upstream's tests, apply the three patches in a craft-libs checkout and add
+`underline_words: Some(true),` to the exhaustive `CharProps` in
+`crates/docx/tests/it/roundtrip.rs`.
 
 ## Historical: WordCraft 0.17.0
 

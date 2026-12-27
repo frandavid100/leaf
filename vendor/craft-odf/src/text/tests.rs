@@ -1368,6 +1368,7 @@ pub(super) fn content_of(bytes: &[u8]) -> String {
 pub(crate) fn export_model(d: &craft_wordmodel::Document) -> Result<Vec<u8>, String> {
     let mut d = d.clone();
     d.kept.clear();
+    d.passthrough.remove(super::kept_link::TICKET);
     super::export(&d)
 }
 

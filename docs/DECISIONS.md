@@ -1,5 +1,25 @@
 # Current decisions
 
+## 27/12/2026 — one candidate with everything, not authorized for publication
+
+Reviewing David's test files, the second alpha.46 candidate turned out to lose formatting
+when saving ODT, so it is not published. David chooses a single new candidate with that fix
+and the pull requests that were waiting for alpha.47. They reach `main` in one merge commit
+that keeps every original commit: the engine boundary check in CI needs them.
+The version stays alpha.46 because no candidate of it was ever published.
+Publication needs David's approval of this candidate. [Scope and limits](ALPHA46_REVIEW.md).
+
+## 27/12/2026 — Leaf carries its own engine changes
+
+David asks to advance on every open issue that can be advanced. Some need changes inside
+WordCraft that upstream has not merged, so Leaf now builds from a branch of his fork
+(`frandavid100/wordcraft`, `leaf/0.22.0`: the 0.22.0 release plus one commit per issue)
+instead of the upstream repository. This replaces the rule of using unmodified WordCraft
+crates; a change still belongs in Leaf whenever the public API allows it. Covered so far:
+#1, #99, #252, #277 and the engine part of #267. The cost is reapplying each commit in every
+engine update until upstream includes it. Nothing is sent upstream without David asking.
+[How it is kept](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf).
+
 ## 27/12/2026 — second alpha.46 candidate, not authorized for publication
 
 David approves merging the WordCraft 0.22.0 update and asks for a candidate with it.
@@ -16,6 +36,27 @@ Kept as before: typed quotes are not curled by Replace, and hidden left-page hea
 stay in the file. Adopted from the engine: Inter as the font of new documents, a space
 when pasting words after a full stop, and Format Painter carrying paragraph formatting
 only from a caret, a whole paragraph or several. [Scope and limits](WORDCRAFT_022_REVIEW.md).
+
+## 13/11/2026 — icon revision
+
+David approves correcting the full-color icon (the quill's midrib reaches the tip and
+separates the two halves of the blade; the veins start on the midrib) and redrawing the
+monochrome one as a portrait sheet with two lines and the same quill. He discards the
+clipboard variant. `packaging/windows/leaf.ico` is regenerated from the SVG.
+It does not involve publishing; tell FlatPark about the icon change when it ships.
+
+## 13/11/2026 — experimental AppImage (#285)
+
+David asks to address #285 with an AppImage. `tools/package_appimage.py` packages the
+optimized Ubuntu 24.04 executable with GTK, libadwaita and their libraries; glibc,
+graphics drivers, fontconfig and the rest of the AppImage exclude list come from the
+system, so it needs glibc 2.39 or newer. The libraries use a relative RUNPATH, not
+LD_LIBRARY_PATH, so the system programs Leaf opens are not affected. The type 2 runtime
+is pinned by tag and SHA-256. `.github/workflows/appimage.yml` builds the candidate and
+checks startup, embedded data, the dependency closure and opening a window on Xvfb.
+Publishing a separate prerelease requires David's approval and running the workflow with
+`publish`. Flatpak remains the recommended installation; the AppImage has no sandbox,
+launcher integration or automatic updates.
 
 ## 13/11/2026 — alpha.46 candidate prepared, not authorized for publication
 
@@ -46,6 +87,20 @@ will be included by default, and `es_MX`/`es_AR` can be added from Preferences;
 The same bytes as the candidate are published after passing all native and
 installation tests. Source, tag and thirteen public files are verified before
 closing #259, #262, #278, #280. [Identity and limits](LATEST_RELEASE.md).
+
+## 11/11/2026 — experimental deb package for Ubuntu 26.10
+
+Published as an additional alpha.45 download for a volunteer with Ubuntu 26.10
+amd64, at David's express request. It keeps the executable and the 44 files of the
+published tree byte for byte; it uses Ubuntu's libraries and private resources in
+`/opt/leaf`. Installation/reinstallation, the EN/ES interface, resources,
+DOCX/ODT/PDF and preferences pass CI in an Ubuntu 26.10 container.
+The volunteer's own desktop test is still pending. No new alpha or APT repository
+is created; deb updates are manual.
+[Installation, source, checksum and limits](UBUNTU.md).
+
+The request «¿Puedes colgarlo en github?» authorizes publishing this specific
+experimental package after validating it; it does not change the general RC process.
 
 ## 11/11/2026 — alpha.45 in validation, direct publication authorized
 
@@ -383,7 +438,7 @@ precedence over historical proposals; a roadmap does not by itself authorize new
 | Alpha.18 / issues | Published and verified; ten closures from the initial pass and 20 open after new/reopened ones. | [Scope](history/ISSUE_SWEEP_ALPHA18.md) and [validation](history/ISSUE_SWEEP_ALPHA18_VALIDATION.json). Do not consider later requirements resolved with tests of the earlier specifications. |
 | Alpha.17 / issues | Published and verified; 18 reports closed and 14 open at the end. | [Scope](history/ISSUE_SWEEP_ALPHA17.md) and [validation](history/ISSUE_SWEEP_ALPHA17_VALIDATION.json). New #40–#43 are outside this delivery; in that delivery main kept the prototype. |
 | Alpha.16 / issues | Published; 32 reviewed, 14 closed and 18 open. #12 keeps pending partial work. | [Evidence and limits](history/ISSUE_SWEEP_ALPHA16.md); close only what is verified and keep the remaining tasks. |
-| Explicit saving | Ctrl+S saves over the open file; Save As chooses another destination. | Recovery remains the default; failures keep the changes. |
+| Explicit saving | Ctrl+S saves over the open file; Save As chooses another destination, and Ctrl+S offers it when the file or its folder is read-only. | Recovery remains the default; failures keep the changes. |
 | Formatting controls | Valid scalar changes are immediate; pinned panels follow the selection. | Validate input, avoid edits while syncing and group undo. Atomic exceptions documented in the review. |
 | Edit/Suggest modes | Choose per document whether new edits are recorded as proposals (#117). | Switching modes does not accept/reject or discard existing revisions; their actions remain available in both modes and are independent of spelling/comments. |
 | Identity | Preferences sets the author of new comments and revisions. | Initial value from the system account; do not rewrite earlier authorship or metadata. |

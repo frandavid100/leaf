@@ -14,3 +14,8 @@ by unused header/footer reservations. ZIP timestamps are fixed for reproducibili
 `odt-geometry-stale.odt` has the same standard properties as the first case, plus
 deliberately stale Leaf extension attributes. Those attributes must not override
 geometry or a number format changed independently in a different editor.
+
+`odt-kept-markup.odt` was generated for this project on 2026-12-27 under the same terms. It
+holds what WordCraft has no place for: a border in the Title style, a bullet in the Symbol
+font, a style not in use, a footer with its own spacing, and two equal paragraphs of which
+one is in a section.
