@@ -1434,7 +1434,10 @@ jobs:
         if-no-files-found: warn
   flatpark-validation:
     name: Relocated GNOME 51 regressions
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[candidate-alpha]')
+    # Start with the candidate job: its archive wait must not include the native build.
+    needs: native-validated
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[candidate-alpha]') && (needs.native-validated.result
+      == 'success' || (needs.native-validated.result == 'skipped' && contains(github.event.head_commit.message, '[bundle-only]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
