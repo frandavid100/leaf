@@ -192,5 +192,6 @@ mod search_lines;
 pub mod toolbar;
 
 pub mod paragraph_borders;
+pub mod shading_padding;
 
 pub mod list_design;

@@ -3766,8 +3766,8 @@ msgstr "Usa %1 a %9 para los números de nivel, o un carácter de viñeta."
 msgid "Whole Table Borders"
 msgstr "Bordes de toda la tabla"
 
-msgid "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
-msgstr "WordCraft aún no puede cambiar este diseño sin reiniciar la numeración. Puedes personalizar la definición de la lista actual."
+msgid "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
+msgstr "Selecciona solo párrafos numerados o solo párrafos sin numerar. La numeración que viene de un estilo de título se cambia en Personalizar lista."
 
 msgid "At Least"
 msgstr "Mínimo"
@@ -3981,3 +3981,15 @@ msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
+
+msgid "Space inside the shading"
+msgstr "Espacio dentro del sombreado"
+
+msgid "Above the text (pt)"
+msgstr "Sobre el texto (pt)"
+
+msgid "Below the text (pt)"
+msgstr "Bajo el texto (pt)"
+
+msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+msgstr "Los párrafos seguidos con el mismo sombreado, bordes y sangrías forman un solo bloque, con este espacio solo en sus extremos."

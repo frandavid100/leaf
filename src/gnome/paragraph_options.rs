@@ -845,7 +845,58 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
     page_link(s, wordcraft_gnome::t!("Color"), "border-color");
 }
 
+const SHADING_SPACE: [(&str, &str, &str); 2] = [
+    ("paragraph-shading-top", "top", "shadingTop"),
+    ("paragraph-shading-bottom", "bottom", "shadingBottom"),
+];
+/// Space between the text and the ends of its shading; it needs a shading to be in.
+pub(super) fn shading_space(s: &Rc<ParagraphPopover>) {
+    let Some(ui) = s.ui.upgrade() else { return };
+    let state = selection_paragraph(&ui);
+    heading(s, wordcraft_gnome::t!("Space inside the shading"));
+    for (name, side, key) in SHADING_SPACE {
+        let title = if side == "top" {
+            wordcraft_gnome::t!("Above the text (pt)")
+        } else {
+            wordcraft_gnome::t!("Below the text (pt)")
+        };
+        let max = wordcraft_gnome::shading_padding::MAX as f64;
+        let n = s.number(title, state[key].as_f64().unwrap_or(0.), 0., max);
+        n.set_widget_name(name);
+        if state[key].is_null() {
+            n.set_text("");
+        }
+        n.set_sensitive(!state["shading"].is_null() || mixed(&state, "shading"));
+        let weak = Rc::downgrade(&ui);
+        bind_numeric(&ui, &n, move |v| {
+            let ui = weak.upgrade().ok_or("Document closed")?;
+            if tools_change(&ui, |session| {
+                wordcraft_gnome::shading_padding::set(session, side, v as f32)
+            }) {
+                Ok(())
+            } else {
+                Err("Cannot change shading".into())
+            }
+        });
+    }
+    note(
+        s,
+        wordcraft_gnome::t!(
+            "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+        ),
+    );
+}
+fn mixed(state: &Value, key: &str) -> bool {
+    state["_mixed"]
+        .as_array()
+        .is_some_and(|m| m.iter().any(|v| v == key))
+}
 pub(super) fn sync(s: &ParagraphPopover, state: &Value) {
+    for (name, _, _) in SHADING_SPACE {
+        if let Some(n) = find_widget(&s.detail, name) {
+            n.set_sensitive(!state["shading"].is_null() || mixed(state, "shading"));
+        }
+    }
     for value in ["left", "center", "right", "justify", "distribute"] {
         if let Some(b) = find_widget(&s.detail, &format!("paragraph-align-{value}"))
             .and_downcast::<gtk::Button>()

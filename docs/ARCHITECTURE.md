@@ -298,7 +298,7 @@ ownership. Element bodies keep their internal scrolling and fixed insertion foot
 
 `history.rs` owns bounded per-document replay intents, while WordCraft owns history
 and document state. `format_painter.rs` captures safe immutable appearance for an
-owned ordinary clipboard offer. `paragraph_borders.rs` and `list_design.rs` register
+owned ordinary clipboard offer. `paragraph_borders.rs`, `shading_padding.rs` and `list_design.rs` register
 public Session commands for targeted edits with normal engine transactions.
 GTK `color_chooser.rs`, `paragraph_options.rs`, `list_options.rs`, `image_options.rs`
 and `table_properties.rs` expose native controls and read-only current state;

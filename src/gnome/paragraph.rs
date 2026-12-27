@@ -377,7 +377,15 @@ impl ParagraphPopover {
                             )
                             .map_err(|e| e.to_string())?;
                         } else {
-                            s.run("para.set", &args).map_err(|e| e.to_string())?;
+                            wordcraft_gnome::shading_padding::preserving(
+                                s,
+                                wordcraft_gnome::t!("Paragraph Formatting"),
+                                |s| {
+                                    s.run("para.set", &args)
+                                        .map(|_| ())
+                                        .map_err(|e| e.to_string())
+                                },
+                            )?;
                         }
                         Ok(())
                     })();
@@ -764,6 +772,7 @@ impl ParagraphPopover {
             "para.shading",
             serde_json::json!({"color":null,"paragraph":true}),
         );
+        paragraph_options::shading_space(self);
     }
     pub(super) fn page(self: &Rc<Self>, page: &str) {
         self.active_page.replace(Some(page.to_string()));

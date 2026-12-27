@@ -273,6 +273,31 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             selection_paragraph(&ui)["borders"]["bottom"]["color"],
             json!([28, 113, 216])
         );
+        paragraph.page("shading");
+        settle().await;
+        test_choose_color(&para_pop, "paragraph-shading-chooser", "DDDDDD");
+        settle().await;
+        for name in ["paragraph-shading-top", "paragraph-shading-bottom"] {
+            let space = find_widget(&para_pop, name)
+                .unwrap()
+                .downcast::<gtk::SpinButton>()
+                .unwrap();
+            assert!(space.is_sensitive());
+            space.set_value(12.);
+            settle().await;
+        }
+        test_choose_color(&para_pop, "paragraph-shading-chooser", "FFFF00");
+        settle().await;
+        let shaded = selection_paragraph(&ui);
+        assert_eq!(shaded["shading"], json!([255, 255, 0]));
+        assert_eq!(shaded["shadingTop"], json!(12.));
+        assert_eq!(shaded["shadingBottom"], json!(12.));
+        assert_eq!(
+            shaded["borders"]["bottom"]["color"],
+            json!([28, 113, 216]),
+            "a visible border keeps its colour"
+        );
+        assert!(shaded["borders"]["top"].is_null());
         paragraph.page("bullets");
         settle().await;
         click(&para_pop, "paragraph-list-•");
@@ -313,6 +338,19 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                     .iter()
                     .any(|(level, start)| *level == n.level && *start == 7)
             );
+        }
+        click(&para_pop, "paragraph-list-upperLetter");
+        settle().await;
+        {
+            let current = ui.current.borrow();
+            let session = &current.as_ref().unwrap().session;
+            assert!(wordcraft_gnome::list_design::matches(
+                session,
+                "upperLetter"
+            ));
+            let p = session.doc.para_at(&session.sel.focus).unwrap();
+            let num = session.doc.numbering.num(p.props.numbering.unwrap().num);
+            assert!(num.unwrap().start_overrides.iter().any(|(_, n)| *n == 7));
         }
         click(&para_pop, "paragraph-list-custom");
         settle().await;

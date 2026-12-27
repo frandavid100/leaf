@@ -58,7 +58,10 @@ fn edit(s: &mut Session, args: &Value) -> wordcraft_engine::CmdResult {
     }
     let styles = s.doc.styles.clone();
     wordcraft_engine::cmd::para::fmt(s, &|p| {
-        let mut borders = styles.resolve_para(p).borders.unwrap_or_default();
+        let now = styles.resolve_para(p);
+        let mut borders = now.borders.unwrap_or_default();
+        // The space inside the shading is not one of the lines being edited.
+        let space = crate::shading_padding::take(&mut borders, now.shading);
         if let Some(property) = property {
             if !borders.any_visible() {
                 return;
@@ -108,6 +111,7 @@ fn edit(s: &mut Session, args: &Value) -> wordcraft_engine::CmdResult {
                 }
             }
         }
+        crate::shading_padding::put(&mut borders, now.shading, space);
         p.borders = Some(borders);
     })
 }
