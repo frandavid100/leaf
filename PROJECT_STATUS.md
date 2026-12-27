@@ -9,6 +9,15 @@ which was not published. Publication waits for David's approval of this candidat
 [Scope, validation and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 27/12/2026 — cell borders and margins (#265, #268), for after alpha.46
+
+Table Properties places borders on the selected cells or the whole table, with line
+style, thickness, color and a preview, and edits the margins the table gives its cells.
+Both issues stay open. #265 lacks cell scope in the paragraph Borders menu and separate
+inside-horizontal/vertical choices. #268 lacks margins per cell (WordCraft 0.22 only
+edits the table's), the accessible description and the rest of the toolbar entries.
+The PR waits for alpha.46: merging earlier would invalidate that candidate.
+
 ## 27/12/2026 — WordCraft 0.22.0 update
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its

@@ -331,7 +331,7 @@ fn open_table_property(ui: &Rc<Ui>, id: &str) {
         "cell-alignment" => "tool-control-table.properties-valign",
         "cell-direction" => "tool-control-table.textDirection-value",
         "cell-shading" => "element-background-chooser",
-        "table-borders" => "tool-control-table.borders-kind",
+        "table-borders" => "table-border-all",
         _ => return,
     };
     if let Some(widget) = find_widget(&dialog, name) {

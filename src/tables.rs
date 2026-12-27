@@ -96,3 +96,38 @@ pub fn selected_cells(session: &Session) -> usize {
     }
     wordcraft_engine::cmd::table::selected_cells(session).len()
 }
+
+/// Interior margins the table gives its cells: top, left, bottom, right, in points.
+pub fn default_margins(session: &Session) -> Option<[f32; 4]> {
+    let (path, _, _) = session.sel.focus.path.cell()?;
+    let table = session.doc.table(session.sel.focus.story, &path)?;
+    let style = table
+        .props
+        .style
+        .as_deref()
+        .and_then(|id| session.doc.styles.table_style(id));
+    Some(
+        table
+            .props
+            .cell_margins
+            .or(style.and_then(|style| style.parts.cell_margins))
+            .unwrap_or([0.0, 5.4, 0.0, 5.4]),
+    )
+}
+
+/// Cells whose own margins win over the table's.
+pub fn cells_with_own_margins(session: &Session) -> usize {
+    let focus = &session.sel.focus;
+    focus
+        .path
+        .cell()
+        .and_then(|(path, _, _)| session.doc.table(focus.story, &path))
+        .map_or(0, |table| {
+            table
+                .rows
+                .iter()
+                .flat_map(|row| &row.cells)
+                .filter(|cell| cell.props.margins.is_some() || cell.props.partial_margins.is_some())
+                .count()
+        })
+}

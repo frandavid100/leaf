@@ -58,6 +58,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--zoom278-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::zoom);
     }
+    if requested("--cells265-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, cells265_checks::test);
+    }
     if requested("--catalog259-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::catalog);
     }
@@ -102,6 +105,7 @@ pub(in crate::gnome) fn install_diagnostics(
     if command_line().iter().any(|arg| {
         arg.starts_with("--alpha43-")
             || arg == "--catalog259-ui-test"
+            || arg == "--cells265-ui-test"
             || arg == "--columns-ui-test"
             || arg == "--picture280-ui-test"
             || arg == "--zoom278-ui-test"
