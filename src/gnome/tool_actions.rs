@@ -363,6 +363,15 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
         spin.set_text("");
     }
     accessible_name(&spin, wordcraft_gnome::t!("Font Size"));
+    // The − and + below step through the usual sizes and keep the differences
+    // in a mixed selection, so the entry's own pair would only repeat them.
+    let mut child = spin.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if widget.is::<gtk::Button>() {
+            widget.set_visible(false);
+        }
+    }
     row.append(&spin);
     let weak = Rc::downgrade(ui);
     bind_numeric(ui, &spin, move |value| {

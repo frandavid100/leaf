@@ -168,6 +168,7 @@ pub mod printing;
 pub mod text_properties;
 
 pub mod selection_ink;
+pub mod shortcut_keys;
 
 pub mod history;
 

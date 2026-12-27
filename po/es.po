@@ -3981,3 +3981,15 @@ msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
+
+msgid "Some Content Will Be Missing From the PDF"
+msgstr "Faltará contenido en el PDF"
+
+msgid "Characters that the installed fonts cannot display: {n}"
+msgstr "Caracteres que las fuentes instaladas no pueden mostrar: {n}"
+
+msgid "Pictures that could not be found or opened: {n}"
+msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
+
+msgid "Export Anyway"
+msgstr "Exportar de todos modos"
