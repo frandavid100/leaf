@@ -417,6 +417,14 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 180s bash tools/layout300-key-test.sh 2>&1 | tee "layout300-$language.log"
         done
+    - name: Verify the missing-font notice with failed, cancelled and live installations
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -euo pipefail
+        for language in en es; do
+          scale=1; if test "$language" = es; then scale=2; fi
+          LANGUAGE=$language GDK_SCALE=$scale GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- bash tools/font279-flow-test.sh ./target/release/wordcraft-gnome
+        done
     - name: Verify alpha43 shared controls and clipboard appearance
       if: ${{ matrix.group == 'text' }}
       run: |
