@@ -17,6 +17,39 @@ pub(super) fn picture_properties_target(s: &Session) -> Option<(Pos, f32, f32)> 
     })
 }
 
+/// Wrapping and horizontal position, which are separate properties of the image.
+struct PlacementControls {
+    wraps: Vec<(gtk::ToggleButton, &'static str)>,
+    aligns: Vec<(gtk::ToggleButton, &'static str)>,
+    wrap_note: gtk::Label,
+    position_note: gtk::Label,
+}
+impl PlacementControls {
+    fn sync(&self, float: Option<&wordcraft_doc::para::Float>) {
+        let wrap = float.and_then(pictures::wrap_name);
+        for (button, name) in &self.wraps {
+            button.set_active(wrap == Some(*name));
+        }
+        self.wrap_note
+            .set_visible(float.is_some() && wrap.is_none());
+        let align = float.and_then(pictures::alignment);
+        let inline = wrap == Some("inline");
+        for (button, name) in &self.aligns {
+            button.set_active(align == Some(*name));
+            button.set_sensitive(float.is_some() && !inline);
+        }
+        self.position_note
+            .set_visible(float.is_some() && align.is_none());
+        self.position_note.set_label(if inline {
+            wordcraft_gnome::t!(
+                "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+            )
+        } else {
+            wordcraft_gnome::t!("This image has its own position. Choose a side to align it.")
+        });
+    }
+}
+
 /// The image border's native controls; the document stays the only stored state.
 struct BorderControls {
     style: gtk::DropDown,
@@ -35,6 +68,7 @@ pub(super) struct PicturePopover {
     spacing: gtk::SpinButton,
     transparency: gtk::SpinButton,
     border: std::cell::OnceCell<BorderControls>,
+    placement: std::cell::OnceCell<PlacementControls>,
     move_with_text: gtk::CheckButton,
     caption: gtk::CheckButton,
     pub(super) syncing: Cell<bool>,
@@ -112,6 +146,9 @@ impl PicturePopover {
             self.spacing.set_text("");
             self.transparency.set_text("");
             self.move_with_text.set_active(false);
+            if let Some(placement) = self.placement.get() {
+                placement.sync(None);
+            }
         }
         if let Some(ui) = self.ui.upgrade() {
             if let Some((percent, outline)) = ui.current.borrow().as_ref().and_then(|d| {
@@ -141,6 +178,9 @@ impl PicturePopover {
                 }
             }) {
                 self.spacing.set_value(float.dist as f64 / (72. / 2.54));
+                if let Some(placement) = self.placement.get() {
+                    placement.sync(Some(&float));
+                }
                 self.move_with_text
                     .set_active(wordcraft_engine::cmd::objects::moves_with_text(&float));
                 self.move_with_text
@@ -202,6 +242,79 @@ impl PicturePopover {
         }
     }
 }
+fn finish_picture_change(ui: &Rc<Ui>) {
+    if let Some(p) = ui.picture.borrow().as_ref() {
+        p.refresh();
+        close_format_popover(&p.pop);
+    }
+    ui.document_box.grab_focus();
+    caret_ensure_visible(ui);
+}
+/// The new image has other proportions: let the user choose what happens to the size. The
+/// document does not change until the choice is confirmed.
+pub(super) fn choose_replacement_size(ui: &Rc<Ui>, path: std::path::PathBuf) {
+    let Some(host) = ui.host.upgrade() else {
+        return;
+    };
+    let identity = document_identity(ui);
+    let target = ui
+        .current
+        .borrow()
+        .as_ref()
+        .and_then(|d| pictures::selected(&d.session));
+    let dialog = adw::AlertDialog::new(
+        Some(wordcraft_gnome::t!("Replace Image")),
+        Some(wordcraft_gnome::t!(
+            "The new image has different proportions. Choose its size."
+        )),
+    );
+    dialog.set_widget_name("picture-replace-size");
+    let options = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let mut choices: Vec<gtk::CheckButton> = Vec::new();
+    // Same order as pictures::FITS.
+    for (name, label) in pictures::FITS.into_iter().zip([
+        wordcraft_gnome::t!("Keep the width and adapt the height"),
+        wordcraft_gnome::t!("Fit inside the current size"),
+        wordcraft_gnome::t!("Keep the current size and crop the edges"),
+        wordcraft_gnome::t!("Use the original size of the new image"),
+    ]) {
+        let choice = gtk::CheckButton::with_label(label);
+        choice.set_widget_name(&format!("picture-replace-{name}"));
+        choice.set_group(choices.first());
+        options.append(&choice);
+        choices.push(choice);
+    }
+    choices[0].set_active(true);
+    dialog.set_extra_child(Some(&options));
+    dialog.add_response("cancel", wordcraft_gnome::t!("Cancel"));
+    dialog.add_response("replace", wordcraft_gnome::t!("Replace"));
+    dialog.set_response_appearance("replace", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("replace"));
+    dialog.set_close_response("cancel");
+    let weak = Rc::downgrade(ui);
+    dialog.connect_response(Some("replace"), move |_, _| {
+        let Some(ui) = weak.upgrade() else { return };
+        let unchanged = !ui.closed.get()
+            && document_identity(&ui) == identity
+            && ui
+                .current
+                .borrow()
+                .as_ref()
+                .and_then(|d| pictures::selected(&d.session))
+                == target;
+        if !unchanged {
+            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                "The document has changed; choose the image again"
+            )));
+            return;
+        }
+        let fit = choices.iter().position(|c| c.is_active()).unwrap_or(0);
+        if tools_change(&ui, |s| pictures::replace(s, &path, pictures::FITS[fit])) {
+            finish_picture_change(&ui);
+        }
+    });
+    dialog.present(Some(&host.window));
+}
 pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: bool) {
     let identity = document_identity(ui);
     let target = ui
@@ -253,29 +366,30 @@ pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: b
                             .add_toast(Toast::new(wordcraft_gnome::t!("Choose a Local File")));
                         return;
                     };
-                    if replace
-                        && ui
-                            .current
-                            .borrow()
-                            .as_ref()
-                            .and_then(|d| pictures::selected(&d.session))
-                            != target
-                    {
+                    if !replace {
+                        if tools_change(&ui, |s| pictures::insert(s, &path)) {
+                            finish_picture_change(&ui);
+                        }
                         return;
                     }
-                    if tools_change(&ui, |s| {
-                        if replace {
-                            pictures::replace(s, &path)
-                        } else {
-                            pictures::insert(s, &path)
+                    let shape_changes = {
+                        let current = ui.current.borrow();
+                        let Some(d) = current.as_ref() else { return };
+                        if pictures::selected(&d.session) != target {
+                            return;
                         }
-                    }) {
-                        if let Some(p) = ui.picture.borrow().as_ref() {
-                            p.refresh();
-                            close_format_popover(&p.pop);
-                        }
-                        ui.document_box.grab_focus();
-                        caret_ensure_visible(&ui);
+                        // An unreadable file falls through to the engine's own message.
+                        std::fs::read(&path)
+                            .ok()
+                            .and_then(|b| wordcraft_render::image_size(&b))
+                            .is_some_and(|size| {
+                                pictures::replacement_changes_shape(&d.session, size)
+                            })
+                    };
+                    if shape_changes {
+                        choose_replacement_size(&ui, path);
+                    } else if tools_change(&ui, |s| pictures::replace(s, &path, "width")) {
+                        finish_picture_change(&ui);
                     }
                 }
                 Err(e)
@@ -285,6 +399,110 @@ pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: b
             }
         ),
     );
+}
+fn install_placement(state: &Rc<PicturePopover>, wrap: &gtk::Box, position: &gtk::Box) {
+    let note = |body: &gtk::Box, name: &str| {
+        let note = gtk::Label::new(None);
+        note.set_widget_name(name);
+        note.set_wrap(true);
+        note.set_max_width_chars(30);
+        note.set_xalign(0.);
+        note.add_css_class("dim-label");
+        note.set_visible(false);
+        body.append(&note);
+        note
+    };
+    let heading = |body: &gtk::Box, text: &str| {
+        let label = gtk::Label::new(Some(text));
+        label.set_xalign(0.);
+        body.append(&label);
+    };
+    let connect = |button: &gtk::ToggleButton, change: serde_json::Value| {
+        let weak = Rc::downgrade(state);
+        button.connect_toggled(move |button| {
+            let Some(p) = weak.upgrade().filter(|p| !p.syncing.get()) else {
+                return;
+            };
+            // Its partner in the group reports the change.
+            if !button.is_active() {
+                return;
+            }
+            let change = change.clone();
+            if p.number_edit(move |s| pictures::arrange(s, &change))
+                .is_err()
+            {
+                p.refresh();
+            }
+        });
+    };
+    heading(wrap, wordcraft_gnome::t!("Text Wrapping"));
+    let mut wraps: Vec<(gtk::ToggleButton, &'static str)> = Vec::new();
+    // Same order as pictures::WRAPS.
+    for (name, (label, icon)) in pictures::WRAPS.into_iter().zip([
+        (
+            wordcraft_gnome::t!("In Line with Text"),
+            "image-wrap-inline-symbolic",
+        ),
+        (
+            wordcraft_gnome::t!("Text Around the Image"),
+            "image-wrap-square-symbolic",
+        ),
+        (
+            wordcraft_gnome::t!("Text Above and Below"),
+            "image-wrap-top-bottom-symbolic",
+        ),
+        (
+            wordcraft_gnome::t!("Behind the Text"),
+            "image-wrap-behind-symbolic",
+        ),
+        (
+            wordcraft_gnome::t!("In Front of the Text"),
+            "image-wrap-front-symbolic",
+        ),
+    ]) {
+        let button = gtk::ToggleButton::new();
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        content.append(&gtk::Image::from_icon_name(icon));
+        content.append(&gtk::Label::new(Some(label)));
+        button.set_child(Some(&content));
+        button.add_css_class("flat");
+        button.set_widget_name(&format!("picture-wrap-{name}"));
+        accessible_name(&button, label);
+        button.set_group(wraps.first().map(|(b, _)| b));
+        connect(&button, serde_json::json!({"wrap":name}));
+        wrap.append(&button);
+        wraps.push((button, name));
+    }
+    let wrap_note = note(wrap, "picture-wrap-note");
+    wrap_note.set_label(wordcraft_gnome::t!(
+        "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+    ));
+    heading(position, wordcraft_gnome::t!("Image Position"));
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    row.add_css_class("linked");
+    row.set_homogeneous(true);
+    let mut aligns: Vec<(gtk::ToggleButton, &'static str)> = Vec::new();
+    for (name, label) in pictures::ALIGNMENTS.into_iter().zip([
+        wordcraft_gnome::t!("Left"),
+        wordcraft_gnome::t!("Center"),
+        wordcraft_gnome::t!("Right"),
+    ]) {
+        let button = gtk::ToggleButton::with_label(label);
+        button.set_hexpand(true);
+        button.set_widget_name(&format!("picture-align-{name}"));
+        button.set_group(aligns.first().map(|(b, _)| b));
+        connect(&button, serde_json::json!({"align":name}));
+        row.append(&button);
+        aligns.push((button, name));
+    }
+    position.append(&row);
+    let position_note = note(position, "picture-position-note");
+    let _ = state.placement.set(PlacementControls {
+        wraps,
+        aligns,
+        wrap_note,
+        position_note,
+    });
 }
 fn install_border(ui: &Rc<Ui>, state: &Rc<PicturePopover>, body: &gtk::Box) {
     let row = |label: &str, control: &gtk::Widget| {
@@ -435,18 +653,6 @@ pub(super) fn install_picture_controls(
     context.append(&spacing_row);
     let apply_spacing = style_menu_button(wordcraft_gnome::t!("Apply Spacing"));
 
-    let mut placement_buttons = Vec::new();
-    for (label, mode) in [
-        (wordcraft_gnome::t!("In Line with Text"), "inline"),
-        (wordcraft_gnome::t!("Image on Left, Text on Right"), "left"),
-        (wordcraft_gnome::t!("Image on Right, Text on Left"), "right"),
-        (wordcraft_gnome::t!("Text Above and Below"), "topAndBottom"),
-    ] {
-        let button = style_menu_button(label);
-        context.append(&button);
-        button.set_widget_name(&format!("picture-placement-{mode}"));
-        placement_buttons.push((button, mode));
-    }
     let move_with_text = gtk::CheckButton::with_label(wordcraft_gnome::t!("Move with Text"));
     move_with_text.set_widget_name("picture-move-with-text");
     context.append(&move_with_text);
@@ -529,15 +735,17 @@ pub(super) fn install_picture_controls(
     border_slot.set_widget_name("format-row-elements-image-border");
     border_slot.append(&border_body);
     let wrap_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    for (button, _) in &placement_buttons {
-        context.remove(button);
-        wrap_body.append(button);
-    }
     let wrap_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     wrap_slot.set_widget_name("format-row-elements-image-wrap");
     wrap_slot.append(&wrap_body);
     context.insert_child_after(&wrap_slot, Some(&spacing_slot));
-    context.insert_child_after(&border_slot, Some(&wrap_slot));
+    let position_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let position_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    position_slot.set_widget_name("format-row-elements-image-position");
+    position_slot.append(&position_body);
+    context.insert_child_after(&position_slot, Some(&wrap_slot));
+    context.reorder_child_after(&move_with_text, Some(&position_slot));
+    context.insert_child_after(&border_slot, Some(&move_with_text));
     context.insert_child_after(&transparency_slot, Some(&border_slot));
     for (widget, id) in [
         (caption.clone().upcast::<gtk::Widget>(), "image-caption"),
@@ -584,6 +792,7 @@ pub(super) fn install_picture_controls(
         spacing,
         transparency,
         border: std::cell::OnceCell::new(),
+        placement: std::cell::OnceCell::new(),
         move_with_text,
         caption,
         syncing: Cell::new(false),
@@ -614,23 +823,13 @@ pub(super) fn install_picture_controls(
             p.execute(move |s| wordcraft_gnome::captions::set_visible(s, show));
         });
     }
-    for (button, mode) in placement_buttons {
-        let weak = Rc::downgrade(&state);
-        button.connect_clicked(move |_| {
-            if let Some(p) = weak.upgrade() {
-                p.spacing.update();
-                let distance = p.spacing.value() as f32 * (72. / 2.54) as f32;
-                p.execute(move |s| pictures::placement(s, Some(mode), distance));
-            }
-        });
-    }
     {
         let weak = Rc::downgrade(&state);
         apply_spacing.connect_clicked(move |_| {
             if let Some(p) = weak.upgrade() {
                 p.spacing.update();
                 let distance = p.spacing.value() as f32 * (72. / 2.54) as f32;
-                p.execute(move |s| pictures::placement(s, None, distance));
+                p.execute(move |s| pictures::arrange(s, &serde_json::json!({"distance":distance})));
             }
         });
     }
@@ -696,10 +895,14 @@ pub(super) fn install_picture_controls(
         bind_numeric(ui, &state.spacing, move |value| {
             let p = weak.upgrade().ok_or("Document closed")?;
             p.number_edit(move |session| {
-                pictures::placement(session, None, (value * (72. / 2.54)) as f32)
+                pictures::arrange(
+                    session,
+                    &serde_json::json!({"distance":value * (72. / 2.54)}),
+                )
             })
         });
     }
+    install_placement(&state, &wrap_body, &position_body);
     install_border(ui, &state, &border_body);
     {
         let weak = Rc::downgrade(&state);

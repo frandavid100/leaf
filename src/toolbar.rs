@@ -644,8 +644,14 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             (
                 "image-wrap",
-                "view-wrapped-symbolic",
+                "image-wrap-square-symbolic",
                 crate::t!("Text Wrapping"),
+                false,
+            ),
+            (
+                "image-position",
+                "image-position-symbolic",
+                crate::t!("Image Position"),
                 false,
             ),
             (

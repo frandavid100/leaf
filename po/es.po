@@ -121,6 +121,9 @@ msgstr "Color de fondo"
 msgid "Before"
 msgstr "Anterior"
 
+msgid "Behind the Text"
+msgstr "Detrás del texto"
+
 msgid "Black"
 msgstr "Negro"
 
@@ -523,6 +526,9 @@ msgstr "Al contenido"
 msgid "Fit Width"
 msgstr "Ajustar ancho"
 
+msgid "Fit inside the current size"
+msgstr "Encajarla dentro del tamaño actual"
+
 msgid "Fixed Width"
 msgstr "Ancho fijo"
 
@@ -586,6 +592,9 @@ msgstr "Si continúas sin guardar, se perderán los cambios del documento."
 msgid "Image"
 msgstr "Imagen"
 
+msgid "Image Position"
+msgstr "Posición de la imagen"
+
 msgid "Image Size…"
 msgstr "Tamaño de la imagen…"
 
@@ -597,6 +606,9 @@ msgstr "No se admite insertar una imagen dentro de un lienzo de dibujo"
 
 msgid "Image…"
 msgstr "Imagen…"
+
+msgid "In Front of the Text"
+msgstr "Delante del texto"
 
 msgid "Increase Indent"
 msgstr "Aumentar sangría"
@@ -651,6 +663,12 @@ msgstr "Mantener proporción"
 
 msgid "Keep Lines Together"
 msgstr "Conservar líneas juntas"
+
+msgid "Keep the current size and crop the edges"
+msgstr "Mantener el tamaño actual y recortar los bordes"
+
+msgid "Keep the width and adapt the height"
+msgstr "Mantener el ancho y adaptar el alto"
 
 msgid "Keep with Next"
 msgstr "Conservar con el siguiente"
@@ -1183,6 +1201,9 @@ msgstr "Verde azulado"
 msgid "Text"
 msgstr "Texto"
 
+msgid "Text Around the Image"
+msgstr "Texto alrededor de la imagen"
+
 msgid "Text Border"
 msgstr "Borde del texto"
 
@@ -1237,6 +1258,9 @@ msgstr "La ruta del archivo no se puede representar como UTF-8"
 msgid "The margins leave insufficient room for text"
 msgstr "Los márgenes no dejan espacio suficiente para el texto"
 
+msgid "The new image has different proportions. Choose its size."
+msgstr "La imagen nueva tiene otras proporciones. Elige su tamaño."
+
 msgid "The page exceeds the preview size limit"
 msgstr "La página excede el límite de tamaño de esta vista preliminar"
 
@@ -1252,6 +1276,9 @@ msgstr "La sección no contiene un párrafo editable"
 msgid "The style will use the formatting of the current selection."
 msgstr "Se creará con el formato de la selección actual."
 
+msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+msgstr "El texto sigue el contorno de esta imagen. Leaf lo conserva hasta que elijas otro ajuste."
+
 msgid "There are no documents to recover."
 msgstr "No hay documentos pendientes de recuperar."
 
@@ -1260,6 +1287,12 @@ msgstr "No hay tabla en esa posición"
 
 msgid "Thick"
 msgstr "Grueso"
+
+msgid "This image has its own position. Choose a side to align it."
+msgstr "Esta imagen tiene una posición propia. Elige un lado para alinearla."
+
+msgid "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+msgstr "Esta imagen está en línea con el texto y sigue la alineación de su párrafo. Elige otro ajuste del texto para colocarla."
 
 msgid "Top"
 msgstr "Superior"
@@ -1326,6 +1359,9 @@ msgstr "Usa entre 1 y 12 columnas y una separación de 0 a 105,83 mm."
 
 msgid "Use a .docx or .odt extension"
 msgstr "Usa una extensión .docx o .odt"
+
+msgid "Use the original size of the new image"
+msgstr "Usar el tamaño original de la imagen nueva"
 
 msgid "Vertical Downwards"
 msgstr "Vertical hacia abajo"
@@ -2476,12 +2512,6 @@ msgstr "Título"
 
 msgid "Heading Levels"
 msgstr "Niveles de títulos"
-
-msgid "Image on Left, Text on Right"
-msgstr "Imagen a la izquierda, texto a la derecha"
-
-msgid "Image on Right, Text on Left"
-msgstr "Imagen a la derecha, texto a la izquierda"
 
 msgid "Image spacing must be between 0 and 144 points."
 msgstr "El espacio de la imagen debe estar entre 0 y 144 puntos."

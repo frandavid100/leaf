@@ -323,7 +323,11 @@ fn alpha29_image_stage(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Applicatio
     pictures::resize(&mut s, 120., 80., false, true).unwrap();
     let inline = (8..16).contains(&stage) || stage == 17;
     if !inline {
-        pictures::placement(&mut s, Some("left"), 6.).unwrap();
+        pictures::arrange(
+            &mut s,
+            &json!({"wrap":"square","align":"left","distance":6.0}),
+        )
+        .unwrap();
     }
     opened(ui, s, "Image gestures");
     window.set_title(Some("Leaf Alpha29 Regression"));
@@ -548,7 +552,11 @@ fn alpha29_autoscroll(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application
     ));
     pictures::insert(&mut s, &std::env::temp_dir().join("leaf29-image.png")).unwrap();
     pictures::resize(&mut s, 120., 80., false, true).unwrap();
-    pictures::placement(&mut s, Some("left"), 6.).unwrap();
+    pictures::arrange(
+        &mut s,
+        &json!({"wrap":"square","align":"left","distance":6.0}),
+    )
+    .unwrap();
     opened(ui, s, "Picture edge scrolling");
     fit_width(ui);
     let (u, w, a) = (ui.clone(), window.clone(), app.clone());

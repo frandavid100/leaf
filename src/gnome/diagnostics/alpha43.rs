@@ -398,19 +398,99 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert!(elements.pop.is_visible());
         elements.prepare("image-wrap");
         settle().await;
-        click(&elements.pop, "picture-placement-left");
-        settle().await;
-        assert_eq!(
-            pictures::layout(&ui.current.borrow().as_ref().unwrap().session)
+        let press = |name: &str| {
+            find_widget(&elements.pop, name)
                 .unwrap()
-                .wrap,
-            wordcraft_doc::para::Wrap::Square
-        );
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .set_active(true)
+        };
+        let pressed = |name: &str| {
+            find_widget(&elements.pop, name)
+                .unwrap()
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .is_active()
+        };
+        let float = || pictures::layout(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        assert!(pressed("picture-wrap-inline"), "the current value is shown");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-wrap",
+        )
+        .await;
+        press("picture-wrap-square");
+        settle().await;
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
         assert!(
-            find_widget(&elements.pop, "picture-placement-left")
+            find_widget(&elements.pop, "picture-wrap-square")
                 .unwrap()
                 .is_mapped()
         );
+        elements.prepare("image-position");
+        settle().await;
+        assert!(pressed("picture-align-left"));
+        let depth = state(&ui).1;
+        press("picture-align-right");
+        settle().await;
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
+        assert_eq!(state(&ui).1, depth + 1, "one undo step");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-position",
+        )
+        .await;
+        // Replacement: nothing changes until the size choice is confirmed.
+        let replacement =
+            std::env::temp_dir().join(format!("leaf-replacement-{}.png", std::process::id()));
+        std::fs::write(
+            &replacement,
+            wordcraft_engine::cmd::insert::base64_decode(include_str!(
+                "../../../tests/fixtures/picture-tall.b64"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let before = state(&ui);
+        let frame = pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().expect("replacement size choice");
+        capture(
+            &window,
+            dialog.upcast_ref::<gtk::Widget>(),
+            "alpha43-image-replace",
+        )
+        .await;
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Cancel")
+        ));
+        settle().await;
+        assert_eq!(state(&ui), before, "cancelling keeps the image");
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().unwrap();
+        find_widget(&dialog, "picture-replace-fill")
+            .unwrap()
+            .downcast::<gtk::CheckButton>()
+            .unwrap()
+            .set_active(true);
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Replace")
+        ));
+        settle().await;
+        assert_eq!(state(&ui).1, before.1 + 1, "one undo step");
+        assert_eq!(
+            pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap(),
+            frame
+        );
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        std::fs::remove_file(&replacement).unwrap();
         elements.prepare("image-transparency");
         settle().await;
         let opacity = find_widget(&elements.pop, "picture-transparency")

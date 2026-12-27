@@ -76,7 +76,11 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
     s.run("arrange.rotate", &json!({"direction":"right"}))
         .unwrap();
     s.run("picture.crop", &json!({"left":0.1})).unwrap();
-    pictures::placement(&mut s, Some("left"), 4.).unwrap();
+    pictures::arrange(
+        &mut s,
+        &json!({"wrap":"square","align":"left","distance":4.0}),
+    )
+    .unwrap();
     let before = s.doc.clone();
     let depth = s.undo_depth();
     pictures::transparency(&mut s, 35.).unwrap();
@@ -250,4 +254,179 @@ fn imported_borders_keep_their_exact_line_until_its_style_changes() {
     let bytes = wordcraft_engine::io::save_bytes("a.docx", &s.doc).unwrap();
     s.doc = wordcraft_engine::io::open_bytes("a.docx", &bytes).unwrap();
     assert_eq!(pictures::outline_of(&objects(&s)[0].1), Some(changed));
+}
+
+fn fixture_data(text: &str) -> Vec<u8> {
+    wordcraft_engine::cmd::insert::base64_decode(text).unwrap()
+}
+
+fn reopen(name: &str, doc: &Document) -> Document {
+    let bytes = wordcraft_engine::io::save_bytes(name, doc).unwrap();
+    wordcraft_engine::io::open_bytes(name, &bytes).unwrap()
+}
+
+#[test]
+fn replacement_keeps_the_object_and_follows_the_chosen_size() {
+    let dir = std::env::temp_dir().join(format!("leaf-replace-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // 20 by 50 pixels, in place of an image twice as wide as tall.
+    let path = dir.join("tall.png");
+    std::fs::write(
+        &path,
+        fixture_data(include_str!("fixtures/picture-tall.b64")),
+    )
+    .unwrap();
+    let mut s = Session::new(Document::from_text(&"Text beside the image. ".repeat(60)));
+    pictures::insert_data(&mut s, &fixture_data(include_str!("fixtures/picture.b64"))).unwrap();
+    pictures::resize(&mut s, 100., 50., false, true).unwrap();
+    pictures::arrange(
+        &mut s,
+        &json!({"wrap":"square","align":"right","distance":7}),
+    )
+    .unwrap();
+    s.run("object.altText", &json!({"text":"A chart"})).unwrap();
+    pictures::transparency(&mut s, 25.).unwrap();
+    s.run("picture.crop", &json!({"left":0.1})).unwrap();
+    pictures::resize(&mut s, 100., 50., false, true).unwrap();
+    assert!(pictures::replacement_changes_shape(&s, (20, 50)));
+    assert!(!pictures::replacement_changes_shape(&s, (400, 200)));
+    let before = s.doc.clone();
+    let float = pictures::layout(&s).unwrap();
+    for (fit, size, crop) in [
+        ("width", (100., 250.), [0.; 4]),
+        ("frame", (20., 50.), [0.; 4]),
+        ("fill", (100., 50.), [0., 0.4, 0., 0.4]),
+        // 20 by 50 pixels at 96 per inch.
+        ("original", (15., 37.5), [0.; 4]),
+    ] {
+        let depth = s.undo_depth();
+        pictures::replace(&mut s, &path, fit).unwrap();
+        assert_eq!(s.undo_depth(), depth + 1, "{fit}: one undo step");
+        let InlineObject::Image {
+            w,
+            h,
+            crop: found,
+            alt,
+            fx,
+            float: kept,
+            ..
+        } = image(&s.doc)
+        else {
+            panic!("image")
+        };
+        assert!(
+            (w - size.0).abs() < 0.1 && (h - size.1).abs() < 0.1,
+            "{fit}: {w} by {h}"
+        );
+        for (a, b) in found.iter().zip(crop) {
+            assert!((a - b).abs() < 0.001, "{fit}: {found:?}");
+        }
+        assert_eq!(kept, float, "{fit}: placement and spacing stay");
+        assert_eq!(alt, "A chart");
+        assert_eq!(fx.transparency, 25_000);
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.doc, before, "{fit}: undo restores the original image");
+    }
+    let depth = s.undo_depth();
+    std::fs::write(&path, b"not an image").unwrap();
+    for fit in pictures::FITS {
+        assert!(pictures::replace(&mut s, &path, fit).is_err());
+    }
+    assert_eq!(s.doc, before, "a failed replacement leaves the image");
+    assert_eq!(s.undo_depth(), depth);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn wrapping_and_position_change_separately_and_round_trip() {
+    let mut s = Session::new(Document::from_text(&"Text beside the image. ".repeat(60)));
+    pictures::insert_data(&mut s, &fixture_data(include_str!("fixtures/picture.b64"))).unwrap();
+    assert_eq!(
+        pictures::wrap_name(&pictures::layout(&s).unwrap()),
+        Some("inline")
+    );
+    assert_eq!(pictures::alignment(&pictures::layout(&s).unwrap()), None);
+    assert!(
+        pictures::arrange(&mut s, &json!({"align":"center"})).is_err(),
+        "an image in the text has no position of its own"
+    );
+    for wrap in pictures::WRAPS.into_iter().filter(|w| *w != "inline") {
+        for align in pictures::ALIGNMENTS {
+            let depth = s.undo_depth();
+            pictures::arrange(&mut s, &json!({"wrap":wrap})).unwrap();
+            pictures::arrange(&mut s, &json!({"align":align})).unwrap();
+            assert!(s.undo_depth() <= depth + 2);
+            let pos = pictures::selected(&s).unwrap().0;
+            let rect = s.layout().object(&pos, 0).unwrap().rect;
+            let section = s.doc.sections()[0].1.clone();
+            let room = section.text_width() - rect.w;
+            let expected = section.margin_left
+                + match align {
+                    "left" => 0.,
+                    "center" => room / 2.,
+                    _ => room,
+                };
+            assert!(
+                (rect.x - expected).abs() < 0.5,
+                "{wrap} {align}: {} instead of {expected}",
+                rect.x
+            );
+            for name in ["image.docx", "image.odt"] {
+                let InlineObject::Image { float, .. } = image(&reopen(name, &s.doc)) else {
+                    panic!("image")
+                };
+                assert_eq!(pictures::wrap_name(&float), Some(wrap), "{name} {align}");
+                assert_eq!(pictures::alignment(&float), Some(align), "{name} {wrap}");
+            }
+        }
+    }
+}
+
+#[test]
+fn imported_placement_survives_until_its_own_control_is_used() {
+    use wordcraft_doc::para::{Anchor, Wrap};
+    let mut s = Session::new(Document::from_text(&"Text beside the image. ".repeat(60)));
+    pictures::insert_data(&mut s, &fixture_data(include_str!("fixtures/picture.b64"))).unwrap();
+    let (pos, _, _) = pictures::selected(&s).unwrap();
+    let Some(InlineObject::Image { float, .. }) = s
+        .doc
+        .para_mut(pos.story, &pos.path)
+        .unwrap()
+        .object_at_mut(pos.off)
+    else {
+        panic!("image")
+    };
+    float.wrap = Wrap::Tight;
+    (float.h_rel, float.v_rel) = (Anchor::Page, Anchor::Page);
+    (float.x, float.y) = (90., 120.);
+    (float.dist, float.dist_top, float.dist_bottom) = (9., 2., 3.);
+    let float = float.clone();
+    assert_eq!(pictures::wrap_name(&float), None);
+    assert_eq!(pictures::alignment(&float), None);
+    // Wrapping leaves the position and the unequal distances alone.
+    pictures::arrange(&mut s, &json!({"wrap":"square"})).unwrap();
+    let wrapped = pictures::layout(&s).unwrap();
+    assert_eq!(
+        wrapped,
+        wordcraft_doc::para::Float {
+            wrap: Wrap::Square,
+            ..float
+        }
+    );
+    // Alignment leaves the wrapping, the height and the distances alone.
+    pictures::arrange(&mut s, &json!({"align":"center"})).unwrap();
+    let aligned = pictures::layout(&s).unwrap();
+    assert_eq!(aligned.wrap, Wrap::Square);
+    assert_eq!((aligned.v_rel, aligned.y), (Anchor::Page, 120.));
+    assert_eq!(
+        (aligned.dist, aligned.dist_top, aligned.dist_bottom),
+        (9., 2., 3.)
+    );
+    pictures::arrange(&mut s, &json!({"distance":5})).unwrap();
+    let spaced = pictures::layout(&s).unwrap();
+    assert_eq!(
+        (spaced.dist, spaced.dist_top, spaced.dist_bottom),
+        (5., 5., 5.)
+    );
+    assert_eq!(pictures::alignment(&spaced), Some("center"));
 }

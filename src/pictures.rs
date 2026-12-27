@@ -1,7 +1,10 @@
 //! Inline picture operations through the public engine commands.
 use serde_json::json;
 use std::path::Path;
-use wordcraft_doc::{Pos, para::InlineObject};
+use wordcraft_doc::{
+    Pos,
+    para::{Anchor, Float, FloatAlign, InlineObject, Wrap},
+};
 use wordcraft_engine::{Session, cmd::objects};
 
 pub fn selected(s: &Session) -> Option<(Pos, f32, f32)> {
@@ -45,6 +48,11 @@ pub fn insert_data(s: &mut Session, data: &[u8]) -> Result<(), String> {
         &json!({"data":wordcraft_engine::cmd::insert::base64_encode(data)}),
     )
 }
+fn text_width(s: &Session, pos: &Pos) -> f32 {
+    let block = pos.path.0.first().copied().unwrap_or(0) as usize;
+    let section = s.doc.section_index_of(block);
+    s.doc.sections()[section].1.text_width()
+}
 fn insert_args(s: &mut Session, args: &serde_json::Value) -> Result<(), String> {
     crate::operations::atomic(s, wordcraft_gnome::t!("Insert Image"), |s| {
         s.run("insert.picture", args).map_err(|e| e.to_string())?;
@@ -54,9 +62,7 @@ fn insert_args(s: &mut Session, args: &serde_json::Value) -> Result<(), String> 
             );
         };
         select(s, &pos)?;
-        let block = pos.path.0.first().copied().unwrap_or(0) as usize;
-        let section = s.doc.section_index_of(block);
-        let max = s.doc.sections()[section].1.text_width();
+        let max = text_width(s, &pos);
         if width > max {
             s.run("picture.size", &json!({"width":max}))
                 .map_err(|e| e.to_string())?;
@@ -65,14 +71,82 @@ fn insert_args(s: &mut Session, args: &serde_json::Value) -> Result<(), String> 
     })
 }
 
-pub fn replace(s: &mut Session, path: &Path) -> Result<(), String> {
-    selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
-    s.run(
-        "picture.change",
-        &json!({"path":path.to_str().ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?}),
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
+/// What a replacement does with the size of the image it takes the place of. None of them
+/// stretches the new image.
+pub const FITS: [&str; 4] = ["width", "frame", "fill", "original"];
+
+/// Whether an image of `pixels` would leave the selected image's frame when it keeps the width,
+/// so the user has a size to choose.
+pub fn replacement_changes_shape(s: &Session, pixels: (u32, u32)) -> bool {
+    let Some((_, w, h)) = selected(s) else {
+        return false;
+    };
+    let height = w * pixels.1 as f32 / pixels.0.max(1) as f32;
+    (height - h).abs() > h * 0.01
+}
+
+/// Replace the selected image, keeping its place, wrapping, caption and description.
+/// `fit` is one of [`FITS`].
+pub fn replace(s: &mut Session, path: &Path, fit: &str) -> Result<(), String> {
+    let path = path
+        .to_str()
+        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let (_, w, h) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+    register(s, "leaf.pictureFit", "Replace Image", fit_command);
+    crate::operations::atomic(s, wordcraft_gnome::t!("Replace Image"), |s| {
+        // The engine keeps the width, takes the new proportions and drops the old crop.
+        s.run("picture.change", &json!({"path":path}))
+            .map_err(|e| e.to_string())?;
+        if fit == "original" {
+            original(s)?;
+            let (pos, width, _) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+            let max = text_width(s, &pos);
+            if width > max {
+                s.run("picture.size", &json!({"width":max}))
+                    .map_err(|e| e.to_string())?;
+            }
+        } else if fit != "width" {
+            s.run("leaf.pictureFit", &json!({"fit":fit,"width":w,"height":h}))
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })
+}
+
+/// Fit the image that `picture.change` just placed into the previous frame. The engine's crop
+/// command would also move a floating image by what it trims.
+fn fit_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
+    use wordcraft_engine::CmdError;
+    let side = |name: &str| {
+        v[name]
+            .as_f64()
+            .map(|n| n as f32)
+            .filter(|n| n.is_finite() && *n > 0.)
+            .ok_or_else(|| CmdError::Params("Invalid image size".into()))
+    };
+    let (width, height) = (side("width")?, side("height")?);
+    let (pos, _, _) = selected(s).ok_or_else(|| CmdError::Disabled("Select an image".into()))?;
+    let p = s.doc.para_mut(pos.story, &pos.path)?;
+    let Some(InlineObject::Image { w, h, crop, .. }) = p.object_at_mut(pos.off) else {
+        return Err(CmdError::Disabled("Select an image".into()));
+    };
+    let (contain, cover) = {
+        let (x, y) = (width / *w, height / *h);
+        (x.min(y), x.max(y))
+    };
+    match v["fit"].as_str() {
+        Some("frame") => (*w, *h) = (*w * contain, *h * contain),
+        Some("fill") => {
+            // Fractions of the source trimmed on each side (left, top, right, bottom).
+            let x = (1. - width / (*w * cover)).max(0.) / 2.;
+            let y = (1. - height / (*h * cover)).max(0.) / 2.;
+            *crop = [x, y, x, y];
+            (*w, *h) = (width, height);
+        }
+        _ => return Err(CmdError::Params("Invalid image size choice".into())),
+    }
+    p.touch();
+    Ok(json!({}))
 }
 pub fn resize(
     s: &mut Session,
@@ -114,7 +188,7 @@ pub fn delete(s: &mut Session) -> Result<(), String> {
     Ok(())
 }
 
-pub fn layout(s: &Session) -> Option<wordcraft_doc::para::Float> {
+pub fn layout(s: &Session) -> Option<Float> {
     let (p, _, _) = selected(s)?;
     match s.doc.para_at(&p)?.object_at(p.off)? {
         InlineObject::Image { float, .. } => Some(float.clone()),
@@ -289,63 +363,120 @@ fn border_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::C
     Ok(json!({}))
 }
 
-/// Register a document command so placement and spacing use engine history/protection.
-pub fn placement(s: &mut Session, mode: Option<&str>, distance: f32) -> Result<(), String> {
-    if !distance.is_finite() || !(0.0..=144.0).contains(&distance) {
+/// How text and image share the page, as offered in Leaf.
+pub const WRAPS: [&str; 5] = [
+    "inline",
+    "square",
+    "topAndBottom",
+    "behindText",
+    "inFrontOfText",
+];
+pub const ALIGNMENTS: [&str; 3] = ["left", "center", "right"];
+
+/// One of [`WRAPS`], or `None` for the contour wrapping of imported documents.
+pub fn wrap_name(float: &Float) -> Option<&'static str> {
+    Some(match float.wrap {
+        Wrap::Inline => "inline",
+        Wrap::Square => "square",
+        Wrap::TopAndBottom => "topAndBottom",
+        Wrap::BehindText => "behindText",
+        Wrap::InFrontOfText => "inFrontOfText",
+        Wrap::Tight | Wrap::Through => return None,
+    })
+}
+
+/// One of [`ALIGNMENTS`], or `None` when the image is in the text or has a position of its own.
+pub fn alignment(float: &Float) -> Option<&'static str> {
+    if float.wrap == Wrap::Inline || !matches!(float.h_rel, Anchor::Column | Anchor::Margin) {
+        return None;
+    }
+    match float.h_align? {
+        FloatAlign::Start => Some("left"),
+        FloatAlign::Center => Some("center"),
+        FloatAlign::End => Some("right"),
+        _ => None,
+    }
+}
+
+/// Change one or more of the image's `wrap`, `align` and `distance` (points) in one undo step.
+/// What is left out stays as it is, except that an image leaving the text needs a first
+/// position: the left side, beside its paragraph.
+pub fn arrange(s: &mut Session, change: &serde_json::Value) -> Result<(), String> {
+    if change["distance"]
+        .as_f64()
+        .is_some_and(|d| !(0.0..=144.0).contains(&d))
+    {
         return Err(wordcraft_gnome::t!("Image spacing must be between 0 and 144 points.").into());
     }
-    register(
-        s,
-        "leaf.pictureLayout",
-        "Image Placement",
-        placement_command,
-    );
-    s.run(
-        "leaf.pictureLayout",
-        &json!({"mode":mode,"distance":distance}),
-    )
-    .map_err(|e| e.to_string())?;
+    register(s, "leaf.pictureLayout", "Image Placement", arrange_command);
+    s.run("leaf.pictureLayout", change)
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-fn placement_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
-    use wordcraft_doc::para::{Anchor, FloatAlign, Wrap};
+fn arrange_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
     use wordcraft_engine::CmdError;
+    let choice = |name: &str, allowed: &[&str]| match &v[name] {
+        serde_json::Value::Null => Ok(None),
+        c => c
+            .as_str()
+            .filter(|c| allowed.contains(c))
+            .map(Some)
+            .ok_or_else(|| CmdError::Params("Invalid image placement".into())),
+    };
+    let (wrap, align) = (choice("wrap", &WRAPS)?, choice("align", &ALIGNMENTS)?);
+    let distance = match &v["distance"] {
+        serde_json::Value::Null => None,
+        d => Some(
+            d.as_f64()
+                .filter(|d| (0.0..=144.0).contains(d))
+                .ok_or_else(|| CmdError::Params("Invalid image spacing".into()))?
+                as f32,
+        ),
+    };
     let (pos, _, _) = selected(s).ok_or_else(|| CmdError::Disabled("Select an image".into()))?;
-    let mode = v["mode"].as_str();
-    let distance = v["distance"].as_f64().unwrap_or(0.) as f32;
-    if !distance.is_finite() || !(0.0..=144.0).contains(&distance) {
-        return Err(CmdError::Params("Invalid image spacing".into()));
-    }
-    if mode.is_some_and(|m| !["inline", "left", "right", "topAndBottom"].contains(&m)) {
-        return Err(CmdError::Params("Invalid image placement".into()));
-    }
     let p = s.doc.para_mut(pos.story, &pos.path)?;
     let Some(InlineObject::Image { float, .. }) = p.object_at_mut(pos.off) else {
         return Err(CmdError::Disabled("Select an image".into()));
     };
-    if let Some(mode) = mode {
-        float.wrap = match mode {
-            "inline" => Wrap::Inline,
-            "topAndBottom" => Wrap::TopAndBottom,
-            _ => Wrap::Square,
-        };
-        if mode != "inline" {
+    if let Some(wrap) = wrap {
+        if float.wrap == Wrap::Inline && wrap != "inline" {
             float.h_rel = Anchor::Column;
             float.v_rel = Anchor::Paragraph;
-            float.h_align = Some(if mode == "right" {
-                FloatAlign::End
-            } else {
-                FloatAlign::Start
-            });
+            float.h_align = Some(FloatAlign::Start);
             float.v_align = None;
-            float.x = 0.;
-            float.y = 0.;
+            (float.x, float.y) = (0., 0.);
+            // An image in the text has one visible distance; use it on every side.
+            (float.dist_top, float.dist_bottom) = (float.dist, float.dist);
         }
+        float.wrap = match wrap {
+            "inline" => Wrap::Inline,
+            "topAndBottom" => Wrap::TopAndBottom,
+            "behindText" => Wrap::BehindText,
+            "inFrontOfText" => Wrap::InFrontOfText,
+            _ => Wrap::Square,
+        };
     }
-    float.dist = distance;
-    float.dist_top = distance;
-    float.dist_bottom = distance;
+    if let Some(align) = align {
+        if float.wrap == Wrap::Inline {
+            return Err(CmdError::Disabled(
+                "An image in line with the text has no position of its own".into(),
+            ));
+        }
+        // Only the horizontal position changes: the height on the page stays.
+        float.h_rel = Anchor::Column;
+        float.x = 0.;
+        float.h_align = Some(match align {
+            "center" => FloatAlign::Center,
+            "right" => FloatAlign::End,
+            _ => FloatAlign::Start,
+        });
+    }
+    if let Some(distance) = distance {
+        float.dist = distance;
+        float.dist_top = distance;
+        float.dist_bottom = distance;
+    }
     p.touch();
     Ok(json!({}))
 }
@@ -360,7 +491,7 @@ pub fn drop_at(
     y: f32,
 ) -> Result<(), String> {
     let (_, _, _) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
-    let inline = layout(s).is_some_and(|f| f.wrap == wordcraft_doc::para::Wrap::Inline);
+    let inline = layout(s).is_some_and(|f| f.wrap == Wrap::Inline);
     let snapshot = s.edit_snapshot();
     let hint = s.page_hint;
     let args = if inline {
