@@ -97,9 +97,8 @@ for rel in ("data/icons/ICON_DEV_KIT_LICENSE.md", "data/THEME_SELECTOR_SOURCES.m
     source = ROOT / rel
     if source.is_file():
         shutil.copy2(source, lic / "Leaf" / source.name)
-for p in (ROOT / "vendor/wordcraft-formats").glob("LICENSE-*"):
-    (lic / "WordCraft").mkdir(exist_ok=True)
-    shutil.copy2(p, lic / "WordCraft" / p.name)
+# WordCraft, its shared craft-libs and the notices of the fonts and codecs they embed.
+shutil.copytree(ROOT / "vendor/licenses", lic, dirs_exist_ok=True)
 # WordCraft's embedded language data includes independent licensing details.
 with (lic / "Leaf/Language-data.txt").open("w") as f:
     run(MACOS / "leaf-bin", "--language-data-licenses", stdout=f)

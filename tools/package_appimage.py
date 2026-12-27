@@ -143,8 +143,7 @@ for rel in ("data/icons/NAUTILUS_SOURCES.md", "data/icons/ICON_DEV_KIT_LICENSE.m
     install(ROOT / rel, licenses / Path(rel).name)
 for name in ("LICENSE.md", "GPLv3.txt", "README_hunspell_es.txt", "SOURCE.md", "SHA256SUMS"):
     install(ROOT / "data/dictionaries" / name, licenses / "dictionaries" / name)
-for name in ("LICENSE-MIT", "LICENSE-APACHE"):
-    install(ROOT / "vendor/wordcraft-formats" / name, SHARE / "licenses/wordcraft-formats" / name)
+copy_tree(ROOT / "vendor/licenses", SHARE / "licenses")
 install(ROOT / "docs/AI_ASSISTANCE.md", SHARE / "doc/leaf/AI_ASSISTANCE.md")
 with (licenses / "LANGUAGE_DATA.txt").open("w") as f:
     run(USR / "bin/leaf", "--language-data-licenses", stdout=f)

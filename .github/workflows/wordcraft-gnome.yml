@@ -509,15 +509,15 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code d9f5e5353d4acf38f6b551714307ac9bcb356fe1 -- craft-i18n.rev vendor patches
+        git diff --exit-code e942e97438d6a04f3e5105922ec8b68773e8b7d4 -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='d9f5e5353d4acf38f6b551714307ac9bcb356fe1'
+        base='e942e97438d6a04f3e5105922ec8b68773e8b7d4'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
-        # The reviewed base records David's explicitly authorized 0.17 upgrade.
+        # The reviewed base records David's explicitly authorized 0.22 upgrade.
         # Frontend work still preserves its existing dependencies and engine.
         assert expected_dependencies['adw']['features'] == ['v1_5']
         assert all(new['dependencies'].get(name)==spec for name,spec in expected_dependencies.items())
@@ -581,7 +581,7 @@ jobs:
     - name: Identificar versión de prueba
       run: |
         ./target/release/wordcraft-gnome --version | tee version.txt
-        grep -q "Leaf 0.1.0-alpha.45" version.txt
+        grep -q "Leaf 0.1.0-alpha.46" version.txt
       if: ${{ matrix.group == 'appearance' }}
     - name: Probar escritorio ancho, ventana estrecha, panel y tema oscuro
       run: |
@@ -1399,9 +1399,9 @@ jobs:
         cp packaging/RELEASE_NOTES.md dist/RELEASE_NOTES.md
         python3 - <<'PYTHON'
         import json, os, pathlib
-        assert json.load(open('data/releases/closures.json'))['version'] == '0.1.0-alpha.45'
+        assert json.load(open('data/releases/closures.json'))['version'] == '0.1.0-alpha.46'
         pathlib.Path('dist/candidate.json').write_text(json.dumps({
-            'version': '0.1.0-alpha.45', 'source': os.environ['LEAF_CANDIDATE_SHA'],
+            'version': '0.1.0-alpha.46', 'source': os.environ['LEAF_CANDIDATE_SHA'],
             'run_id': int(os.environ['LEAF_CANDIDATE_RUN']),
             'native_source': os.environ['LEAF_NATIVE_SHA'],
             'native_run_id': int(os.environ['LEAF_NATIVE_RUN']),
@@ -1415,7 +1415,7 @@ jobs:
         python3 - <<'PYTHON'
         from pathlib import Path
         from zipfile import ZipFile, ZIP_DEFLATED
-        with ZipFile("dist/Leaf-0.1.0-alpha.45-dictionary-test.zip", "w", ZIP_DEFLATED) as archive:
+        with ZipFile("dist/Leaf-0.1.0-alpha.46-dictionary-test.zip", "w", ZIP_DEFLATED) as archive:
             for source in sorted(Path("tests/fixtures/dictionary84").iterdir()):
                 if source.is_file(): archive.write(source, "Leaf-dictionary-test/" + source.name)
         PYTHON
@@ -1434,7 +1434,10 @@ jobs:
         if-no-files-found: warn
   flatpark-validation:
     name: Relocated GNOME 51 regressions
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[candidate-alpha]')
+    # Start with the candidate job: its archive wait must not include the native build.
+    needs: native-validated
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[candidate-alpha]') && (needs.native-validated.result
+      == 'success' || (needs.native-validated.result == 'skipped' && contains(github.event.head_commit.message, '[bundle-only]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -1477,7 +1480,7 @@ jobs:
     - name: Verify FlatPark archive on GNOME 51 at its relocated prefix
       run: |
         set -o pipefail
-        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-0.1.0-alpha.45-flatpark-x86_64.tar.xz 2>&1 | tee dist/flatpark-smoke.log
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-0.1.0-alpha.46-flatpark-x86_64.tar.xz 2>&1 | tee dist/flatpark-smoke.log
         grep -q FLATPARK_GNOME51_RELOCATION_OK dist/flatpark-smoke.log
     - uses: actions/upload-artifact@v4
       if: always()

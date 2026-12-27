@@ -2,7 +2,7 @@
 use serde_json::json;
 use wordcraft_engine::Session;
 
-fn source(s: &Session) -> Result<(wordcraft_doc::CharProps, wordcraft_doc::ParaProps), String> {
+fn source(s: &Session) -> Result<wordcraft_doc::CharProps, String> {
     let pos = s.sel.ordered().0;
     let p = s
         .doc
@@ -60,17 +60,20 @@ fn source(s: &Session) -> Result<(wordcraft_doc::CharProps, wordcraft_doc::ParaP
     chr.spacing = Some(effective.spacing);
     chr.scale = Some(effective.scale);
     chr.position = Some(effective.position);
-    let para = p.props.clone();
-    Ok((chr.formatting().without_symbol(), para))
+    Ok(chr.formatting().without_symbol())
 }
 pub fn capture(s: &mut Session, sticky: bool) -> Result<(), String> {
-    let (chr, para) = source(s)?;
+    let chr = source(s)?;
     // The public command activates the tool; its public transient payload carries
     // the effective source properties, never a second editable document.
     s.painter = None;
     s.run("edit.formatPainter", &json!({"sticky":sticky}))
         .map_err(|e| e.to_string())?;
-    s.painter = Some((chr, para, sticky));
+    // The engine carries paragraph formatting only when the selection qualifies for
+    // it: a caret, a whole paragraph or several paragraphs, as in Word.
+    if let Some((picked, _, _)) = s.painter.as_mut() {
+        *picked = chr;
+    }
     Ok(())
 }
 
@@ -82,7 +85,7 @@ pub struct FormatTransfer {
 }
 impl FormatTransfer {
     pub fn capture(s: &Session) -> Result<Self, String> {
-        let (chr, _) = source(s)?;
+        let chr = source(s)?;
         let pos = s.sel.ordered().0;
         let p = s.doc.para_at(&pos).ok_or("No source paragraph")?;
         let resolved =

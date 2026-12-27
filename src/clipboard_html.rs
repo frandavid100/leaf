@@ -67,7 +67,7 @@ fn opaque_color(v: &str) -> Option<Rgb> {
     if v.starts_with("rgba") || v.starts_with("hsla") || v.contains('/') {
         return None;
     }
-    parse_color(&v)
+    parse_color(&v).map(|c| Rgb(c.0, c.1, c.2))
 }
 fn neutral(Rgb(r, g, b): Rgb) -> bool {
     r.max(g).max(b) - r.min(g).min(b) <= 32

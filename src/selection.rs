@@ -127,9 +127,12 @@ pub fn select_all(session: &mut Session) -> Result<(), String> {
 
 /// In addition to plain text, WordCraft also provides HTML and MathML.
 pub fn copy_text(session: &mut Session) -> Result<String, String> {
-    let copied = session
-        .run("edit.copy", &json!({}))
-        .map_err(|e| e.to_string())?;
+    let copied = match session.run("edit.copy", &json!({})) {
+        Ok(copied) => copied,
+        // The command is unavailable without a selection, which has no text.
+        Err(wordcraft_engine::CmdError::Disabled(_)) => return Ok(String::new()),
+        Err(error) => return Err(error.to_string()),
+    };
     Ok(copied
         .get("text")
         .and_then(|v| v.as_str())

@@ -6,11 +6,13 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `5574b32600aa7d782c64f5a6c6bb24696152220d` in [Cargo.toml](Cargo.toml).
+- Engine/doc/render: `e059dd7ec2d5477a367195d7789ad085a39a8368` (0.22.0) in [Cargo.toml](Cargo.toml).
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
-- Existing compatibility exception: [vendor/wordcraft-formats](vendor/wordcraft-formats),
+- Existing compatibility exception: [vendor/craft-odf](vendor/craft-odf) and
+  [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in
-  [patches/README.md](patches/README.md). Other engine crates/render are unmodified.
+  [patches/README.md](patches/README.md). WordCraft crates/render are unmodified.
+- Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
 
@@ -27,12 +29,15 @@ Do not introduce a second editable model or patch the engine for UI convenience.
 ## Authorized upgrade procedure
 
 1. Inspect upstream changes and its MSRV/krilla requirements before choosing a revision.
-2. Update WordCraft revisions together in Cargo.toml and vendor/wordcraft-formats/Cargo.toml.
-3. Recopy the formats crate from that exact revision and reapply the current compatibility delta
+2. Update WordCraft revisions together in Cargo.toml, and craft-libs in Cargo.toml and both
+   vendor/craft-*/Cargo.toml, using the craft-libs revision in WordCraft's own Cargo.toml.
+3. Recopy both crates from that exact revision and reapply the current compatibility delta
    in the recorded order, or remove changes now fixed upstream. Keep licenses and
    provenance. Never carry an unrelated stale vendored crate across the upgrade.
-4. Regenerate Cargo.lock and inspect the dependency diff. A revision bump is not
-   presumed source-compatible; adapt public API changes on the Leaf side.
+4. Regenerate Cargo.lock and inspect the dependency diff. Lock newly added crates to the
+   versions in WordCraft's Cargo.lock. A revision bump is not presumed source-compatible;
+   adapt public API changes on the Leaf side. Commands also reject unknown parameters
+   and change defaults at run time: the compiler does not show that, the tests do.
 5. Run relevant [tests/build checks](CONTRIBUTING.md), including affected format,
    selection/history and GTK paths. Use small roundtrip reproductions for altered
    import/export behavior. The independent corpus/Writer audits are optional

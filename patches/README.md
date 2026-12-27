@@ -1,6 +1,45 @@
 # WordCraft formats compatibility delta
 
-## Current: WordCraft 0.17.0
+## Current: WordCraft 0.22.0
+
+WordCraft moved its ODT code to [craft-libs](https://github.com/storytold/craft-libs),
+so the delta moved with it. Upstream: craft-libs at
+`c09cc994ba803972cbf7ae7f0c911035a6f43ce4`, the revision WordCraft 0.22.0
+(`e059dd7ec2d5477a367195d7789ad085a39a8368`) uses, crates craft-odf and craft-flow
+(MIT OR Apache-2.0). WordCraft's own crates are unmodified, wordcraft-formats included.
+
+[craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) is the whole source delta.
+The standalone Cargo manifests resolve upstream workspace dependencies at the same
+craft-libs revision, keep their ranges/features and are recorded separately.
+
+To reproduce: copy `src` and `README.md` of `crates/odf` and `crates/flow` at the revision
+above to `vendor/craft-odf` and `vendor/craft-flow`, copy LICENSE-MIT and LICENSE-APACHE
+from the repository root to both, write the standalone manifests, and run
+`patch -p1 < ../patches/craft-libs-0.22-compat.patch` from `vendor`.
+
+craft-flow changes by two lines: the flow model carries No Proof, which it dropped.
+Everything else is in craft-odf. The delta preserves:
+
+- Editable header/footer links, disabled variants and otherwise unreferenced
+  parts. ODF master pages receive the inherited content; link metadata is only
+  restored if the exported copy still agrees with its predecessor. Independently
+  edited content stays independent; duplicate parts alone are discarded.
+- Writer-compatible dynamic header/footer reservations, standard geometry taking
+  priority over stale cached distances, and exceptional overlapping nominal
+  margins. Ordinary geometry uses standard ODF properties.
+- No Proof overrides and the original language of unchecked text. Standard
+  `fo:language="zxx"` interoperates with ODF readers; supplemental metadata retains
+  the language for re-enabling review and accepts files from earlier Leaf releases.
+
+One upstream test is changed on purpose: with Different Odd & Even Pages off, upstream
+removes the left pages' header from the file; Leaf keeps it hidden
+(`style:display="false"`) so that turning the option on again recovers it.
+
+The snapshots are not workspace members. To run upstream's own tests, apply the patch in
+a craft-libs checkout (`crates/odf`, `crates/flow`) and run
+`cargo test -p craft-odf -p craft-flow --features craft-odf/text`.
+
+## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at
 `5574b32600aa7d782c64f5a6c6bb24696152220d`, crate wordcraft-formats 0.17.0
@@ -8,8 +47,8 @@ Upstream: https://github.com/storytold/wordcraft at
 its licenses are retained. Engine, document, layout and rendering crates are
 unmodified upstream dependencies at the same revision.
 
-The four 0.14 patches below are historical and are **not** applied to this tree.
-Their replacements are the smaller source delta in
+The 0.14 patches below were already historical and **not** applied to that tree.
+Their replacements were the smaller source delta in
 [wordcraft-formats-0.17-compat.patch](wordcraft-formats-0.17-compat.patch).
 The standalone Cargo manifest resolves upstream workspace dependencies at the
 same WordCraft revision and preserves their ranges/features, including the new
