@@ -3981,3 +3981,33 @@ msgstr "Width of Column {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
+
+msgid "Join with Next Table"
+msgstr "Join with Next Table"
+
+msgid "The document is protected."
+msgstr "The document is protected."
+
+msgid "Accept or reject the tracked changes first."
+msgstr "Accept or reject the tracked changes first."
+
+msgid "Place the caret in the first table, without selecting cells."
+msgstr "Place the caret in the first table, without selecting cells."
+
+msgid "There is no table right after this one."
+msgstr "There is no table right after this one."
+
+msgid "The columns of the two tables are different."
+msgstr "The columns of the two tables are different."
+
+msgid "The two tables have different styles or properties."
+msgstr "The two tables have different styles or properties."
+
+msgid "The next table has header rows that repeat on each page."
+msgstr "The next table has header rows that repeat on each page."
+
+msgid "Tables with captions can’t be joined."
+msgstr "Tables with captions can’t be joined."
+
+msgid "Joining these tables would change their contents or layout."
+msgstr "Joining these tables would change their contents or layout."

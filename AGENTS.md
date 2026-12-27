@@ -14,7 +14,8 @@ La [guía para otro chat](docs/CONTINUING.md) explica cómo retomar el proyecto.
 La interfaz es GTK4/libadwaita. WordCraft conserva documento, comandos, historial,
 maquetación y renderizado. Usar API públicas; no crear un editor/modelo paralelo.
 Las optimizaciones de Leaf no deben modificar engine/render, dependencias ni
-parches existentes. Proponer allí un defecto del motor con reproducción.
+parches existentes. Un defecto del motor que no se pueda resolver desde Leaf va en
+la rama propia del motor, con su prueba, como explica UPDATING_WORDCRAFT.
 Una actualización explícitamente autorizada sigue [UPDATING_WORDCRAFT](UPDATING_WORDCRAFT.md).
 
 GTK está organizado en módulos privados bajo src/gnome; el binario es solo la

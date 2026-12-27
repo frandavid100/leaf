@@ -3981,3 +3981,33 @@ msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
+
+msgid "Join with Next Table"
+msgstr "Unir con la tabla siguiente"
+
+msgid "The document is protected."
+msgstr "El documento está protegido."
+
+msgid "Accept or reject the tracked changes first."
+msgstr "Acepta o rechaza antes los cambios registrados."
+
+msgid "Place the caret in the first table, without selecting cells."
+msgstr "Coloca el cursor en la primera tabla, sin seleccionar celdas."
+
+msgid "There is no table right after this one."
+msgstr "No hay ninguna tabla justo después de esta."
+
+msgid "The columns of the two tables are different."
+msgstr "Las columnas de las dos tablas son distintas."
+
+msgid "The two tables have different styles or properties."
+msgstr "Las dos tablas tienen estilos o propiedades distintos."
+
+msgid "The next table has header rows that repeat on each page."
+msgstr "La tabla siguiente tiene filas de encabezado que se repiten en cada página."
+
+msgid "Tables with captions can’t be joined."
+msgstr "Las tablas con leyenda no se pueden unir."
+
+msgid "Joining these tables would change their contents or layout."
+msgstr "Unir estas tablas cambiaría su contenido o su aspecto."
