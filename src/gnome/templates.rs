@@ -130,6 +130,7 @@ fn preview_slot() -> gtk::Box {
     let slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     slot.set_size_request(168, 238);
     slot.set_vexpand(false);
+    slot.set_halign(gtk::Align::Center);
     slot.set_valign(gtk::Align::Center);
     let icon = gtk::Image::from_icon_name("text-x-generic-symbolic");
     icon.set_pixel_size(32);

@@ -427,6 +427,20 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         let footer_child_before = blank.start_footer.compute_bounds(&window).unwrap();
         let preview = content.first_child().unwrap();
         assert!((168..=170).contains(&preview.width()));
+        // Every card, whichever comes first: files written at once have no order of their own.
+        let mut card = button.parent().unwrap().first_child();
+        let mut cards = 0;
+        while let Some(next) = card {
+            let paper = find_widget(&next, "template-preview").unwrap();
+            assert!(
+                (168..=170).contains(&paper.width()),
+                "a title widened its page to {}",
+                paper.width()
+            );
+            cards += 1;
+            card = next.next_sibling();
+        }
+        assert_eq!(cards, 2);
         assert!(preview.height() >= 210);
         apply_user_edit(&blank, Edit::Insert("x".into()));
         settle().await;
