@@ -3979,9 +3979,6 @@ msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
 msgid "Export Anyway"
 msgstr "Exportar de todos modos"
 
-msgid "Whole Table Cell Margins (cm)"
-msgstr "Márgenes de celda de toda la tabla (cm)"
-
 msgid "Some cells have their own margins and keep them."
 msgstr "Algunas celdas tienen márgenes propios y los conservan."
 
@@ -4005,3 +4002,60 @@ msgstr "Bajo el texto (pt)"
 
 msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
 msgstr "Los párrafos seguidos con el mismo sombreado, bordes y sangrías forman un solo bloque, con este espacio solo en sus extremos."
+
+msgid "Between Paragraphs"
+msgstr "Entre párrafos"
+
+msgid "Between Rows"
+msgstr "Entre filas"
+
+msgid "Between Columns"
+msgstr "Entre columnas"
+
+msgid "Table Description"
+msgstr "Descripción de la tabla"
+
+msgid "Explain what the table shows for people who cannot see it. It is separate from the visible caption and does not mark header cells. DOCX files keep it; ODT and PDF files do not."
+msgstr "Explica qué muestra la tabla a quien no puede verla. Es independiente de la leyenda visible y no marca celdas de encabezado. Se conserva en DOCX, pero no en ODT ni en PDF."
+
+msgid "All these cells follow the table."
+msgstr "Todas estas celdas siguen los de la tabla."
+
+msgid "The selection has its own margins."
+msgstr "La selección tiene márgenes propios."
+
+msgid "Cell Margins (cm)"
+msgstr "Márgenes de celda (cm)"
+
+msgid "Use the Table's Margins"
+msgstr "Usar los márgenes de la tabla"
+
+msgid "Restore"
+msgstr "Restablecer"
+
+msgid "Cell Contents"
+msgstr "Contenido de las celdas"
+
+msgid "Cell, Shifting the Rest Left"
+msgstr "Celda, desplazando el resto a la izquierda"
+
+msgid "Table Description…"
+msgstr "Descripción de la tabla…"
+
+msgid "Select a rectangle of two or more whole cells."
+msgstr "Selecciona un rectángulo de dos o más celdas completas."
+
+msgid "Only one unmerged cell can be deleted, and its row must have others."
+msgstr "Solo se puede eliminar una celda sin combinar, y su fila debe tener otras."
+
+msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+msgstr "Guarda como DOCX para conservar las descripciones de las tablas. El exportador ODT actual no puede mantenerlas."
+
+msgid "Clear Cell Contents"
+msgstr "Vaciar celdas"
+
+msgid "Delete Cell"
+msgstr "Eliminar celda"
+
+msgid "Cell Margins"
+msgstr "Márgenes de celda"

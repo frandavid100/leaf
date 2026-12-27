@@ -66,6 +66,75 @@ fn placing_a_side_twice_keeps_it_and_leaves_the_rest_alone() {
 }
 
 #[test]
+fn inside_lines_between_rows_and_between_columns_are_separate() {
+    for (kind, other, sides) in [
+        ("insideH", "insideV", [0, 2]),
+        ("insideV", "insideH", [1, 3]),
+    ] {
+        let mut s = bare();
+        select(&mut s, (0, 0), (1, 1));
+        let (depth, before) = (s.undo_depth(), s.doc.clone());
+        for _ in 0..2 {
+            place(&mut s, false, kind);
+            let v = state(&s, false).unwrap();
+            assert_eq!(v["edges"][kind], true, "{kind}");
+            for edge in [other, "top", "bottom", "left", "right"] {
+                assert_eq!(v["edges"][edge], false, "{kind}: {edge}");
+            }
+        }
+        let first = drawn(&s, 0, 0);
+        let last = drawn(&s, 1, 1);
+        assert!(first[sides[1]] && last[sides[0]], "both faces of the line");
+        assert_eq!(first.iter().chain(&last).filter(|on| **on).count(), 2);
+        assert_eq!(drawn(&s, 2, 2), [false; 4]);
+        while s.undo_depth() > depth {
+            run(&mut s, "edit.undo", json!({}));
+        }
+        assert_eq!(s.doc, before, "{kind}");
+        // The rest of an existing design stays as it was.
+        place(&mut s, false, "outside");
+        change(
+            &mut s,
+            false,
+            Some(kind),
+            None,
+            &json!({"style":"dotted","width":2.0}),
+        )
+        .unwrap();
+        let v = state(&s, false).unwrap();
+        assert_eq!(
+            (&v["edges"]["top"], &v["style"]),
+            (&json!(true), &Value::Null)
+        );
+        assert_eq!(v["edges"][other], false);
+        // One cell has nothing inside.
+        select(&mut s, (2, 2), (2, 2));
+        let before = s.doc.clone();
+        place(&mut s, false, kind);
+        assert_eq!(s.doc, before);
+    }
+}
+
+#[test]
+fn inside_lines_go_around_merged_cells() {
+    let mut s = bare();
+    select(&mut s, (0, 0), (1, 0));
+    run(&mut s, "table.merge", json!({}));
+    place(&mut s, true, "insideH");
+    assert!(
+        !drawn(&s, 0, 0)[2] && !drawn(&s, 1, 0)[0],
+        "within the cell"
+    );
+    assert!(drawn(&s, 1, 0)[2] && drawn(&s, 2, 0)[0]);
+    assert!(drawn(&s, 0, 1)[2] && !drawn(&s, 0, 1)[1]);
+    let v = state(&s, true).unwrap();
+    assert_eq!(
+        (&v["edges"]["insideH"], &v["edges"]["insideV"]),
+        (&json!(true), &json!(false))
+    );
+}
+
+#[test]
 fn one_placement_is_one_undo_step() {
     let mut s = bare();
     select(&mut s, (0, 0), (1, 1));
@@ -246,24 +315,6 @@ fn cell_borders_and_table_margins_survive_docx_and_odt() {
             assert!((got - want).abs() < 0.1, "{ext}: {margins:?}");
         }
     }
-}
-
-#[test]
-fn one_margin_keeps_the_others_and_own_cell_margins_are_counted() {
-    let mut s = bare();
-    let before = tables::default_margins(&s).unwrap();
-    let depth = s.undo_depth();
-    run(&mut s, "table.cellMargins", json!({"top":12.0}));
-    assert_eq!(s.undo_depth(), depth + 1);
-    let after = tables::default_margins(&s).unwrap();
-    assert_eq!(after, [12.0, before[1], before[2], before[3]]);
-    assert_eq!(tables::cells_with_own_margins(&s), 0);
-    let path = s.sel.focus.path.cell().unwrap().0;
-    let t = s.doc.table_mut(s.sel.focus.story, &path).unwrap();
-    t.rows[1].cells[1].props.margins = Some([1.0; 4]);
-    run(&mut s, "table.cellMargins", json!({"left":9.0}));
-    assert_eq!(tables::cells_with_own_margins(&s), 1);
-    assert_eq!(table(&s).rows[1].cells[1].props.margins, Some([1.0; 4]));
 }
 
 #[test]

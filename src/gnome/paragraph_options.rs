@@ -130,6 +130,82 @@ fn page_link(s: &Rc<ParagraphPopover>, title: &str, page: &'static str) {
     });
 }
 
+/// The way to the border color page, showing the current color.
+fn color_link(s: &Rc<ParagraphPopover>, color: Option<&str>, mixed: bool) {
+    page_link(s, wordcraft_gnome::t!("Color"), "border-color");
+    let Some(b) = s.detail.last_child().and_downcast::<gtk::Button>() else {
+        return;
+    };
+    let hex = color.map(|c| format!("#{}", c.trim_start_matches('#')));
+    let value = match (&hex, mixed) {
+        (Some(hex), _) => hex.as_str(),
+        (None, true) => wordcraft_gnome::t!("Mixed"),
+        (None, false) => wordcraft_gnome::t!("Automatic"),
+    };
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let label = gtk::Label::new(Some(wordcraft_gnome::t!("Color")));
+    label.set_hexpand(true);
+    label.set_xalign(0.);
+    row.append(&label);
+    let current = gtk::Label::new(Some(value));
+    current.set_widget_name("paragraph-border-color-value");
+    current.add_css_class("dim-label");
+    row.append(&current);
+    if let Some(color) = hex.as_deref().and_then(|hex| gdk::RGBA::parse(hex).ok()) {
+        let swatch = gtk::DrawingArea::new();
+        swatch.set_content_width(18);
+        swatch.set_content_height(18);
+        swatch.set_valign(gtk::Align::Center);
+        swatch.set_draw_func(move |_, c, _, _| table_borders::dot(c, 9., &color));
+        row.append(&swatch);
+    }
+    row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+    accessible_name(&b, &format!("{}: {value}", wordcraft_gnome::t!("Color")));
+    b.set_child(Some(&row));
+}
+
+/// Paragraph borders in the shape of `cell_borders::state`: the line between several
+/// paragraphs takes the place of the one between rows.
+fn paragraph_state(ui: &Rc<Ui>, state: &Value) -> Value {
+    let borders = &state["borders"];
+    let mixed = borders.is_null()
+        && state["_mixed"]
+            .as_array()
+            .is_some_and(|m| m.iter().any(|v| v == "borders"));
+    let several = ui.current.borrow().as_ref().is_some_and(|d| {
+        wordcraft_gnome::text_properties::paragraph_positions(&d.session).len() > 1
+    });
+    let mut edges = json!({});
+    for (edge, side) in [
+        ("top", "top"),
+        ("bottom", "bottom"),
+        ("left", "left"),
+        ("right", "right"),
+        ("insideH", "between"),
+    ] {
+        if edge != "insideH" || several {
+            edges[edge] = if mixed {
+                Value::Null
+            } else {
+                json!(borders[side].is_object())
+            };
+        }
+    }
+    let colors: Vec<_> = borders
+        .as_object()
+        .map(|o| o.values().filter(|line| line.is_object()))
+        .into_iter()
+        .flatten()
+        .map(|line| rgb_value_hex(&line["color"]).unwrap_or_else(|| "auto".into()))
+        .collect();
+    let same = colors.iter().all(|color| Some(color) == colors.first());
+    json!({
+        "edges": edges,
+        "any": mixed || !colors.is_empty(),
+        "color": colors.first().filter(|_| same),
+    })
+}
+
 pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &Value) -> bool {
     if list_options::build(s, ui, page, state) {
         return true;
@@ -693,6 +769,12 @@ pub(super) fn repeat_borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, config: &Val
             return cell_borders::repeat(session, chosen, &config["props"]["borders"]);
         }
         if let Some(kind) = chosen["kind"].as_str() {
+            // Paragraphs have a line between them, and nothing like columns.
+            let kind = match kind {
+                "insideH" => "inside",
+                "insideV" => return Ok(()),
+                kind => kind,
+            };
             return paragraph_borders::change(session, Some(kind), None, chosen);
         }
         let mark = session.undo_mark();
@@ -811,85 +893,57 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
             wordcraft_gnome::t!("Paragraph borders")
         },
     );
-    let mixed = if in_cells {
-        cells["edges"]
-            .as_object()
-            .is_some_and(|edges| edges.values().any(|v| v.is_null()))
+    let shown = if in_cells {
+        cells.clone()
     } else {
-        state["borders"].is_null()
-            && state["_mixed"]
-                .as_array()
-                .is_some_and(|m| m.iter().any(|v| v == "borders"))
+        paragraph_state(ui, state)
     };
-    if mixed {
+    if shown["edges"]
+        .as_object()
+        .is_some_and(|edges| edges.values().any(|v| v.is_null()))
+    {
         note(s, wordcraft_gnome::t!("Mixed"));
     }
-    for (title, kind) in [
-        (wordcraft_gnome::t!("Bottom"), "bottom"),
-        (wordcraft_gnome::t!("Top"), "top"),
-        (wordcraft_gnome::t!("Left"), "left"),
-        (wordcraft_gnome::t!("Right"), "right"),
-        (wordcraft_gnome::t!("Outside"), "outside"),
-        (wordcraft_gnome::t!("Inside"), "inside"),
-        (wordcraft_gnome::t!("All"), "all"),
-        (wordcraft_gnome::t!("No Borders"), "none"),
+    let sample = gtk::DrawingArea::new();
+    sample.set_widget_name("paragraph-border-preview");
+    sample.set_accessible_role(gtk::AccessibleRole::Presentation);
+    sample.set_content_width(72);
+    sample.set_content_height(72);
+    sample.set_halign(gtk::Align::Center);
+    let edges = shown["edges"].clone();
+    sample.set_draw_func(move |w, c, _, _| {
+        table_borders::draw(w, c, (6., 6., 60.), |edge| {
+            table_borders::Edge::of(edges.get(edge))
+        });
+    });
+    s.detail.append(&sample);
+    for kind in [
+        "bottom", "top", "left", "right", "outside", "inside", "insideH", "insideV", "all", "none",
     ] {
-        // Only a block of cells has lines inside.
-        if kind == "inside"
-            && cells["edges"].get("insideH").is_none()
-            && cells["edges"].get("insideV").is_none()
-        {
+        // Lines inside need several cells or paragraphs, and only cells have columns.
+        let has = |edge: &str| shown["edges"].get(edge).is_some();
+        if match kind {
+            "inside" => !has("insideH") && !has("insideV"),
+            "insideH" => !in_cells || !has("insideH"),
+            "insideV" => !has("insideV"),
+            _ => false,
+        } {
             continue;
         }
+        let title = if kind == "inside" && !in_cells {
+            wordcraft_gnome::t!("Between Paragraphs")
+        } else {
+            table_borders::title(kind)
+        };
         let b = style_menu_button(title);
         b.set_widget_name(&format!("paragraph-border-{kind}"));
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let sample = gtk::DrawingArea::new();
-        sample.set_content_width(24);
-        sample.set_content_height(24);
-        sample.set_draw_func(move |w, c, _, _| {
-            let fg = w.color();
-            c.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.25);
-            c.rectangle(3., 3., 18., 18.);
-            let _ = c.stroke();
-            c.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 1.);
-            c.set_line_width(1.8);
-            for (side, x1, y1, x2, y2) in [
-                ("top", 3., 3., 21., 3.),
-                ("bottom", 3., 21., 21., 21.),
-                ("left", 3., 3., 3., 21.),
-                ("right", 21., 3., 21., 21.),
-            ] {
-                if side == kind || matches!(kind, "outside" | "all") {
-                    c.move_to(x1, y1);
-                    c.line_to(x2, y2);
-                }
-            }
-            if matches!(kind, "all" | "inside") {
-                c.move_to(3., 12.);
-                c.line_to(21., 12.);
-                if in_cells {
-                    c.move_to(12., 3.);
-                    c.line_to(12., 21.);
-                }
-            }
-            if kind == "none" {
-                c.move_to(2., 22.);
-                c.line_to(22., 2.);
-            }
-            let _ = c.stroke();
-        });
-        row.append(&sample);
+        row.append(&table_borders::icon(kind, in_cells));
         let label = gtk::Label::new(Some(title));
         label.set_hexpand(true);
         label.set_xalign(0.);
         row.append(&label);
-        let shown = if in_cells {
-            table_borders::shows(cells, kind)
-        } else {
-            state["borders"][kind].is_object()
-        };
-        if shown {
+        if table_borders::shows(&shown, kind) {
             row.append(&gtk::Label::new(Some("✓")));
         }
         b.set_child(Some(&row));
@@ -984,7 +1038,13 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
             }
         }
     });
-    page_link(s, wordcraft_gnome::t!("Color"), "border-color");
+    let color = if shown["any"] == true {
+        shown["color"].clone()
+    } else {
+        s.border.borrow()["color"].clone()
+    };
+    let mixed = shown["any"] == true && color.is_null();
+    color_link(s, color.as_str().filter(|c| *c != "auto"), mixed);
 }
 
 const SHADING_SPACE: [(&str, &str, &str); 2] = [

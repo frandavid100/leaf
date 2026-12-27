@@ -347,6 +347,18 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "table-clear-cells",
+                "edit-clear-symbolic",
+                crate::t!("Clear Cell Contents"),
+                false,
+            ),
+            (
+                "table-delete-cell",
+                "list-remove-symbolic",
+                crate::t!("Delete Cell"),
+                false,
+            ),
+            (
                 "table-delete-row",
                 "list-remove-symbolic",
                 crate::t!("Delete Row"),
@@ -547,6 +559,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "table-description",
+                "image-alt-symbolic",
+                crate::t!("Table Description"),
+                false,
+            ),
+            (
                 "table-caption",
                 "format-text-rich-symbolic",
                 crate::t!("Table Caption"),
@@ -616,6 +634,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "cell-direction",
                 "format-text-direction-symbolic",
                 crate::t!("Cell Text Direction"),
+                false,
+            ),
+            (
+                "cell-margins",
+                "format-indent-more-symbolic",
+                crate::t!("Cell Margins"),
                 false,
             ),
             (

@@ -20,11 +20,15 @@ needs a change in FlatPark, not in Leaf.
 ## 27/12/2026 — cell borders and margins (#265, #268), for after alpha.46
 
 Table Properties places borders on the selected cells or the whole table, with line
-style, thickness, color and a preview, and edits the margins the table gives its cells.
-The Borders menu in Paragraph, and its repeat button, act on the cells when whole cells
-are selected. Both issues stay open. #265 lacks separate inside-horizontal/vertical choices. #268 lacks margins per cell (WordCraft 0.22 only
-edits the table's), the accessible description and the rest of the toolbar entries.
-The PR waits for alpha.46: merging earlier would invalidate that candidate.
+style, thickness, color and a preview; lines between rows and between columns are separate
+choices. The Borders menu in Paragraph, and its repeat button, act on the cells when whole
+cells are selected, and it shows a preview and the current color. Cell margins apply to the
+table or to the selected cells, which can go back to the table's. The Table menu also empties
+cells, deletes one cell, merges only what forms a rectangle and edits the accessible
+description, kept in DOCX only: saving as ODT asks for DOCX instead of losing it. Leaf does
+all of it without engine changes. Pending: David's test, a screen reader and the installed
+Flatpak. Floating tables were left out by #268 itself. Two PRs, one on top of the other,
+wait for alpha.46: merging earlier would invalidate that candidate.
 
 ## 27/12/2026 — WordCraft 0.22.0 update
 
