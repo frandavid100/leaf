@@ -3,7 +3,7 @@
 set -euo pipefail
 app_id=io.github.frandavid100.leaf
 runtime_version=49
-version=0.1.0-alpha.45
+version=0.1.0-alpha.46
 binary=${1:?Usage: build-bundle.sh TESTED_BINARY}
 work=flatpak-build
 repo=flatpak-repo
@@ -36,8 +36,7 @@ install -Dm0644 LICENSE "$work/files/share/licenses/$app_id/LICENSE"
 flatpak build "$work" /app/bin/leaf --language-data-licenses > "$work/files/share/licenses/$app_id/LANGUAGE_DATA.txt"
 test -s "$work/files/share/licenses/$app_id/LANGUAGE_DATA.txt"
 install -Dm0644 docs/AI_ASSISTANCE.md "$work/files/share/doc/leaf/AI_ASSISTANCE.md"
-install -Dm0644 vendor/wordcraft-formats/LICENSE-MIT "$work/files/share/licenses/wordcraft-formats/LICENSE-MIT"
-install -Dm0644 vendor/wordcraft-formats/LICENSE-APACHE "$work/files/share/licenses/wordcraft-formats/LICENSE-APACHE"
+cp -R --no-preserve=mode vendor/licenses/WordCraft vendor/licenses/craft-libs "$work/files/share/licenses/"
 # Portals grant individual documents. Network is used only for explicit font downloads.
 flatpak build-finish --filesystem=xdg-templates:ro --command=leaf --share=network --share=ipc --socket=wayland --socket=fallback-x11 --device=dri "$work"
 # FlatPark extracts these /app contents at /app/extra/leaf; keep the archive root
