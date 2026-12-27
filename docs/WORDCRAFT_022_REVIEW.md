@@ -16,6 +16,15 @@ Upstream moved the ODT code out of wordcraft-formats, so Leaf's delta is ported 
 snapshots of craft-odf and craft-flow. What it preserves does not change.
 [Delta and reproduction](../patches/README.md).
 
+The first candidates with 0.22 lost part of an ODT's formatting on every save, even without
+edits: borders set in a style, the font of the bullets, the footer's spacing and the styles
+not in use. Alpha.45 kept them. WordCraft 0.22 drops what it had kept from the file while it
+converts the document between its two models. Leaf now carries it across, and
+`tests/odt_kept_markup.rs` saves an ODT with all of that and checks that it is still there.
+With the test document of the candidate, `content.xml` is again identical to alpha.45's and
+`styles.xml` keeps every style. As in alpha.45, changing a style in Leaf rewrites that style
+from what WordCraft models, and it loses a border it had.
+
 ## Changes in Leaf
 
 | Engine change | What Leaf does |

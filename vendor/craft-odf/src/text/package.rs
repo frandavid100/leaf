@@ -1174,6 +1174,7 @@ pub fn export_template(doc: &Document) -> Result<Vec<u8>, String> {
 }
 
 fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
+    let doc = &*super::kept_link::restored(doc);
     let flow = model::from_doc_with(
         doc,
         // ODT numbers its headings through the outline levels they carry, so a heading numbered

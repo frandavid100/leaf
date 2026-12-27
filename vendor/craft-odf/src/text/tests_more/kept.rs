@@ -256,6 +256,7 @@ fn words_in_a_picture_are_not_lost() {
     assert!(texts(&d.body).iter().any(|t| t.contains("Words on it")), "{:?}", texts(&d.body));
     assert!(d.plain_text(craft_wordmodel::StoryRef::Body).contains("Words on it"));
     d.kept.clear();
+    d.passthrough.remove(crate::text::kept_link::TICKET);
     assert!(content_of(&export(&d).unwrap()).contains("Words on it"));
 }
 
@@ -298,6 +299,7 @@ fn words_in_a_picture_written_as_cdata_or_after_a_comment_are_not_lost() {
         assert!(texts(&d.body).iter().any(|t| t.contains("Words on it")), "{inside}: {:?}", texts(&d.body));
         assert!(d.plain_text(craft_wordmodel::StoryRef::Body).contains("Words on it"), "{inside}");
         d.kept.clear();
+        d.passthrough.remove(crate::text::kept_link::TICKET);
         assert!(content_of(&export(&d).unwrap()).contains("Words on it"), "{inside}");
     }
 }

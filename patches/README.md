@@ -10,14 +10,16 @@ so the delta moved with it. Upstream: craft-libs at
 [UPDATING_WORDCRAFT](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf); this file is
 only about the vendored craft-libs crates.
 
-[craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) is the whole source delta.
+[craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) and, applied after it,
+[craft-libs-0.22-kept-link.patch](craft-libs-0.22-kept-link.patch) are the whole source delta.
 The standalone Cargo manifests resolve upstream workspace dependencies at the same
 craft-libs revision, keep their ranges/features and are recorded separately.
 
 To reproduce: copy `src` and `README.md` of `crates/odf` and `crates/flow` at the revision
 above to `vendor/craft-odf` and `vendor/craft-flow`, copy LICENSE-MIT and LICENSE-APACHE
 from the repository root to both, write the standalone manifests, and run
-`patch -p1 < ../patches/craft-libs-0.22-compat.patch` from `vendor`.
+`patch -p1 < ../patches/craft-libs-0.22-compat.patch` and
+`patch -p1 < ../patches/craft-libs-0.22-kept-link.patch` from `vendor`.
 
 craft-flow changes by two lines: the flow model carries No Proof, which it dropped.
 Everything else is in craft-odf. The delta preserves:
@@ -32,6 +34,18 @@ Everything else is in craft-odf. The delta preserves:
 - No Proof overrides and the original language of unchecked text. Standard
   `fo:language="zxx"` interoperates with ODF readers; supplemental metadata retains
   the language for re-enabling review and accepts files from earlier Leaf releases.
+
+- Markup of the opened ODT that the model has no place for (kept-link patch). craft-odf
+  keeps it in `Document::kept`, but WordCraft 0.22.0 converts the document to its own
+  model and back (`crates/docx/src/model_bridge.rs`) and drops that field, so every save
+  rewrote the whole file: style borders, bullet fonts, footer spacing and unused styles
+  were lost. The reader now leaves a ticket in `Document::passthrough`, which does make
+  both trips, and the writer finds the markup with it. It is held in memory only while an
+  open document has the ticket, and never written to a file. What decides whether markup
+  can be written as read is unchanged. Drop this patch when upstream carries `kept`.
+
+The kept-link patch also makes the three places in upstream's tests that clear `kept`, to
+test writing from the model, drop the ticket too.
 
 One upstream test is changed on purpose: with Different Odd & Even Pages off, upstream
 removes the left pages' header from the file; Leaf keeps it hidden
