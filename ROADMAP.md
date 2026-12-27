@@ -1,11 +1,11 @@
 # Leaf roadmap
 
 <!-- candidate-alpha:start -->
-## 27/12/2026 — second alpha.46 candidate, for David's testing
+## 27/12/2026 — third alpha.46 candidate, for David's testing
 
-WordCraft 0.22.0 (#292) plus the earlier alpha.46 work: side panels and fields refresh
-after a typing pause and autosave stops repeating work. It replaces the 13/11 candidate,
-which was not published. Publication waits for David's approval of this candidate.
+WordCraft 0.22.0, the earlier alpha.46 work and the pull requests that were waiting for
+alpha.47, together by David's choice. It replaces the second candidate, which lost ODT
+formatting on saving. Publication waits for David's approval of this candidate.
 [Scope, validation and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
 
@@ -13,7 +13,7 @@ which was not published. Publication waits for David's approval of this candidat
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its
 new location. #1, #99, #152 and #277 are not fixed by it; #281 improves only in part.
-It ships in the second alpha.46 candidate, which David has to test before publication.
+It ships in the third alpha.46 candidate, which David has to test before publication.
 [Changes, validation and limits](docs/WORDCRAFT_022_REVIEW.md).
 
 ## 11/11/2026 — experimental deb package for Ubuntu 26.10

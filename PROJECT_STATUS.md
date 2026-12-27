@@ -1,23 +1,23 @@
 # Current state of Leaf
 
 <!-- candidate-alpha:start -->
-## 27/12/2026 — second alpha.46 candidate, for David's testing
+## 27/12/2026 — third alpha.46 candidate, for David's testing
 
-WordCraft 0.22.0 (#292) plus the earlier alpha.46 work: side panels and fields refresh
-after a typing pause and autosave stops repeating work. It replaces the 13/11 candidate,
-which was not published. Publication waits for David's approval of this candidate.
+WordCraft 0.22.0, the earlier alpha.46 work and the pull requests that were waiting for
+alpha.47, together by David's choice. It replaces the second candidate, which lost ODT
+formatting on saving. Publication waits for David's approval of this candidate.
 [Scope, validation and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
 
-## 27/12/2026 — #300, #284 and #293, for after alpha.46
+## 27/12/2026 — #300, #284 and #293, in the third alpha.46 candidate
 
 Shortcuts work with non-Latin keyboard layouts, the toolbar font size has a single
 pair of − and + buttons, and exporting a PDF warns when characters or pictures would
-be missing. The PR waits for alpha.46: merging earlier would invalidate that candidate.
+be missing.
 #282 is a missing FlatPark permission (`xdg-templates:ro`), confirmed by David; it
 needs a change in FlatPark, not in Leaf.
 
-## 27/12/2026 — cell borders and margins (#265, #268), for after alpha.46
+## 27/12/2026 — cell borders and margins (#265, #268), in the third alpha.46 candidate
 
 Table Properties places borders on the selected cells or the whole table, with line
 style, thickness, color and a preview; lines between rows and between columns are separate
@@ -27,14 +27,13 @@ table or to the selected cells, which can go back to the table's. The Table menu
 cells, deletes one cell, merges only what forms a rectangle and edits the accessible
 description, kept in DOCX only: saving as ODT asks for DOCX instead of losing it. Leaf does
 all of it without engine changes. Pending: David's test, a screen reader and the installed
-Flatpak. Floating tables were left out by #268 itself. Two PRs, one on top of the other,
-wait for alpha.46: merging earlier would invalidate that candidate.
+Flatpak. Floating tables were left out by #268 itself.
 
 ## 27/12/2026 — WordCraft 0.22.0 update
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its
 new location. #1, #99, #152 and #277 are not fixed by it; #281 improves only in part.
-It ships in the second alpha.46 candidate, which David has to test before publication.
+It ships in the third alpha.46 candidate, which David has to test before publication.
 [Changes, validation and limits](docs/WORDCRAFT_022_REVIEW.md).
 
 ## 12/11/2026 — risk-free cleanup

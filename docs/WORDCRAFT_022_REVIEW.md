@@ -1,7 +1,7 @@
 # WordCraft 0.22 update
 
 David chose this update on 27/12/2026 ([#292](https://github.com/frandavid100/leaf/issues/292)).
-It ships in the second alpha.46 candidate ([scope](ALPHA46_REVIEW.md)), not published yet.
+It ships in the third alpha.46 candidate ([scope](ALPHA46_REVIEW.md)), not published yet.
 
 ## Pinned base
 

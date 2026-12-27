@@ -1,5 +1,14 @@
 # Current decisions
 
+## 27/12/2026 — one candidate with everything, not authorized for publication
+
+Reviewing David's test files, the second alpha.46 candidate turned out to lose formatting
+when saving ODT, so it is not published. David chooses a single new candidate with that fix
+and the pull requests that were waiting for alpha.47. They reach `main` in one merge commit
+that keeps every original commit: the engine boundary check in CI needs them.
+The version stays alpha.46 because no candidate of it was ever published.
+Publication needs David's approval of this candidate. [Scope and limits](ALPHA46_REVIEW.md).
+
 ## 27/12/2026 — Leaf carries its own engine changes
 
 David asks to advance on every open issue that can be advanced. Some need changes inside
