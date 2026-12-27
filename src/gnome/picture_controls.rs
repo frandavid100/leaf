@@ -17,6 +17,13 @@ pub(super) fn picture_properties_target(s: &Session) -> Option<(Pos, f32, f32)> 
     })
 }
 
+/// The image border's native controls; the document stays the only stored state.
+struct BorderControls {
+    style: gtk::DropDown,
+    width: gtk::SpinButton,
+    color: Rc<InlineColor>,
+}
+
 pub(super) struct PicturePopover {
     pub(super) ui: std::rc::Weak<Ui>,
     pub(super) pop: gtk::Popover,
@@ -27,6 +34,7 @@ pub(super) struct PicturePopover {
     pub(super) lock: gtk::CheckButton,
     spacing: gtk::SpinButton,
     transparency: gtk::SpinButton,
+    border: std::cell::OnceCell<BorderControls>,
     move_with_text: gtk::CheckButton,
     caption: gtk::CheckButton,
     pub(super) syncing: Cell<bool>,
@@ -106,11 +114,24 @@ impl PicturePopover {
             self.move_with_text.set_active(false);
         }
         if let Some(ui) = self.ui.upgrade() {
-            if let Some(percent) = ui.current.borrow().as_ref().and_then(|d| {
+            if let Some((percent, outline)) = ui.current.borrow().as_ref().and_then(|d| {
                 let (p, _, _) = target.as_ref()?;
-                pictures::transparency_of(d.session.doc.para_at(p)?.object_at(p.off)?)
+                let object = d.session.doc.para_at(p)?.object_at(p.off)?;
+                Some((
+                    pictures::transparency_of(object)?,
+                    pictures::outline_of(object),
+                ))
             }) {
                 self.transparency.set_value(percent);
+                if let Some(border) = self.border.get() {
+                    let style = pictures::border_style(outline.as_ref());
+                    let index = pictures::BORDER_STYLES.iter().position(|s| *s == style);
+                    border.style.set_selected(index.unwrap_or(0) as u32);
+                    let width = outline.map_or(pictures::DEFAULT_BORDER, |o| o.points());
+                    border.width.set_value(width as f64);
+                    let color = outline.map_or(wordcraft_doc::props::Rgb::BLACK, |o| o.color);
+                    border.color.sync(Some(&color.hex()));
+                }
             }
             if let Some(float) = ui.current.borrow().as_ref().and_then(|d| {
                 let (p, _, _) = target.as_ref()?;
@@ -264,6 +285,76 @@ pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: b
             }
         ),
     );
+}
+fn install_border(ui: &Rc<Ui>, state: &Rc<PicturePopover>, body: &gtk::Box) {
+    let row = |label: &str, control: &gtk::Widget| {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let l = gtk::Label::new(Some(label));
+        l.set_hexpand(true);
+        l.set_xalign(0.);
+        row.append(&l);
+        row.append(control);
+        body.append(&row);
+    };
+    // Same order as pictures::BORDER_STYLES.
+    let style = gtk::DropDown::from_strings(&[
+        wordcraft_gnome::t!("No Border"),
+        wordcraft_gnome::t!("Solid"),
+        wordcraft_gnome::t!("Dashed"),
+        wordcraft_gnome::t!("Dotted"),
+        wordcraft_gnome::t!("Double"),
+    ]);
+    style.set_widget_name("picture-border-style");
+    accessible_name(&style, wordcraft_gnome::t!("Image Border"));
+    row(wordcraft_gnome::t!("Image Border"), style.upcast_ref());
+    let width = gtk::SpinButton::with_range(0.25, 100., 0.25);
+    width.set_digits(2);
+    width.set_width_chars(5);
+    width.set_valign(gtk::Align::Center);
+    width.set_value(pictures::DEFAULT_BORDER as f64);
+    width.set_widget_name("picture-border-width");
+    accessible_name(&width, wordcraft_gnome::t!("Border Width (pt)"));
+    row(wordcraft_gnome::t!("Border Width (pt)"), width.upcast_ref());
+    let weak = Rc::downgrade(state);
+    let color = embedded_color_chooser("picture-border-chooser", None, move |hex| {
+        let Some(p) = weak.upgrade() else {
+            return false;
+        };
+        let change = serde_json::json!({"color":hex});
+        p.number_edit(move |s| pictures::border(s, &change)).is_ok()
+    });
+    // The palette stays folded so that it does not dominate the Image page.
+    let expander = gtk::Expander::new(Some(wordcraft_gnome::t!("Border Color")));
+    expander.set_widget_name("picture-border-color");
+    expander.set_child(Some(&color.widget));
+    body.append(&expander);
+    let weak = Rc::downgrade(state);
+    style.connect_selected_notify(move |style| {
+        let Some(p) = weak.upgrade().filter(|p| !p.syncing.get()) else {
+            return;
+        };
+        let Some(style) = pictures::BORDER_STYLES.get(style.selected() as usize) else {
+            return;
+        };
+        let change = serde_json::json!({"style":style});
+        // A failed edit already shows its message; the refresh restores the real state.
+        if p.number_edit(move |s| pictures::border(s, &change))
+            .is_err()
+        {
+            p.refresh();
+        }
+    });
+    let weak = Rc::downgrade(state);
+    bind_numeric(ui, &width, move |value| {
+        let p = weak.upgrade().ok_or("Document closed")?;
+        let change = serde_json::json!({"width":value});
+        p.number_edit(move |s| pictures::border(s, &change))
+    });
+    let _ = state.border.set(BorderControls {
+        style,
+        width,
+        color,
+    });
 }
 pub(super) fn install_picture_controls(
     ui: &Rc<Ui>,
@@ -433,6 +524,10 @@ pub(super) fn install_picture_controls(
     let transparency_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     transparency_slot.set_widget_name("format-row-elements-image-transparency");
     transparency_slot.append(&transparency_row);
+    let border_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let border_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    border_slot.set_widget_name("format-row-elements-image-border");
+    border_slot.append(&border_body);
     let wrap_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
     for (button, _) in &placement_buttons {
         context.remove(button);
@@ -442,7 +537,8 @@ pub(super) fn install_picture_controls(
     wrap_slot.set_widget_name("format-row-elements-image-wrap");
     wrap_slot.append(&wrap_body);
     context.insert_child_after(&wrap_slot, Some(&spacing_slot));
-    context.insert_child_after(&transparency_slot, Some(&wrap_slot));
+    context.insert_child_after(&border_slot, Some(&wrap_slot));
+    context.insert_child_after(&transparency_slot, Some(&border_slot));
     for (widget, id) in [
         (caption.clone().upcast::<gtk::Widget>(), "image-caption"),
         (decorative.clone().upcast(), "image-decorative"),
@@ -487,6 +583,7 @@ pub(super) fn install_picture_controls(
         lock,
         spacing,
         transparency,
+        border: std::cell::OnceCell::new(),
         move_with_text,
         caption,
         syncing: Cell::new(false),
@@ -603,6 +700,7 @@ pub(super) fn install_picture_controls(
             })
         });
     }
+    install_border(ui, &state, &border_body);
     {
         let weak = Rc::downgrade(&state);
         bind_numeric(ui, &state.transparency, move |value| {

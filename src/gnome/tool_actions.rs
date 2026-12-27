@@ -163,6 +163,7 @@ pub(super) fn direct(group: &str, id: &str) -> bool {
                     | "image-size"
                     | "image-spacing"
                     | "image-wrap"
+                    | "image-border"
                     | "image-transparency"
             ))
 }

@@ -685,6 +685,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "image-border",
+                "image-border-symbolic",
+                crate::t!("Image Border"),
+                false,
+            ),
+            (
                 "image-transparency",
                 "image-transparency-symbolic",
                 crate::t!("Image Transparency"),

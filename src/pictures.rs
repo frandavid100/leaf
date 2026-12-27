@@ -180,6 +180,115 @@ fn transparency_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_eng
     Ok(json!({}))
 }
 
+/// Points of a new image border when only its color or style is chosen.
+pub const DEFAULT_BORDER: f32 = 1.;
+
+/// The families offered for an image border. Imported lines keep their exact dash and
+/// compound type until another family is chosen.
+pub const BORDER_STYLES: [&str; 5] = ["none", "solid", "dashed", "dotted", "double"];
+
+pub fn outline_of(object: &InlineObject) -> Option<wordcraft_doc::picfx::PicOutline> {
+    match object {
+        InlineObject::Image { fx, .. } => fx.outline,
+        _ => None,
+    }
+}
+
+pub fn border_style(outline: Option<&wordcraft_doc::picfx::PicOutline>) -> &'static str {
+    use wordcraft_doc::picfx::OutlineDash;
+    match outline {
+        None => "none",
+        Some(o) if !o.compound.is_single() => "double",
+        Some(o) => match o.dash {
+            OutlineDash::Solid => "solid",
+            OutlineDash::Dot | OutlineDash::SystemDot => "dotted",
+            _ => "dashed",
+        },
+    }
+}
+
+/// Change one or more of the image border's `style`, `width` (points) and `color` (RRGGBB).
+/// What is left out stays as it is; a width or color on a borderless image adds a border.
+pub fn border(s: &mut Session, change: &serde_json::Value) -> Result<(), String> {
+    register(s, "leaf.pictureBorder", "Image Border", border_command);
+    s.run("leaf.pictureBorder", change)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn border_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
+    use wordcraft_doc::{
+        picfx::{CompoundLine, MAX_OUTLINE, OutlineDash, PicOutline},
+        props::Rgb,
+    };
+    use wordcraft_engine::CmdError;
+    let invalid = || CmdError::Params("Invalid image border".into());
+    let width = match &v["width"] {
+        serde_json::Value::Null => None,
+        w => Some(
+            w.as_f64()
+                .map(|w| w as f32)
+                .filter(|w| *w > 0. && *w <= MAX_OUTLINE)
+                .ok_or_else(invalid)?,
+        ),
+    };
+    let color = match &v["color"] {
+        serde_json::Value::Null => None,
+        c => Some(c.as_str().and_then(Rgb::parse).ok_or_else(invalid)?),
+    };
+    let style = match &v["style"] {
+        serde_json::Value::Null => None,
+        c => Some(
+            c.as_str()
+                .filter(|c| BORDER_STYLES.contains(c))
+                .ok_or_else(invalid)?,
+        ),
+    };
+    let (pos, _, _) = selected(s).ok_or_else(|| CmdError::Disabled("Select an image".into()))?;
+    let p = s.doc.para_mut(pos.story, &pos.path)?;
+    let Some(InlineObject::Image { fx, float, .. }) = p.object_at_mut(pos.off) else {
+        return Err(CmdError::Disabled("Select an image".into()));
+    };
+    let old = fx.outline;
+    let base = old.unwrap_or_else(|| {
+        PicOutline::new(
+            Rgb::BLACK,
+            DEFAULT_BORDER,
+            OutlineDash::Solid,
+            CompoundLine::Single,
+        )
+    });
+    let (dash, compound) = match style {
+        None => (base.dash, base.compound),
+        Some("dashed") => (OutlineDash::Dash, CompoundLine::Single),
+        Some("dotted") => (OutlineDash::SystemDot, CompoundLine::Single),
+        Some("double") => (OutlineDash::Solid, CompoundLine::Double),
+        Some(_) => (OutlineDash::Solid, CompoundLine::Single),
+    };
+    let new = (style != Some("none")).then(|| {
+        PicOutline::new(
+            color.unwrap_or(base.color),
+            width.unwrap_or(base.points()),
+            dash,
+            compound,
+        )
+    });
+    // Half of the line lies outside the image: keep that much room, unless the document
+    // already reserves more for something else.
+    let half = |o: Option<PicOutline>| o.map_or(0., |o| o.points() / 2.);
+    let (before, after) = (half(old), half(new));
+    for room in &mut float.effect {
+        if *room <= before * 2. + 0.01 {
+            *room = after;
+        } else {
+            *room = room.max(after);
+        }
+    }
+    fx.outline = new;
+    p.touch();
+    Ok(json!({}))
+}
+
 /// Register a document command so placement and spacing use engine history/protection.
 pub fn placement(s: &mut Session, mode: Option<&str>, distance: f32) -> Result<(), String> {
     if !distance.is_finite() || !(0.0..=144.0).contains(&distance) {

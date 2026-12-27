@@ -3990,3 +3990,15 @@ msgstr "Transparency (%)"
 
 msgid "Image transparency must be between 0 and 100 percent."
 msgstr "Image transparency must be between 0 and 100 percent."
+
+msgid "Image Border"
+msgstr "Image Border"
+
+msgid "Border Color"
+msgstr "Border Color"
+
+msgid "No Border"
+msgstr "No Border"
+
+msgid "Solid"
+msgstr "Solid"

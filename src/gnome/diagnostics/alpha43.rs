@@ -429,12 +429,45 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                 Some(40.)
             );
         }
+        elements.prepare("image-border");
+        settle().await;
+        let outline = || {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            let object = s.doc.para_at(&p).unwrap().object_at(p.off).unwrap();
+            pictures::outline_of(object)
+        };
+        assert_eq!(outline(), None, "opening the page does not add a border");
+        let style = find_widget(&elements.pop, "picture-border-style")
+            .unwrap()
+            .downcast::<gtk::DropDown>()
+            .unwrap();
+        assert!(style.is_mapped());
+        style.set_selected(2);
+        settle().await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
+        find_widget(&elements.pop, "picture-border-width")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap()
+            .set_value(3.);
+        settle().await;
+        assert_eq!(outline().unwrap().points(), 3.);
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-border",
+        )
+        .await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
         elements.prepare("image");
         settle().await;
         assert!(
             picture.width.is_mapped(),
             "general Image page restores controls leased by individual tools"
         );
+        capture(&window, &elements.pop.child().unwrap(), "alpha43-image").await;
         elements.header.pin.set_active(false);
         elements.pop.popdown();
         settle().await;

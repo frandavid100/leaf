@@ -11,7 +11,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 - Existing compatibility exception: [vendor/craft-odf](vendor/craft-odf) and
   [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in
-  [patches/README.md](patches/README.md). WordCraft crates/render are unmodified.
+  [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
+  [vendor/craft-wordmodel](vendor/craft-wordmodel) for picture outlines. WordCraft crates/render are unmodified.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
