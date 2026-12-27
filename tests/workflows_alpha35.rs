@@ -191,10 +191,11 @@ fn templates_are_untitled_copies_and_source_bytes_never_change() {
     let before = std::fs::read(&path).unwrap();
     assert_eq!(templates::list(&dir).unwrap(), vec![path.clone()]);
     let mut copy = templates::open(&path).unwrap();
-    assert!(copy.dirty);
+    assert!(!copy.dirty, "an untouched template has no unsaved changes");
     assert!(copy.file_name.is_none());
     assert_eq!(text(&copy), "Authored template");
     copy.run("text.insert", &json!({"text":"Changed"})).unwrap();
+    assert!(copy.dirty);
     assert_eq!(std::fs::read(&path).unwrap(), before);
     std::fs::remove_dir_all(dir).unwrap();
 }

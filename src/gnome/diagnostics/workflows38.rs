@@ -374,6 +374,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             target.sidebar_pages.visible_child_name().as_deref(),
             Some("start")
         );
+        // Close as unmodified: both the tab and the engine must agree.
+        target.current.borrow_mut().as_mut().unwrap().session.dirty = false;
         target.dirty.set(false);
         let page = host.tabs.selected_page().unwrap();
         host.tabs.close_page(&page);

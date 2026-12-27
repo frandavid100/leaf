@@ -5,6 +5,7 @@ pub(super) fn ask_discard(
     parent: &ApplicationWindow,
     action: impl FnOnce() + 'static,
 ) {
+    show_unsaved_changes(ui);
     if !ui.dirty.get() {
         action();
         return;

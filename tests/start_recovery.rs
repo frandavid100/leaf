@@ -172,3 +172,29 @@ fn live_snapshots_are_hidden_and_normal_save_or_discard_never_offers_recovery() 
     std::fs::remove_file(path).unwrap();
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn untouched_template_leaves_no_recovery_copy() {
+    let root = std::env::temp_dir().join(format!("leaf-template-recovery-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.with_extension("template.docx");
+    let mut source = Session::new(Document::from_text("Template"));
+    wordcraft_gnome::saving::save(&mut source, &path).unwrap();
+    let mut session = wordcraft_gnome::templates::open(&path).unwrap();
+    session
+        .enable_recovery(root.clone(), Arc::new(|| {}))
+        .unwrap();
+    // The first copy is due ten seconds after the document opens.
+    let deadline = Instant::now() + Duration::from_secs(12);
+    while Instant::now() < deadline {
+        session.recovery_tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(session.recovery_ready() && session.recovery_error().is_none());
+    assert!(copies(&root).is_empty());
+    session.finish_recovery();
+    drop(session);
+    assert!(recovery::inventory(&root).unwrap().documents.is_empty());
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}

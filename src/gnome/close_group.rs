@@ -94,6 +94,7 @@ pub(super) fn request(host: &Rc<Workspace>) {
         .iter()
         .map(|(_, ui)| ui.clone())
         .collect();
+    docs.iter().for_each(show_unsaved_changes);
     let group = Rc::new(CloseGroup {
         host: Rc::downgrade(host),
         identities: RefCell::new(docs.iter().map(|ui| document_identity(ui)).collect()),

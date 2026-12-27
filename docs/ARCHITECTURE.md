@@ -160,6 +160,9 @@ workers. `src/recovery.rs` inventories and restores through isolated canonical
 engine Sessions off GTK; it does not parse or maintain a second document model.
 The adopted Session retains its recovery record and is marked dirty in the host.
 Eligibility and identity/revision guard acceptance; focus follows the selected tab.
+The engine keeps a copy while `Session::dirty` is set, and closing asks while `Ui::dirty`
+is set. `show_unsaved_changes` keeps the tab from hiding engine changes before a copy is
+written or a document closes; otherwise a normal close leaves a copy offered later (#231).
 Overlapping refresh requests trigger a fresh scan after the current one.
 
 A native GtkRevealer owns the upward collapse. A temporary frame-clock handler

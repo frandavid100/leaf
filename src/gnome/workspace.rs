@@ -408,6 +408,20 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
     dialog
 }
 
+/// WordCraft keeps a recovery copy of every document it considers modified. Show that state in
+/// the tab before a copy is written or the document closes: otherwise closing does not ask, the
+/// copy stays behind and the next start offers it as lost work.
+pub(super) fn show_unsaved_changes(ui: &Rc<Ui>) {
+    let unsaved = ui
+        .current
+        .borrow()
+        .as_ref()
+        .is_some_and(|d| d.session.dirty);
+    if unsaved && !ui.dirty.replace(true) {
+        sync_tab(ui);
+    }
+}
+
 pub(super) fn install_autosave(ui: &Rc<Ui>) {
     let weak = Rc::downgrade(ui);
     let ticks = Rc::new(Cell::new(0u32));
@@ -421,6 +435,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
         if ui.closed.get() {
             return glib::ControlFlow::Break;
         }
+        show_unsaved_changes(&ui);
         let mode = wordcraft_gnome::preferences::autosave_mode();
         let mut reloaded = false;
         let mut saved = false;
