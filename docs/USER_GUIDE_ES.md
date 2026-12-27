@@ -230,6 +230,9 @@ del documento. Ctrl+clic sigue las referencias internas.
 
 En Imagen puedes poner el texto a los lados o arriba y abajo, ajustar el espacio
 y elegir si la imagen se mueve con el texto. Arrastra la imagen para moverla.
+Transparencia va de 0 (opaca) a 100 % (invisible). No modifica el archivo de la
+imagen: puedes cambiarla o quitarla al volver a abrir el DOCX. ODT no la conserva
+y Leaf te pide guardar en DOCX.
 Los ocho tiradores cambian su tamaño; las esquinas conservan las proporciones y
 los bordes cambian una dimensión. La vista previa muestra el contenido y puede
 pasar entre páginas o desplazar el documento. Esc cancela; cada gesto se deshace

@@ -685,6 +685,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "image-transparency",
+                "image-transparency-symbolic",
+                crate::t!("Image Transparency"),
+                false,
+            ),
+            (
                 "image-alt",
                 "image-alt-symbolic",
                 crate::t!("Alternative Text"),

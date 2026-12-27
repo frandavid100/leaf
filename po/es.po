@@ -3981,3 +3981,12 @@ msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
+
+msgid "Image Transparency"
+msgstr "Transparencia de la imagen"
+
+msgid "Transparency (%)"
+msgstr "Transparencia (%)"
+
+msgid "Image transparency must be between 0 and 100 percent."
+msgstr "La transparencia de la imagen debe estar entre el 0 y el 100 por ciento."

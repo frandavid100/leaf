@@ -411,6 +411,24 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                 .unwrap()
                 .is_mapped()
         );
+        elements.prepare("image-transparency");
+        settle().await;
+        let opacity = find_widget(&elements.pop, "picture-transparency")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap();
+        assert!(opacity.is_mapped());
+        opacity.set_value(40.);
+        settle().await;
+        {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            assert_eq!(
+                pictures::transparency_of(s.doc.para_at(&p).unwrap().object_at(p.off).unwrap()),
+                Some(40.)
+            );
+        }
         elements.prepare("image");
         settle().await;
         assert!(

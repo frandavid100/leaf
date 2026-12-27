@@ -109,7 +109,7 @@ msgstr ""
 msgid "Allow Row to Split Across Pages"
 msgstr ""
 
-#: src/gnome/image_options.rs:60 src/gnome/image_options.rs:77 src/gnome/picture_controls.rs:377 src/toolbar.rs:690
+#: src/gnome/image_options.rs:60 src/gnome/image_options.rs:77 src/gnome/picture_controls.rs:385 src/toolbar.rs:696
 msgid "Alternative Text"
 msgstr ""
 
@@ -165,11 +165,11 @@ msgstr ""
 msgid "Apply Phonetic Guide"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:324
+#: src/gnome/picture_controls.rs:332
 msgid "Apply Size"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:337
+#: src/gnome/picture_controls.rs:345
 msgid "Apply Spacing"
 msgstr ""
 
@@ -361,7 +361,7 @@ msgstr ""
 msgid "Bullets"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:133 src/gnome/comment_composer.rs:65 src/gnome/diagnostics/alpha43.rs:480 src/gnome/document_properties_dialog.rs:87 src/gnome/files.rs:18 src/gnome/headers.rs:124 src/gnome/image_options.rs:31 src/gnome/links.rs:67 src/gnome/references.rs:105 src/gnome/templates.rs:397
+#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:133 src/gnome/comment_composer.rs:65 src/gnome/diagnostics/alpha43.rs:498 src/gnome/document_properties_dialog.rs:87 src/gnome/files.rs:18 src/gnome/headers.rs:124 src/gnome/image_options.rs:31 src/gnome/links.rs:67 src/gnome/references.rs:105 src/gnome/templates.rs:397
 msgid "Cancel"
 msgstr ""
 
@@ -389,7 +389,7 @@ msgstr ""
 msgid "Captions"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:94 src/gnome/tables.rs:921
+#: src/gnome/picture_controls.rs:95 src/gnome/tables.rs:921
 msgid "Captions are available in the document body."
 msgstr ""
 
@@ -489,7 +489,7 @@ msgstr ""
 msgid "Choose a Dictionary Folder"
 msgstr ""
 
-#: src/gnome/files.rs:189 src/gnome/pdf_dialog.rs:38 src/gnome/picture_controls.rs:224
+#: src/gnome/files.rs:189 src/gnome/pdf_dialog.rs:38 src/gnome/picture_controls.rs:232
 msgid "Choose a Local File"
 msgstr ""
 
@@ -497,7 +497,7 @@ msgstr ""
 msgid "Choose a TrueType or OpenType font file."
 msgstr ""
 
-#: src/pictures.rs:205
+#: src/pictures.rs:258
 msgid "Choose a destination inside the document."
 msgstr ""
 
@@ -805,7 +805,7 @@ msgstr ""
 msgid "Crop"
 msgstr ""
 
-#: src/gnome/image_options.rs:159 src/gnome/picture_controls.rs:366 src/toolbar.rs:684
+#: src/gnome/image_options.rs:159 src/gnome/picture_controls.rs:374 src/toolbar.rs:684
 msgid "Crop Image"
 msgstr ""
 
@@ -909,7 +909,7 @@ msgstr ""
 msgid "Decrease Indent"
 msgstr ""
 
-#: src/gnome/tool_actions.rs:376
+#: src/gnome/tool_actions.rs:377
 msgid "Decrease Size"
 msgstr ""
 
@@ -949,7 +949,7 @@ msgstr ""
 msgid "Delete Comment…"
 msgstr ""
 
-#: src/gnome/context.rs:458 src/gnome/picture_controls.rs:360 src/toolbar.rs:672
+#: src/gnome/context.rs:458 src/gnome/picture_controls.rs:368 src/toolbar.rs:672
 msgid "Delete Image"
 msgstr ""
 
@@ -1453,11 +1453,11 @@ msgstr ""
 msgid "Fixed Width"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:370 src/toolbar.rs:708
+#: src/gnome/picture_controls.rs:378 src/toolbar.rs:714
 msgid "Flip Horizontally"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:374 src/toolbar.rs:714
+#: src/gnome/picture_controls.rs:382 src/toolbar.rs:720
 msgid "Flip Vertically"
 msgstr ""
 
@@ -1493,7 +1493,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:472 src/gnome/tab.rs:326 src/gnome/text_controls.rs:703 src/gnome/tool_actions.rs:365 src/gnome/tool_actions.rs:396 src/history.rs:204 src/history.rs:211 src/toolbar.rs:208
+#: src/gnome/adaptive.rs:472 src/gnome/tab.rs:326 src/gnome/text_controls.rs:703 src/gnome/tool_actions.rs:366 src/gnome/tool_actions.rs:397 src/history.rs:204 src/history.rs:211 src/toolbar.rs:208
 msgid "Font Size"
 msgstr ""
 
@@ -1645,7 +1645,7 @@ msgstr ""
 msgid "Headings inside tables cannot be moved as sections."
 msgstr ""
 
-#: src/gnome/picture_controls.rs:311
+#: src/gnome/picture_controls.rs:319
 msgid "Height (cm)"
 msgstr ""
 
@@ -1697,7 +1697,7 @@ msgstr ""
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/gnome/diagnostics/annotations.rs:159 src/gnome/diagnostics/format136.rs:113 src/gnome/elements.rs:186 src/gnome/elements.rs:191 src/gnome/menus.rs:453 src/gnome/picture_controls.rs:266 src/gnome/picture_controls.rs:277 src/navigation.rs:301 src/toolbar.rs:281
+#: src/gnome/diagnostics/annotations.rs:159 src/gnome/diagnostics/format136.rs:113 src/gnome/elements.rs:186 src/gnome/elements.rs:191 src/gnome/menus.rs:453 src/gnome/picture_controls.rs:274 src/gnome/picture_controls.rs:285 src/navigation.rs:301 src/toolbar.rs:281
 msgid "Image"
 msgstr ""
 
@@ -1713,23 +1713,31 @@ msgstr ""
 msgid "Image Size…"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:342
+#: src/gnome/picture_controls.rs:426 src/toolbar.rs:690
+msgid "Image Transparency"
+msgstr ""
+
+#: src/gnome/picture_controls.rs:350
 msgid "Image on Left, Text on Right"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:343
+#: src/gnome/picture_controls.rs:351
 msgid "Image on Right, Text on Left"
 msgstr ""
 
-#: src/pictures.rs:129
+#: src/pictures.rs:186
 msgid "Image spacing must be between 0 and 144 points."
+msgstr ""
+
+#: src/pictures.rs:153
+msgid "Image transparency must be between 0 and 100 percent."
 msgstr ""
 
 #: src/gnome/navigation.rs:1041
 msgid "Images"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:191
+#: src/gnome/picture_controls.rs:199
 msgid "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)"
 msgstr ""
 
@@ -1741,7 +1749,7 @@ msgstr ""
 msgid "Import Dictionary Files…"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:341
+#: src/gnome/picture_controls.rs:349
 msgid "In Line with Text"
 msgstr ""
 
@@ -1765,7 +1773,7 @@ msgstr ""
 msgid "Increase Indent"
 msgstr ""
 
-#: src/gnome/tool_actions.rs:378
+#: src/gnome/tool_actions.rs:379
 msgid "Increase Size"
 msgstr ""
 
@@ -1789,7 +1797,7 @@ msgstr ""
 msgid "Inherited"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:121
+#: src/gnome/picture_controls.rs:129
 msgid "Inline images move with the text automatically."
 msgstr ""
 
@@ -1813,11 +1821,11 @@ msgstr ""
 msgid "Insert Column to the Right"
 msgstr ""
 
-#: src/gnome/image_drop.rs:243 src/gnome/picture_controls.rs:188 src/pictures.rs:49
+#: src/gnome/image_drop.rs:243 src/gnome/picture_controls.rs:196 src/pictures.rs:49
 msgid "Insert Image"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:278 src/toolbar.rs:292
+#: src/gnome/picture_controls.rs:286 src/toolbar.rs:292
 msgid "Insert Image…"
 msgstr ""
 
@@ -1917,7 +1925,7 @@ msgstr ""
 msgid "Justify lines; keep the final line at its natural width."
 msgstr ""
 
-#: src/gnome/picture_controls.rs:321
+#: src/gnome/picture_controls.rs:329
 msgid "Keep Aspect Ratio"
 msgstr ""
 
@@ -2121,7 +2129,7 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
-#: src/gnome/image_options.rs:82 src/gnome/picture_controls.rs:299 src/toolbar.rs:720
+#: src/gnome/image_options.rs:82 src/gnome/picture_controls.rs:307 src/toolbar.rs:726
 msgid "Mark as Decorative"
 msgstr ""
 
@@ -2209,7 +2217,7 @@ msgstr ""
 msgid "Move Up"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:351 src/toolbar.rs:654
+#: src/gnome/picture_controls.rs:359 src/toolbar.rs:654
 msgid "Move with Text"
 msgstr ""
 
@@ -2825,11 +2833,11 @@ msgstr ""
 msgid "Replace All Matches"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:186
+#: src/gnome/picture_controls.rs:194
 msgid "Replace Image"
 msgstr ""
 
-#: src/gnome/context.rs:444 src/gnome/picture_controls.rs:357 src/toolbar.rs:666
+#: src/gnome/context.rs:444 src/gnome/picture_controls.rs:365 src/toolbar.rs:666
 msgid "Replace Image…"
 msgstr ""
 
@@ -2897,7 +2905,7 @@ msgstr ""
 msgid "Restore Automatic Height for Current Row"
 msgstr ""
 
-#: src/gnome/context.rs:431 src/gnome/picture_controls.rs:354 src/toolbar.rs:660
+#: src/gnome/context.rs:431 src/gnome/picture_controls.rs:362 src/toolbar.rs:660
 msgid "Restore Original Size"
 msgstr ""
 
@@ -2961,11 +2969,11 @@ msgstr ""
 msgid "Right-to-Left Text Direction"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:367 src/toolbar.rs:696
+#: src/gnome/picture_controls.rs:375 src/toolbar.rs:702
 msgid "Rotate Left"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:368 src/toolbar.rs:702
+#: src/gnome/picture_controls.rs:376 src/toolbar.rs:708
 msgid "Rotate Right"
 msgstr ""
 
@@ -3233,11 +3241,11 @@ msgstr ""
 msgid "Select a footnote reference, or use Next Footnote."
 msgstr ""
 
-#: src/gnome/picture_controls.rs:141 src/gnome/picture_controls.rs:161 src/pictures.rs:24 src/pictures.rs:69 src/pictures.rs:84 src/pictures.rs:104 src/pictures.rs:110 src/pictures.rs:200 src/pictures.rs:211
+#: src/gnome/picture_controls.rs:149 src/gnome/picture_controls.rs:169 src/pictures.rs:24 src/pictures.rs:69 src/pictures.rs:84 src/pictures.rs:104 src/pictures.rs:110 src/pictures.rs:253 src/pictures.rs:264
 msgid "Select an Image"
 msgstr ""
 
-#: src/gnome/format_bar.rs:498 src/gnome/picture_controls.rs:46 src/gnome/picture_controls.rs:282
+#: src/gnome/format_bar.rs:498 src/gnome/picture_controls.rs:47 src/gnome/picture_controls.rs:290
 msgid "Select an image in the document to edit it."
 msgstr ""
 
@@ -3273,7 +3281,7 @@ msgstr ""
 msgid "Selected Columns and Rows (cm)"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:292
+#: src/gnome/picture_controls.rs:300
 msgid "Selected Image"
 msgstr ""
 
@@ -3317,7 +3325,7 @@ msgstr ""
 msgid "Show All Tabs"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:296 src/gnome/tables.rs:711
+#: src/gnome/picture_controls.rs:304 src/gnome/tables.rs:711
 msgid "Show Caption"
 msgstr ""
 
@@ -3389,7 +3397,7 @@ msgstr ""
 msgid "Space Around Image"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:331
+#: src/gnome/picture_controls.rs:339
 msgid "Space Around Image (cm)"
 msgstr ""
 
@@ -3641,7 +3649,7 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:344
+#: src/gnome/picture_controls.rs:352
 msgid "Text Above and Below"
 msgstr ""
 
@@ -3721,7 +3729,7 @@ msgstr ""
 msgid "The document has changed. Close and reopen its properties."
 msgstr ""
 
-#: src/gnome/picture_controls.rs:217
+#: src/gnome/picture_controls.rs:225
 msgid "The document has changed; choose the image again"
 msgstr ""
 
@@ -3981,6 +3989,10 @@ msgstr ""
 msgid "Trailing indent"
 msgstr ""
 
+#: src/gnome/picture_controls.rs:428
+msgid "Transparency (%)"
+msgstr ""
+
 #: src/gnome/adaptive.rs:734
 msgid "Triangle"
 msgstr ""
@@ -4165,7 +4177,7 @@ msgstr ""
 msgid "Widow/Orphan Control"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:310
+#: src/gnome/picture_controls.rs:318
 msgid "Width (cm)"
 msgstr ""
 
@@ -4193,7 +4205,7 @@ msgstr ""
 msgid "WordCraft Could Not Open the File: {e}"
 msgstr ""
 
-#: src/pictures.rs:213
+#: src/pictures.rs:266
 msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
 msgstr ""
 

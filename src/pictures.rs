@@ -122,22 +122,75 @@ pub fn layout(s: &Session) -> Option<wordcraft_doc::para::Float> {
     }
 }
 
+/// Add a Leaf command once to this session's registry.
+fn register(
+    s: &mut Session,
+    id: &'static str,
+    title: &'static str,
+    command: fn(&mut Session, &serde_json::Value) -> wordcraft_engine::CmdResult,
+) {
+    use wordcraft_engine::{CommandSpec, Registry};
+    if s.registry.get(id).is_none() {
+        let mut specs = s.registry.all().to_vec();
+        specs.push(CommandSpec::new(id, title, "Image", command));
+        s.registry = std::sync::Arc::new(Registry::new(specs));
+    }
+}
+
+/// The selected image's transparency, from 0 (opaque) to 100 percent (invisible).
+pub fn transparency_of(object: &InlineObject) -> Option<f64> {
+    match object {
+        InlineObject::Image { fx, .. } => Some(fx.clamped().transparency as f64 / 1000.),
+        _ => None,
+    }
+}
+
+/// Change the editable picture property. The engine's `picture.transparency` rewrites the
+/// pixels instead, so reopening the document could not recover the original image.
+pub fn transparency(s: &mut Session, percent: f64) -> Result<(), String> {
+    if !percent.is_finite() || !(0.0..=100.0).contains(&percent) {
+        return Err(
+            wordcraft_gnome::t!("Image transparency must be between 0 and 100 percent.").into(),
+        );
+    }
+    register(
+        s,
+        "leaf.pictureTransparency",
+        "Image Transparency",
+        transparency_command,
+    );
+    s.run("leaf.pictureTransparency", &json!({"percent":percent}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn transparency_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
+    use wordcraft_engine::CmdError;
+    let percent = v["percent"]
+        .as_f64()
+        .filter(|p| (0.0..=100.0).contains(p))
+        .ok_or_else(|| CmdError::Params("Invalid image transparency".into()))?;
+    let (pos, _, _) = selected(s).ok_or_else(|| CmdError::Disabled("Select an image".into()))?;
+    let p = s.doc.para_mut(pos.story, &pos.path)?;
+    let Some(InlineObject::Image { fx, .. }) = p.object_at_mut(pos.off) else {
+        return Err(CmdError::Disabled("Select an image".into()));
+    };
+    fx.transparency = (percent * 1000.).round() as i32;
+    p.touch();
+    Ok(json!({}))
+}
+
 /// Register a document command so placement and spacing use engine history/protection.
 pub fn placement(s: &mut Session, mode: Option<&str>, distance: f32) -> Result<(), String> {
-    use wordcraft_engine::{CommandSpec, Registry};
     if !distance.is_finite() || !(0.0..=144.0).contains(&distance) {
         return Err(wordcraft_gnome::t!("Image spacing must be between 0 and 144 points.").into());
     }
-    if s.registry.get("leaf.pictureLayout").is_none() {
-        let mut specs = s.registry.all().to_vec();
-        specs.push(CommandSpec::new(
-            "leaf.pictureLayout",
-            "Image Placement",
-            "Image",
-            placement_command,
-        ));
-        s.registry = std::sync::Arc::new(Registry::new(specs));
-    }
+    register(
+        s,
+        "leaf.pictureLayout",
+        "Image Placement",
+        placement_command,
+    );
     s.run(
         "leaf.pictureLayout",
         &json!({"mode":mode,"distance":distance}),

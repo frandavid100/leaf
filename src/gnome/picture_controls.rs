@@ -26,6 +26,7 @@ pub(super) struct PicturePopover {
     pub(super) height: gtk::SpinButton,
     pub(super) lock: gtk::CheckButton,
     spacing: gtk::SpinButton,
+    transparency: gtk::SpinButton,
     move_with_text: gtk::CheckButton,
     caption: gtk::CheckButton,
     pub(super) syncing: Cell<bool>,
@@ -101,9 +102,16 @@ impl PicturePopover {
             self.width.set_text("");
             self.height.set_text("");
             self.spacing.set_text("");
+            self.transparency.set_text("");
             self.move_with_text.set_active(false);
         }
         if let Some(ui) = self.ui.upgrade() {
+            if let Some(percent) = ui.current.borrow().as_ref().and_then(|d| {
+                let (p, _, _) = target.as_ref()?;
+                pictures::transparency_of(d.session.doc.para_at(p)?.object_at(p.off)?)
+            }) {
+                self.transparency.set_value(percent);
+            }
             if let Some(float) = ui.current.borrow().as_ref().and_then(|d| {
                 let (p, _, _) = target.as_ref()?;
                 match d.session.doc.para_at(p)?.object_at(p.off)? {
@@ -411,6 +419,20 @@ pub(super) fn install_picture_controls(
     spacing_slot.set_widget_name("format-row-elements-image-spacing");
     spacing_slot.append(&spacing_body);
     context.insert_child_after(&spacing_slot, Some(&size_slot));
+    let transparency = gtk::SpinButton::with_range(0., 100., 5.);
+    transparency.set_widget_name("picture-transparency");
+    transparency.set_width_chars(5);
+    transparency.set_valign(gtk::Align::Center);
+    accessible_name(&transparency, wordcraft_gnome::t!("Image Transparency"));
+    let transparency_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let label = gtk::Label::new(Some(wordcraft_gnome::t!("Transparency (%)")));
+    label.set_hexpand(true);
+    label.set_xalign(0.);
+    transparency_row.append(&label);
+    transparency_row.append(&transparency);
+    let transparency_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    transparency_slot.set_widget_name("format-row-elements-image-transparency");
+    transparency_slot.append(&transparency_row);
     let wrap_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
     for (button, _) in &placement_buttons {
         context.remove(button);
@@ -420,6 +442,7 @@ pub(super) fn install_picture_controls(
     wrap_slot.set_widget_name("format-row-elements-image-wrap");
     wrap_slot.append(&wrap_body);
     context.insert_child_after(&wrap_slot, Some(&spacing_slot));
+    context.insert_child_after(&transparency_slot, Some(&wrap_slot));
     for (widget, id) in [
         (caption.clone().upcast::<gtk::Widget>(), "image-caption"),
         (decorative.clone().upcast(), "image-decorative"),
@@ -463,6 +486,7 @@ pub(super) fn install_picture_controls(
         height,
         lock,
         spacing,
+        transparency,
         move_with_text,
         caption,
         syncing: Cell::new(false),
@@ -577,6 +601,13 @@ pub(super) fn install_picture_controls(
             p.number_edit(move |session| {
                 pictures::placement(session, None, (value * (72. / 2.54)) as f32)
             })
+        });
+    }
+    {
+        let weak = Rc::downgrade(&state);
+        bind_numeric(ui, &state.transparency, move |value| {
+            let p = weak.upgrade().ok_or("Document closed")?;
+            p.number_edit(move |session| pictures::transparency(session, value))
         });
     }
     {

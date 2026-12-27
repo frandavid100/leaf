@@ -3981,3 +3981,12 @@ msgstr "Width of Column {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
+
+msgid "Image Transparency"
+msgstr "Image Transparency"
+
+msgid "Transparency (%)"
+msgstr "Transparency (%)"
+
+msgid "Image transparency must be between 0 and 100 percent."
+msgstr "Image transparency must be between 0 and 100 percent."

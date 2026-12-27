@@ -163,6 +163,7 @@ pub(super) fn direct(group: &str, id: &str) -> bool {
                     | "image-size"
                     | "image-spacing"
                     | "image-wrap"
+                    | "image-transparency"
             ))
 }
 pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
