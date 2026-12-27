@@ -130,7 +130,6 @@ fn preview_slot() -> gtk::Box {
     let slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     slot.set_size_request(168, 238);
     slot.set_vexpand(false);
-    slot.set_halign(gtk::Align::Center);
     slot.set_valign(gtk::Align::Center);
     let icon = gtk::Image::from_icon_name("text-x-generic-symbolic");
     icon.set_pixel_size(32);
@@ -169,7 +168,8 @@ fn card_title(name: &str) -> gtk::Label {
     label.set_ellipsize(gtk::pango::EllipsizeMode::End);
     label.set_xalign(0.5);
     label.set_hexpand(true);
-    label.set_max_width_chars(20);
+    // It fills the width of the page above and never asks for more.
+    label.set_max_width_chars(1);
     label.set_width_chars(1);
     label.set_wrap(true);
     label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -530,7 +530,7 @@ impl Gallery {
                             .map(|d| d.to_string())
                             .unwrap_or_else(|_| record.saved_at.clone());
                         let timestamp = gtk::Label::new(Some(&date));
-                        timestamp.set_max_width_chars(20);
+                        timestamp.set_max_width_chars(1);
                         timestamp.set_xalign(0.5);
                         timestamp.set_ellipsize(gtk::pango::EllipsizeMode::End);
                         timestamp.add_css_class("dim-label");
