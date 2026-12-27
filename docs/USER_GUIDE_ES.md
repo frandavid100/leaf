@@ -232,6 +232,8 @@ En Imagen, Ajuste del texto coloca la imagen en línea con el texto, con el text
 alrededor, con texto arriba y abajo, detrás o delante. Posición de la imagen la pone
 a la izquierda, en el centro o a la derecha sin cambiar ese ajuste ni su altura en la
 página. También puedes ajustar el espacio y elegir si la imagen se mueve con el texto.
+Los lectores de pantalla leen el texto alternativo en el lugar de la imagen, avisan si
+falta y no mencionan las imágenes marcadas como decorativas.
 Arrastra la imagen para moverla. Una imagen detrás del texto se selecciona donde no hay
 letras encima.
 Sustituir imagen conserva el lugar, la leyenda y el texto alternativo. Si la imagen nueva

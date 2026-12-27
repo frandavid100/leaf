@@ -1773,7 +1773,7 @@ msgstr ""
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/gnome/diagnostics/annotations.rs:159 src/gnome/diagnostics/format136.rs:113 src/gnome/elements.rs:186 src/gnome/elements.rs:191 src/gnome/menus.rs:453 src/gnome/picture_controls.rs:583 src/gnome/picture_controls.rs:594 src/navigation.rs:301 src/toolbar.rs:281
+#: src/accessible_text.rs:61 src/gnome/diagnostics/annotations.rs:159 src/gnome/diagnostics/format136.rs:113 src/gnome/elements.rs:186 src/gnome/elements.rs:191 src/gnome/menus.rs:453 src/gnome/picture_controls.rs:583 src/gnome/picture_controls.rs:594 src/navigation.rs:301 src/toolbar.rs:281
 msgid "Image"
 msgstr ""
 
@@ -1807,6 +1807,10 @@ msgstr ""
 
 #: src/pictures.rs:227
 msgid "Image transparency must be between 0 and 100 percent."
+msgstr ""
+
+#: src/accessible_text.rs:59
+msgid "Image without a description"
 msgstr ""
 
 #: src/gnome/navigation.rs:1041

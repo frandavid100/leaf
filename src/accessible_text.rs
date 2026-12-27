@@ -2,7 +2,10 @@
 //! all editing, selection, undo and pagination; there is no second text buffer.
 use std::{collections::BTreeMap, sync::Arc};
 use unicode_segmentation::UnicodeSegmentation;
-use wordcraft_doc::{Document, Path, Pos, StoryRef};
+use wordcraft_doc::{
+    Document, Path, Pos, StoryRef,
+    para::{InlineObject, OBJ},
+};
 use wordcraft_engine::Session;
 
 #[derive(Clone, Debug)]
@@ -11,6 +14,52 @@ struct Paragraph {
     text: Arc<str>,
     start: u32,
     len: u32,
+    // Images read as words: their character in the paragraph and how many are read instead.
+    images: Vec<(u32, u32)>,
+}
+impl Paragraph {
+    /// Where the paragraph's character `n` starts in the text that is read.
+    fn read_offset(&self, n: u32) -> u32 {
+        n + self
+            .images
+            .iter()
+            .take_while(|(at, _)| *at < n)
+            .map(|(_, len)| len - 1)
+            .sum::<u32>()
+    }
+    /// The paragraph's character at `read`, and the image's range when it is one.
+    fn character(&self, read: u32) -> (u32, Option<(u32, u32)>) {
+        let mut extra = 0;
+        for (at, len) in &self.images {
+            let start = at + extra;
+            if read < start {
+                break;
+            }
+            if read < start + len {
+                return (*at, Some((start, start + len)));
+            }
+            extra += len - 1;
+        }
+        (read - extra, None)
+    }
+}
+
+/// What is read in the place of an image. A decorative one keeps its silent object mark.
+fn image_text(object: &InlineObject) -> Option<String> {
+    if !matches!(object, InlineObject::Image { .. }) || object.is_decorative() {
+        return None;
+    }
+    let description = object
+        .alt_text()
+        .split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(if description.is_empty() {
+        format!("[{}]", crate::t!("Image without a description"))
+    } else {
+        format!("[{}: {description}]", crate::t!("Image"))
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -58,7 +107,17 @@ impl TextIndex {
                 count += 1;
             }
             let start = count;
-            for ch in p.text.chars() {
+            let mut images = Vec::new();
+            for (at, (off, ch)) in p.text.char_indices().enumerate() {
+                if ch == OBJ
+                    && let Some(text) = p.object_at(off).and_then(image_text)
+                {
+                    let len = text.chars().count() as u32;
+                    images.push((at as u32, len));
+                    out.text.push_str(&text);
+                    count += len;
+                    continue;
+                }
                 // Preserve character positions while avoiding C-string truncation
                 // and representing manual line/page breaks as readable newlines.
                 out.text.push(match ch {
@@ -74,6 +133,7 @@ impl TextIndex {
                 text: Arc::from(p.text.as_str()),
                 start,
                 len: count - start,
+                images,
             });
         }
         out.bytes = out
@@ -106,7 +166,7 @@ impl TextIndex {
             return None;
         }
         let p = self.paragraphs.get(*self.paths.get(&pos.path)?)?;
-        Some(p.start + p.text.get(..pos.off)?.chars().count() as u32)
+        Some(p.start + p.read_offset(p.text.get(..pos.off)?.chars().count() as u32))
     }
     pub fn position(&self, offset: u32) -> Option<Pos> {
         if offset > self.len() {
@@ -117,7 +177,7 @@ impl TextIndex {
             .partition_point(|p| p.start <= offset)
             .saturating_sub(1);
         let p = self.paragraphs.get(index)?;
-        let local = (offset - p.start).min(p.len) as usize;
+        let local = p.character((offset - p.start).min(p.len)).0 as usize;
         let off = p
             .text
             .char_indices()
@@ -144,14 +204,30 @@ impl TextIndex {
             self.paragraphs.get(i + 1).map_or(self.len(), |p| p.start),
         ))
     }
+    fn paragraph_at(&self, offset: u32) -> Option<&Paragraph> {
+        let i = self.paragraphs.partition_point(|p| p.start <= offset);
+        self.paragraphs.get(i.checked_sub(1)?)
+    }
+    /// The words read for the image at `offset`: assistive technology takes them as a unit,
+    /// as the image is one character in the document.
+    fn image(&self, offset: u32) -> Option<(u32, u32)> {
+        let p = self.paragraph_at(offset)?;
+        let (a, b) = p.character(offset - p.start).1?;
+        Some((p.start + a, p.start + b))
+    }
     pub fn character(&self, offset: u32) -> Option<(u32, u32)> {
         if offset > self.len() {
             None
+        } else if let Some(image) = self.image(offset) {
+            Some(image)
         } else {
             Some((offset, offset.saturating_add(1).min(self.len())))
         }
     }
     pub fn word(&self, offset: u32) -> Option<(u32, u32)> {
+        if let Some(image) = self.image(offset) {
+            return Some(image);
+        }
         let (start, end) = self.paragraph(offset)?;
         let text = self.contents(start, end)?;
         let mut starts = vec![0];
@@ -162,6 +238,13 @@ impl TextIndex {
                 .ok()
                 .map(|n| n as u32 - start)
         }));
+        // An image is a word of its own, whatever its description says.
+        let p = self.paragraph_at(start)?;
+        for (at, len) in &p.images {
+            let a = p.read_offset(*at);
+            starts.retain(|n| *n <= a || *n >= a + len);
+            starts.extend([a, a + len]);
+        }
         starts.sort_unstable();
         starts.dedup();
         let i = starts

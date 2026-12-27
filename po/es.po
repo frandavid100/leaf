@@ -4141,3 +4141,6 @@ msgstr "Continuo"
 
 msgid "Border Width (pt)"
 msgstr "Grosor de bordes (pt)"
+
+msgid "Image without a description"
+msgstr "Imagen sin descripción"

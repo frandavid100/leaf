@@ -4141,3 +4141,6 @@ msgstr "Solid"
 
 msgid "Border Width (pt)"
 msgstr "Border Width (pt)"
+
+msgid "Image without a description"
+msgstr "Image without a description"

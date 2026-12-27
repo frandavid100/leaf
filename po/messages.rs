@@ -451,6 +451,7 @@ pub const MESSAGES: &[&str] = &[
     "Image Transparency",
     "Image spacing must be between 0 and 144 points.",
     "Image transparency must be between 0 and 100 percent.",
+    "Image without a description",
     "Images",
     "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)",
     "Images cannot be inserted inside a drawing canvas",

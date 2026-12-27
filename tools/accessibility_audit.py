@@ -22,7 +22,8 @@ from gi.repository import GLib, Atspi
 import pyatspi
 
 OUT = Path("a11y-results").resolve()
-FIXTURE = "First paragraph for Orca.\nCafé, español y 😀.\nFinal paragraph."
+FIXTURE = "First paragraph for Orca.\nCafé, español y 😀.\nFinal paragraph.\nBefore [Image: A blue rectangle] after."
+IMAGE = "[Image: A blue rectangle]"
 events = []
 
 
@@ -217,6 +218,23 @@ def main():
                     command("xdotool", "key", "--clearmodifiers", "ctrl+Home", "Down", "Down", "Up")
                     wait(lambda: sum("Café" in line for line in speech_lines()) >= 2)
                     result["orca_announcements"] = {"paragraph": True, "selection": True, "typed_character": True, "restored_paragraph": True}
+                    # An image is one character in the document and is read by its description.
+                    start = FIXTURE.index(IMAGE)
+                    def heard(since):
+                        return any("A blue rectangle" in line for line in speech_lines()[since:])
+                    spoken = len(speech_lines())
+                    command("xdotool", "key", "--delay", "250", "--clearmodifiers", "Down", "Down")
+                    wait(lambda: heard(spoken))
+                    command("xdotool", "key", "--delay", "150", "--clearmodifiers", "Home", *["Right"] * len("Before "))
+                    wait(lambda: text.caretOffset == start)
+                    value = Atspi.Text.get_string_at_offset(canvas, start, Atspi.TextGranularity.CHAR)
+                    assert value.content == IMAGE, value.content
+                    time.sleep(1)
+                    spoken = len(speech_lines())
+                    command("xdotool", "key", "--clearmodifiers", "shift+Right")
+                    wait(lambda: text.getNSelections() == 1 and tuple(text.getSelection(0)) == (start, start + len(IMAGE)))
+                    wait(lambda: heard(spoken))
+                    result["orca_announcements"]["image_description"] = True
                     command("xdotool", "key", "--clearmodifiers", "ctrl+Home")
                     wait(lambda: text.caretOffset == 0)
                     finish.touch()
