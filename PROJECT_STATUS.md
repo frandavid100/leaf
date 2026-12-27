@@ -9,6 +9,14 @@ which was not published. Publication waits for David's approval of this candidat
 [Scope, validation and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 27/12/2026 — #300, #284 and #293, for after alpha.46
+
+Shortcuts work with non-Latin keyboard layouts, the toolbar font size has a single
+pair of − and + buttons, and exporting a PDF warns when characters or pictures would
+be missing. The PR waits for alpha.46: merging earlier would invalidate that candidate.
+#282 is a missing FlatPark permission (`xdg-templates:ro`), confirmed by David; it
+needs a change in FlatPark, not in Leaf.
+
 ## 27/12/2026 — WordCraft 0.22.0 update
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its

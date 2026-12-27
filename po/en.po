@@ -3981,3 +3981,15 @@ msgstr "Width of Column {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
+
+msgid "Some Content Will Be Missing From the PDF"
+msgstr "Some Content Will Be Missing From the PDF"
+
+msgid "Characters that the installed fonts cannot display: {n}"
+msgstr "Characters that the installed fonts cannot display: {n}"
+
+msgid "Pictures that could not be found or opened: {n}"
+msgstr "Pictures that could not be found or opened: {n}"
+
+msgid "Export Anyway"
+msgstr "Export Anyway"

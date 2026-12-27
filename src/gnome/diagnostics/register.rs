@@ -64,6 +64,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--picture280-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::picture_delete);
     }
+    if requested("--layout300-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, issues300_checks::run);
+    }
     if requested("--font279-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::fonts);
     }
