@@ -22,11 +22,14 @@ and limits.
 | [#313](https://github.com/frandavid100/leaf/pull/313) | Screen readers read alternative text in the document | #267 |
 | [#311](https://github.com/frandavid100/leaf/pull/311) | Words Only with every underline | #252 |
 | [#314](https://github.com/frandavid100/leaf/pull/314) | Save As when the open file is read-only | Found in David's test |
+| [#315](https://github.com/frandavid100/leaf/pull/315) | ODT files keep style borders, the bullet font, footer spacing and unused styles again | Found in the second candidate |
 | [#291](https://github.com/frandavid100/leaf/pull/291) | Redrawn application icons | None |
 | [#283](https://github.com/frandavid100/leaf/pull/283) | Experimental Ubuntu 26.10 deb tooling; does not change the application | None |
 | [#295](https://github.com/frandavid100/leaf/pull/295) | Experimental AppImage tooling; does not change the application | #285, stays open until an AppImage is published |
 
 - Issues closed on publication are listed in `data/releases/closures.json`.
+- Changing a style in Leaf rewrites it in the ODT without its border, as in alpha.45. After recovering an
+  interrupted session, the ODT is written without the markup kept from the original file.
 - David's testing is pending before any publication. Nothing was tried in Microsoft Word.
 
 ## Second candidate, 27/12/2026
