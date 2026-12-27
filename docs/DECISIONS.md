@@ -17,6 +17,14 @@ stay in the file. Adopted from the engine: Inter as the font of new documents, a
 when pasting words after a full stop, and Format Painter carrying paragraph formatting
 only from a caret, a whole paragraph or several. [Scope and limits](WORDCRAFT_022_REVIEW.md).
 
+## 13/11/2026 — icon revision
+
+David approves correcting the full-color icon (the quill's midrib reaches the tip and
+separates the two halves of the blade; the veins start on the midrib) and redrawing the
+monochrome one as a portrait sheet with two lines and the same quill. He discards the
+clipboard variant. `packaging/windows/leaf.ico` is regenerated from the SVG.
+It does not involve publishing; tell FlatPark about the icon change when it ships.
+
 ## 13/11/2026 — alpha.46 candidate prepared, not authorized for publication
 
 David asks for a release candidate with the review's merged changes. It is
