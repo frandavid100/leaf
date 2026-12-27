@@ -1,4 +1,18 @@
-# Alpha.46: code review for speed and clarity
+# Alpha.46: WordCraft 0.22, speed and clarity
+
+Second candidate, prepared on 27/12/2026 at David's request. It adds the WordCraft
+0.22.0 update to the first candidate below, which was not published.
+
+## Second candidate
+
+- Engine update #292 ([PR 301](https://github.com/frandavid100/leaf/pull/301)): changes,
+  validation and limits in [WordCraft 0.22 update](WORDCRAFT_022_REVIEW.md).
+- `cargo test --locked`: 253 tests. The full native CI suite passes on the PR.
+- The speed figures below were measured with WordCraft 0.17.0 and not repeated.
+- #292 closes when this candidate is published.
+- David's testing with real documents is pending before any publication.
+
+## First candidate, 13/11/2026
 
 Candidate prepared on 13/11/2026 at David's request, after a review of size,
 speed and clarity. It closes no issues. WordCraft, its revision, dependencies,

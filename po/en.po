@@ -2945,6 +2945,9 @@ msgstr "Save as DOCX to preserve the original equation structure and formatting.
 msgid "Save as DOCX to preserve all table of contents and automatic field options."
 msgstr "Save as DOCX to preserve all table of contents and automatic field options."
 
+msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
+msgstr "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
+
 msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 msgstr "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 

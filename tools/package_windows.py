@@ -46,10 +46,8 @@ def main():
     shutil.copytree(ROOT / 'data/icons', package / 'share/icons', dirs_exist_ok=True)
     shutil.copytree(ROOT / 'data/dictionaries', package / 'share/hunspell', dirs_exist_ok=True)
     shutil.copy2(ROOT / 'LICENSE', package / 'share/licenses/Leaf/LICENSE')
-    for name in ['LICENSE-MIT', 'LICENSE-APACHE']:
-        target = package / 'share/licenses/WordCraft'
-        target.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / 'vendor/wordcraft-formats' / name, target / name)
+    # WordCraft, its shared craft-libs and the notices of the fonts and codecs they embed.
+    shutil.copytree(ROOT / 'vendor/licenses', package / 'share/licenses', dirs_exist_ok=True)
     for source in ['data/icons/ICON_DEV_KIT_LICENSE.md', 'data/icons/NAUTILUS_SOURCES.md', 'data/THEME_SELECTOR_SOURCES.md']:
         shutil.copy2(ROOT / source, package / 'share/licenses/Leaf' / Path(source).name)
     # Retain runtime library notices, as well as Leaf/dictionary and embedded pack licenses.

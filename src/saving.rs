@@ -13,10 +13,17 @@ pub fn requires_docx(session: &Session) -> bool {
 }
 
 pub fn format_preservation_error(session: &Session, path: &Path) -> Option<&'static str> {
-    if !path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("odt"))
-    {
+    let is = |ext: &str| {
+        path.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+    };
+    // The engine refuses these; say why in the user's language, before autosave tries.
+    if is("docx") && session.doc.has_radio_controls() {
+        return Some(wordcraft_gnome::t!(
+            "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
+        ));
+    }
+    if !is("odt") {
         return None;
     }
     if crate::proofing_defaults::odt_loses_inheritance(session) {

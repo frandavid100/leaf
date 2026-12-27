@@ -1,14 +1,20 @@
 # Leaf roadmap
 
 <!-- candidate-alpha:start -->
-## 13/11/2026 — alpha.46 candidate awaiting David's testing
+## 27/12/2026 — second alpha.46 candidate, for David's testing
 
-Code review for speed and clarity: side panels refresh after a typing pause,
-fields and the table of contents are recomputed in the background, autosave
-stops repeating work, diagnostics are gathered in one module and contributor
-documentation is in English. No issues are closed. Publication waits for
-David's approval of this candidate. [Scope, measurements and limits](docs/ALPHA46_REVIEW.md).
+WordCraft 0.22.0 (#292) plus the earlier alpha.46 work: side panels and fields refresh
+after a typing pause and autosave stops repeating work. It replaces the 13/11 candidate,
+which was not published. Publication waits for David's approval of this candidate.
+[Scope, validation and limits](docs/ALPHA46_REVIEW.md).
 <!-- candidate-alpha:end -->
+
+## 27/12/2026 — WordCraft 0.22.0 update
+
+The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its
+new location. #1, #99, #152 and #277 are not fixed by it; #281 improves only in part.
+It ships in the second alpha.46 candidate, which David has to test before publication.
+[Changes, validation and limits](docs/WORDCRAFT_022_REVIEW.md).
 
 ## 11/11/2026 — store listing submitted to FlatPark
 

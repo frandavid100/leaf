@@ -509,15 +509,15 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code d9f5e5353d4acf38f6b551714307ac9bcb356fe1 -- craft-i18n.rev vendor patches
+        git diff --exit-code e942e97438d6a04f3e5105922ec8b68773e8b7d4 -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='d9f5e5353d4acf38f6b551714307ac9bcb356fe1'
+        base='e942e97438d6a04f3e5105922ec8b68773e8b7d4'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
-        # The reviewed base records David's explicitly authorized 0.17 upgrade.
+        # The reviewed base records David's explicitly authorized 0.22 upgrade.
         # Frontend work still preserves its existing dependencies and engine.
         assert expected_dependencies['adw']['features'] == ['v1_5']
         assert all(new['dependencies'].get(name)==spec for name,spec in expected_dependencies.items())

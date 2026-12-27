@@ -23,11 +23,11 @@ path = "src/main.rs"
 
 [dependencies]
 # Anclado a una revisión concreta para reproducir cada compilación.
-wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "5574b32600aa7d782c64f5a6c6bb24696152220d" }
-wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "5574b32600aa7d782c64f5a6c6bb24696152220d" }
-wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "5574b32600aa7d782c64f5a6c6bb24696152220d" }
-wordcraft-fonts = { git = "https://github.com/storytold/wordcraft", rev = "5574b32600aa7d782c64f5a6c6bb24696152220d" }
-wordcraft-formats = { git = "https://github.com/storytold/wordcraft", rev = "5574b32600aa7d782c64f5a6c6bb24696152220d" }
+wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "e059dd7ec2d5477a367195d7789ad085a39a8368" }
+wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "e059dd7ec2d5477a367195d7789ad085a39a8368" }
+wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "e059dd7ec2d5477a367195d7789ad085a39a8368" }
+wordcraft-fonts = { git = "https://github.com/storytold/wordcraft", rev = "e059dd7ec2d5477a367195d7789ad085a39a8368" }
+wordcraft-formats = { git = "https://github.com/storytold/wordcraft", rev = "e059dd7ec2d5477a367195d7789ad085a39a8368" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
 serde_json = "1"
@@ -43,7 +43,7 @@ adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional =
 # WordCraft usa un backend PDF modificado. Los [patch] de una dependencia
 # no se heredan: el proyecto consumidor debe declarar el mismo reemplazo.
 [patch.crates-io]
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "1b34eba41e62138fc2438d2734523b302840b45d" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
 
 # Production binaries optimize the renderer and engine as well as the GTK host.
 # Keep unwinding: upstream uses catch_unwind in file/recovery operations.
@@ -53,6 +53,7 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
-# The formats snapshot retains only the compatibility delta in patches/README.md.
-[patch."https://github.com/storytold/wordcraft"]
-wordcraft-formats = { path = "vendor/wordcraft-formats" }
+# These two snapshots retain only the ODT compatibility delta in patches/README.md.
+[patch."https://github.com/storytold/craft-libs"]
+craft-odf = { path = "vendor/craft-odf" }
+craft-flow = { path = "vendor/craft-flow" }
