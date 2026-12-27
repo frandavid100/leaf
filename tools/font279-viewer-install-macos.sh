@@ -23,14 +23,25 @@ tell application "System Events"
   if not (exists process "Font Book") then return "Font Book is not running"
   tell process "Font Book"
     repeat with w in windows
-      repeat with e in (entire contents of w)
-        try
-          if role of e is "AXButton" and (name of e starts with "Install" or description of e starts with "Install") then
-            click e
+      if exists group 1 of w then
+        set found to buttons of group 1 of w
+        set described to ""
+        repeat with b in found
+          set described to described & " [" & (name of b as text) & "|" & (description of b as text) & "]"
+        end repeat
+        log "Buttons of " & (name of w as text) & ":" & described
+        repeat with b in found
+          if (name of b as text) starts with "Install" or (description of b as text) starts with "Install" then
+            click b
             return "FONT279_VIEWER_INSTALL_ACTIVATED"
           end if
-        end try
-      end repeat
+        end repeat
+        -- The preview exposes its two buttons without a name: Cancel, then Install.
+        if (count of found) is 2 then
+          click item 2 of found
+          return "FONT279_VIEWER_INSTALL_ACTIVATED (second button)"
+        end if
+      end if
     end repeat
     return "No Install button"
   end tell

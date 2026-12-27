@@ -2,6 +2,13 @@
 param([Parameter(Mandatory)][string]$Binary)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Leaf -Name Pointer -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+'@
+[Leaf.Pointer]::SetProcessDPIAware() | Out-Null
 $acks = Join-Path $env:RUNNER_TEMP 'font279'
 New-Item -ItemType Directory -Force $acks | Out-Null
 $env:LEAF279_ACK_DIR = $acks
@@ -19,21 +26,21 @@ try {
             if ($leaf.HasExited) { throw "Leaf stopped before $style" }
             Start-Sleep -Milliseconds 200
         }
-        $pressed = $false
         for ($i = 0; $i -lt 60 -and !(Installed $style); $i++) {
             $viewer = Get-Process fontview -ErrorAction SilentlyContinue | Where-Object MainWindowHandle | Select-Object -First 1
-            if ($viewer -and !$pressed) {
+            # The viewer paints its own buttons, without an accessible action: use the pointer.
+            if ($viewer -and $i % 8 -eq 2) {
                 $window = [Windows.Automation.AutomationElement]::FromHandle($viewer.MainWindowHandle)
-                foreach ($element in Elements $window) {
-                    if ($element.Current.Name -eq 'Install' -and $element.Current.IsEnabled) {
-                        $pattern = $null
-                        if ($element.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-                            $pattern.Invoke()
-                            $pressed = $true
-                            Write-Output "FONT279_VIEWER_INSTALL_ACTIVATED $style"
-                            break
-                        }
-                    }
+                $button = Elements $window | Where-Object { $_.Current.Name.Trim() -eq 'Install' } | Select-Object -First 1
+                if ($button) {
+                    $box = $button.Current.BoundingRectangle
+                    [Leaf.Pointer]::SetForegroundWindow($viewer.MainWindowHandle) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    [Leaf.Pointer]::SetCursorPos([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) | Out-Null
+                    [Leaf.Pointer]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+                    Start-Sleep -Milliseconds 80
+                    [Leaf.Pointer]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+                    Write-Output "FONT279_VIEWER_INSTALL_ACTIVATED $style class=$($button.Current.ClassName) box=$box"
                 }
             }
             Start-Sleep -Milliseconds 500
