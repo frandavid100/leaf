@@ -1,0 +1,91 @@
+# Issue 279: download and install Poppins through the real Windows and macOS font viewers.
+# Linux and Flatpak are covered by the main workflow. Nothing is packaged or published.
+name: Leaf — font viewer audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/font-viewer-audit.yml'
+      - 'tools/font279-viewer-install.ps1'
+      - 'tools/font279-viewer-install-macos.sh'
+      - 'src/font_install.rs'
+      - 'src/gnome/font_install.rs'
+concurrency:
+  group: leaf-font-viewer-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-gettext-tools
+            mingw-w64-ucrt-x86_64-python
+      - name: Install Rust GNU toolchain
+        shell: pwsh
+        run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-gnu-fonts
+          cache-on-failure: true
+      - name: Build Leaf
+        run: |
+          export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
+          bash tools/prepare-language-data.sh
+          export CRAFT_I18N_DIR="$(cygpath -m "$PWD/.build-deps/craft-i18n")" CRAFT_I18N_REQUIRED=1
+          python tools/update_translations.py --check --compile
+          cargo +stable-gnu build --release --locked --features gui --bin wordcraft-gnome
+          echo "LEAF_GTK_BIN=$(cygpath -w /ucrt64/bin)" >> "$GITHUB_ENV"
+      - name: Install every style through the Windows font viewer
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LEAF_GTK_BIN;$env:PATH"
+          $env:GSK_RENDERER = 'cairo'
+          $env:LANGUAGE = 'en'
+          ./tools/font279-viewer-install.ps1 target/release/wordcraft-gnome.exe
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK
+        run: |
+          brew install pkgconf gettext gtk4 libadwaita adwaita-icon-theme librsvg
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+          echo "LIBRARY_PATH=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=-L native=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-fonts
+          cache-on-failure: true
+      - name: Build Leaf
+        run: |
+          bash tools/prepare-language-data.sh
+          export CRAFT_I18N_DIR="$PWD/.build-deps/craft-i18n" CRAFT_I18N_REQUIRED=1
+          python3 tools/update_translations.py --check --compile
+          cargo build --release --locked --features gui --bin wordcraft-gnome
+      - name: Install every style through Font Book
+        env:
+          GSK_RENDERER: cairo
+          LANGUAGE: en
+        run: bash tools/font279-viewer-install-macos.sh target/release/wordcraft-gnome
