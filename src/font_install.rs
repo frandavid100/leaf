@@ -80,7 +80,7 @@ pub fn missing(s: &mut Session) -> Vec<MissingFont> {
                     _ => "Regular",
                 };
                 let face = FontDb::global().face(&chr.font, style);
-                if face.italic == chr.italic && (face.weight >= 600.) == chr.bold {
+                if has_requested_style(&face, &chr.font, chr.bold, chr.italic) {
                     continue;
                 }
                 let index = missing
@@ -101,6 +101,31 @@ pub fn missing(s: &mut Session) -> Vec<MissingFont> {
         }
     }
     missing
+}
+/// Whether the best face found for available `font` has the requested bold and italic.
+/// Fonts whose own name already says how heavy or slanted they are (Inter SemiBold,
+/// Arial Black, Monotype Corsiva) are complete as they are: their plain face is not a
+/// missing Regular, and a single weight such as Inter Medium has no Bold to install.
+fn has_requested_style(
+    face: &wordcraft_fonts::FontFace,
+    font: &str,
+    bold: bool,
+    italic: bool,
+) -> bool {
+    let own_family = face.family.eq_ignore_ascii_case(font);
+    let style = face.style.to_ascii_lowercase();
+    let says = |words: &[&str]| own_family && words.iter().any(|w| style.contains(w));
+    let weight = if bold {
+        face.weight >= 600. || !own_family
+    } else {
+        face.weight < 600. || !says(&["bold", "black", "heavy"])
+    };
+    let slant = if italic {
+        face.italic
+    } else {
+        !face.italic || !says(&["italic", "oblique"])
+    };
+    weight && slant
 }
 /// A small audited catalog: unlisted/proprietary fonts always use the local-file route.
 pub fn catalog_file(family: &str, style: &str) -> Option<String> {

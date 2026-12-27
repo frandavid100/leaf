@@ -17,6 +17,7 @@
 //! | `alpha42` | Start view controls, search field, sidebar preference, tab breakpoints, document menu, closing with unsaved work |
 //! | `alpha43` | Image alt text, crop and decorative flag, picture placement, language search, list templates and start numbers, Redo history, table tool control
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
+//! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
 //! | `maintenance45` | Zoom (#278), system font install (#279), picture delete (#280), style catalogue (#259) |
 //! | `navigation131` | Sidebar representations, independent scroll, return from Review and Search (issue #131) |
@@ -183,6 +184,8 @@ pub(super) mod alpha42_checks;
 pub(super) mod alpha43_checks;
 #[path = "capture_ready.rs"]
 pub(super) mod capture_ready;
+#[path = "fonts279.rs"]
+pub(super) mod fonts279_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
 #[path = "toolbar41.rs"]

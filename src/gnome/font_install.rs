@@ -32,8 +32,10 @@ fn downloads_allowed() -> bool {
 }
 pub(super) fn opened(ui: &Rc<Ui>) {
     // Legacy synthetic UI probes have their own modal workflows. The dedicated
-    // font279 probe exercises this automatic notice with normal product behavior.
-    if diagnostics::any_flag(|a| a.ends_with("-test")) && !diagnostics::flag("--font279-ui-test") {
+    // font279 probes exercise this automatic notice with normal product behavior.
+    if diagnostics::any_flag(|a| a.ends_with("-test"))
+        && !diagnostics::any_flag(|a| a.starts_with("--font279-"))
+    {
         return;
     }
     let Some(id) = current_id(ui) else { return };
@@ -169,7 +171,7 @@ fn download(
         }
     });
 }
-fn launch(dialog: &adw::Dialog, path: &Path, status: &gtk::Label) {
+pub(super) fn launch(dialog: &adw::Dialog, path: &Path, status: &gtk::Label) {
     let Some(parent) = dialog.root().and_downcast::<gtk::Window>() else {
         return;
     };
@@ -236,8 +238,9 @@ fn local_file(dialog: &adw::Dialog, status: &gtk::Label) {
     chooser.set_title(wordcraft_gnome::t!("Open Font File"));
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(wordcraft_gnome::t!("Font Files")));
-    filter.add_pattern("*.ttf");
-    filter.add_pattern("*.otf");
+    // Suffixes ignore case: Windows fonts are often named CALIBRI.TTF.
+    filter.add_suffix("ttf");
+    filter.add_suffix("otf");
     chooser.set_default_filter(Some(&filter));
     let cancel = gio::Cancellable::new();
     let c = cancel.clone();
@@ -259,20 +262,12 @@ fn local_file(dialog: &adw::Dialog, status: &gtk::Label) {
         }
     });
 }
-fn refresh(ui: &Rc<Ui>, status: &gtk::Label) {
-    let names = ui
-        .current
-        .borrow()
-        .as_ref()
-        .map(|d| {
-            wordcraft_gnome::document_fonts::inventory(&d.session)
-                .into_iter()
-                .filter(|f| !f.uses.is_empty())
-                .map(|f| f.name)
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    fonts::refresh_installed(&names);
+/// The rows offered for each missing family, so an installed one can leave the list.
+type FamilyRows = Rc<RefCell<Vec<(String, Vec<adw::ActionRow>)>>>;
+fn all_available() -> &'static str {
+    wordcraft_gnome::t!("All fonts used by this document are now available.")
+}
+fn refresh(ui: &Rc<Ui>, status: &gtk::Label, group: &adw::PreferencesGroup, rows: &FamilyRows) {
     let documents = WORKSPACES.with(|hosts| {
         let mut documents = Vec::new();
         for host in hosts.borrow().iter() {
@@ -280,6 +275,24 @@ fn refresh(ui: &Rc<Ui>, status: &gtk::Label) {
         }
         documents
     });
+    // A face added to an already loaded family is only noticed by name, so ask for
+    // the fonts of every open document, not only the one showing this dialog.
+    let mut names = documents
+        .iter()
+        .filter(|u| !u.closed.get())
+        .filter_map(|u| {
+            u.current
+                .borrow()
+                .as_ref()
+                .map(|d| wordcraft_gnome::document_fonts::inventory(&d.session))
+        })
+        .flatten()
+        .filter(|f| !f.uses.is_empty())
+        .map(|f| f.name)
+        .collect::<Vec<_>>();
+    names.sort();
+    names.dedup();
+    fonts::refresh_installed(&names);
     for ui in documents.into_iter().filter(|u| !u.closed.get()) {
         let dirty = ui.dirty.get();
         let anchor = capture_reading_anchor(&ui);
@@ -296,8 +309,17 @@ fn refresh(ui: &Rc<Ui>, status: &gtk::Label) {
     }
     document_fonts::refresh_open(ui);
     let missing = report(ui);
+    rows.borrow_mut().retain(|(family, rows)| {
+        let keep = missing.iter().any(|f| f.font.eq_ignore_ascii_case(family));
+        if !keep {
+            for row in rows {
+                group.remove(row);
+            }
+        }
+        keep
+    });
     status.set_text(&if missing.is_empty() {
-        wordcraft_gnome::t!("All fonts used by this document are now available.").into()
+        all_available().into()
     } else {
         format!(
             "{} {}",
@@ -339,7 +361,12 @@ pub(super) fn show(ui: &Rc<Ui>) {
     status.set_widget_name("font-install-status");
     let cancelled = Arc::new(AtomicBool::new(false));
     let online = downloads_allowed();
-    for font in report(ui) {
+    let rows = FamilyRows::default();
+    let missing = report(ui);
+    if missing.is_empty() {
+        status.set_text(all_available());
+    }
+    for font in missing {
         let row = adw::ActionRow::new();
         row.set_title(&font.font);
         row.set_subtitle(&format!(
@@ -348,6 +375,7 @@ pub(super) fn show(ui: &Rc<Ui>) {
             font.shown_as.join(", ")
         ));
         group.add(&row);
+        let mut family_rows = vec![row.clone()];
         let listed = fonts::catalog_file(&font.font, "Regular").is_some();
         if listed && online {
             for style in fonts::STYLES {
@@ -364,6 +392,7 @@ pub(super) fn show(ui: &Rc<Ui>) {
                 button.set_widget_name(&format!("font-download-{style}"));
                 row.add_suffix(&button);
                 group.add(&row);
+                family_rows.push(row);
                 let family = font.font.clone();
                 let style = style.to_string();
                 let weak = dialog.downgrade();
@@ -394,6 +423,7 @@ pub(super) fn show(ui: &Rc<Ui>) {
         } else {
             row.set_subtitle(&format!("{}\n{}", row.subtitle().unwrap_or_default(), wordcraft_gnome::t!("This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here.")));
         }
+        rows.borrow_mut().push((font.font, family_rows));
     }
     let local = gtk::Button::with_label(wordcraft_gnome::t!("Open Local Font File…"));
     local.set_widget_name("font-install-local");
@@ -409,13 +439,15 @@ pub(super) fn show(ui: &Rc<Ui>) {
     check.set_widget_name("font-install-check");
     let weak = Rc::downgrade(ui);
     let label = status.downgrade();
+    let weak_group = group.downgrade();
     check.connect_clicked(move |_| {
-        if let (Some(ui), Some(status)) = (
+        if let (Some(ui), Some(status), Some(group)) = (
             weak.upgrade()
                 .filter(|u| !u.closed.get() && current_id(u) == Some(id)),
             label.upgrade(),
+            weak_group.upgrade(),
         ) {
-            refresh(&ui, &status);
+            refresh(&ui, &status, &group, &rows);
         }
     });
     group.add(&check);

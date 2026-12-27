@@ -67,6 +67,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--font279-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::fonts);
     }
+    if requested("--font279-flow-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, fonts279_checks::flow);
+    }
     // Older formatting probes exercise the supported all-overflow configuration.
     // The toolbar41 probe independently covers defaults, direct and overflow targets,
     // preferences, reordering and resize. Keep the older interactions accessible.
@@ -105,7 +108,7 @@ pub(in crate::gnome) fn install_diagnostics(
             || arg == "--columns-ui-test"
             || arg == "--picture280-ui-test"
             || arg == "--zoom278-ui-test"
-            || arg == "--font279-ui-test"
+            || arg.starts_with("--font279-")
             || arg.starts_with("--toolbar41-")
             || arg.starts_with("--workflows36-")
             || arg.starts_with("--workflows37-")
