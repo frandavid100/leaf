@@ -110,3 +110,56 @@ fn active_page_story_offsets_are_separate_from_body_offsets() {
     assert_eq!(index.offset(&s.sel.focus), Some(9));
     assert!(index.offset(&Pos::body(0, 0)).is_none());
 }
+
+#[test]
+fn images_are_read_by_their_description_without_moving_the_text_around_them() {
+    use serde_json::json;
+    use wordcraft_gnome::pictures;
+    let picture =
+        wordcraft_engine::cmd::insert::base64_decode(include_str!("fixtures/picture.b64")).unwrap();
+    let mut s = Session::new(Document::from_text("Before  after é.\nFinal"));
+    s.run("caret.set", &json!({"pos":Pos::body(0, 7)})).unwrap();
+    pictures::insert_data(&mut s, &picture).unwrap();
+    let image = pictures::selected(&s).unwrap().0;
+    let read = |s: &Session| TextIndex::new(&s.doc, StoryRef::Body);
+    let undescribed = read(&s);
+    assert_eq!(
+        undescribed.text(),
+        "Before [Image without a description] after é.\nFinal"
+    );
+    s.run("object.altText", &json!({"text":"A blue\nrectangle. Wide"}))
+        .unwrap();
+    let doc = s.doc.clone();
+    let index = read(&s);
+    let label = "[Image: A blue rectangle. Wide]";
+    assert_eq!(index.text(), format!("Before {label} after é.\nFinal"));
+    let (start, end) = (7, 7 + label.len() as u32);
+    // Every document position survives the round trip; offsets in the label mean the image.
+    for (path, text) in [
+        (0, &s.doc.para_at(&image).unwrap().text),
+        (1, &"Final".into()),
+    ] {
+        for off in text.char_indices().map(|(i, _)| i).chain([text.len()]) {
+            let pos = Pos::body(path, off);
+            assert_eq!(index.position(index.offset(&pos).unwrap()), Some(pos));
+        }
+    }
+    for offset in start..end {
+        assert_eq!(index.position(offset), Some(image.clone()));
+        assert_eq!(index.character(offset), Some((start, end)));
+        assert_eq!(index.word(offset), Some((start, end)));
+    }
+    assert_eq!(index.word(1), Some((0, start)));
+    let (a, b) = index.word(end + 1).unwrap();
+    assert_eq!(index.contents(a, b), Some("after "));
+    // Selecting the image selects its whole description.
+    pictures::select(&mut s, &image).unwrap();
+    assert_eq!(index.selection(&s), Some((start, end)));
+    // The description change is announced as a change of the text.
+    let change = undescribed.change(&index).unwrap();
+    assert!(change.start >= start && change.new_end <= end);
+    assert_eq!(s.doc, doc, "reading does not change the document");
+    s.run("object.altText", &json!({"decorative":true}))
+        .unwrap();
+    assert_eq!(read(&s).text(), "Before \u{fffc} after é.\nFinal");
+}

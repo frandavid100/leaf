@@ -4060,3 +4060,6 @@ msgstr "Las tablas con leyenda no se pueden unir."
 
 msgid "Joining these tables would change their contents or layout."
 msgstr "Unir estas tablas cambiaría su contenido o su aspecto."
+
+msgid "Image without a description"
+msgstr "Imagen sin descripción"

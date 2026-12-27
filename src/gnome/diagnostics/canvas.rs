@@ -1,12 +1,23 @@
 use super::*;
 
 pub(in crate::gnome) fn accessible_document_ui_test(ui: &Rc<Ui>, app: &Application) {
-    let fixture = "First paragraph for Orca.\nCafé, español y 😀.\nFinal paragraph.";
-    opened(
-        ui,
-        Session::new(wordcraft_doc::Document::from_text(fixture)),
-        "Orca test",
-    );
+    let fixture =
+        "First paragraph for Orca.\nCafé, español y 😀.\nFinal paragraph.\nBefore  after.";
+    let mut session = Session::new(wordcraft_doc::Document::from_text(fixture));
+    let picture = wordcraft_engine::cmd::insert::base64_decode(include_str!(
+        "../../../tests/fixtures/picture.b64"
+    ))
+    .unwrap();
+    selection::set_caret(&mut session, &Pos::body(3, "Before ".len()), false).unwrap();
+    pictures::insert_data(&mut session, &picture).unwrap();
+    session
+        .run(
+            "object.altText",
+            &serde_json::json!({"text":"A blue rectangle"}),
+        )
+        .unwrap();
+    selection::set_caret(&mut session, &Pos::body(0, 0), false).unwrap();
+    opened(ui, session, "Orca test");
     let doc = ui.current.borrow().as_ref().unwrap().session.doc.clone();
     ui.document_box.grab_focus();
     let weak = Rc::downgrade(ui);

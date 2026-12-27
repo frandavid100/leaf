@@ -4060,3 +4060,6 @@ msgstr "Tables with captions can’t be joined."
 
 msgid "Joining these tables would change their contents or layout."
 msgstr "Joining these tables would change their contents or layout."
+
+msgid "Image without a description"
+msgstr "Image without a description"
