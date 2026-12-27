@@ -7,6 +7,9 @@ use wordcraft_gnome::cell_borders;
 const STYLES: [&str; 8] = [
     "single", "double", "dotted", "dashed", "thick", "triple", "dotDash", "wave",
 ];
+const KINDS: [&str; 10] = [
+    "all", "outside", "inside", "none", "top", "bottom", "left", "right", "insideH", "insideV",
+];
 /// Lines of the drawings: edge, then both ends in a unit square.
 const LINES: [(&str, [f64; 4]); 6] = [
     ("top", [0., 0., 1., 0.]),
@@ -25,6 +28,8 @@ fn edges_of(kind: &str) -> &'static [&'static str] {
         "right" => &["right"],
         "outside" => &["top", "bottom", "left", "right"],
         "inside" => &["insideH", "insideV"],
+        "insideH" => &["insideH"],
+        "insideV" => &["insideV"],
         "all" => &["top", "bottom", "left", "right", "insideH", "insideV"],
         _ => &[],
     }
@@ -42,29 +47,77 @@ pub(super) fn shows(state: &Value, kind: &str) -> bool {
     edges.peek().is_some() && edges.all(|shown| *shown == true)
 }
 
-/// Draw the edges: `Some(true)` solid, `None` mixed (dashed), the rest as a faint grid.
-fn draw(
+/// What to draw of one edge: nothing when the target has none, a faint guide without a
+/// line, a solid line, or a dashed one when it differs.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Edge {
+    Absent,
+    Off,
+    On,
+    Mixed,
+}
+impl Edge {
+    pub(super) fn of(value: Option<&Value>) -> Self {
+        match value.map(Value::as_bool) {
+            None => Self::Absent,
+            Some(None) => Self::Mixed,
+            Some(Some(true)) => Self::On,
+            Some(Some(false)) => Self::Off,
+        }
+    }
+}
+
+/// A placement's icon: its lines over the outline of the target's other ones.
+pub(super) fn icon(kind: &'static str, columns: bool) -> gtk::DrawingArea {
+    let icon = gtk::DrawingArea::new();
+    icon.set_content_width(20);
+    icon.set_content_height(20);
+    icon.set_halign(gtk::Align::Center);
+    icon.set_valign(gtk::Align::Center);
+    icon.set_draw_func(move |w, c, _, _| {
+        draw(w, c, (2., 2., 16.), |edge| {
+            if edge == "insideV" && !columns {
+                Edge::Absent
+            } else if edges_of(kind).contains(&edge) {
+                Edge::On
+            } else {
+                Edge::Off
+            }
+        });
+    });
+    icon
+}
+
+pub(super) fn draw(
     widget: &gtk::DrawingArea,
     c: &gtk::cairo::Context,
     (x, y, size): (f64, f64, f64),
-    edge: impl Fn(&str) -> Option<bool>,
+    edge: impl Fn(&str) -> Edge,
 ) {
     let fg = widget.color();
     let (r, g, b) = (fg.red() as f64, fg.green() as f64, fg.blue() as f64);
     for pass in [false, true] {
         for (name, [x1, y1, x2, y2]) in LINES {
             let shown = edge(name);
-            if pass == (shown == Some(false)) {
+            if shown == Edge::Absent || pass == (shown == Edge::Off) {
                 continue;
             }
             c.set_source_rgba(r, g, b, if pass { 1. } else { 0.25 });
             c.set_line_width(if pass { 2. } else { 1. });
-            c.set_dash(if shown.is_none() { &[3., 3.] } else { &[] }, 0.);
+            c.set_dash(if shown == Edge::Mixed { &[3., 3.] } else { &[] }, 0.);
             c.move_to(x + x1 * size, y + y1 * size);
             c.line_to(x + x2 * size, y + y2 * size);
             let _ = c.stroke();
         }
     }
+}
+
+/// A color swatch filling a square area of twice `center`.
+pub(super) fn dot(c: &gtk::cairo::Context, center: f64, color: &gdk::RGBA) {
+    let (r, g, b) = (color.red(), color.green(), color.blue());
+    c.set_source_rgba(r as f64, g as f64, b as f64, 1.);
+    c.arc(center, center, center - 2., 0., std::f64::consts::TAU);
+    let _ = c.fill();
 }
 
 pub(super) struct BorderControls {
@@ -135,7 +188,7 @@ impl BorderControls {
         self.picker
             .sync_state(color.as_str().filter(|c| *c != "auto"), color.is_null());
         for (kind, button) in &self.placements {
-            if *kind == "inside" {
+            if kind.starts_with("inside") {
                 button.set_sensitive(
                     edges_of(kind)
                         .iter()
@@ -181,27 +234,49 @@ impl BorderControls {
     }
 }
 
-pub(super) fn build(
-    page: &adw::PreferencesPage,
-    ui: &Rc<Ui>,
-    w: &adw::PreferencesDialog,
-) -> Rc<BorderControls> {
-    let g = panel_group(page, wordcraft_gnome::t!("Borders"));
+/// Whether an edit goes to the selected cells or to the whole table, and where it starts:
+/// a plain caret edits the table, as this window always did; a block of cells, itself.
+pub(super) fn scope_row(ui: &Rc<Ui>, name: &str) -> (adw::ComboRow, bool) {
     let scope = adw::ComboRow::new();
-    scope.set_widget_name("table-border-scope");
+    scope.set_widget_name(name);
     scope.set_title(wordcraft_gnome::t!("Apply To"));
     scope.set_model(Some(&gtk::StringList::new(&[
         wordcraft_gnome::t!("Selected Cells"),
         wordcraft_gnome::t!("Whole Table"),
     ])));
-    g.add(&scope);
-    // A plain caret edits the table, as this page always did; a block of cells, itself.
     let whole = ui
         .current
         .borrow()
         .as_ref()
         .is_none_or(|d| d.session.cell_range().is_none());
     scope.set_selected(u32::from(whole));
+    (scope, whole)
+}
+
+/// The name of a placement on cells.
+pub(super) fn title(kind: &str) -> &'static str {
+    match kind {
+        "all" => wordcraft_gnome::t!("All"),
+        "outside" => wordcraft_gnome::t!("Outside"),
+        "inside" => wordcraft_gnome::t!("Inside"),
+        "none" => wordcraft_gnome::t!("No Borders"),
+        "top" => wordcraft_gnome::t!("Top"),
+        "bottom" => wordcraft_gnome::t!("Bottom"),
+        "left" => wordcraft_gnome::t!("Left"),
+        "right" => wordcraft_gnome::t!("Right"),
+        "insideH" => wordcraft_gnome::t!("Between Rows"),
+        _ => wordcraft_gnome::t!("Between Columns"),
+    }
+}
+
+pub(super) fn build(
+    page: &adw::PreferencesPage,
+    ui: &Rc<Ui>,
+    w: &adw::PreferencesDialog,
+) -> Rc<BorderControls> {
+    let g = panel_group(page, wordcraft_gnome::t!("Borders"));
+    let (scope, whole) = scope_row(ui, "table-border-scope");
+    g.add(&scope);
 
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 18);
     row.set_halign(gtk::Align::Center);
@@ -221,35 +296,14 @@ pub(super) fn build(
     grid.set_valign(gtk::Align::Center);
     row.append(&grid);
     let mut placements = Vec::new();
-    for (i, (title, kind)) in [
-        (wordcraft_gnome::t!("All"), "all"),
-        (wordcraft_gnome::t!("Outside"), "outside"),
-        (wordcraft_gnome::t!("Inside"), "inside"),
-        (wordcraft_gnome::t!("No Borders"), "none"),
-        (wordcraft_gnome::t!("Top"), "top"),
-        (wordcraft_gnome::t!("Bottom"), "bottom"),
-        (wordcraft_gnome::t!("Left"), "left"),
-        (wordcraft_gnome::t!("Right"), "right"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (i, kind) in KINDS.into_iter().enumerate() {
+        let title = title(kind);
         let b = gtk::Button::new();
         b.set_widget_name(&format!("table-border-{kind}"));
         b.set_size_request(40, 40);
         b.set_tooltip_text(Some(title));
         accessible_name(&b, title);
-        let icon = gtk::DrawingArea::new();
-        icon.set_content_width(20);
-        icon.set_content_height(20);
-        icon.set_halign(gtk::Align::Center);
-        icon.set_valign(gtk::Align::Center);
-        icon.set_draw_func(move |w, c, _, _| {
-            draw(w, c, (2., 2., 16.), |edge| {
-                Some(edges_of(kind).contains(&edge))
-            });
-        });
-        b.set_child(Some(&icon));
+        b.set_child(Some(&icon(kind, true)));
         grid.attach(&b, i as i32 % 4, i as i32 / 4, 1, 1);
         placements.push((kind, b));
     }
@@ -324,9 +378,8 @@ pub(super) fn build(
     controls.preview.set_draw_func(move |w, c, _, _| {
         if let Some(controls) = weak.upgrade() {
             let state = controls.state.borrow();
-            draw(w, c, (8., 8., 80.), |edge| match state["edges"].get(edge) {
-                Some(value) => value.as_bool(),
-                None => Some(false),
+            draw(w, c, (8., 8., 80.), |edge| {
+                Edge::of(state["edges"].get(edge))
             });
         }
     });
@@ -336,14 +389,7 @@ pub(super) fn build(
             gdk::RGBA::parse(format!("#{}", controls.line.borrow()["color"].as_str()?)).ok()
         });
         if let Some(color) = color {
-            c.set_source_rgba(
-                color.red() as f64,
-                color.green() as f64,
-                color.blue() as f64,
-                1.,
-            );
-            c.arc(12., 12., 10., 0., std::f64::consts::TAU);
-            let _ = c.fill();
+            dot(c, 12., &color);
         }
     });
     let (weak, weak_ui) = (Rc::downgrade(&controls), Rc::downgrade(ui));

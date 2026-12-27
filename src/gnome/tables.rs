@@ -1,7 +1,7 @@
 use super::*;
 
 // Native table controls. Document changes remain upstream commands.
-fn use_table_target(s: &mut Session) -> Result<(), String> {
+pub(super) fn use_table_target(s: &mut Session) -> Result<(), String> {
     if wordcraft_gnome::tables::in_table(s) {
         return Ok(());
     }
@@ -22,6 +22,10 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
         // that operate on an existing table resolve a caption's owner first.
         if command.starts_with("table.") {
             use_table_target(s)?;
+        }
+        if command == "leaf.clearCells" {
+            use_table_target(s)?;
+            return wordcraft_gnome::tables::clear_contents(s);
         }
         s.run(command, &args).map_err(|e| e.to_string())?;
         Ok(())
@@ -472,27 +476,7 @@ pub(super) fn show_table_properties(
         "table.textDirection",
         "value",
     );
-    let g = panel_group(&p, wordcraft_gnome::t!("Whole Table Cell Margins (cm)"));
-    g.set_widget_name("table-cell-margins");
-    for (label, side) in [
-        (wordcraft_gnome::t!("Top"), "top"),
-        (wordcraft_gnome::t!("Bottom"), "bottom"),
-        (wordcraft_gnome::t!("Left"), "left"),
-        (wordcraft_gnome::t!("Right"), "right"),
-    ] {
-        table_measurement(
-            &g,
-            label,
-            state["cellMargins"][side].as_f64().unwrap_or(0.),
-            0.,
-            144.,
-            ui,
-            &w,
-            "table.cellMargins",
-            side,
-            Rc::new(RefCell::new(serde_json::json!({}))),
-        );
-    }
+    let margins = table_margins::build(&p, ui, &w);
     let p = panel_page(&w, wordcraft_gnome::t!("Appearance"));
     let borders = table_borders::build(&p, ui, &w);
     let g = panel_group(&p, wordcraft_gnome::t!("Selected Cell Background"));
@@ -511,7 +495,7 @@ pub(super) fn show_table_properties(
         "table.shading",
         serde_json::json!({"color":null}),
     );
-    table_properties::bind_refresh(ui, &w, borders);
+    table_properties::bind_refresh(ui, &w, margins, borders);
     w.present(Some(parent));
     w
 }
@@ -563,6 +547,19 @@ pub(super) fn show_split_cells(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     }
     w.present(Some(parent));
 }
+
+/// The Delete menus. The first entry empties cells; the others remove structure, and
+/// deleting a cell says where the rest of its row goes.
+pub(super) const DELETE: [(fn() -> &'static str, &str); 5] = [
+    (|| wordcraft_gnome::t!("Cell Contents"), "leaf.clearCells"),
+    (
+        || wordcraft_gnome::t!("Cell, Shifting the Rest Left"),
+        "table.deleteCells",
+    ),
+    (|| wordcraft_gnome::t!("Row"), "table.deleteRow"),
+    (|| wordcraft_gnome::t!("Column"), "table.deleteColumn"),
+    (|| wordcraft_gnome::t!("Table"), "table.deleteTable"),
+];
 
 fn table_submenu(
     ui: &Rc<Ui>,
@@ -734,11 +731,7 @@ pub(super) fn install_table_controls(
         (
             wordcraft_gnome::t!("Delete"),
             "table-delete",
-            vec![
-                (wordcraft_gnome::t!("Row"), "table.deleteRow"),
-                (wordcraft_gnome::t!("Column"), "table.deleteColumn"),
-                (wordcraft_gnome::t!("Table"), "table.deleteTable"),
-            ],
+            DELETE.map(|(title, command)| (title(), command)).to_vec(),
         ),
     ] {
         context.append(&table_submenu(ui, parent, &pop, title, name, &items));
@@ -789,6 +782,21 @@ pub(super) fn install_table_controls(
             }
         ));
     }
+    let description = gtk::Button::with_label(wordcraft_gnome::t!("Table Description…"));
+    description.set_widget_name("table-description");
+    description.add_css_class("flat");
+    context.append(&description);
+    {
+        let (weak, pop) = (Rc::downgrade(ui), pop.downgrade());
+        description.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                if let Some(pop) = pop.upgrade() {
+                    close_format_popover(&pop);
+                }
+                table_description::show(&ui);
+            }
+        });
+    }
     context.append(&caption);
     {
         let ui = ui.clone();
@@ -805,6 +813,7 @@ pub(super) fn install_table_controls(
         "table-merge",
         "table-split",
         "table-properties",
+        "table-description",
         "table-caption",
     ] {
         let name = if id == "table-caption" {
@@ -858,9 +867,18 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
         );
     }
     if let Some(w) = find_widget(&root, "table-merge") {
-        w.set_sensitive(
-            doc.is_some_and(|d| wordcraft_gnome::tables::selected_cells(&d.session) > 1),
-        );
+        let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
+        w.set_sensitive(merge);
+        w.set_tooltip_text((!merge).then_some(wordcraft_gnome::t!(
+            "Select a rectangle of two or more whole cells."
+        )));
+    }
+    if let Some(w) = find_widget(&root, "table-action-table.deleteCells") {
+        let delete = doc.is_some_and(|d| wordcraft_gnome::tables::can_delete_cell(&d.session));
+        w.set_sensitive(delete);
+        w.set_tooltip_text((!delete).then_some(wordcraft_gnome::t!(
+            "Only one unmerged cell can be deleted, and its row must have others."
+        )));
     }
     if let Some(button) =
         find_widget(&root, "table-show-caption").and_then(|w| w.downcast::<gtk::CheckButton>().ok())

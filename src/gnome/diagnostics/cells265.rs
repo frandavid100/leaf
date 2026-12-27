@@ -3,7 +3,7 @@
 use super::*;
 use alpha43_checks::capture;
 use serde_json::json;
-use wordcraft_gnome::cell_borders;
+use wordcraft_gnome::{cell_borders, cell_margins};
 
 async fn settle() {
     glib::timeout_future(std::time::Duration::from_millis(500)).await;
@@ -85,13 +85,95 @@ async fn paragraph_menu(ui: &Rc<Ui>, window: &ApplicationWindow, from: &Pos, to:
     select(from, from);
     refresh_selection(ui);
     para.page("borders");
-    assert!(find_widget(&pop, "paragraph-border-inside").is_none());
+    for kind in ["inside", "insideH", "insideV"] {
+        assert!(find_widget(&pop, &format!("paragraph-border-{kind}")).is_none());
+    }
     click("paragraph-border-bottom");
     settle().await;
     assert!(selection_paragraph(ui)["borders"]["bottom"].is_object());
     apply_user_edit(ui, Edit::Undo);
     para.header.pin.set_active(false);
     pop.popdown();
+    settle().await;
+}
+
+/// Clearing, deleting and describing through the entries the Table menu and toolbar share.
+async fn table_tools(ui: &Rc<Ui>, window: &ApplicationWindow, from: &Pos, to: &Pos) {
+    let select = |from: &Pos, to: &Pos| {
+        {
+            let mut c = ui.current.borrow_mut();
+            selection::select_range(&mut c.as_mut().unwrap().session, from, to).unwrap();
+        }
+        refresh_selection(ui);
+        refresh_table_controls(ui, &ui.table_popover.borrow().clone().unwrap());
+    };
+    let caret = || {
+        {
+            let mut c = ui.current.borrow_mut();
+            selection::set_caret(&mut c.as_mut().unwrap().session, from, false).unwrap();
+        }
+        refresh_selection(ui);
+        refresh_table_controls(ui, &ui.table_popover.borrow().clone().unwrap());
+    };
+    let first_row = || {
+        let (doc, _) = document(ui);
+        let table = doc.body.iter().find_map(|b| b.as_table()).unwrap().clone();
+        let text = table.rows[0].cells[0].blocks[0]
+            .as_para()
+            .unwrap()
+            .text
+            .to_string();
+        (table.rows[0].cells.len(), text, table.props.description)
+    };
+    select(from, to);
+    assert!(tool_actions::enabled(ui, "elements", "table-merge"));
+    assert!(!tool_actions::enabled(ui, "elements", "table-delete-cell"));
+    caret();
+    assert!(!tool_actions::enabled(ui, "elements", "table-merge"));
+    assert!(tool_actions::enabled(ui, "elements", "table-delete-cell"));
+    ui.current
+        .borrow_mut()
+        .as_mut()
+        .unwrap()
+        .session
+        .run("text.insert", &json!({"text":"Total"}))
+        .unwrap();
+    caret();
+    tool_actions::activate(ui, "elements", "table-clear-cells");
+    settle().await;
+    assert_eq!(first_row(), (4, String::new(), None));
+    caret();
+    tool_actions::activate(ui, "elements", "table-delete-cell");
+    settle().await;
+    assert_eq!(first_row().0, 3);
+    apply_user_edit(ui, Edit::Undo);
+    settle().await;
+    caret();
+    let before = document(ui);
+    tool_actions::activate(ui, "elements", "table-description");
+    settle().await;
+    assert_eq!(document(ui), before, "opening is read-only");
+    let dialog = window.visible_dialog().expect("description dialog");
+    let text = find_widget(&dialog, "table-description-text")
+        .and_downcast::<gtk::TextView>()
+        .unwrap();
+    text.buffer().set_text("Ventas por región y trimestre");
+    capture(window, window, "cells265-description").await;
+    find_widget(&dialog, "table-description-save")
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
+    settle().await;
+    assert_eq!(
+        first_row().2.as_deref(),
+        Some("Ventas por región y trimestre")
+    );
+    assert_eq!(document(ui).1, before.1 + 1);
+    tool_actions::activate(ui, "elements", "cell-margins");
+    settle().await;
+    let dialog = window.visible_dialog().expect("table properties");
+    assert!(find_widget(&dialog, "table-margin-top").is_some_and(|w| w.is_mapped()));
+    dialog.close();
     settle().await;
 }
 
@@ -168,7 +250,6 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         control::<adw::ExpanderRow>(&dialog, "table-border-color").set_expanded(true);
         #[allow(deprecated)]
         {
-            use gtk::prelude::ColorChooserExt;
             let picker: gtk::Box = control(&dialog, "table-border-chooser");
             settle().await;
             find_widget(&picker, "color-custom-editor")
@@ -183,24 +264,60 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert_eq!(borders(&ui, false)["color"], "auto", "live after Undo");
 
-        let top = "tool-control-table.cellMargins-top";
-        show_page(&dialog, top).await;
+        for (kind, other) in [("insideH", "insideV"), ("insideV", "insideH")] {
+            control::<gtk::Button>(&dialog, "table-border-outside").emit_clicked();
+            control::<gtk::Button>(&dialog, &format!("table-border-{kind}")).emit_clicked();
+            settle().await;
+            let v = borders(&ui, false);
+            assert_eq!(
+                (&v["edges"][kind], &v["edges"][other]),
+                (&json!(true), &json!(false))
+            );
+            if kind == "insideH" {
+                capture(&window, &window, "cells265-inside").await;
+            }
+            apply_user_edit(&ui, Edit::Undo);
+            settle().await;
+        }
+
+        show_page(&dialog, "table-margin-top").await;
+        let scope: adw::ComboRow = control(&dialog, "table-margin-scope");
+        let margin: gtk::SpinButton = control(&dialog, "table-margin-top");
+        let inherit: gtk::Button = control(&dialog, "table-margin-inherit");
+        assert_eq!(scope.selected(), 0, "a block of cells starts on itself");
+        let margins = |whole: bool| {
+            let c = ui.current.borrow();
+            cell_margins::state(&c.as_ref().unwrap().session, whole).unwrap()
+        };
+        let near = |value: &serde_json::Value, cm: f64| {
+            (value.as_f64().unwrap() - cm * 72. / 2.54).abs() < 0.01
+        };
         let before = document(&ui);
-        let margin: gtk::SpinButton = control(&dialog, top);
-        assert_eq!(margin.value(), 0.);
+        scope.set_selected(1);
+        settle().await;
+        assert_eq!(document(&ui), before, "opening and scope are read-only");
         margin.set_value(0.5);
         settle().await;
-        let margins = {
-            let c = ui.current.borrow();
-            wordcraft_gnome::tables::default_margins(&c.as_ref().unwrap().session).unwrap()
-        };
-        assert!((margins[0] - 0.5 * 72. / 2.54).abs() < 0.01);
-        assert_eq!((margins[1], margins[2], margins[3]), (5.4, 0., 5.4));
+        let v = margins(true);
+        assert!(near(&v["top"], 0.5));
+        assert_eq!((&v["left"], &v["own"]), (&json!(5.4f32), &json!(0)));
         assert_eq!(document(&ui).1, before.1 + 1);
+        assert!(!inherit.is_sensitive());
+        scope.set_selected(0);
+        margin.set_value(1.);
+        settle().await;
+        assert!(near(&margins(false)["top"], 1.) && near(&margins(true)["top"], 0.5));
+        assert!(inherit.is_sensitive());
         capture(&window, &window, "cells265-margins").await;
+        inherit.emit_clicked();
+        settle().await;
+        assert!(near(&margins(false)["top"], 0.5));
+        assert!((margin.value() - 0.5).abs() < 0.001 && !inherit.is_sensitive());
+        assert_eq!(document(&ui).1, before.1 + 3);
         dialog.close();
         settle().await;
         paragraph_menu(&ui, &window, &from, &to).await;
+        table_tools(&ui, &window, &from, &to).await;
         {
             let mut c = ui.current.borrow_mut();
             selection::set_caret(&mut c.as_mut().unwrap().session, &from, false).unwrap();

@@ -3967,9 +3967,6 @@ msgstr "Width of Column {n} (mm)"
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 
-msgid "Whole Table Cell Margins (cm)"
-msgstr "Whole Table Cell Margins (cm)"
-
 msgid "Some cells have their own margins and keep them."
 msgstr "Some cells have their own margins and keep them."
 
@@ -3981,3 +3978,60 @@ msgstr "Whole Table"
 
 msgid "Borders of the Selected Cells"
 msgstr "Borders of the Selected Cells"
+
+msgid "Between Paragraphs"
+msgstr "Between Paragraphs"
+
+msgid "Between Rows"
+msgstr "Between Rows"
+
+msgid "Between Columns"
+msgstr "Between Columns"
+
+msgid "Table Description"
+msgstr "Table Description"
+
+msgid "Explain what the table shows for people who cannot see it. It is separate from the visible caption and does not mark header cells. DOCX files keep it; ODT and PDF files do not."
+msgstr "Explain what the table shows for people who cannot see it. It is separate from the visible caption and does not mark header cells. DOCX files keep it; ODT and PDF files do not."
+
+msgid "All these cells follow the table."
+msgstr "All these cells follow the table."
+
+msgid "The selection has its own margins."
+msgstr "The selection has its own margins."
+
+msgid "Cell Margins (cm)"
+msgstr "Cell Margins (cm)"
+
+msgid "Use the Table's Margins"
+msgstr "Use the Table's Margins"
+
+msgid "Restore"
+msgstr "Restore"
+
+msgid "Cell Contents"
+msgstr "Cell Contents"
+
+msgid "Cell, Shifting the Rest Left"
+msgstr "Cell, Shifting the Rest Left"
+
+msgid "Table Description…"
+msgstr "Table Description…"
+
+msgid "Select a rectangle of two or more whole cells."
+msgstr "Select a rectangle of two or more whole cells."
+
+msgid "Only one unmerged cell can be deleted, and its row must have others."
+msgstr "Only one unmerged cell can be deleted, and its row must have others."
+
+msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+msgstr "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+
+msgid "Clear Cell Contents"
+msgstr "Clear Cell Contents"
+
+msgid "Delete Cell"
+msgstr "Delete Cell"
+
+msgid "Cell Margins"
+msgstr "Cell Margins"

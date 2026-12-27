@@ -49,6 +49,11 @@ fn odt_structure_error(session: &Session) -> Option<&'static str> {
             "Save as DOCX to preserve caption associations and hidden caption text."
         ));
     }
+    if crate::tables::has_descriptions(&session.doc) {
+        return Some(wordcraft_gnome::t!(
+            "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
+        ));
+    }
     if session.doc.sections().iter().any(|(_, section)| {
         section.gutter != 0.0
             || section.valign != wordcraft_doc::section::PageVAlign::Top

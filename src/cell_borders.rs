@@ -1,23 +1,19 @@
 //! Table cell borders on the selected cells or on every cell of the table.
 //! Placement uses WordCraft's own cell-block command; Leaf only adds an explicit
 //! result (never a toggle) and line edits that leave the other sides alone.
+use crate::tables;
 use serde_json::{Value, json};
-use std::sync::Arc;
 use wordcraft_doc::{
     Path, StoryRef, Table,
     props::{Border, BorderStyle, Borders, Rgb, VMerge},
 };
-use wordcraft_engine::{
-    CmdError, CmdResult, CommandSpec, Registry, Selection, Session, layout::CellBorders,
-};
+use wordcraft_engine::{CmdError, CmdResult, Selection, Session, layout::CellBorders};
 
-/// The engine runs commands outside its `table.` family once per selected cell;
-/// borders need the selected block as a whole.
 const COMMAND: &str = "table.leafCellBorders";
 /// Border order used throughout: top, left, bottom, right.
 const SIDES: [&str; 4] = ["top", "left", "bottom", "right"];
-const PLACEMENTS: [&str; 8] = [
-    "top", "left", "bottom", "right", "outside", "inside", "all", "none",
+const PLACEMENTS: [&str; 10] = [
+    "top", "left", "bottom", "right", "outside", "inside", "insideH", "insideV", "all", "none",
 ];
 
 /// Place borders on the target, or change one property of the lines it already has.
@@ -29,21 +25,9 @@ pub fn change(
     property: Option<(&str, Value)>,
     line: &Value,
 ) -> Result<(), String> {
-    if s.registry.get(COMMAND).is_none() {
-        let mut specs = s.registry.all().to_vec();
-        specs.push(
-            CommandSpec::new(COMMAND, "Cell Borders", "Table", edit)
-                .when(|s| (!crate::tables::in_table(s)).then_some("Place the caret in a table")),
-        );
-        s.registry = Arc::new(Registry::new(specs));
-    }
     let property = property.map(|(key, value)| json!({"key":key,"value":value}));
-    s.run(
-        COMMAND,
-        &json!({"whole":whole,"placement":placement,"property":property,"line":line}),
-    )
-    .map(|_| ())
-    .map_err(|e| e.to_string())
+    let args = json!({"whole":whole,"placement":placement,"property":property,"line":line});
+    tables::run_own(s, COMMAND, "Cell Borders", edit, &args)
 }
 
 /// Repeat a remembered border choice on the selected cells as one Undo step.
@@ -93,6 +77,10 @@ fn edit(s: &mut Session, args: &Value) -> CmdResult {
         }
         // This command already has its undo step; the engine's own go into it.
         let mark = s.undo_mark().saturating_sub(1);
+        if matches!(kind, "insideH" | "insideV") {
+            place_inside(s, whole, kind, &args["line"])?;
+            return Ok(json!({}));
+        }
         place(s, whole, kind, &args["line"])?;
         s.merge_undo_since(mark);
     }
@@ -165,12 +153,7 @@ fn restyle(s: &mut Session, whole: bool, property: &Value) -> Result<(), CmdErro
         }
         _ => return Err(invalid()),
     };
-    // The engine only knows its own command names when a document allows styles only.
-    if s.doc.settings.protect_formatting && wordcraft_engine::cmd::protect::enforced(&s.doc) {
-        return Err(CmdError::Disabled(
-            "formatting is limited to the document's styles".into(),
-        ));
-    }
+    tables::check_formatting(s)?;
     let target = target(s, whole).ok_or_else(|| CmdError::Disabled("not in a table".into()))?;
     let mut writes = Vec::new();
     {
@@ -191,6 +174,49 @@ fn restyle(s: &mut Session, whole: bool, property: &Value) -> Result<(), CmdErro
             }
         }
     }
+    write(s, &target, writes)
+}
+
+/// Lines between the target's rows (`insideH`) or columns (`insideV`) only: the
+/// engine places both at once.
+fn place_inside(s: &mut Session, whole: bool, kind: &str, line: &Value) -> Result<(), CmdError> {
+    tables::check_formatting(s)?;
+    let line = Border {
+        style: BorderStyle::from_ooxml(line["style"].as_str().unwrap_or("single")),
+        width: line["width"].as_f64().unwrap_or(0.5).clamp(0.25, 6.) as f32,
+        color: line["color"].as_str().and_then(Rgb::parse),
+        ..Default::default()
+    };
+    let target = target(s, whole).ok_or_else(|| CmdError::Disabled("not in a table".into()))?;
+    let mut writes = Vec::new();
+    {
+        let t = s
+            .doc
+            .table(target.story, &target.path)
+            .ok_or_else(|| CmdError::Failed("no table".into()))?;
+        let sides = if kind == "insideH" { [0, 2] } else { [1, 3] };
+        for &(r, c) in &target.cells {
+            for i in sides {
+                if joined(t, r, c, i) {
+                    continue;
+                }
+                for (r2, c2, opposite) in facing(t, r, c, i) {
+                    if target.cells.contains(&(r2, c2)) {
+                        writes.extend([(r, c, i, line), (r2, c2, opposite, line)]);
+                    }
+                }
+            }
+        }
+    }
+    write(s, &target, writes)
+}
+
+/// Give cells their own lines: row, cell, side and line of each.
+fn write(
+    s: &mut Session,
+    target: &Target,
+    writes: Vec<(usize, usize, usize, Border)>,
+) -> Result<(), CmdError> {
     if writes.is_empty() {
         return Ok(());
     }
@@ -204,26 +230,17 @@ fn restyle(s: &mut Session, whole: bool, property: &Value) -> Result<(), CmdErro
             _ => own.right = Some(line),
         }
     }
-    let inside: Vec<_> = s
-        .doc
-        .para_paths(target.story)
-        .into_iter()
-        .filter(|p| p.0.len() > target.path.0.len() && p.0.starts_with(&target.path.0))
-        .collect();
-    for path in inside {
-        s.doc.para_mut(target.story, &path)?.touch();
-    }
-    Ok(())
+    tables::touch(s, target.story, &target.path)
 }
 
-struct Target {
-    story: StoryRef,
-    path: Path,
+pub(crate) struct Target {
+    pub(crate) story: StoryRef,
+    pub(crate) path: Path,
     /// Row and cell index, with every row of a vertically merged cell.
-    cells: Vec<(usize, usize)>,
+    pub(crate) cells: Vec<(usize, usize)>,
 }
 
-fn target(s: &Session, whole: bool) -> Option<Target> {
+pub(crate) fn target(s: &Session, whole: bool) -> Option<Target> {
     let story = s.sel.focus.story;
     let (path, row, col) = s.sel.focus.path.cell()?;
     let t = s.doc.table(story, &path)?;
@@ -270,6 +287,11 @@ fn merged(t: &Table, r: usize, c: usize, down: bool) -> Option<(usize, usize)> {
         continues(r, c)
     })
     .then_some((row, cell))
+}
+
+/// Whether side `i` lies within a vertically merged cell, where nothing is drawn.
+fn joined(t: &Table, r: usize, c: usize, i: usize) -> bool {
+    matches!(i, 0 | 2) && merged(t, r, c, i == 2).is_some()
 }
 
 /// Cells sharing side `i` of a cell, each with the index of its facing side.
@@ -327,9 +349,7 @@ pub fn state(s: &Session, whole: bool) -> Option<Value> {
     let mut lines: Vec<Border> = Vec::new();
     for &(r, c) in &target.cells {
         for i in 0..4 {
-            if (i == 0 && merged(t, r, c, false).is_some())
-                || (i == 2 && merged(t, r, c, true).is_some())
-            {
+            if joined(t, r, c, i) {
                 continue;
             }
             let across = facing(t, r, c, i);
