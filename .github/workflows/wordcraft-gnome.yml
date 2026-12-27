@@ -509,15 +509,15 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code e942e97438d6a04f3e5105922ec8b68773e8b7d4 -- craft-i18n.rev vendor patches
+        git diff --exit-code 74f26fd06e8e9664fe8d41e7f5d14e0c5996863c -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='e942e97438d6a04f3e5105922ec8b68773e8b7d4'
+        base='74f26fd06e8e9664fe8d41e7f5d14e0c5996863c'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
-        # The reviewed base records David's explicitly authorized 0.22 upgrade.
+        # The base records WordCraft 0.22 plus Leaf's engine changes (UPDATING_WORDCRAFT.md).
         # Frontend work still preserves its existing dependencies and engine.
         assert expected_dependencies['adw']['features'] == ['v1_5']
         assert all(new['dependencies'].get(name)==spec for name,spec in expected_dependencies.items())
