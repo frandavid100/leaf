@@ -16,6 +16,17 @@ new location. #1, #99, #152 and #277 are not fixed by it; #281 improves only in 
 It ships in the second alpha.46 candidate, which David has to test before publication.
 [Changes, validation and limits](docs/WORDCRAFT_022_REVIEW.md).
 
+## 11/11/2026 — experimental deb package for Ubuntu 26.10
+
+Published as an additional alpha.45 download for a volunteer with Ubuntu 26.10
+amd64, at David's express request. It keeps the executable and the 44 files of the
+published tree byte for byte; it uses Ubuntu's libraries and private resources in
+`/opt/leaf`. Installation/reinstallation, the EN/ES interface, resources,
+DOCX/ODT/PDF and preferences pass CI in an Ubuntu 26.10 container.
+The volunteer's own desktop test is still pending. No new alpha or APT repository
+is created; deb updates are manual.
+[Installation, source, checksum and limits](docs/UBUNTU.md).
+
 ## 11/11/2026 — store listing submitted to FlatPark
 
 David asks to resume the FlatPark listing. AppStream uses the four approved

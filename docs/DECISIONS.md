@@ -55,6 +55,20 @@ The same bytes as the candidate are published after passing all native and
 installation tests. Source, tag and thirteen public files are verified before
 closing #259, #262, #278, #280. [Identity and limits](LATEST_RELEASE.md).
 
+## 11/11/2026 — experimental deb package for Ubuntu 26.10
+
+Published as an additional alpha.45 download for a volunteer with Ubuntu 26.10
+amd64, at David's express request. It keeps the executable and the 44 files of the
+published tree byte for byte; it uses Ubuntu's libraries and private resources in
+`/opt/leaf`. Installation/reinstallation, the EN/ES interface, resources,
+DOCX/ODT/PDF and preferences pass CI in an Ubuntu 26.10 container.
+The volunteer's own desktop test is still pending. No new alpha or APT repository
+is created; deb updates are manual.
+[Installation, source, checksum and limits](UBUNTU.md).
+
+The request «¿Puedes colgarlo en github?» authorizes publishing this specific
+experimental package after validating it; it does not change the general RC process.
+
 ## 11/11/2026 — alpha.45 in validation, direct publication authorized
 
 David asks for a new release and for closing the resolvable issues, prioritizing
