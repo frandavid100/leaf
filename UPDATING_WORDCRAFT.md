@@ -1,18 +1,21 @@
 # Updating the WordCraft base
 
-Leaf consumes public WordCraft crates at a pinned git revision. Frontend changes
-belong in Leaf; proposed engine/render optimizations belong upstream. An engine
+Leaf consumes WordCraft crates at a pinned git revision of its own branch: an upstream
+release plus the few engine changes listed below. Frontend changes belong in Leaf;
+proposed engine/render optimizations belong upstream. An engine
 upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `e059dd7ec2d5477a367195d7789ad085a39a8368` (0.22.0) in [Cargo.toml](Cargo.toml).
+- Engine/doc/render: `156beebe80515c21ba67d43f0a948133a4de1ab1` of
+  [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
+  [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
 - Existing compatibility exception: [vendor/craft-odf](vendor/craft-odf) and
   [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
-  [vendor/craft-wordmodel](vendor/craft-wordmodel) for picture outlines. WordCraft crates/render are unmodified.
+  [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines to and from DOCX.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -27,12 +30,29 @@ dirty state and history; DocLayout owns geometry. Leaf controls native input,
 views, caching, worker/dialog lifecycle and when to request those public APIs.
 Do not introduce a second editable model or patch the engine for UI convenience.
 
+## Engine changes carried by Leaf
+
+Branch `leaf/<version>` of the fork starts at the upstream release tag and adds one commit
+per Leaf issue, with its tests. Never force-push it: released versions pin its commits.
+
+| Commit | Origin | Effect | Leaf's own check |
+| --- | --- | --- | --- |
+| Leaf #1 | [storytold/wordcraft#5891](https://github.com/storytold/wordcraft/pull/5891) | Text running on into a column of another width is broken again for that width. | `tests/engine_changes.rs` |
+| Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
+| Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
+| Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
+
+In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
+includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and
+engine suites) and then Leaf's. A new engine change needs the same three things: its own
+commit with tests in the branch, a row here and a check in Leaf.
+
 ## Authorized upgrade procedure
 
 1. Inspect upstream changes and its MSRV/krilla requirements before choosing a revision.
-2. Update WordCraft revisions together in Cargo.toml, and craft-libs in Cargo.toml and both
+2. Prepare the Leaf branch as above. Update WordCraft revisions together in Cargo.toml, and craft-libs in Cargo.toml and every
    vendor/craft-*/Cargo.toml, using the craft-libs revision in WordCraft's own Cargo.toml.
-3. Recopy both crates from that exact revision and reapply the current compatibility delta
+3. Recopy the vendored crates from that exact revision and reapply the current compatibility delta
    in the recorded order, or remove changes now fixed upstream. Keep licenses and
    provenance. Never carry an unrelated stale vendored crate across the upgrade.
 4. Regenerate Cargo.lock and inspect the dependency diff. Lock newly added crates to the

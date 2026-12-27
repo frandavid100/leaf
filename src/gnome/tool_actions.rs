@@ -58,6 +58,7 @@ pub(super) fn source_name(id: &str) -> Option<&'static str> {
         "table-add" => "table-add",
         "table-delete" => "table-delete",
         "table-merge" => "table-merge",
+        "table-join" => "table-join",
         "table-split" => "table-split",
         "table-properties" => "table-properties",
         "table-caption" => "table-show-caption",
@@ -123,6 +124,9 @@ pub(super) fn enabled(ui: &Rc<Ui>, group: &str, id: &str) -> bool {
         return in_list
             && (id != "list-continue"
                 || wordcraft_gnome::list_design::previous_compatible(&d.session).is_some());
+    }
+    if group == "elements" && id == "table-join" {
+        return wordcraft_gnome::tables::join_unavailable(&d.session).is_none();
     }
     if group == "elements" && (id.starts_with("table-") || id.starts_with("cell-")) {
         return (wordcraft_gnome::tables::in_table(&d.session)
@@ -262,6 +266,10 @@ pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
                 }
                 "insert-new-table" => {
                     show_insert_table(ui, &host.window);
+                    return;
+                }
+                "table-join" => {
+                    join_next_table(ui);
                     return;
                 }
                 "insert-new-image" => {

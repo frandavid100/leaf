@@ -1606,7 +1606,6 @@ msgstr "Escribe un nombre para el estilo"
 msgid "The style no longer exists"
 msgstr "El estilo ya no existe"
 
-
 msgid "Alignment"
 msgstr "Alineación"
 
@@ -3297,7 +3296,6 @@ msgstr "_Usar carpeta"
 msgid "The templates folder must be readable without write access."
 msgstr "La carpeta de plantillas debe permitir la lectura sin acceso de escritura."
 
-
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Las carpetas de plantillas personalizadas no están disponibles en el entorno aislado. Usa la carpeta de plantillas del sistema."
 
@@ -4032,3 +4030,33 @@ msgstr "Sin borde"
 
 msgid "Solid"
 msgstr "Continuo"
+
+msgid "Join with Next Table"
+msgstr "Unir con la tabla siguiente"
+
+msgid "The document is protected."
+msgstr "El documento está protegido."
+
+msgid "Accept or reject the tracked changes first."
+msgstr "Acepta o rechaza antes los cambios registrados."
+
+msgid "Place the caret in the first table, without selecting cells."
+msgstr "Coloca el cursor en la primera tabla, sin seleccionar celdas."
+
+msgid "There is no table right after this one."
+msgstr "No hay ninguna tabla justo después de esta."
+
+msgid "The columns of the two tables are different."
+msgstr "Las columnas de las dos tablas son distintas."
+
+msgid "The two tables have different styles or properties."
+msgstr "Las dos tablas tienen estilos o propiedades distintos."
+
+msgid "The next table has header rows that repeat on each page."
+msgstr "La tabla siguiente tiene filas de encabezado que se repiten en cada página."
+
+msgid "Tables with captions can’t be joined."
+msgstr "Las tablas con leyenda no se pueden unir."
+
+msgid "Joining these tables would change their contents or layout."
+msgstr "Unir estas tablas cambiaría su contenido o su aspecto."

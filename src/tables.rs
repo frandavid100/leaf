@@ -7,6 +7,43 @@ pub fn in_table(session: &Session) -> bool {
     session.sel.focus.path.cell().is_some()
 }
 
+/// Why the table at the caret can't take in the one after it, or `None` when it can.
+/// The engine decides; its reasons are grouped into what the user can act on.
+pub fn join_unavailable(session: &Session) -> Option<&'static str> {
+    let reason = wordcraft_engine::cmd::table::join_next_unavailable(session)?;
+    let has = |words: &[&str]| words.iter().any(|w| reason.contains(w));
+    Some(if has(&["protected"]) {
+        wordcraft_gnome::t!("The document is protected.")
+    } else if has(&["tracked"]) {
+        wordcraft_gnome::t!("Accept or reject the tracked changes first.")
+    } else if has(&["cursor", "caret", "selection must", "equation"]) {
+        wordcraft_gnome::t!("Place the caret in the first table, without selecting cells.")
+    } else if has(&["following table", "consecutive table", "separator"]) {
+        wordcraft_gnome::t!("There is no table right after this one.")
+    } else if has(&["different column grids"]) {
+        wordcraft_gnome::t!("The columns of the two tables are different.")
+    } else if has(&["different table settings"]) {
+        wordcraft_gnome::t!("The two tables have different styles or properties.")
+    } else if has(&["repeated header"]) {
+        wordcraft_gnome::t!("The next table has header rows that repeat on each page.")
+    } else if has(&["caption"]) {
+        wordcraft_gnome::t!("Tables with captions can’t be joined.")
+    } else {
+        wordcraft_gnome::t!("Joining these tables would change their contents or layout.")
+    })
+}
+
+/// Add the rows of the next table to the one at the caret, as a single undo step.
+pub fn join_next(session: &mut Session) -> Result<(), String> {
+    if let Some(reason) = join_unavailable(session) {
+        return Err(reason.into());
+    }
+    session
+        .run("table.joinNext", &json!({}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Return whether navigation changed content (Tab in the last cell adds a row).
 /// In this engine revision text.tab is a mutating command even when it only
 /// moves the selection. Pure caret commands avoid dirtying the document and

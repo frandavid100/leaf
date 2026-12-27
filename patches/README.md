@@ -6,7 +6,9 @@ WordCraft moved its ODT code to [craft-libs](https://github.com/storytold/craft-
 so the delta moved with it. Upstream: craft-libs at
 `c09cc994ba803972cbf7ae7f0c911035a6f43ce4`, the revision WordCraft 0.22.0
 (`e059dd7ec2d5477a367195d7789ad085a39a8368`) uses, crates craft-odf and craft-flow
-(MIT OR Apache-2.0). WordCraft's own crates are unmodified, wordcraft-formats included.
+(MIT OR Apache-2.0). WordCraft's own crates come from Leaf's branch, listed in
+[UPDATING_WORDCRAFT](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf); this file is
+only about the vendored craft-libs crates.
 
 [craft-libs-0.22-compat.patch](craft-libs-0.22-compat.patch) is the whole source delta.
 The standalone Cargo manifests resolve upstream workspace dependencies at the same

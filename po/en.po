@@ -1606,7 +1606,6 @@ msgstr "Enter a Style Name"
 msgid "The style no longer exists"
 msgstr "The style no longer exists"
 
-
 msgid "Alignment"
 msgstr "Alignment"
 
@@ -3297,7 +3296,6 @@ msgstr "_Use Folder"
 msgid "The templates folder must be readable without write access."
 msgstr "The templates folder must be readable without write access."
 
-
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 
@@ -4032,3 +4030,33 @@ msgstr "No Border"
 
 msgid "Solid"
 msgstr "Solid"
+
+msgid "Join with Next Table"
+msgstr "Join with Next Table"
+
+msgid "The document is protected."
+msgstr "The document is protected."
+
+msgid "Accept or reject the tracked changes first."
+msgstr "Accept or reject the tracked changes first."
+
+msgid "Place the caret in the first table, without selecting cells."
+msgstr "Place the caret in the first table, without selecting cells."
+
+msgid "There is no table right after this one."
+msgstr "There is no table right after this one."
+
+msgid "The columns of the two tables are different."
+msgstr "The columns of the two tables are different."
+
+msgid "The two tables have different styles or properties."
+msgstr "The two tables have different styles or properties."
+
+msgid "The next table has header rows that repeat on each page."
+msgstr "The next table has header rows that repeat on each page."
+
+msgid "Tables with captions can’t be joined."
+msgstr "Tables with captions can’t be joined."
+
+msgid "Joining these tables would change their contents or layout."
+msgstr "Joining these tables would change their contents or layout."
