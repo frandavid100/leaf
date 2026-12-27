@@ -389,6 +389,12 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 false,
             ),
             (
+                "table-join",
+                "view-dual-symbolic",
+                crate::t!("Join with Next Table"),
+                false,
+            ),
+            (
                 "toc",
                 "view-list-symbolic",
                 crate::t!("Table of Contents"),

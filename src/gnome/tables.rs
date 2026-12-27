@@ -30,6 +30,10 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
         s.run(command, &args).map_err(|e| e.to_string())?;
         Ok(())
     });
+    after_table_command(ui);
+}
+
+fn after_table_command(ui: &Rc<Ui>) {
     if !ui.format_group.pinned.get() {
         caret_ensure_visible(ui);
         ui.document_box.grab_focus();
@@ -41,6 +45,11 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
             refresh_table_controls(ui, &pop);
         }
     }
+}
+
+pub(super) fn join_next_table(ui: &Rc<Ui>) {
+    tools_change(ui, wordcraft_gnome::tables::join_next);
+    after_table_command(ui);
 }
 
 pub(super) fn table_navigate(ui: &Rc<Ui>, backwards: bool, literal: bool) {
@@ -761,6 +770,20 @@ pub(super) fn install_table_controls(
             (wordcraft_gnome::t!("Split Table"), "table.splitTable"),
         ],
     ));
+    let join = gtk::Button::with_label(wordcraft_gnome::t!("Join with Next Table"));
+    join.set_widget_name("table-join");
+    join.add_css_class("flat");
+    let weak = Rc::downgrade(ui);
+    let outer = pop.downgrade();
+    join.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            if let Some(p) = outer.upgrade() {
+                close_format_popover(&p);
+            }
+            join_next_table(&ui);
+        }
+    });
+    context.append(&join);
     let properties = gtk::Button::with_label(wordcraft_gnome::t!("Table Properties"));
     properties.set_widget_name("table-properties");
     properties.add_css_class("flat");
@@ -812,6 +835,7 @@ pub(super) fn install_table_controls(
         "table-delete",
         "table-merge",
         "table-split",
+        "table-join",
         "table-properties",
         "table-description",
         "table-caption",
@@ -879,6 +903,14 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
         w.set_tooltip_text((!delete).then_some(wordcraft_gnome::t!(
             "Only one unmerged cell can be deleted, and its row must have others."
         )));
+    }
+    // Comparing the two tables measures their text: only do it for a menu being shown.
+    if let Some(w) = find_widget(&root, "table-join")
+        && (pop.is_visible() || root.is_mapped())
+    {
+        let reason = doc.and_then(|d| wordcraft_gnome::tables::join_unavailable(&d.session));
+        w.set_sensitive(reason.is_none());
+        w.set_tooltip_text(reason);
     }
     if let Some(button) =
         find_widget(&root, "table-show-caption").and_then(|w| w.downcast::<gtk::CheckButton>().ok())

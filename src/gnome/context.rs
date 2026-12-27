@@ -552,6 +552,20 @@ pub(super) fn show_document_context(
                 },
             );
             specific.append_submenu(Some(wordcraft_gnome::t!("Split")), &split);
+            let join =
+                ui.current.borrow().as_ref().is_some_and(|d| {
+                    wordcraft_gnome::tables::join_unavailable(&d.session).is_none()
+                });
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Join with Next Table"),
+                "join",
+                join,
+                join_next_table,
+            );
             let p = parent.downgrade();
             context_item(
                 &specific,

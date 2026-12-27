@@ -1,5 +1,16 @@
 # Current decisions
 
+## 27/12/2026 — Leaf carries its own engine changes
+
+David asks to advance on every open issue that can be advanced. Some need changes inside
+WordCraft that upstream has not merged, so Leaf now builds from a branch of his fork
+(`frandavid100/wordcraft`, `leaf/0.22.0`: the 0.22.0 release plus one commit per issue)
+instead of the upstream repository. This replaces the rule of using unmodified WordCraft
+crates; a change still belongs in Leaf whenever the public API allows it. Covered so far:
+#1, #99, #277 and the engine part of #267. The cost is reapplying each commit in every
+engine update until upstream includes it. Nothing is sent upstream without David asking.
+[How it is kept](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf).
+
 ## 27/12/2026 — second alpha.46 candidate, not authorized for publication
 
 David approves merging the WordCraft 0.22.0 update and asks for a candidate with it.

@@ -427,6 +427,7 @@ pub(in crate::gnome) fn catalog(ui: &Rc<Ui>, window: &ApplicationWindow, app: &A
             "table-delete-all",
             "table-split-cells",
             "table-split-table",
+            "table-join",
         ] {
             let mut s = Session::new(wordcraft_doc::Document::new());
             s.run("insert.table", &json!({"rows":3,"cols":3})).unwrap();
@@ -434,6 +435,16 @@ pub(in crate::gnome) fn catalog(ui: &Rc<Ui>, window: &ApplicationWindow, app: &A
                 for _ in 0..3 {
                     wordcraft_gnome::tables::navigate(&mut s, false, false).unwrap();
                 }
+            }
+            if id == "table-join" {
+                wordcraft_gnome::tables::navigate(&mut s, false, false).unwrap();
+                let first = s.sel.focus.clone();
+                for _ in 0..3 {
+                    wordcraft_gnome::tables::navigate(&mut s, false, false).unwrap();
+                }
+                s.run("table.splitTable", &json!({})).unwrap();
+                s.run("caret.set", &json!({"pos":first,"extend":false}))
+                    .unwrap();
             }
             opened(&ui, s, id);
             settle().await;
