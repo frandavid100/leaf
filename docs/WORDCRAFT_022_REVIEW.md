@@ -1,7 +1,7 @@
 # WordCraft 0.22 update
 
 David chose this update on 27/12/2026 ([#292](https://github.com/frandavid100/leaf/issues/292)).
-It prepares no candidate and publishes nothing.
+It ships in the second alpha.46 candidate ([scope](ALPHA46_REVIEW.md)), not published yet.
 
 ## Pinned base
 
@@ -37,7 +37,7 @@ snapshots of craft-odf and craft-flow. What it preserves does not change.
 
 ## Validation
 
-- `cargo test --locked`: the 248 existing tests pass without changing any of them, plus five
+- `cargo test --locked`: the 248 existing tests pass, plus five
   new ones in `tests/wordcraft022.rs`.
 - The craft-odf and craft-flow tests from upstream pass with the delta applied, with one
   expectation changed on purpose (see the patch notes).

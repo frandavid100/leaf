@@ -1,9 +1,16 @@
 # Current decisions
 
+## 27/12/2026 — second alpha.46 candidate, not authorized for publication
+
+David approves merging the WordCraft 0.22.0 update and asks for a candidate with it.
+The version stays alpha.46 because the 13/11 candidate was never published; run and
+checksums tell them apart. It is built with `[candidate-alpha]` only and waits for his
+testing and approval. #292 stays open until publication.
+[Scope and limits](ALPHA46_REVIEW.md).
+
 ## 27/12/2026 — WordCraft 0.22.0
 
-David chooses to update the engine from 0.17.0 to 0.22.0 (#292). It is delivered
-as a PR: it is not merged, does not prepare a candidate and does not publish. Leaf's
+David chooses to update the engine from 0.17.0 to 0.22.0 (#292). Leaf's
 ODT preservation moves to craft-odf/craft-flow, where the engine now keeps that code.
 Kept as before: typed quotes are not curled by Replace, and hidden left-page headers
 stay in the file. Adopted from the engine: Inter as the font of new documents, a space
