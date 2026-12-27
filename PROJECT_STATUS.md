@@ -17,6 +17,15 @@ be missing. The PR waits for alpha.46: merging earlier would invalidate that can
 #282 is a missing FlatPark permission (`xdg-templates:ro`), confirmed by David; it
 needs a change in FlatPark, not in Leaf.
 
+## 27/12/2026 — cell borders and margins (#265, #268), for after alpha.46
+
+Table Properties places borders on the selected cells or the whole table, with line
+style, thickness, color and a preview, and edits the margins the table gives its cells.
+The Borders menu in Paragraph, and its repeat button, act on the cells when whole cells
+are selected. Both issues stay open. #265 lacks separate inside-horizontal/vertical choices. #268 lacks margins per cell (WordCraft 0.22 only
+edits the table's), the accessible description and the rest of the toolbar entries.
+The PR waits for alpha.46: merging earlier would invalidate that candidate.
+
 ## 27/12/2026 — WordCraft 0.22.0 update
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its

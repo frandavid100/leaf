@@ -47,6 +47,10 @@ pub(super) fn state(ui: &Rc<Ui>) -> Option<Value> {
     out["columnWidth"] = common(widths);
     out["row"] = json!({"height":common(heights),"heightRule":common(rules),"header":common(headers),"cantSplit":common(split)});
     out["cell"] = json!({"valign":common(valign),"textDirection":common(directions),"width":common(cellwidth)});
+    let margins = wordcraft_gnome::tables::default_margins(s)?;
+    out["cellMargins"] =
+        json!({"top":margins[0],"left":margins[1],"bottom":margins[2],"right":margins[3]});
+    out["_ownMargins"] = json!(wordcraft_gnome::tables::cells_with_own_margins(s));
     out["selectedCount"] = json!(cells.len());
     Some(out)
 }
@@ -65,7 +69,11 @@ pub(super) fn select_current(
         .map_or(0, |i| i as u32 + 1);
     row.set_selected(index);
 }
-pub(super) fn bind_refresh(ui: &Rc<Ui>, dialog: &adw::PreferencesDialog) {
+pub(super) fn bind_refresh(
+    ui: &Rc<Ui>,
+    dialog: &adw::PreferencesDialog,
+    borders: Rc<table_borders::BorderControls>,
+) {
     let weak = Rc::downgrade(ui);
     let window = dialog.downgrade();
     let previous = RefCell::new(None::<(u64, u64, String)>);
@@ -117,6 +125,26 @@ pub(super) fn bind_refresh(ui: &Rc<Ui>, dialog: &adw::PreferencesDialog) {
                 &state["cell"]["width"],
                 72. / 2.54,
             ),
+            (
+                "tool-control-table.cellMargins-top",
+                &state["cellMargins"]["top"],
+                72. / 2.54,
+            ),
+            (
+                "tool-control-table.cellMargins-left",
+                &state["cellMargins"]["left"],
+                72. / 2.54,
+            ),
+            (
+                "tool-control-table.cellMargins-bottom",
+                &state["cellMargins"]["bottom"],
+                72. / 2.54,
+            ),
+            (
+                "tool-control-table.cellMargins-right",
+                &state["cellMargins"]["right"],
+                72. / 2.54,
+            ),
         ] {
             if let Some(n) = find_widget(&w, name)
                 .and_downcast::<gtk::SpinButton>()
@@ -133,6 +161,14 @@ pub(super) fn bind_refresh(ui: &Rc<Ui>, dialog: &adw::PreferencesDialog) {
                 }
             }
         }
+        if let Some(group) =
+            find_widget(&w, "table-cell-margins").and_downcast::<adw::PreferencesGroup>()
+        {
+            group.set_description((state["_ownMargins"].as_u64() > Some(0)).then_some(
+                wordcraft_gnome::t!("Some cells have their own margins and keep them."),
+            ));
+        }
+        borders.refresh(&ui);
         select_current(
             &w,
             "tool-control-table.properties-align",

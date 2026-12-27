@@ -1,0 +1,19 @@
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(wordcraft-gnome:4647): Gtk-WARNING **: 13:00:00.791: Unable to acquire session bus: Failed to execute child process “dbus-launch” (No such file or directory)
+NAVIGATION_TRACE schedule time=1798376400919 identity=Some((1, 1)) shown=true mapped=true mode=Some("thumbnails") saved=None outline=Some((0.0, 0.0, 0.0)) generation=0 pane=Some((0, 0, false)) focus=None
+NAVIGATION_TRACE save time=1798376405981 identity=Some((2, 46)) shown=false mapped=true mode=Some("outline") saved=None outline=Some((414.90000000000003, 1760.0, 838.0)) generation=0 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE schedule time=1798376406491 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=Some((296.79999999999995, 414.90000000000003)) outline=Some((6.0, 1760.0, 838.0)) generation=1 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE frame-before time=1798376407032 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=Some((296.79999999999995, 414.90000000000003)) outline=Some((6.0, 1760.0, 838.0)) generation=2 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE frame-after time=1798376407032 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=None outline=Some((414.90000000000003, 1760.0, 838.0)) generation=2 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE save time=1798376407087 identity=Some((2, 46)) shown=true mapped=false mode=Some("outline") saved=None outline=Some((414.90000000000003, 1760.0, 838.0)) generation=2 pane=Some((240, 838, false)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE save time=1798376407477 identity=Some((5, 1)) shown=true mapped=false mode=Some("thumbnails") saved=None outline=Some((0.0, 0.0, 0.0)) generation=0 pane=Some((0, 0, false)) focus=Some(("LeafDocumentCanvas", "LeafDocumentCanvas"))
+NAVIGATION_TRACE schedule time=1798376407478 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=Some((296.79999999999995, 414.90000000000003)) outline=Some((414.90000000000003, 1760.0, 838.0)) generation=3 pane=Some((240, 838, true)) focus=Some(("LeafDocumentCanvas", "LeafDocumentCanvas"))
+NAVIGATION_TRACE frame-before time=1798376407545 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=Some((296.79999999999995, 414.90000000000003)) outline=Some((178.50123742925058, 1760.0, 838.0)) generation=4 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION_TRACE frame-after time=1798376407545 identity=Some((2, 46)) shown=true mapped=true mode=Some("outline") saved=None outline=Some((414.90000000000003, 1760.0, 838.0)) generation=4 pane=Some((240, 838, true)) focus=Some(("GtkToggleButton", "GtkToggleButton"))
+NAVIGATION131_REVEAL content_y=158 height=40 scroll=6 page=838
+NAVIGATION131_UI_OK panels=2 representations=true independent-scroll=true review-return=true search-return=true sidebar-return=true tab-state=true target-change=true readonly=true
+ALPHA30_TOC_LINK 382 249
+ALPHA30_UI_OK caret-page=true image-viewport=true font-language-repeat=true paragraph-pair=true disabled-elements=true type-filter=true toc-click=true
+NAVIGATION_TRACE save time=1798376411638 identity=None shown=true mapped=false mode=Some("outline") saved=None outline=Some((0.0, 838.0, 838.0)) generation=4 pane=Some((240, 838, false)) focus=Some(("LeafDocumentCanvas", "LeafDocumentCanvas"))

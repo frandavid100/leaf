@@ -146,6 +146,7 @@ mod tab;
 use tab::*;
 mod table_pointer;
 use table_pointer::*;
+mod table_borders;
 mod table_properties;
 mod tables;
 use tables::*;

@@ -198,6 +198,7 @@ pub(super) fn table_measurement(
     label: &str,
     value: f64,
     min: f64,
+    max: f64,
     ui: &Rc<Ui>,
     w: &adw::PreferencesDialog,
     command: &'static str,
@@ -206,9 +207,10 @@ pub(super) fn table_measurement(
 ) {
     let row = adw::ActionRow::new();
     row.set_title(label);
-    let n = gtk::SpinButton::with_range(min / (72. / 2.54), 1584.0 / (72. / 2.54), 0.1);
+    let n = gtk::SpinButton::with_range(min / (72. / 2.54), max / (72. / 2.54), 0.1);
     n.set_widget_name(&format!("tool-control-{command}-{key}"));
     n.set_digits(3);
+    n.set_width_chars(6);
     n.set_value(value / (72. / 2.54));
     n.set_valign(gtk::Align::Center);
     accessible_name(&n, label);
@@ -281,6 +283,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Table Width (cm)"),
         state["width"].as_f64().unwrap_or(72.),
         6.,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -292,6 +295,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Table Indent (cm)"),
         state["indent"].as_f64().unwrap_or(0.),
         -1584.,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -333,6 +337,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Column Width"),
         state["columnWidth"].as_f64().unwrap_or(72.0),
         6.0,
+        1584.,
         ui,
         &w,
         "table.columnWidth",
@@ -407,6 +412,7 @@ pub(super) fn show_table_properties(
         wordcraft_gnome::t!("Row Height"),
         state["row"]["height"].as_f64().unwrap_or(18.0),
         1.0,
+        1584.,
         ui,
         &w,
         "table.properties",
@@ -466,7 +472,29 @@ pub(super) fn show_table_properties(
         "table.textDirection",
         "value",
     );
+    let g = panel_group(&p, wordcraft_gnome::t!("Whole Table Cell Margins (cm)"));
+    g.set_widget_name("table-cell-margins");
+    for (label, side) in [
+        (wordcraft_gnome::t!("Top"), "top"),
+        (wordcraft_gnome::t!("Bottom"), "bottom"),
+        (wordcraft_gnome::t!("Left"), "left"),
+        (wordcraft_gnome::t!("Right"), "right"),
+    ] {
+        table_measurement(
+            &g,
+            label,
+            state["cellMargins"][side].as_f64().unwrap_or(0.),
+            0.,
+            144.,
+            ui,
+            &w,
+            "table.cellMargins",
+            side,
+            Rc::new(RefCell::new(serde_json::json!({}))),
+        );
+    }
     let p = panel_page(&w, wordcraft_gnome::t!("Appearance"));
+    let borders = table_borders::build(&p, ui, &w);
     let g = panel_group(&p, wordcraft_gnome::t!("Selected Cell Background"));
     panel_color(
         &g,
@@ -483,77 +511,7 @@ pub(super) fn show_table_properties(
         "table.shading",
         serde_json::json!({"color":null}),
     );
-    let g = panel_group(&p, wordcraft_gnome::t!("Whole Table Borders"));
-    panel_choice(
-        &g,
-        wordcraft_gnome::t!("Borders"),
-        &[
-            (wordcraft_gnome::t!("All"), "all"),
-            (wordcraft_gnome::t!("Outside"), "outside"),
-            (wordcraft_gnome::t!("Inside"), "inside"),
-            (wordcraft_gnome::t!("None"), "none"),
-            (wordcraft_gnome::t!("Top"), "top"),
-            (wordcraft_gnome::t!("Bottom"), "bottom"),
-            (wordcraft_gnome::t!("Left"), "left"),
-            (wordcraft_gnome::t!("Right"), "right"),
-        ],
-        ui,
-        &w,
-        "table.borders",
-        "kind",
-    );
-    let width = panel_number(
-        &g,
-        wordcraft_gnome::t!("Border Width (pt)"),
-        0.5,
-        0.25,
-        12.0,
-    );
-    let color = panel_entry(&g, wordcraft_gnome::t!("Border Color (RRGGBB)"), "808080");
-    let border_entry = color.downgrade();
-    let picker = embedded_color_chooser("element-border-chooser", Some("#808080"), move |hex| {
-        if let Some(entry) = border_entry.upgrade() {
-            entry.set_text(hex);
-            true
-        } else {
-            false
-        }
-    });
-    g.add(&picker.widget);
-    let b = gtk::Button::with_label(wordcraft_gnome::t!("Apply to All Borders"));
-    g.add(&b);
-    {
-        let ui = ui.clone();
-        let w = w.clone();
-        let valid = panel_target(&ui, &w);
-        b.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            #[weak]
-            w,
-            move |_| {
-                if !valid() {
-                    return;
-                }
-                width.update();
-                let c = color.text().trim().to_string();
-                if c.len() != 6 || !c.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    w.add_toast(Toast::new(wordcraft_gnome::t!(
-                        "Enter Six Hexadecimal Characters, for Example 808080"
-                    )));
-                    return;
-                }
-                if let Err(e) = format_execute(
-                    &ui,
-                    "table.borders",
-                    serde_json::json!({"kind":"all","width":width.value(),"color":c}),
-                ) {
-                    w.add_toast(Toast::new(&e));
-                }
-            }
-        ));
-    }
-    table_properties::bind_refresh(ui, &w);
+    table_properties::bind_refresh(ui, &w, borders);
     w.present(Some(parent));
     w
 }

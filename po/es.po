@@ -97,9 +97,6 @@ msgstr "Aplicar a"
 msgid "Apply and Manage Styles"
 msgstr "Aplicar y gestionar estilos"
 
-msgid "Apply to All Borders"
-msgstr "Aplicar a todos los bordes"
-
 msgid "Apply {label}"
 msgstr "Aplicar {label}"
 
@@ -135,12 +132,6 @@ msgstr "Negrita (Ctrl+B)"
 
 msgid "Bold, Italic, Underline and Font Size"
 msgstr "Negrita, cursiva, subrayado y tamaño de letra"
-
-msgid "Border Color (RRGGBB)"
-msgstr "Color de bordes (RRGGBB)"
-
-msgid "Border Width (pt)"
-msgstr "Grosor de bordes (pt)"
 
 msgid "Borders"
 msgstr "Bordes"
@@ -480,9 +471,6 @@ msgstr "Caracteres encerrados"
 
 msgid "Engraved"
 msgstr "Grabado"
-
-msgid "Enter Six Hexadecimal Characters, for Example 808080"
-msgstr "Introduce seis caracteres hexadecimales, por ejemplo 808080"
 
 msgid "Enter Six Hexadecimal Digits"
 msgstr "Introduce seis cifras hexadecimales"
@@ -3763,9 +3751,6 @@ msgstr "Arriba (%)"
 msgid "Use %1 through %9 for level numbers, or a bullet character."
 msgstr "Usa %1 a %9 para los números de nivel, o un carácter de viñeta."
 
-msgid "Whole Table Borders"
-msgstr "Bordes de toda la tabla"
-
 msgid "WordCraft cannot yet change this numbering design without restarting it. Customize the current list definition instead."
 msgstr "WordCraft aún no puede cambiar este diseño sin reiniciar la numeración. Puedes personalizar la definición de la lista actual."
 
@@ -3993,3 +3978,18 @@ msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
 
 msgid "Export Anyway"
 msgstr "Exportar de todos modos"
+
+msgid "Whole Table Cell Margins (cm)"
+msgstr "Márgenes de celda de toda la tabla (cm)"
+
+msgid "Some cells have their own margins and keep them."
+msgstr "Algunas celdas tienen márgenes propios y los conservan."
+
+msgid "Selected Cells"
+msgstr "Celdas seleccionadas"
+
+msgid "Whole Table"
+msgstr "Toda la tabla"
+
+msgid "Borders of the Selected Cells"
+msgstr "Bordes de las celdas seleccionadas"

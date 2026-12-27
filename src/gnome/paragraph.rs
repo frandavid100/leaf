@@ -30,7 +30,7 @@ impl ParagraphPopover {
         let Some(pop) = self.popover.upgrade().filter(|p| p.is_visible()) else {
             return;
         };
-        let mut state = selection_paragraph(&ui);
+        let mut state = paragraph_options::selection_state(&ui);
         if self.active_page.borrow().as_deref() == Some("columns") {
             state["target"] = serde_json::json!(ui.current.borrow().as_ref().map(|d| (
                 d.session.document_id(),
@@ -354,6 +354,9 @@ impl ParagraphPopover {
                     self.execute(command, args["args"].clone());
                     return;
                 }
+                if page == "borders" && paragraph_options::repeat_borders(self, &ui, &args) {
+                    return;
+                }
                 let clear = args["clearShading"] == true;
                 if tools_change(&ui, |s| {
                     let snapshot = s.edit_snapshot();
@@ -471,7 +474,7 @@ impl ParagraphPopover {
         self.header.home();
         clear_box(&self.main);
         let Some(ui) = self.ui.upgrade() else { return };
-        let state = selection_paragraph(&ui);
+        let state = paragraph_options::selection_state(&ui);
         self.displayed.replace(state.clone());
         let mut launcher_state = state.clone();
         for config in self.groups.borrow().values() {
@@ -579,7 +582,19 @@ impl ParagraphPopover {
         } else {
             wordcraft_gnome::t!("None").into()
         };
-        let border_value = if mixed("borders") {
+        let cells = &state["_cellBorders"];
+        let border_value = if cells.is_object() {
+            let mixed = cells["edges"]
+                .as_object()
+                .is_some_and(|edges| edges.values().any(|v| v.is_null()));
+            if mixed {
+                wordcraft_gnome::t!("Mixed")
+            } else if cells["any"] == true {
+                wordcraft_gnome::t!("Custom")
+            } else {
+                wordcraft_gnome::t!("None")
+            }
+        } else if mixed("borders") {
             wordcraft_gnome::t!("Mixed")
         } else if state["borders"].is_object()
             && state["borders"]
@@ -807,7 +822,7 @@ impl ParagraphPopover {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let state = selection_paragraph(&ui);
+        let state = paragraph_options::selection_state(&ui);
         if paragraph_options::build(self, &ui, page, &state) {
             self.stack.set_visible_child_name("detail");
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {

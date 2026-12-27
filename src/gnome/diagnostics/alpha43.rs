@@ -20,7 +20,11 @@ fn state(ui: &Ui) -> (wordcraft_doc::Document, usize) {
     let s = &c.as_ref().unwrap().session;
     (s.doc.clone(), s.undo_depth())
 }
-async fn capture(window: &ApplicationWindow, widget: &impl IsA<gtk::Widget>, name: &str) {
+pub(super) async fn capture(
+    window: &ApplicationWindow,
+    widget: &impl IsA<gtk::Widget>,
+    name: &str,
+) {
     let widget = widget.as_ref();
     let p = gtk::WidgetPaintable::new(Some(widget));
     settle().await;
