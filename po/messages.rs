@@ -1028,6 +1028,7 @@ pub const MESSAGES: &[&str] = &[
     "This change is out of date. Refresh Review.",
     "This comment has no visible anchor in the document.",
     "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved.",
+    "This file is read-only. Save a copy to keep your changes.",
     "This font is not in the download catalog. Choose a local font file.",
     "This font is not installed. Its document identity is preserved.",
     "This image cannot be previewed in the crop editor.",

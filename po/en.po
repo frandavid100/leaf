@@ -316,6 +316,9 @@ msgstr "Could Not Save Preferences: {e}"
 msgid "Could Not Save: {e}"
 msgstr "Could Not Save: {e}"
 
+msgid "This file is read-only. Save a copy to keep your changes."
+msgstr "This file is read-only. Save a copy to keep your changes."
+
 msgid "Create Style"
 msgstr "Create Style"
 

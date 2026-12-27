@@ -520,6 +520,72 @@ pub(in crate::gnome) fn save_current_file_ui_test(
     app.quit();
 }
 
+/// Ctrl+S on a file in a folder that refuses writing must offer Save As, never lose the edit.
+#[allow(deprecated)] // GTK shows this chooser for FileDialog when there is no portal.
+pub(in crate::gnome) fn save_read_only_ui_test(
+    ui: &Rc<Ui>,
+    window: &ApplicationWindow,
+    app: &Application,
+) {
+    async fn chooser() -> gtk::FileChooserDialog {
+        for _ in 0..200 {
+            if let Some(dialog) = gtk::Window::list_toplevels()
+                .into_iter()
+                .filter_map(|w| w.downcast::<gtk::FileChooserDialog>().ok())
+                .find(|w| w.is_visible())
+            {
+                return dialog;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(25)).await;
+        }
+        panic!("saving a read-only file did not offer Save As");
+    }
+    async fn settle() {
+        glib::timeout_future(std::time::Duration::from_millis(400)).await;
+    }
+    let (ui, window, app) = (ui.clone(), window.clone(), app.clone());
+    glib::spawn_future_local(async move {
+        let path = ui.source_path.borrow().clone().expect("opened source file");
+        let original = std::fs::read(&path).unwrap();
+        apply_user_edit(&ui, Edit::Insert("Leaf read-only edit ".into()));
+        let save = || gio::prelude::ActionGroupExt::activate_action(&window, "save", None);
+
+        save();
+        chooser().await.response(gtk::ResponseType::Cancel);
+        settle().await;
+        assert!(ui.dirty.get(), "cancelling keeps the unsaved changes");
+        assert!(ui.save_path.borrow().is_none());
+
+        save();
+        let dialog = chooser().await;
+        let folder = std::env::temp_dir().join(format!("leaf-read-only-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let copy = folder.join("copy.docx");
+        dialog
+            .set_current_folder(Some(&gio::File::for_path(&folder)))
+            .unwrap();
+        dialog.set_current_name("copy.docx");
+        settle().await;
+        dialog.response(gtk::ResponseType::Accept);
+        settle().await;
+        assert!(!ui.dirty.get(), "the copy was saved");
+        assert_eq!(ui.save_path.borrow().as_ref(), Some(&copy));
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+
+        apply_user_edit(&ui, Edit::Insert("Second edit ".into()));
+        save();
+        assert!(!ui.dirty.get(), "later saves go straight to the copy");
+        let text = open_document(&copy)
+            .unwrap()
+            .doc
+            .plain_text(wordcraft_doc::StoryRef::Body);
+        assert!(text.contains("Leaf read-only edit") && text.contains("Second edit"));
+        std::fs::remove_dir_all(folder).unwrap();
+        eprintln!("SAVE_READ_ONLY_UI_OK");
+        app.quit();
+    });
+}
+
 fn anchor_coordinates(ui: &Rc<Ui>, window: &ApplicationWindow) -> (i32, i32, i32) {
     let mut current = ui.current.borrow_mut();
     let d = current.as_mut().unwrap();

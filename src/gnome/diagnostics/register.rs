@@ -337,6 +337,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--save-current-file-test") {
         runner.window(1200, save_current_file_ui_test);
     }
+    if requested("--save-read-only-test") {
+        runner.window(1200, save_read_only_ui_test);
+    }
     if command_line().iter().any(|a| {
         matches!(
             a.as_str(),

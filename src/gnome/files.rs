@@ -65,45 +65,49 @@ pub(super) fn ask_discard(
 }
 
 pub(super) fn save_to(ui: &Rc<Ui>, path: &Path) -> bool {
+    write_to(ui, path)
+        .inspect_err(|error| show_save_error(ui, error))
+        .is_ok()
+}
+
+fn show_save_error(ui: &Ui, error: &str) {
+    ui.toasts
+        .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+            wordcraft_gnome::t!("Could Not Save: {e}"),
+            &[("e", error.to_owned())],
+        )));
+}
+
+/// Save without reporting a failure, so the caller can offer another destination.
+fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     let (result, derived_changed) = {
         let mut state = ui.current.borrow_mut();
         let Some(doc) = state.as_mut() else {
-            return false;
+            return Err(wordcraft_gnome::t!("The document is closed").into());
         };
         let revision = doc.session.rev();
         let result = wordcraft_gnome::saving::save(&mut doc.session, path);
         (result, doc.session.rev() != revision)
     };
-    match result {
-        Ok(()) => {
-            ui.save_path.replace(Some(path.to_path_buf()));
-            if derived_changed {
-                refresh_after_content_change(ui);
-            }
-            ui.dirty.set(false);
-            ui.document_name.replace(
-                path.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-            if let Some(doc) = ui.current.borrow_mut().as_mut() {
-                doc.session.finish_recovery();
-            }
-            sync_tab(ui);
-            ui.toasts
-                .add_toast(Toast::new(wordcraft_gnome::t!("Document Saved")));
-            true
-        }
-        Err(e) => {
-            ui.toasts
-                .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("Could Not Save: {e}"),
-                    &[("e", format!("{}", e))],
-                )));
-            false
-        }
+    result?;
+    ui.save_path.replace(Some(path.to_path_buf()));
+    if derived_changed {
+        refresh_after_content_change(ui);
     }
+    ui.dirty.set(false);
+    ui.document_name.replace(
+        path.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+    );
+    if let Some(doc) = ui.current.borrow_mut().as_mut() {
+        doc.session.finish_recovery();
+    }
+    sync_tab(ui);
+    ui.toasts
+        .add_toast(Toast::new(wordcraft_gnome::t!("Document Saved")));
+    Ok(())
 }
 
 pub(super) fn save_document(
@@ -149,19 +153,37 @@ pub(super) fn save_document_result(
         && existing
             .as_ref()
             .is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("odt")));
-    if !save_as && !incompatible {
-        if let Some(path) = existing {
-            if save_to(ui, &path) {
+    let mut read_only = false;
+    if !save_as
+        && !incompatible
+        && let Some(path) = existing.as_ref()
+    {
+        match write_to(ui, path) {
+            Ok(()) => {
                 done(true);
-            } else {
+                return;
+            }
+            // Common for files opened from a browser or an email: offer another destination.
+            Err(error) if wordcraft_gnome::saving::write_denied(&error) => {
+                read_only = true;
+                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                    "This file is read-only. Save a copy to keep your changes."
+                )));
+            }
+            Err(error) => {
+                show_save_error(ui, &error);
                 cancel_tab_close(ui);
                 done(false);
+                return;
             }
-            return;
         }
     }
     let source = existing.or_else(|| ui.source_path.borrow().clone());
     let dialog = save_chooser(ui, source.as_deref(), needs_docx);
+    if read_only {
+        // The folder may refuse new files too, as a document portal grant does.
+        dialog.set_initial_folder(None::<&gio::File>);
+    }
     let identity = document_identity(ui);
     let ui = ui.clone();
     dialog.save(
