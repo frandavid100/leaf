@@ -25,6 +25,19 @@ monochrome one as a portrait sheet with two lines and the same quill. He discard
 clipboard variant. `packaging/windows/leaf.ico` is regenerated from the SVG.
 It does not involve publishing; tell FlatPark about the icon change when it ships.
 
+## 13/11/2026 — experimental AppImage (#285)
+
+David asks to address #285 with an AppImage. `tools/package_appimage.py` packages the
+optimized Ubuntu 24.04 executable with GTK, libadwaita and their libraries; glibc,
+graphics drivers, fontconfig and the rest of the AppImage exclude list come from the
+system, so it needs glibc 2.39 or newer. The libraries use a relative RUNPATH, not
+LD_LIBRARY_PATH, so the system programs Leaf opens are not affected. The type 2 runtime
+is pinned by tag and SHA-256. `.github/workflows/appimage.yml` builds the candidate and
+checks startup, embedded data, the dependency closure and opening a window on Xvfb.
+Publishing a separate prerelease requires David's approval and running the workflow with
+`publish`. Flatpak remains the recommended installation; the AppImage has no sandbox,
+launcher integration or automatic updates.
+
 ## 13/11/2026 — alpha.46 candidate prepared, not authorized for publication
 
 David asks for a release candidate with the review's merged changes. It is
