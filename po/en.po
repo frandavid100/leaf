@@ -3993,3 +3993,6 @@ msgstr "Below the text (pt)"
 
 msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
 msgstr "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
+
+msgid "Custom Design"
+msgstr "Custom Design"

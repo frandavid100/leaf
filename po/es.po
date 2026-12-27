@@ -3993,3 +3993,6 @@ msgstr "Bajo el texto (pt)"
 
 msgid "Consecutive paragraphs with the same shading, borders and indents form one block, with this space only at its ends."
 msgstr "Los párrafos seguidos con el mismo sombreado, bordes y sangrías forman un solo bloque, con este espacio solo en sus extremos."
+
+msgid "Custom Design"
+msgstr "Diseño personalizado"

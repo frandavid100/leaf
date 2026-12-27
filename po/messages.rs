@@ -213,6 +213,7 @@ pub const MESSAGES: &[&str] = &[
     "Current Table of Contents",
     "Custom",
     "Custom Column Widths",
+    "Custom Design",
     "Custom Size",
     "Custom Widths",
     "Custom template folders are unavailable in the sandbox. Use the system Templates folder.",

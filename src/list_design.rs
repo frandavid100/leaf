@@ -3,11 +3,25 @@ use serde_json::{Value, json};
 use std::{collections::BTreeSet, sync::Arc};
 use wordcraft_doc::{
     StoryRef,
-    numbering::{ListKind, levels_for},
+    numbering::{Counters, Level, ListKind, Numbering, levels_for},
     props::NumRef,
     section::NumFormat,
 };
 use wordcraft_engine::{CmdError, CommandSpec, Registry, Session};
+/// The designs of the galleries, by WordCraft's names.
+pub const KINDS: [&str; 11] = [
+    "•",
+    "○",
+    "▪",
+    "–",
+    "numbered",
+    "numberedParen",
+    "upperLetter",
+    "lowerLetter",
+    "lowerRoman",
+    "legal",
+    "outline",
+];
 pub fn matches(s: &Session, kind: &str) -> bool {
     let Some(kind) = ListKind::parse(kind) else {
         return false;
@@ -44,6 +58,106 @@ pub fn can_apply(s: &Session, kind: &str) -> bool {
     }
     let listed = numbered(s);
     listed.iter().all(Option::is_none) || redesignable(s).is_some()
+}
+/// What a level looks like, without what belongs to its document: where it starts and restarts,
+/// and the styles it names.
+fn looks(mut level: Level) -> Level {
+    let plain = Level::default();
+    level.start = plain.start;
+    level.restart = plain.restart;
+    level.restart_after = plain.restart_after;
+    level.style = None;
+    level.chr.style = None;
+    level
+}
+fn looks_of(s: &Session, num: u32) -> Option<Vec<Level>> {
+    s.doc.numbering.num(num)?;
+    let plain = levels_for(ListKind::Numbered);
+    Some(
+        plain
+            .into_iter()
+            .enumerate()
+            .map(|(i, plain)| {
+                looks(
+                    s.doc
+                        .numbering
+                        .level(num, i as u8)
+                        .cloned()
+                        .unwrap_or(plain),
+                )
+            })
+            .collect(),
+    )
+}
+/// The design every selected paragraph's list has.
+fn selected_looks(s: &Session) -> Option<Vec<Level>> {
+    let nums = crate::text_properties::paragraph_positions(s)
+        .iter()
+        .map(|pos| {
+            let p = s.doc.para_at(pos)?;
+            s.doc.styles.resolve_para(&p.props).numbering
+        })
+        .map(|n| n.map(|n| n.num).filter(|num| *num != 0))
+        .collect::<Option<BTreeSet<_>>>()?;
+    let mut all = nums.iter().map(|num| looks_of(s, *num));
+    let first = all.next()??;
+    all.all(|other| other.as_ref() == Some(&first))
+        .then_some(first)
+}
+/// The design of the selected list when it is none of the galleries'. It names no list, so it
+/// can be remembered and used in any document.
+pub fn custom(s: &Session) -> Option<Value> {
+    if KINDS.iter().any(|kind| matches(s, kind)) {
+        return None;
+    }
+    serde_json::to_value(selected_looks(s)?).ok()
+}
+fn levels_from(design: &Value) -> Option<Vec<Level>> {
+    let levels: Vec<Level> = serde_json::from_value(design.clone()).ok()?;
+    (levels.len() == 9).then(|| levels.into_iter().map(looks).collect())
+}
+fn is_bullet(levels: &[Level]) -> bool {
+    levels[0].format == NumFormat::Bullet
+}
+/// The gallery a custom design belongs in.
+pub fn category(design: &Value) -> Option<&'static str> {
+    let levels = levels_from(design)?;
+    Some(if is_bullet(&levels) {
+        "bullets"
+    } else if levels[1].text.contains("%1") {
+        "multilevel"
+    } else {
+        "numbering"
+    })
+}
+/// The first three labels of a design, as the document shows them.
+pub fn labels(design: &Value) -> Option<Vec<String>> {
+    let levels = levels_from(design)?;
+    let nested = category(design)? == "multilevel";
+    let mut numbering = Numbering::default();
+    let num = numbering.try_add_levels(None, levels).ok()?;
+    let mut counters = Counters::default();
+    (0..3)
+        .map(|i| {
+            let (label, level) =
+                counters.next_label(&numbering, num, if nested { i } else { 0 })?;
+            // The symbol fonts' own characters mean nothing in the interface's font.
+            let symbol = level.format == NumFormat::Bullet
+                && (label
+                    .chars()
+                    .any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c))
+                    || level.chr.font.is_some());
+            Some(if symbol { "•".into() } else { label })
+        })
+        .collect()
+}
+pub fn can_apply_custom(s: &Session, design: &Value) -> bool {
+    levels_from(design).is_some_and(|levels| {
+        is_bullet(&levels)
+            || numbered(s).iter().all(Option::is_none)
+            || redesignable(s).is_some()
+            || selected_looks(s).is_some_and(|current| current == levels)
+    })
 }
 /// The numbered (not bulleted) list each selected paragraph is in.
 fn numbered(s: &Session) -> Vec<Option<NumRef>> {
@@ -95,6 +209,9 @@ pub fn apply(s: &mut Session, command: &str, args: &Value) -> Result<(), String>
             .map(|_| ())
             .map_err(|e| e.to_string());
     }
+    if let Some(design) = args.get("levels") {
+        return apply_custom(s, design);
+    }
     let kind = args["kind"]
         .as_str()
         .unwrap_or(if command == "para.bullets" {
@@ -108,44 +225,107 @@ pub fn apply(s: &mut Session, command: &str, args: &Value) -> Result<(), String>
         return Ok(());
     }
     if !can_apply(s, kind) {
-        return Err(crate::t!("Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List.").into());
+        return Err(unavailable());
     }
     if ListKind::parse(kind).is_some_and(|k| !k.is_bullet())
         && let Some(nums) = redesignable(s)
     {
-        return redesign(s, kind, &nums);
+        return redesign(s, levels_for(ListKind::parse(kind).unwrap()), &nums);
     }
     s.run(command, args).map(|_| ()).map_err(|e| e.to_string())
 }
-/// WordCraft's own command restarts a list when its design changes. Change the levels of the
-/// whole list instead, so its numbers, levels and starting values continue (#261).
-fn redesign(s: &mut Session, kind: &str, nums: &BTreeSet<u32>) -> Result<(), String> {
-    if s.registry.get("leaf.listDesign").is_none() {
+fn unavailable() -> String {
+    crate::t!("Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List.").into()
+}
+/// A design of the user's own, by the same rules as the galleries': a numbered list changes in
+/// place and other paragraphs get a list, which goes on from the paragraph before when that one
+/// has the same design.
+fn apply_custom(s: &mut Session, design: &Value) -> Result<(), String> {
+    let levels = levels_from(design).ok_or("Invalid list design")?;
+    if selected_looks(s).is_some_and(|current| current == levels) {
+        return Ok(());
+    }
+    if !can_apply_custom(s, design) {
+        return Err(unavailable());
+    }
+    if !is_bullet(&levels)
+        && let Some(nums) = redesignable(s)
+    {
+        return redesign(s, levels, &nums);
+    }
+    register(s, NEW_LIST, new_list);
+    s.run(NEW_LIST, &json!({"levels":levels}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+/// `para.`: with a block of cells selected, WordCraft runs any other command once per cell,
+/// which would make a list of each.
+const NEW_LIST: &str = "para.leafListDesign";
+type Command = fn(&mut Session, &Value) -> wordcraft_engine::CmdResult;
+fn register(s: &mut Session, id: &'static str, run: Command) {
+    if s.registry.get(id).is_none() {
         let mut specs = s.registry.all().to_vec();
-        specs.push(CommandSpec::new(
-            "leaf.listDesign",
-            "Numbering",
-            "Paragraph",
-            set_design,
-        ));
+        specs.push(CommandSpec::new(id, "Numbering", "Paragraph", run));
         s.registry = Arc::new(Registry::new(specs));
     }
-    s.run("leaf.listDesign", &json!({"kind":kind,"nums":nums}))
+}
+fn new_list(s: &mut Session, args: &Value) -> wordcraft_engine::CmdResult {
+    let levels = levels_from(&args["levels"])
+        .ok_or_else(|| CmdError::Params("Invalid list design".into()))?;
+    let targets = crate::text_properties::paragraph_positions(s);
+    let list_of = |s: &Session, pos: &wordcraft_doc::Pos| {
+        s.doc
+            .para_at(pos)
+            .and_then(|p| s.doc.styles.resolve_para(&p.props).numbering)
+            .filter(|n| n.num != 0)
+    };
+    let previous = targets
+        .first()
+        .and_then(|first| {
+            let path = s.doc.prev_para(first.story, &first.path)?;
+            s.doc.para(first.story, &path)?.props.numbering
+        })
+        .filter(|n| n.num != 0 && looks_of(s, n.num).is_some_and(|l| l == levels));
+    let num = match previous {
+        Some(n) => n.num,
+        None => Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels)?,
+    };
+    for pos in targets {
+        let level = list_of(s, &pos).map_or(0, |n| n.level);
+        let para = s.doc.para_mut(pos.story, &pos.path)?;
+        let props = &mut para.props;
+        props.numbering = Some(NumRef { num, level });
+        // The list's own indents, as WordCraft's list commands do.
+        props.indent_left = None;
+        props.indent_first = None;
+        props.indent_left_chars = None;
+        props.indent_first_chars = None;
+        if props.style.as_deref().is_none_or(|style| style == "Normal") {
+            props.style = Some("ListParagraph".into());
+        }
+        para.touch();
+    }
+    Ok(json!({}))
+}
+/// WordCraft's own command restarts a list when its design changes. Change the levels of the
+/// whole list instead, so its numbers, levels and starting values continue (#261).
+fn redesign(s: &mut Session, levels: Vec<Level>, nums: &BTreeSet<u32>) -> Result<(), String> {
+    register(s, "leaf.listDesign", set_design);
+    s.run("leaf.listDesign", &json!({"levels":levels,"nums":nums}))
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
 /// The new levels belong to each list, not to the definition it can share with other lists.
 fn set_design(s: &mut Session, args: &Value) -> wordcraft_engine::CmdResult {
     let invalid = || CmdError::Params("Invalid list design".into());
-    let kind = args["kind"]
-        .as_str()
-        .and_then(ListKind::parse)
-        .ok_or_else(invalid)?;
+    let design: Vec<Level> =
+        serde_json::from_value(args["levels"].clone()).map_err(|_| invalid())?;
     let nums: BTreeSet<u32> =
         serde_json::from_value(args["nums"].clone()).map_err(|_| invalid())?;
     for id in &nums {
-        let levels = levels_for(kind)
-            .into_iter()
+        let levels = design
+            .iter()
+            .cloned()
             .enumerate()
             .map(|(i, mut level)| {
                 if let Some(old) = s.doc.numbering.level(*id, i as u8) {
