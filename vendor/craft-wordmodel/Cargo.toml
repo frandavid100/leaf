@@ -1,0 +1,24 @@
+# Standalone snapshot of craft-libs' craft-wordmodel for WordCraft 0.22.0; delta: patches/README.md.
+[package]
+name = "craft-wordmodel"
+description = "Pinned craft-wordmodel with Leaf picture outlines"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+
+[features]
+# The step count of `work::count`, for another crate's tests of its own work limits.
+test-support = []
+
+[dependencies]
+# The equation tree and its forms (math, math_latex, math_linear, math_symbols, math_tree), with
+# symbol_fonts and Rgb, re-exported here under the paths they had.
+craft-math = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+base64 = "0.23"
+log = "0.4"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+unicode-segmentation = "1"

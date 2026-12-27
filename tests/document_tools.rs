@@ -52,7 +52,7 @@ fn inline_picture_history_selection_and_roundtrips() {
     pictures::original(&mut s).unwrap();
     assert_eq!(pictures::selected(&s).unwrap().1, 120.0);
     pictures::resize(&mut s, 90.0, 60.0, false, true).unwrap();
-    pictures::replace(&mut s, &file).unwrap();
+    pictures::replace(&mut s, &file, "width").unwrap();
     assert_eq!(pictures::selected(&s).unwrap().1, 90.0);
     for ext in ["docx", "odt"] {
         let path = dir.join(format!("copia.{ext}"));
@@ -209,7 +209,11 @@ fn floating_picture_wrap_spacing_history_and_docx() {
     let pos = pictures::selected(&s).unwrap().0;
     let before = s.doc.clone();
     let depth = s.undo_depth();
-    pictures::placement(&mut s, Some("right"), 8.).unwrap();
+    pictures::arrange(
+        &mut s,
+        &json!({"wrap":"square","align":"right","distance":8.0}),
+    )
+    .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     let float = pictures::layout(&s).unwrap();
     assert_eq!(float.wrap, wordcraft_doc::para::Wrap::Square);
@@ -270,7 +274,7 @@ fn changing_a_laid_out_floating_picture_back_to_inline_reflows_text() {
     s.run("arrange.wrap", &json!({"wrap":"behindText"}))
         .unwrap();
     let _ = lines(&mut s);
-    pictures::placement(&mut s, Some("inline"), 0.).unwrap();
+    pictures::arrange(&mut s, &json!({"wrap":"inline","distance":0.0})).unwrap();
     let mut fresh = Session::new(s.doc.clone());
     assert_eq!(
         lines(&mut s),
@@ -293,7 +297,11 @@ fn inline_and_floating_pictures_move_to_the_destination_page_with_one_undo() {
         s.run("caret.set", &json!({"pos":Pos::body(0,0)})).unwrap();
         pictures::insert(&mut s, &image).unwrap();
         if floating {
-            pictures::placement(&mut s, Some("left"), 8.).unwrap();
+            pictures::arrange(
+                &mut s,
+                &json!({"wrap":"square","align":"left","distance":8.0}),
+            )
+            .unwrap();
         }
         let pos = pictures::selected(&s).unwrap().0;
         let before = s.doc.clone();
@@ -354,7 +362,11 @@ fn a_cross_page_anchor_after_a_manual_break_moves_and_preserves_history() {
     s.run("layout.break", &json!({"kind":"page"})).unwrap();
     s.run("caret.set", &json!({"pos":Pos::body(0,0)})).unwrap();
     pictures::insert(&mut s, &image).unwrap();
-    pictures::placement(&mut s, Some("left"), 6.).unwrap();
+    pictures::arrange(
+        &mut s,
+        &json!({"wrap":"square","align":"left","distance":6.0}),
+    )
+    .unwrap();
     let before = s.doc.clone();
     let depth = s.undo_depth();
     pictures::drop_at(&mut s, 1, None, 100., 110.).unwrap();

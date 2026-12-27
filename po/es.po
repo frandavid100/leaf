@@ -2464,12 +2464,6 @@ msgstr "Título"
 msgid "Heading Levels"
 msgstr "Niveles de títulos"
 
-msgid "Image on Left, Text on Right"
-msgstr "Imagen a la izquierda, texto a la derecha"
-
-msgid "Image on Right, Text on Left"
-msgstr "Imagen a la derecha, texto a la izquierda"
-
 msgid "Image spacing must be between 0 and 144 points."
 msgstr "El espacio de la imagen debe estar entre 0 y 144 puntos."
 
@@ -4090,3 +4084,63 @@ msgstr "Las tablas con leyenda no se pueden unir."
 
 msgid "Joining these tables would change their contents or layout."
 msgstr "Unir estas tablas cambiaría su contenido o su aspecto."
+
+msgid "Behind the Text"
+msgstr "Detrás del texto"
+
+msgid "Fit inside the current size"
+msgstr "Encajarla dentro del tamaño actual"
+
+msgid "Image Position"
+msgstr "Posición de la imagen"
+
+msgid "In Front of the Text"
+msgstr "Delante del texto"
+
+msgid "Keep the current size and crop the edges"
+msgstr "Mantener el tamaño actual y recortar los bordes"
+
+msgid "Keep the width and adapt the height"
+msgstr "Mantener el ancho y adaptar el alto"
+
+msgid "Text Around the Image"
+msgstr "Texto alrededor de la imagen"
+
+msgid "The new image has different proportions. Choose its size."
+msgstr "La imagen nueva tiene otras proporciones. Elige su tamaño."
+
+msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+msgstr "El texto sigue el contorno de esta imagen. Leaf lo conserva hasta que elijas otro ajuste."
+
+msgid "This image has its own position. Choose a side to align it."
+msgstr "Esta imagen tiene una posición propia. Elige un lado para alinearla."
+
+msgid "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+msgstr "Esta imagen está en línea con el texto y sigue la alineación de su párrafo. Elige otro ajuste del texto para colocarla."
+
+msgid "Use the original size of the new image"
+msgstr "Usar el tamaño original de la imagen nueva"
+
+msgid "Image Transparency"
+msgstr "Transparencia de la imagen"
+
+msgid "Transparency (%)"
+msgstr "Transparencia (%)"
+
+msgid "Image transparency must be between 0 and 100 percent."
+msgstr "La transparencia de la imagen debe estar entre el 0 y el 100 por ciento."
+
+msgid "Image Border"
+msgstr "Borde de la imagen"
+
+msgid "Border Color"
+msgstr "Color del borde"
+
+msgid "No Border"
+msgstr "Sin borde"
+
+msgid "Solid"
+msgstr "Continuo"
+
+msgid "Border Width (pt)"
+msgstr "Grosor de bordes (pt)"

@@ -674,8 +674,14 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             (
                 "image-wrap",
-                "view-wrapped-symbolic",
+                "image-wrap-square-symbolic",
                 crate::t!("Text Wrapping"),
+                false,
+            ),
+            (
+                "image-position",
+                "image-position-symbolic",
+                crate::t!("Image Position"),
                 false,
             ),
             (
@@ -712,6 +718,18 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "image-crop",
                 "image-crop-symbolic",
                 crate::t!("Crop Image"),
+                false,
+            ),
+            (
+                "image-border",
+                "image-border-symbolic",
+                crate::t!("Image Border"),
+                false,
+            ),
+            (
+                "image-transparency",
+                "image-transparency-symbolic",
+                crate::t!("Image Transparency"),
                 false,
             ),
             (

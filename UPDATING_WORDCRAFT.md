@@ -14,7 +14,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 - Existing compatibility exception: [vendor/craft-odf](vendor/craft-odf) and
   [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in
-  [patches/README.md](patches/README.md).
+  [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
+  [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines to and from DOCX.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -39,7 +40,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #1 | [storytold/wordcraft#5891](https://github.com/storytold/wordcraft/pull/5891) | Text running on into a column of another width is broken again for that width. | `tests/engine_changes.rs` |
 | Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
 | Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
-| Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. Leaf has no control for it yet. | None yet |
+| Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and
@@ -49,9 +50,9 @@ commit with tests in the branch, a row here and a check in Leaf.
 ## Authorized upgrade procedure
 
 1. Inspect upstream changes and its MSRV/krilla requirements before choosing a revision.
-2. Prepare the Leaf branch as above. Update WordCraft revisions together in Cargo.toml, and craft-libs in Cargo.toml and both
+2. Prepare the Leaf branch as above. Update WordCraft revisions together in Cargo.toml, and craft-libs in Cargo.toml and every
    vendor/craft-*/Cargo.toml, using the craft-libs revision in WordCraft's own Cargo.toml.
-3. Recopy both crates from that exact revision and reapply the current compatibility delta
+3. Recopy the vendored crates from that exact revision and reapply the current compatibility delta
    in the recorded order, or remove changes now fixed upstream. Keep licenses and
    provenance. Never carry an unrelated stale vendored crate across the upgrade.
 4. Regenerate Cargo.lock and inspect the dependency diff. Lock newly added crates to the

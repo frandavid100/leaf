@@ -205,7 +205,11 @@ fn alpha28_image_probe(ui: &Rc<Ui>, app: &Application, phase: u8) {
         ));
         selection::set_caret(&mut s, &Pos::body(0, 0), false).unwrap();
         pictures::insert(&mut s, &path).unwrap();
-        pictures::placement(&mut s, Some("left"), 6.).unwrap();
+        pictures::arrange(
+            &mut s,
+            &json!({"wrap":"square","align":"left","distance":6.0}),
+        )
+        .unwrap();
         opened(ui, s, "Picture placement.docx");
         zoom_to(ui, 0.85);
     }

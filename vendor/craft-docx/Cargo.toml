@@ -1,0 +1,25 @@
+# Standalone snapshot of craft-libs' craft-docx for WordCraft 0.22.0; delta: patches/README.md.
+[package]
+name = "craft-docx"
+description = "Pinned craft-docx with Leaf picture outlines"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+
+[dependencies]
+craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-math = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+base64 = "0.23"
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+log = "0.4"
+# The streaming readers of the Flat OPC file and of kept parts (not yet on craft-xml's pull reader).
+quick-xml = { version = "0.41", default-features = false }
+thiserror = "2"
+unicode-bidi = "0.3"
+zeroize = "1"

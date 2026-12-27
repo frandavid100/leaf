@@ -2464,12 +2464,6 @@ msgstr "Heading"
 msgid "Heading Levels"
 msgstr "Heading Levels"
 
-msgid "Image on Left, Text on Right"
-msgstr "Image on Left, Text on Right"
-
-msgid "Image on Right, Text on Left"
-msgstr "Image on Right, Text on Left"
-
 msgid "Image spacing must be between 0 and 144 points."
 msgstr "Image spacing must be between 0 and 144 points."
 
@@ -4090,3 +4084,63 @@ msgstr "Tables with captions can’t be joined."
 
 msgid "Joining these tables would change their contents or layout."
 msgstr "Joining these tables would change their contents or layout."
+
+msgid "Behind the Text"
+msgstr "Behind the Text"
+
+msgid "Fit inside the current size"
+msgstr "Fit inside the current size"
+
+msgid "Image Position"
+msgstr "Image Position"
+
+msgid "In Front of the Text"
+msgstr "In Front of the Text"
+
+msgid "Keep the current size and crop the edges"
+msgstr "Keep the current size and crop the edges"
+
+msgid "Keep the width and adapt the height"
+msgstr "Keep the width and adapt the height"
+
+msgid "Text Around the Image"
+msgstr "Text Around the Image"
+
+msgid "The new image has different proportions. Choose its size."
+msgstr "The new image has different proportions. Choose its size."
+
+msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+msgstr "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
+
+msgid "This image has its own position. Choose a side to align it."
+msgstr "This image has its own position. Choose a side to align it."
+
+msgid "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+msgstr "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
+
+msgid "Use the original size of the new image"
+msgstr "Use the original size of the new image"
+
+msgid "Image Transparency"
+msgstr "Image Transparency"
+
+msgid "Transparency (%)"
+msgstr "Transparency (%)"
+
+msgid "Image transparency must be between 0 and 100 percent."
+msgstr "Image transparency must be between 0 and 100 percent."
+
+msgid "Image Border"
+msgstr "Image Border"
+
+msgid "Border Color"
+msgstr "Border Color"
+
+msgid "No Border"
+msgstr "No Border"
+
+msgid "Solid"
+msgstr "Solid"
+
+msgid "Border Width (pt)"
+msgstr "Border Width (pt)"

@@ -488,25 +488,156 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert!(elements.pop.is_visible());
         elements.prepare("image-wrap");
         settle().await;
-        click(&elements.pop, "picture-placement-left");
-        settle().await;
-        assert_eq!(
-            pictures::layout(&ui.current.borrow().as_ref().unwrap().session)
+        let press = |name: &str| {
+            find_widget(&elements.pop, name)
                 .unwrap()
-                .wrap,
-            wordcraft_doc::para::Wrap::Square
-        );
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .set_active(true)
+        };
+        let pressed = |name: &str| {
+            find_widget(&elements.pop, name)
+                .unwrap()
+                .downcast::<gtk::ToggleButton>()
+                .unwrap()
+                .is_active()
+        };
+        let float = || pictures::layout(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        assert!(pressed("picture-wrap-inline"), "the current value is shown");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-wrap",
+        )
+        .await;
+        press("picture-wrap-square");
+        settle().await;
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
         assert!(
-            find_widget(&elements.pop, "picture-placement-left")
+            find_widget(&elements.pop, "picture-wrap-square")
                 .unwrap()
                 .is_mapped()
         );
+        elements.prepare("image-position");
+        settle().await;
+        assert!(pressed("picture-align-left"));
+        let depth = state(&ui).1;
+        press("picture-align-right");
+        settle().await;
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        assert_eq!(pictures::wrap_name(&float()), Some("square"));
+        assert_eq!(state(&ui).1, depth + 1, "one undo step");
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-position",
+        )
+        .await;
+        // Replacement: nothing changes until the size choice is confirmed.
+        let replacement =
+            std::env::temp_dir().join(format!("leaf-replacement-{}.png", std::process::id()));
+        std::fs::write(
+            &replacement,
+            wordcraft_engine::cmd::insert::base64_decode(include_str!(
+                "../../../tests/fixtures/picture-tall.b64"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let before = state(&ui);
+        let frame = pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap();
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().expect("replacement size choice");
+        capture(
+            &window,
+            dialog.upcast_ref::<gtk::Widget>(),
+            "alpha43-image-replace",
+        )
+        .await;
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Cancel")
+        ));
+        settle().await;
+        assert_eq!(state(&ui), before, "cancelling keeps the image");
+        choose_replacement_size(&ui, replacement.clone());
+        settle().await;
+        let dialog = window.visible_dialog().unwrap();
+        find_widget(&dialog, "picture-replace-fill")
+            .unwrap()
+            .downcast::<gtk::CheckButton>()
+            .unwrap()
+            .set_active(true);
+        assert!(alpha42_checks::response(
+            dialog.upcast_ref(),
+            wordcraft_gnome::t!("Replace")
+        ));
+        settle().await;
+        assert_eq!(state(&ui).1, before.1 + 1, "one undo step");
+        assert_eq!(
+            pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap(),
+            frame
+        );
+        assert_eq!(pictures::alignment(&float()), Some("right"));
+        std::fs::remove_file(&replacement).unwrap();
+        elements.prepare("image-transparency");
+        settle().await;
+        let opacity = find_widget(&elements.pop, "picture-transparency")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap();
+        assert!(opacity.is_mapped());
+        opacity.set_value(40.);
+        settle().await;
+        {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            assert_eq!(
+                pictures::transparency_of(s.doc.para_at(&p).unwrap().object_at(p.off).unwrap()),
+                Some(40.)
+            );
+        }
+        elements.prepare("image-border");
+        settle().await;
+        let outline = || {
+            let current = ui.current.borrow();
+            let s = &current.as_ref().unwrap().session;
+            let p = pictures::selected(s).unwrap().0;
+            let object = s.doc.para_at(&p).unwrap().object_at(p.off).unwrap();
+            pictures::outline_of(object)
+        };
+        assert_eq!(outline(), None, "opening the page does not add a border");
+        let style = find_widget(&elements.pop, "picture-border-style")
+            .unwrap()
+            .downcast::<gtk::DropDown>()
+            .unwrap();
+        assert!(style.is_mapped());
+        style.set_selected(2);
+        settle().await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
+        find_widget(&elements.pop, "picture-border-width")
+            .unwrap()
+            .downcast::<gtk::SpinButton>()
+            .unwrap()
+            .set_value(3.);
+        settle().await;
+        assert_eq!(outline().unwrap().points(), 3.);
+        capture(
+            &window,
+            &elements.pop.child().unwrap(),
+            "alpha43-image-border",
+        )
+        .await;
+        assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
         elements.prepare("image");
         settle().await;
         assert!(
             picture.width.is_mapped(),
             "general Image page restores controls leased by individual tools"
         );
+        capture(&window, &elements.pop.child().unwrap(), "alpha43-image").await;
         elements.header.pin.set_active(false);
         elements.pop.popdown();
         settle().await;

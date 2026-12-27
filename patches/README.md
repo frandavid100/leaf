@@ -41,6 +41,23 @@ The snapshots are not workspace members. To run upstream's own tests, apply the 
 a craft-libs checkout (`crates/odf`, `crates/flow`) and run
 `cargo test -p craft-odf -p craft-flow --features craft-odf/text`.
 
+### Picture outlines in DOCX
+
+[craft-libs-0.22-picture-outline.patch](craft-libs-0.22-picture-outline.patch) is a second,
+independent delta for #267, on crates/docx and crates/wordmodel of the same craft-libs
+revision, kept in `vendor/craft-docx` and `vendor/craft-wordmodel`. `PicFx` carries the
+outline of a picture's frame, and `a:ln` in `pic:spPr` is read (theme colors and
+`pic:style` included) and written; upstream drops it on opening. A custom dash pattern
+becomes the plain dash. The matching field and the drawing are in the engine branch's
+"Leaf #267" commit: both must change together, because the engine converts between the two
+models by field name.
+
+Reproduce it like the first one: copy `src` and `README.md` of both crates, add the
+licenses and standalone manifests, and run
+`patch -p1 < ../patches/craft-libs-0.22-picture-outline.patch` from `vendor`. Upstream's
+tests: apply it in a craft-libs checkout and run `cargo test -p craft-docx -p craft-wordmodel`.
+Drop it once WordCraft and craft-libs keep picture outlines themselves.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

@@ -228,8 +228,19 @@ siguen siendo texto editable.
 Elementos → Enlace permite elegir una URL o un título, marcador, figura o tabla
 del documento. Ctrl+clic sigue las referencias internas.
 
-En Imagen puedes poner el texto a los lados o arriba y abajo, ajustar el espacio
-y elegir si la imagen se mueve con el texto. Arrastra la imagen para moverla.
+En Imagen, Ajuste del texto coloca la imagen en línea con el texto, con el texto
+alrededor, con texto arriba y abajo, detrás o delante. Posición de la imagen la pone
+a la izquierda, en el centro o a la derecha sin cambiar ese ajuste ni su altura en la
+página. También puedes ajustar el espacio y elegir si la imagen se mueve con el texto.
+Arrastra la imagen para moverla. Una imagen detrás del texto se selecciona donde no hay
+letras encima.
+Sustituir imagen conserva el lugar, la leyenda y el texto alternativo. Si la imagen nueva
+tiene otras proporciones, Leaf te pregunta qué hacer con el tamaño; ninguna opción la deforma.
+Borde de la imagen permite elegir línea continua, discontinua, punteada o doble,
+su grosor y su color; Sin borde la quita. El borde no se vuelve transparente con la imagen.
+Transparencia va de 0 (opaca) a 100 % (invisible). Ninguno de los dos modifica el
+archivo de la imagen: puedes cambiarlos o quitarlos al volver a abrir el DOCX. ODT no
+los conserva y Leaf te pide guardar en DOCX.
 Los ocho tiradores cambian su tamaño; las esquinas conservan las proporciones y
 los bordes cambian una dimensión. La vista previa muestra el contenido y puede
 pasar entre páginas o desplazar el documento. Esc cancela; cada gesto se deshace
