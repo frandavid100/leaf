@@ -185,10 +185,10 @@ pub(super) mod alpha42_checks;
 pub(super) mod alpha43_checks;
 #[path = "capture_ready.rs"]
 pub(super) mod capture_ready;
-#[path = "issues300.rs"]
-pub(super) mod issues300_checks;
 #[path = "cells265.rs"]
 pub(super) mod cells265_checks;
+#[path = "issues300.rs"]
+pub(super) mod issues300_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
 #[path = "toolbar41.rs"]
