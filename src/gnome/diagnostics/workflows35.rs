@@ -305,6 +305,7 @@ pub(in crate::gnome) fn test(
         assert!(!blank.template_eligible.get());
         pause().await;
         assert!(!blank.template_slot.is_visible());
+        unsaved_state_matches_engine(&blank);
         let restart = std::process::Command::new(std::env::current_exe().unwrap())
             .arg("--workflows35-template-restart-test")
             .output()
@@ -322,6 +323,30 @@ pub(in crate::gnome) fn test(
         );
         app.quit();
     });
+}
+
+/// A recovery copy is kept while the engine has unsaved changes, and closing asks while the
+/// tab shows them. If the two differ, a normal close leaves a copy that is offered later.
+fn unsaved_state_matches_engine(ui: &Rc<Ui>) {
+    let state = || {
+        let engine = ui.current.borrow().as_ref().unwrap().session.dirty;
+        (ui.dirty.get(), engine)
+    };
+    assert_eq!(state(), (false, false), "an untouched template");
+    immediate_format(ui, "format.size", serde_json::json!({"size":18})).unwrap();
+    assert_eq!(state(), (false, false), "formatting waiting at the caret");
+    enter_header(ui, wordcraft_gnome::header_footer::Region::Header);
+    assert_eq!(state(), (true, true), "a new empty header");
+    let path = wordcraft_gnome::preferences::config_root().join("empty-header.docx");
+    assert!(save_to(ui, &path));
+    assert_eq!(state(), (false, false), "saved inside the header");
+    assert!(leave_header_outside_at(ui, -10., -10.).is_some());
+    assert_eq!(state(), (true, true), "leaving the empty header removes it");
+    assert!(save_to(ui, &path));
+    ui.current.borrow_mut().as_mut().unwrap().session.dirty = true;
+    show_unsaved_changes(ui);
+    assert_eq!(state(), (true, true), "a change only the engine reported");
+    std::fs::remove_file(path).unwrap();
 }
 
 async fn pause() {
@@ -529,7 +554,7 @@ pub(in crate::gnome) fn template_restart() {
     assert_eq!(paths.len(), 1);
     let before = std::fs::read(&paths[0]).unwrap();
     let session = wordcraft_gnome::templates::open(&paths[0]).unwrap();
-    assert!(session.dirty);
+    assert!(!session.dirty);
     assert!(session.file_name.is_none());
     assert_eq!(
         session.doc.plain_text(wordcraft_doc::StoryRef::Body),
