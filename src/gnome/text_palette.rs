@@ -448,10 +448,10 @@ impl TextPalette {
             let weak = Rc::downgrade(self);
             b.connect_clicked(move |_| {
                 if let Some(s) = weak.upgrade() {
-                    // A style choice preserves this target's independent color.
+                    // A style choice preserves this target's independent color and spaces.
                     if s.apply(
                         "format.underline",
-                        json!({"value":style != "none", "style":style}),
+                        json!({"value":style != "none", "style":style, "keepWords":true}),
                     ) {
                         if style != "none" {
                             s.last_underline.replace(style.into());
@@ -463,15 +463,19 @@ impl TextPalette {
         }
         root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         self.words_only.set_widget_name("underline-words-only");
-        self.words_only.set_tooltip_text(Some(wordcraft_gnome::t!("WordCraft supports words-only with a single underline; other line styles cannot yet combine with it.")));
         root.append(&self.words_only);
         let weak = Rc::downgrade(self);
         self.words_only.connect_toggled(move |check| {
             if let Some(s) = weak.upgrade().filter(|s| !s.syncing.get()) {
-                s.apply(
-                    "format.underline",
-                    json!({"value":true,"style":if check.is_active(){"words"}else{"single"}}),
-                );
+                let on = check.is_active() || check.is_inconsistent();
+                check.set_inconsistent(false);
+                let unlined = s.displayed.borrow()["underline"] == "none";
+                let args = if on && unlined {
+                    json!({"value":true, "style":*s.last_underline.borrow(), "words":true})
+                } else {
+                    json!({"words":on})
+                };
+                s.apply("format.underline", args);
             }
         });
         self.underline_color
@@ -642,10 +646,10 @@ impl TextPalette {
         self.sync_pickers();
         self.syncing.set(true);
         let underline = state["underline"].as_str();
-        self.words_only.set_inconsistent(underline.is_none());
-        self.words_only.set_active(underline == Some("words"));
+        let words = &state["underlineWords"];
+        self.words_only.set_inconsistent(words.is_null());
         self.words_only
-            .set_sensitive(matches!(underline, Some("none" | "single" | "words")));
+            .set_active(*words == true && underline != Some("none"));
         let mixed_underline_color = ui.current.borrow().as_ref().is_some_and(|d| {
             let all = wordcraft_gnome::text_properties::selected_resolved(&d.session);
             all.first().is_some_and(|first| {

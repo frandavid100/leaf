@@ -58,6 +58,25 @@ licenses and standalone manifests, and run
 tests: apply it in a craft-libs checkout and run `cargo test -p craft-docx -p craft-wordmodel`.
 Drop it once WordCraft and craft-libs keep picture outlines themselves.
 
+### Underlining words only, with any line
+
+[craft-libs-0.22-words-underline.patch](craft-libs-0.22-words-underline.patch) is the
+delta for #252 on the four vendored crates. **Apply it last**, after the two above. Upstream has
+"words only" as one more underline style, so it could only be a single line. `CharProps`
+carries `underline_words`, which goes with any of them; the matching field is in the engine
+branch's "Leaf #252" commit and must change with it.
+
+- ODT has the property: `style:text-underline-mode="skip-white-space"`.
+- DOCX only has it for the single line (`w:val="words"`), used as before. For the others
+  the spaces are separate runs without a line, so that Word and other applications show the
+  same. `leaf:words` on `w:u` lets Leaf read it back as one property. It is in a namespace
+  of its own, listed in `mc:Ignorable` and declared only in the parts that use it: Word may
+  drop it; the text still looks the same, as words with a line and spaces without.
+
+To run upstream's tests, apply the three patches in a craft-libs checkout and add
+`underline_words: Some(true),` to the exhaustive `CharProps` in
+`crates/docx/tests/it/roundtrip.rs`.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

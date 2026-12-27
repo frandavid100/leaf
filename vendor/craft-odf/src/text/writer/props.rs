@@ -200,18 +200,22 @@ pub(in crate::text) fn text_props(f: &Fmt) -> String {
     }
     if f.underline {
         use craft_wordmodel::props::Underline as U;
-        let (style, kind, width, mode) = match extra.and_then(|e| e.underline) {
-            Some(U::Double) => ("solid", "double", "auto", ""),
-            Some(U::Thick) => ("solid", "single", "bold", ""),
-            Some(U::Dotted) => ("dotted", "single", "auto", ""),
-            Some(U::Dash) => ("dash", "single", "auto", ""),
-            Some(U::DashHeavy) => ("dash", "single", "bold", ""),
-            Some(U::DotDash) => ("dot-dash", "single", "auto", ""),
-            Some(U::DotDotDash) => ("dot-dot-dash", "single", "auto", ""),
-            Some(U::Wave) => ("wave", "single", "auto", ""),
-            Some(U::DoubleWave) => ("wave", "double", "auto", ""),
-            Some(U::Words) => ("solid", "single", "auto", " style:text-underline-mode=\"skip-white-space\""),
-            _ => ("solid", "single", "auto", ""),
+        let (style, kind, width) = match extra.and_then(|e| e.underline) {
+            Some(U::Double) => ("solid", "double", "auto"),
+            Some(U::Thick) => ("solid", "single", "bold"),
+            Some(U::Dotted) => ("dotted", "single", "auto"),
+            Some(U::Dash) => ("dash", "single", "auto"),
+            Some(U::DashHeavy) => ("dash", "single", "bold"),
+            Some(U::DotDash) => ("dot-dash", "single", "auto"),
+            Some(U::DotDotDash) => ("dot-dot-dash", "single", "auto"),
+            Some(U::Wave) => ("wave", "single", "auto"),
+            Some(U::DoubleWave) => ("wave", "double", "auto"),
+            _ => ("solid", "single", "auto"),
+        };
+        let mode = match extra {
+            Some(e) if e.skips_spaces() => " style:text-underline-mode=\"skip-white-space\"",
+            Some(e) if e.underline_words == Some(false) => " style:text-underline-mode=\"continuous\"",
+            _ => "",
         };
         let color =
             extra.and_then(|e| e.underline_color).map(|c| format!("#{}", c.hex().to_ascii_lowercase())).unwrap_or_else(|| "font-color".into());

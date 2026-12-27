@@ -1,7 +1,7 @@
 # Standalone snapshot of craft-libs' craft-wordmodel for WordCraft 0.22.0; delta: patches/README.md.
 [package]
 name = "craft-wordmodel"
-description = "Pinned craft-wordmodel with Leaf picture outlines"
+description = "Pinned craft-wordmodel with Leaf picture outlines and words-only underlining"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"

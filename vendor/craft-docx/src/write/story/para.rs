@@ -2,6 +2,21 @@ use super::{
     ChangeAttrs, CharProps, InlineObject, Paragraph, PartRels, Piece, PropChange, RevisionKind, W, Writer, empty_change, open_change, ppr_inner, rpr,
     rpr_inner, rt,
 };
+use crate::write::props::line_by_word;
+
+/// A space between words, which a line under words only leaves out.
+fn is_space(c: char) -> bool {
+    matches!(c, ' ' | '\u{3000}')
+}
+
+/// Whether `piece` starts with room between words rather than something the line goes under.
+fn is_blank(piece: &Piece) -> bool {
+    match piece {
+        Piece::Text(t) => t.starts_with(is_space),
+        Piece::Tab | Piece::Br(_) => true,
+        _ => false,
+    }
+}
 
 impl Writer<'_> {
     pub(super) fn para(&mut self, w: &mut W, p: &Paragraph, rels: &mut PartRels, top: bool, depth: usize) {
@@ -275,11 +290,34 @@ impl Writer<'_> {
                     let moves = self.moves_of(props);
                     self.move_ranges(w, &moves);
                     self.rev_open(w, props);
-                    w.open("w:r", &[]);
-                    self.rpr(w, props);
+                    let by_word = line_by_word(props);
+                    let mut blank = pieces.get(i).is_some_and(|(pc, _)| is_blank(pc));
+                    self.open_run(w, props, by_word.filter(|_| blank));
                     for (pc, _) in pieces.get(i..j).unwrap_or(&[]) {
+                        if by_word.is_some() && !matches!(pc, Piece::Text(_)) && is_blank(pc) != blank {
+                            blank = !blank;
+                            w.close("w:r");
+                            self.open_run(w, props, by_word.filter(|_| blank));
+                        }
                         match pc {
-                            Piece::Text(t) if !t.is_empty() => w.leaf(if del { "w:delText" } else { "w:t" }, &[("xml:space", "preserve")], t),
+                            Piece::Text(t) if !t.is_empty() => {
+                                let mut rest: &str = t;
+                                while !rest.is_empty() {
+                                    let end = if by_word.is_some() {
+                                        if rest.starts_with(is_space) != blank {
+                                            blank = !blank;
+                                            w.close("w:r");
+                                            self.open_run(w, props, by_word.filter(|_| blank));
+                                        }
+                                        rest.find(|c| is_space(c) != blank).unwrap_or(rest.len())
+                                    } else {
+                                        rest.len()
+                                    };
+                                    let (part, after) = rest.split_at(end);
+                                    w.leaf(if del { "w:delText" } else { "w:t" }, &[("xml:space", "preserve")], part);
+                                    rest = after;
+                                }
+                            }
                             Piece::Tab => w.empty("w:tab", &[]),
                             Piece::Br(None) => match props.break_clear {
                                 Some(c) => w.empty("w:br", &[("w:clear", c.ooxml())]),
@@ -343,6 +381,19 @@ impl Writer<'_> {
             }
         }
         a
+    }
+
+    /// Open a run of `props`; `spaces`, the line of its words, for one of the spaces between them.
+    fn open_run(&mut self, w: &mut W, props: &CharProps, spaces: Option<&str>) {
+        w.open("w:r", &[]);
+        let start = w.s.len();
+        self.rpr(w, props);
+        if let Some(line) = spaces
+            && let Some(at) = w.s.get(start..).and_then(|rpr| rpr.find("<w:u w:val=\""))
+        {
+            let from = start + at + "<w:u w:val=\"".len();
+            w.s.replace_range(from..from + line.len(), "none");
+        }
     }
 
     /// A run's `w:rPr`, with its tracked formatting change last (§17.13.5.31).

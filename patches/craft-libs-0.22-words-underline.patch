@@ -1,0 +1,330 @@
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -327,6 +327,11 @@ impl PropCtx {
+                 "w:u" => {
+                     // w:val has no default in the schema: without it Word draws no underline
+                     c.underline = k.attr("w:val").map(Underline::from_ooxml);
++                    // Leaf's line under words only: its spaces are runs without a line.
++                    c.underline_words = k.attr("leaf:words").map(|line| line != "0");
++                    if let Some(line) = k.attr("leaf:words").filter(|line| !matches!(*line, "" | "0")) {
++                        c.underline = Some(Underline::from_ooxml(line));
++                    }
+                     c.underline_color =
+                         self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
+                 }
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -2,7 +2,7 @@
+ 
+ use craft_wordmodel::props::{
+     Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
+-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, VAlign, VMerge, VertAlign,
++    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+ };
+ 
+ use crate::units::{n, twips};
+@@ -84,6 +84,25 @@ fn rfonts(w: &mut W, c: &CharProps) {
+     }
+ }
+ 
++/// `w:u/@w:val`, and `leaf:words` for what it can't say: the line that skips the spaces between
++/// words (`words` is a plain one only), or `0` for one that doesn't though its style's does.
++fn underline_attrs(c: &CharProps) -> (Option<&'static str>, Option<&'static str>) {
++    let val = c.underline.map(Underline::ooxml);
++    match (c.underline, c.underline_words) {
++        (Some(Underline::Single | Underline::Words), Some(true)) => (Some("words"), None),
++        (Some(Underline::Words), Some(false)) => (Some("single"), Some("0")),
++        (_, Some(true)) => (val, Some(val.unwrap_or(""))),
++        (_, Some(false)) => (val, Some("0")),
++        (_, None) => (val, None),
++    }
++}
++
++/// The line under `c`'s words when it skips the spaces between them and Word has no name for it:
++/// its spaces are then written as runs without a line, so that every application shows it so.
++pub fn line_by_word(c: &CharProps) -> Option<&'static str> {
++    underline_attrs(c).1.filter(|line| !matches!(*line, "" | "0" | "none"))
++}
++
+ /// `w:rPr` content (without the wrapper). Link and revision marks are not run properties.
+ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+     if let Some(s) = &c.style {
+@@ -134,12 +153,13 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+     if let Some(h) = c.highlight {
+         w.val("w:highlight", if h == Highlight::None { "none" } else { h.ooxml() });
+     }
+-    match (c.underline, c.underline_color) {
+-        (Some(u), Some(col)) => w.empty("w:u", &[("w:val", u.ooxml()), ("w:color", &col.hex())]),
+-        (Some(u), None) => w.val("w:u", u.ooxml()),
+-        // A colour-only w:u, as read: keep it without inventing an underline
+-        (None, Some(col)) => w.empty("w:u", &[("w:color", &col.hex())]),
+-        (None, None) => {}
++    // A colour-only w:u, as read: keep it without inventing an underline
++    let color = c.underline_color.map(|col| col.hex());
++    let (val, words) = underline_attrs(c);
++    let attrs: Vec<(&str, &str)> =
++        [("w:val", val), ("w:color", color.as_deref()), ("leaf:words", words)].into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
++    if !attrs.is_empty() {
++        w.empty("w:u", &attrs);
+     }
+     if let Some(b) = &c.border {
+         border_el(w, "w:bdr", b);
+--- a/craft-docx/src/write/story/para.rs
++++ b/craft-docx/src/write/story/para.rs
+@@ -2,6 +2,21 @@ use super::{
+     ChangeAttrs, CharProps, InlineObject, Paragraph, PartRels, Piece, PropChange, RevisionKind, W, Writer, empty_change, open_change, ppr_inner, rpr,
+     rpr_inner, rt,
+ };
++use crate::write::props::line_by_word;
++
++/// A space between words, which a line under words only leaves out.
++fn is_space(c: char) -> bool {
++    matches!(c, ' ' | '\u{3000}')
++}
++
++/// Whether `piece` starts with room between words rather than something the line goes under.
++fn is_blank(piece: &Piece) -> bool {
++    match piece {
++        Piece::Text(t) => t.starts_with(is_space),
++        Piece::Tab | Piece::Br(_) => true,
++        _ => false,
++    }
++}
+ 
+ impl Writer<'_> {
+     pub(super) fn para(&mut self, w: &mut W, p: &Paragraph, rels: &mut PartRels, top: bool, depth: usize) {
+@@ -275,11 +290,34 @@ impl Writer<'_> {
+                     let moves = self.moves_of(props);
+                     self.move_ranges(w, &moves);
+                     self.rev_open(w, props);
+-                    w.open("w:r", &[]);
+-                    self.rpr(w, props);
++                    let by_word = line_by_word(props);
++                    let mut blank = pieces.get(i).is_some_and(|(pc, _)| is_blank(pc));
++                    self.open_run(w, props, by_word.filter(|_| blank));
+                     for (pc, _) in pieces.get(i..j).unwrap_or(&[]) {
++                        if by_word.is_some() && !matches!(pc, Piece::Text(_)) && is_blank(pc) != blank {
++                            blank = !blank;
++                            w.close("w:r");
++                            self.open_run(w, props, by_word.filter(|_| blank));
++                        }
+                         match pc {
+-                            Piece::Text(t) if !t.is_empty() => w.leaf(if del { "w:delText" } else { "w:t" }, &[("xml:space", "preserve")], t),
++                            Piece::Text(t) if !t.is_empty() => {
++                                let mut rest: &str = t;
++                                while !rest.is_empty() {
++                                    let end = if by_word.is_some() {
++                                        if rest.starts_with(is_space) != blank {
++                                            blank = !blank;
++                                            w.close("w:r");
++                                            self.open_run(w, props, by_word.filter(|_| blank));
++                                        }
++                                        rest.find(|c| is_space(c) != blank).unwrap_or(rest.len())
++                                    } else {
++                                        rest.len()
++                                    };
++                                    let (part, after) = rest.split_at(end);
++                                    w.leaf(if del { "w:delText" } else { "w:t" }, &[("xml:space", "preserve")], part);
++                                    rest = after;
++                                }
++                            }
+                             Piece::Tab => w.empty("w:tab", &[]),
+                             Piece::Br(None) => match props.break_clear {
+                                 Some(c) => w.empty("w:br", &[("w:clear", c.ooxml())]),
+@@ -345,6 +383,19 @@ impl Writer<'_> {
+         a
+     }
+ 
++    /// Open a run of `props`; `spaces`, the line of its words, for one of the spaces between them.
++    fn open_run(&mut self, w: &mut W, props: &CharProps, spaces: Option<&str>) {
++        w.open("w:r", &[]);
++        let start = w.s.len();
++        self.rpr(w, props);
++        if let Some(line) = spaces
++            && let Some(at) = w.s.get(start..).and_then(|rpr| rpr.find("<w:u w:val=\""))
++        {
++            let from = start + at + "<w:u w:val=\"".len();
++            w.s.replace_range(from..from + line.len(), "none");
++        }
++    }
++
+     /// A run's `w:rPr`, with its tracked formatting change last (§17.13.5.31).
+     pub(super) fn rpr(&mut self, w: &mut W, c: &CharProps) {
+         let Some(ch) = c.fmt_change.as_deref() else { return rpr(w, c) };
+--- a/craft-docx/src/xml.rs
++++ b/craft-docx/src/xml.rs
+@@ -58,8 +58,13 @@ pub const NAMESPACES: &[(&str, &str)] = &[
+ pub const DECORATIVE_EXT: &str = "{C183D7F6-B498-43B3-948B-1728B52AA6E4}";
+ pub const DECORATIVE_NS: &str = "http://schemas.microsoft.com/office/drawing/2017/decorative";
+ 
++/// Leaf's own namespace, for what WordprocessingML can't say (`w:u/@leaf:words`).
++const LEAF_NS: &str = "https://github.com/frandavid100/leaf/ns/docx/1.0";
++
+ /// Namespaces that only appear in non-body parts, or that the reader reads but never writes.
+ const OTHER_NAMESPACES: &[(&str, &str)] = &[
++    // Only in a part that uses it: see [`W::into_bytes`].
++    ("leaf", LEAF_NS),
+     // A locked canvas, read into a drawing group (wordcraft#5060).
+     ("lc", "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"),
+     ("b", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),
+@@ -610,7 +615,17 @@ impl W {
+     pub fn raw(&mut self, s: &str) {
+         self.s.push_str(s);
+     }
+-    pub fn into_bytes(self) -> Vec<u8> {
++    /// The part. One with a `leaf:` attribute declares its namespace, as one Word may ignore; the
++    /// others stay as they would be without it.
++    pub fn into_bytes(mut self) -> Vec<u8> {
++        const IGNORABLE: &str = " mc:Ignorable=\"";
++        // Quotes are escaped in text, so this is an attribute.
++        if self.s.contains(" leaf:words=\"")
++            && let Some(at) = self.s.find(IGNORABLE)
++        {
++            self.s.insert_str(at + IGNORABLE.len(), "leaf ");
++            self.s.insert_str(at, &format!(" xmlns:leaf=\"{LEAF_NS}\""));
++        }
+         self.s.into_bytes()
+     }
+ }
+--- a/craft-flow/src/from_doc.rs
++++ b/craft-flow/src/from_doc.rs
+@@ -241,6 +241,7 @@ fn extra_of(e: &CharProps) -> Option<Box<CharProps>> {
+         strike: e.strike.filter(|b| !*b),
+         underline: e.underline.filter(|u| *u != Underline::Single),
+         underline_color: e.underline_color,
++        underline_words: e.underline_words,
+         double_strike: set(e.double_strike),
+         caps: e.caps,
+         small_caps: e.small_caps,
+--- a/craft-flow/src/to_doc.rs
++++ b/craft-flow/src/to_doc.rs
+@@ -50,6 +50,7 @@ impl WithExtra for CharProps {
+         }
+         if f.underline {
+             self.underline_color = x.underline_color;
++            self.underline_words = x.underline_words;
+         }
+         // Turned off on the text, over what the style of its paragraph or span turns on.
+         if !f.bold && x.bold == Some(false) {
+--- a/craft-odf/src/text/styles.rs
++++ b/craft-odf/src/text/styles.rs
+@@ -107,7 +107,6 @@ fn underline_kind(a: &Attrs) -> Underline {
+     let style = get(a, "style:text-underline-style").map(str::trim).unwrap_or("solid");
+     let double = get(a, "style:text-underline-type").is_some_and(|t| t.trim() == "double");
+     let bold = get(a, "style:text-underline-width").is_some_and(|w| matches!(w.trim(), "bold" | "thick" | "medium"));
+-    let words = get(a, "style:text-underline-mode").is_some_and(|m| m.trim() == "skip-white-space");
+     match style {
+         "dotted" => Underline::Dotted,
+         // A dash at a bold width is the heavy dash (`w:u w:val="dashedHeavy"`).
+@@ -119,11 +118,15 @@ fn underline_kind(a: &Attrs) -> Underline {
+         "wave" => Underline::Wave,
+         _ if double => Underline::Double,
+         _ if bold => Underline::Thick,
+-        _ if words => Underline::Words,
++        _ if skips_spaces(a) => Underline::Words,
+         _ => Underline::Single,
+     }
+ }
+ 
++fn skips_spaces(a: &Attrs) -> bool {
++    get(a, "style:text-underline-mode").is_some_and(|m| m.trim() == "skip-white-space")
++}
++
+ /// The rest of a `style:text-properties` element: what only [`Fmt::extra`] holds.
+ /// The Asian and complex-script fonts, complex-script size, weight and posture and both
+ /// languages of a `style:text-properties` element (ODF 1.3 §20.2xx `-asian`/`-complex`
+@@ -173,6 +176,10 @@ fn extra_text_properties(a: &Attrs, d: &mut FmtDelta) {
+     let x = &mut d.extra;
+     if underlined {
+         x.underline = Some(underline_kind(a));
++        // With a plain line it is the Words underline.
++        if skips_spaces(a) && x.underline != Some(Underline::Words) {
++            x.underline_words = Some(true);
++        }
+         if let Some(c) = get(a, "style:text-underline-color").filter(|c| c.trim() != "font-color").and_then(model::parse_color) {
+             x.underline_color = Some(c);
+         }
+--- a/craft-odf/src/text/writer/props.rs
++++ b/craft-odf/src/text/writer/props.rs
+@@ -200,18 +200,22 @@ pub(in crate::text) fn text_props(f: &Fmt) -> String {
+     }
+     if f.underline {
+         use craft_wordmodel::props::Underline as U;
+-        let (style, kind, width, mode) = match extra.and_then(|e| e.underline) {
+-            Some(U::Double) => ("solid", "double", "auto", ""),
+-            Some(U::Thick) => ("solid", "single", "bold", ""),
+-            Some(U::Dotted) => ("dotted", "single", "auto", ""),
+-            Some(U::Dash) => ("dash", "single", "auto", ""),
+-            Some(U::DashHeavy) => ("dash", "single", "bold", ""),
+-            Some(U::DotDash) => ("dot-dash", "single", "auto", ""),
+-            Some(U::DotDotDash) => ("dot-dot-dash", "single", "auto", ""),
+-            Some(U::Wave) => ("wave", "single", "auto", ""),
+-            Some(U::DoubleWave) => ("wave", "double", "auto", ""),
+-            Some(U::Words) => ("solid", "single", "auto", " style:text-underline-mode=\"skip-white-space\""),
+-            _ => ("solid", "single", "auto", ""),
++        let (style, kind, width) = match extra.and_then(|e| e.underline) {
++            Some(U::Double) => ("solid", "double", "auto"),
++            Some(U::Thick) => ("solid", "single", "bold"),
++            Some(U::Dotted) => ("dotted", "single", "auto"),
++            Some(U::Dash) => ("dash", "single", "auto"),
++            Some(U::DashHeavy) => ("dash", "single", "bold"),
++            Some(U::DotDash) => ("dot-dash", "single", "auto"),
++            Some(U::DotDotDash) => ("dot-dot-dash", "single", "auto"),
++            Some(U::Wave) => ("wave", "single", "auto"),
++            Some(U::DoubleWave) => ("wave", "double", "auto"),
++            _ => ("solid", "single", "auto"),
++        };
++        let mode = match extra {
++            Some(e) if e.skips_spaces() => " style:text-underline-mode=\"skip-white-space\"",
++            Some(e) if e.underline_words == Some(false) => " style:text-underline-mode=\"continuous\"",
++            _ => "",
+         };
+         let color =
+             extra.and_then(|e| e.underline_color).map(|c| format!("#{}", c.hex().to_ascii_lowercase())).unwrap_or_else(|| "font-color".into());
+--- a/craft-wordmodel/src/props/char_props.rs
++++ b/craft-wordmodel/src/props/char_props.rs
+@@ -504,6 +504,10 @@ pub struct CharProps {
+     /// Tracked formatting change (`w:rPrChange`): the formatting before it.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub fmt_change: Option<Box<PropChange<CharProps>>>,
++    /// Whether the underline skips the spaces between words, whatever its style. Unset, only
++    /// [`Underline::Words`] skips them. Last, so that positional arguments keep their places.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub underline_words: Option<bool>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -624,6 +628,11 @@ pub struct NumChange {
+ }
+ 
+ impl CharProps {
++    /// Whether an underline of this run leaves out the spaces between words.
++    pub fn skips_spaces(&self) -> bool {
++        self.underline_words.unwrap_or(self.underline == Some(Underline::Words))
++    }
++
+     /// The same formatting outside a hyperlink: no link target, and no "Hyperlink" character
+     /// style that came with it, and no break clearing (a mark of the run it sits on, not of what
+     /// is typed after it). What a paragraph mark or text typed next to a link or a clearing
+@@ -668,8 +677,8 @@ impl CharProps {
+     }
+ 
+     fn minus_text_style(&mut self, base: &CharProps) {
+-        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
++            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+     }
+ 
+     fn minus_run_visibility(&mut self, base: &CharProps) {
+@@ -736,8 +745,8 @@ impl CharProps {
+     }
+ 
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+-        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
++            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+     }
+ 
+     fn overlay_run_visibility(&mut self, patch: &CharProps) {

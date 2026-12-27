@@ -135,6 +135,29 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                 wordcraft_gnome::t!("Underline")
             );
         }
+        // Words Only goes with any line, and choosing another line keeps it.
+        for (name, expected, words) in [
+            ("underline-choice-double", "double", false),
+            ("underline-words-only", "double", true),
+            ("underline-choice-wave", "wave", true),
+            ("underline-choice-single", "words", true),
+            ("underline-choice-dotted", "dotted", true),
+            ("underline-words-only", "dotted", false),
+            ("underline-choice-none", "none", false),
+            ("underline-words-only", "dotted", true),
+            ("underline-choice-none", "none", false),
+        ] {
+            click(&pop, name);
+            settle().await;
+            let state = selection_character(&ui);
+            assert_eq!(state["underline"], expected, "{name}");
+            assert_eq!(state["underlineWords"], words, "{name}");
+            let check = find_widget(&pop, "underline-words-only")
+                .and_downcast::<gtk::CheckButton>()
+                .unwrap();
+            assert_eq!(check.is_active(), words, "{name}");
+            assert!(check.is_sensitive());
+        }
         for page in [
             "strike",
             "superscript",

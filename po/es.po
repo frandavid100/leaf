@@ -3689,9 +3689,6 @@ msgstr "Valor"
 msgid "Width (cm)"
 msgstr "Anchura (cm)"
 
-msgid "WordCraft supports words-only with a single underline; other line styles cannot yet combine with it."
-msgstr "WordCraft solo admite subrayar palabras con la línea sencilla; aún no puede combinarlo con los demás estilos."
-
 msgid "{name} ({number})"
 msgstr "{name} ({number})"
 

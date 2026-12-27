@@ -7,7 +7,7 @@ WordCraft that upstream has not merged, so Leaf now builds from a branch of his 
 (`frandavid100/wordcraft`, `leaf/0.22.0`: the 0.22.0 release plus one commit per issue)
 instead of the upstream repository. This replaces the rule of using unmodified WordCraft
 crates; a change still belongs in Leaf whenever the public API allows it. Covered so far:
-#1, #99, #277 and the engine part of #267. The cost is reapplying each commit in every
+#1, #99, #252, #277 and the engine part of #267. The cost is reapplying each commit in every
 engine update until upstream includes it. Nothing is sent upstream without David asking.
 [How it is kept](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf).
 
