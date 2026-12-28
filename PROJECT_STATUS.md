@@ -9,6 +9,13 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — writing and correcting, for the release after alpha.47
+
+Items 21 to 30 of David's list: F4 repeats, Heading 4 to 6 and dash keys, «» in Spanish
+text, own replacements, the personal dictionary, cleaning spaces and empty paragraphs,
+resolving all changes, converting notes, and hyphenation. Tests: `tests/writing_help.rs`
+and `tools/writing48-key-test.sh`. F4 does not repeat typing nor table changes.
+
 ## 28/12/2026 — inserting, saving and printing, for the release after alpha.47
 
 Items 14 to 20 of David's list: today's date as text, symbols and emoji, saving a picture of

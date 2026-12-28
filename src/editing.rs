@@ -40,6 +40,10 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         edit => edit,
     };
     let (command, args) = match edit {
+        Edit::Insert(text) if text == "\"" => {
+            let quote = crate::autocorrect::spanish_quote(session).unwrap_or('"');
+            ("text.insert", json!({"text": quote.to_string()}))
+        }
         Edit::Insert(text) if !text.is_empty() => ("text.insert", json!({"text": text})),
         Edit::Insert(_) => return Ok(false),
         Edit::Paragraph => ("text.newParagraph", json!({})),

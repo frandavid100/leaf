@@ -21,6 +21,7 @@
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
 //! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
 //! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
+//! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
@@ -216,3 +217,5 @@ pub(super) mod workflows37_checks;
 pub(super) mod workflows38_checks;
 #[path = "workflows40.rs"]
 pub(super) mod workflows40_checks;
+#[path = "writing48.rs"]
+pub(super) mod writing48_checks;

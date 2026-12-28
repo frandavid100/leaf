@@ -6,6 +6,7 @@ pub mod autocorrect;
 pub mod captions;
 pub mod cell_borders;
 pub mod cell_margins;
+pub mod cleaning;
 pub mod clipboard_html;
 pub mod font_install;
 pub mod highlight;

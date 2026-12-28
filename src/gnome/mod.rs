@@ -118,6 +118,7 @@ mod recent;
 mod references;
 mod reopen;
 mod template_save;
+mod word_lists;
 use references::*;
 mod picture_pointer;
 use picture_pointer::*;

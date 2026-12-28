@@ -4366,3 +4366,84 @@ msgstr "La imagen no está en el documento"
 
 msgid "Include .dotx in the file name"
 msgstr "Incluye .dotx en el nombre del archivo"
+
+msgid "Write one word and the text that replaces it."
+msgstr "Escribe una palabra y el texto que la sustituye."
+
+msgid "Clean Up Text"
+msgstr "Limpiar texto"
+
+msgid "Hyphenate at Line Ends"
+msgstr "Dividir palabras al final de la línea"
+
+msgid "There are no spare spaces or empty paragraphs"
+msgstr "No hay espacios de más ni párrafos vacíos"
+
+msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
+msgstr "Quitado: {spaces} espacios y {paragraphs} párrafos vacíos"
+
+msgid "Footnotes to Endnotes"
+msgstr "Notas al pie en notas al final"
+
+msgid "Endnotes to Footnotes"
+msgstr "Notas al final en notas al pie"
+
+msgid "Convert Notes"
+msgstr "Convertir notas"
+
+msgid "Accept Changes"
+msgstr "Aceptar cambios"
+
+msgid "Reject Changes"
+msgstr "Rechazar cambios"
+
+msgid "Delete “{word}”"
+msgstr "Eliminar «{word}»"
+
+msgid "Personal Dictionary"
+msgstr "Diccionario personal"
+
+msgid "Words that Leaf does not mark as misspelled."
+msgstr "Palabras que Leaf no marca como faltas."
+
+msgid "Add Word"
+msgstr "Añadir palabra"
+
+msgid "Your Own Replacements"
+msgstr "Tus propias sustituciones"
+
+msgid "Leaf writes the full text when you type the short one and a space."
+msgstr "Leaf escribe el texto completo cuando tecleas el corto y un espacio."
+
+msgid "When Typing"
+msgstr "Al escribir"
+
+msgid "Quotes «» in Spanish Text"
+msgstr "Comillas «» en textos en español"
+
+msgid "Write a single word"
+msgstr "Escribe una sola palabra"
+
+msgid "The document has no footnotes"
+msgstr "El documento no tiene notas al pie"
+
+msgid "The document has no endnotes"
+msgstr "El documento no tiene notas al final"
+
+msgid "Heading 4"
+msgstr "Título 4"
+
+msgid "Heading 5"
+msgstr "Título 5"
+
+msgid "Heading 6"
+msgstr "Título 6"
+
+msgid "Em Dash"
+msgstr "Raya"
+
+msgid "En Dash"
+msgstr "Semirraya"
+
+msgid "Repeat"
+msgstr "Repetir"

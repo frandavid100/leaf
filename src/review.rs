@@ -64,3 +64,15 @@ pub fn resolve(s: &mut Session, change: &Change, accept: bool) -> Result<(), Str
     }
     result
 }
+
+/// Accept or reject every tracked change of the document, in one undo step.
+pub fn resolve_all(s: &mut Session, accept: bool) -> Result<(), String> {
+    let command = if accept {
+        "review.acceptAll"
+    } else {
+        "review.rejectAll"
+    };
+    s.run(command, &json!({}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}

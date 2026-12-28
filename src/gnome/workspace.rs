@@ -420,6 +420,7 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
             }
         }
     });
+    proofing.add(&word_lists::dictionary_row(&dialog));
     page.add(&proofing);
     page.add(&new_document_font(&dialog));
     page.add(&corrections(&dialog));
@@ -524,6 +525,7 @@ fn corrections(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
     for correction in Correction::ALL {
         let title = match correction {
             Correction::Quotes => wordcraft_gnome::t!("Curly Quotes"),
+            Correction::SpanishQuotes => wordcraft_gnome::t!("Quotes «» in Spanish Text"),
             Correction::Capitals => wordcraft_gnome::t!("Automatic Capitals"),
             Correction::Lists => wordcraft_gnome::t!("Lists from Hyphens and Numbers"),
             Correction::Replacements => wordcraft_gnome::t!("Typos, Dashes and Symbols"),
@@ -552,6 +554,7 @@ fn corrections(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
             });
         });
     }
+    group.add(&word_lists::replacements_row(dialog));
     group
 }
 

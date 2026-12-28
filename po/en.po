@@ -4366,3 +4366,84 @@ msgstr "The image is not in the document"
 
 msgid "Include .dotx in the file name"
 msgstr "Include .dotx in the file name"
+
+msgid "Write one word and the text that replaces it."
+msgstr "Write one word and the text that replaces it."
+
+msgid "Clean Up Text"
+msgstr "Clean Up Text"
+
+msgid "Hyphenate at Line Ends"
+msgstr "Hyphenate at Line Ends"
+
+msgid "There are no spare spaces or empty paragraphs"
+msgstr "There are no spare spaces or empty paragraphs"
+
+msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
+msgstr "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
+
+msgid "Footnotes to Endnotes"
+msgstr "Footnotes to Endnotes"
+
+msgid "Endnotes to Footnotes"
+msgstr "Endnotes to Footnotes"
+
+msgid "Convert Notes"
+msgstr "Convert Notes"
+
+msgid "Accept Changes"
+msgstr "Accept Changes"
+
+msgid "Reject Changes"
+msgstr "Reject Changes"
+
+msgid "Delete “{word}”"
+msgstr "Delete “{word}”"
+
+msgid "Personal Dictionary"
+msgstr "Personal Dictionary"
+
+msgid "Words that Leaf does not mark as misspelled."
+msgstr "Words that Leaf does not mark as misspelled."
+
+msgid "Add Word"
+msgstr "Add Word"
+
+msgid "Your Own Replacements"
+msgstr "Your Own Replacements"
+
+msgid "Leaf writes the full text when you type the short one and a space."
+msgstr "Leaf writes the full text when you type the short one and a space."
+
+msgid "When Typing"
+msgstr "When Typing"
+
+msgid "Quotes «» in Spanish Text"
+msgstr "Quotes «» in Spanish Text"
+
+msgid "Write a single word"
+msgstr "Write a single word"
+
+msgid "The document has no footnotes"
+msgstr "The document has no footnotes"
+
+msgid "The document has no endnotes"
+msgstr "The document has no endnotes"
+
+msgid "Heading 4"
+msgstr "Heading 4"
+
+msgid "Heading 5"
+msgstr "Heading 5"
+
+msgid "Heading 6"
+msgstr "Heading 6"
+
+msgid "Em Dash"
+msgstr "Em Dash"
+
+msgid "En Dash"
+msgstr "En Dash"
+
+msgid "Repeat"
+msgstr "Repeat"

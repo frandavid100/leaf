@@ -44,7 +44,7 @@ pub struct RepeatAction {
     params: Value,
 }
 impl RepeatAction {
-    /// Deliberately supports scalar character/paragraph formatting only. No
+    /// Deliberately supports scalar character/paragraph formatting, symbols and dates. No
     /// selection IDs, clipboard content, IO or structural commands are replayed.
     pub fn capture(s: &Session) -> Option<Self> {
         let (id, args) = s.last_command.as_ref()?;
@@ -91,6 +91,9 @@ impl RepeatAction {
             let allowed = match id.as_str() {
                 "format.set" => vec!["props"],
                 "format.changeCase" => vec!["mode"],
+                "insert.symbol" => vec!["char"],
+                "insert.dateTime" => vec!["format"],
+                "para.heading1" | "para.heading2" | "para.heading3" | "para.normal" => vec![],
                 "format.clear" | "format.resetChar" | "format.growFont" | "format.shrinkFont" => {
                     vec![]
                 }

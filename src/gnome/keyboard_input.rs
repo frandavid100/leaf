@@ -395,11 +395,24 @@ pub(super) fn install_keyboard_input(
                 }
                 if ui.document_box.has_focus() {
                     let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
+                    let dash = match key {
+                        gdk::Key::minus | gdk::Key::KP_Subtract if shift => Some("–"),
+                        gdk::Key::minus | gdk::Key::KP_Subtract => Some("—"),
+                        gdk::Key::underscore => Some("–"),
+                        _ => None,
+                    };
+                    if let Some(dash) = dash.filter(|_| alt) {
+                        apply_user_edit(&ui, Edit::Symbol(dash.into()));
+                        return glib::Propagation::Stop;
+                    }
                     let format_shortcut = if alt {
                         match key {
                             gdk::Key::_1 | gdk::Key::KP_1 => Some(Format::Heading1),
                             gdk::Key::_2 | gdk::Key::KP_2 => Some(Format::Heading2),
                             gdk::Key::_3 | gdk::Key::KP_3 => Some(Format::Heading3),
+                            gdk::Key::_4 | gdk::Key::KP_4 => Some(Format::Heading4),
+                            gdk::Key::_5 | gdk::Key::KP_5 => Some(Format::Heading5),
+                            gdk::Key::_6 | gdk::Key::KP_6 => Some(Format::Heading6),
                             _ => None,
                         }
                     } else if shift {

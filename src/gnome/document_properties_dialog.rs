@@ -357,11 +357,14 @@ fn show_properties(
     language.set_widget_name("document-language");
     let review = option_switch(&review_group, wordcraft_gnome::t!("Review"));
     review.set_widget_name("document-review");
+    let hyphens = option_switch(&review_group, wordcraft_gnome::t!("Hyphenate at Line Ends"));
+    hyphens.set_widget_name("document-hyphenation");
     {
         let current = ui.current.borrow();
         let s = &current.as_ref().unwrap().session;
         language.set_text(&wordcraft_gnome::proofing_defaults::language(s));
         review.set_active(wordcraft_gnome::proofing_defaults::review(s));
+        hyphens.set_active(s.doc.settings.auto_hyphenation);
     }
     review_group.add(&language);
     information.add(&review_group);
@@ -562,6 +565,7 @@ fn show_properties(
         let review = review.clone();
         let initial_language = language.text().to_string();
         let initial_review = review.is_active();
+        let hyphens = hyphens.clone();
         apply.connect_clicked(glib::clone!(
             #[weak]
             ui,
@@ -694,6 +698,16 @@ fn show_properties(
                             )
                             .map(|defaults| changed || defaults)
                         }
+                    })
+                    .and_then(|changed| {
+                        let on = hyphens.is_active();
+                        if on == session.doc.settings.auto_hyphenation {
+                            return Ok(changed);
+                        }
+                        session
+                            .run("layout.hyphenation", &serde_json::json!({"value": on}))
+                            .map(|_| true)
+                            .map_err(|e| e.to_string())
                     });
                     if result.is_err() {
                         session.restore(snapshot);

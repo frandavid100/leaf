@@ -22,6 +22,15 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   cerrada. Ctrl+G va a una página por su número.
 - Los archivos .txt se abren como documento nuevo: al guardar, Leaf propone un DOCX y
   no cambia el texto original.
+- F4 repite el último formato, símbolo o fecha. Ctrl+Alt+1 a Ctrl+Alt+6 ponen Título 1 a
+  Título 6. Ctrl+Alt+- escribe una raya (—) y, con Mayús, una semirraya (–).
+- En textos en español, las comillas que se teclean pasan a ser «» y, dentro de ellas, “”.
+  Se desactiva en Preferencias. Allí están también tus propias sustituciones, como «tb»
+  por «también», y el diccionario personal, donde se borran las palabras añadidas por error.
+- Limpiar texto, en el menú del documento, quita espacios de más y párrafos vacíos de lo
+  seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios.
+- Elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
+  Propiedades del documento puede dividir palabras al final de la línea.
 - Elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
