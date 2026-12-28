@@ -3,7 +3,8 @@
 This optional package targets **Ubuntu 26.10 on amd64 (Intel/AMD 64-bit)**.
 It does not require Flatpak, Flathub or Snap. It uses Ubuntu’s GTK/libadwaita
 libraries and the same optimized binary as the published Linux alpha.45.
-The first package passed [Ubuntu package CI](https://github.com/frandavid100/leaf/actions/runs/43036417792).
+The alpha.46 archive also passed the [same checks](https://github.com/frandavid100/leaf/actions/runs/52205207225);
+its deb is not attached to that release yet. The first package passed [Ubuntu package CI](https://github.com/frandavid100/leaf/actions/runs/43036417792).
 It remains an experimental package for volunteer desktop testing.
 
 ## Install
@@ -37,6 +38,8 @@ in a disposable Ubuntu 26.10 container with networking disabled. Required
 Ubuntu packages are authenticated and downloaded on the runner using separate
 APT lists/cache and the container’s package status; they are not installed on
 the runner. The binary is never rebuilt or patched.
+Running the workflow on `main` with `publish` adds the tested deb and its checksum
+to the chosen release. Use it only after David approves that package.
 
 The application tree lives in `/opt/leaf`, keeping bundled dictionaries and
 translations separate from Ubuntu’s packages. `/usr/bin/leaf` launches it, and
