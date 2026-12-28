@@ -2,7 +2,7 @@
 use serde_json::json;
 use std::path::Path;
 use wordcraft_doc::{
-    Pos,
+    Pos, StoryRef,
     para::{Anchor, Float, FloatAlign, InlineObject, Wrap},
 };
 use wordcraft_engine::{Session, cmd::objects};
@@ -513,4 +513,24 @@ pub fn drop_at(
         s.page_hint = hint;
     }
     result
+}
+
+/// Whether the document has a picture that is only a link to a file outside it. Leaf keeps the
+/// link when saving DOCX and never fetches it. See `vendor/craft-docx/src/linked.rs`.
+pub fn has_linked(doc: &wordcraft_doc::Document) -> bool {
+    fn linked(object: &InlineObject) -> bool {
+        match object {
+            InlineObject::Image { media, .. } => media.starts_with("linked:"),
+            InlineObject::Group { children, .. } => children.iter().any(|c| linked(&c.obj)),
+            _ => false,
+        }
+    }
+    std::iter::once(StoryRef::Body)
+        .chain(doc.parts.keys().copied().map(StoryRef::Part))
+        .any(|story| {
+            doc.para_paths(story)
+                .iter()
+                .filter_map(|path| doc.para(story, path))
+                .any(|p| p.objects.iter().any(linked))
+        })
 }

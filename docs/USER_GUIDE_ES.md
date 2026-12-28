@@ -42,6 +42,10 @@ flotantes con ajuste del texto, usa DOCX. Leaf rechaza guardar esas estructuras
 en ODT mientras el exportador actual las pierda o aplane. La recuperación usa
 un formato que las conserve. Los cambios de formato sugeridos, movimientos y comentarios también requieren DOCX; las propuestas ordinarias de inserción/eliminación conservan su estructura en DOCX y ODT.
 
+Si una imagen de un DOCX solo está enlazada a otro archivo, Leaf muestra un recuadro
+gris en su lugar: nunca abre ni descarga ese archivo. Al guardar como DOCX conserva
+el enlace. ODT no puede mantenerlo, así que Leaf rechaza guardar en ese formato.
+
 ## Edición e interfaz
 
 Escritura Unicode, selección con ratón/teclado, copiar/cortar/pegar y deshacer/rehacer.

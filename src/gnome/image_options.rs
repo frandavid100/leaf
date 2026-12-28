@@ -151,7 +151,13 @@ pub(super) fn crop(ui: &Rc<Ui>) {
         .borrow()
         .as_ref()
         .and_then(|d| d.session.doc.media.get(&media).map(|v| v.to_vec()));
-    let Some(data) = data else { return };
+    let Some(data) = data else {
+        // A linked picture has no copy in the document.
+        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+            "This image cannot be previewed in the crop editor."
+        )));
+        return;
+    };
     let Ok(texture) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(data)) else {
         ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
             "This image cannot be previewed in the crop editor."

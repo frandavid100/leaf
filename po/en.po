@@ -4207,3 +4207,9 @@ msgstr "Includes notes and text boxes, but not headers and footers."
 
 msgid "Could Not Autosave: {e}"
 msgstr "Could Not Autosave: {e}"
+
+msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+msgstr "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+
+msgid "Include .pdf in the file name"
+msgstr "Include .pdf in the file name"

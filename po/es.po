@@ -4207,3 +4207,9 @@ msgstr "Incluye las notas y los cuadros de texto, pero no los encabezados ni los
 
 msgid "Could Not Autosave: {e}"
 msgstr "No se pudo guardar automáticamente: {e}"
+
+msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+msgstr "Guarda como DOCX para conservar las imágenes enlazadas a otro archivo. El exportador ODT actual no puede mantenerlas."
+
+msgid "Include .pdf in the file name"
+msgstr "Incluye .pdf en el nombre del archivo"

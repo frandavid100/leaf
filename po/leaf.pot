@@ -361,7 +361,7 @@ msgstr ""
 msgid "Bottom"
 msgstr ""
 
-#: src/gnome/image_options.rs:200
+#: src/gnome/image_options.rs:206
 msgid "Bottom (%)"
 msgstr ""
 
@@ -877,11 +877,11 @@ msgstr ""
 msgid "Creates continuous sections around the selected text, leaving the rest of the document unchanged."
 msgstr ""
 
-#: src/gnome/image_options.rs:164
+#: src/gnome/image_options.rs:170
 msgid "Crop"
 msgstr ""
 
-#: src/gnome/image_options.rs:163 src/gnome/picture_controls.rs:671 src/toolbar.rs:720
+#: src/gnome/image_options.rs:169 src/gnome/picture_controls.rs:671 src/toolbar.rs:720
 msgid "Crop Image"
 msgstr ""
 
@@ -1285,7 +1285,7 @@ msgstr ""
 msgid "Downloading font and license…"
 msgstr ""
 
-#: src/gnome/image_options.rs:170
+#: src/gnome/image_options.rs:176
 msgid "Drag a rectangle to keep that part of the original image. Cancel leaves the image unchanged."
 msgstr ""
 
@@ -1885,6 +1885,10 @@ msgstr ""
 msgid "Include .docx or .odt in the file name"
 msgstr ""
 
+#: src/pdf_export.rs:35
+msgid "Include .pdf in the file name"
+msgstr ""
+
 #: src/gnome/headers.rs:144
 msgid "Include Total Pages"
 msgstr ""
@@ -2077,7 +2081,7 @@ msgstr ""
 msgid "Keep Lines Together"
 msgstr ""
 
-#: src/gnome/image_options.rs:291
+#: src/gnome/image_options.rs:297
 msgid "Keep at least 5% of the image in each direction."
 msgstr ""
 
@@ -2157,7 +2161,7 @@ msgstr ""
 msgid "Left"
 msgstr ""
 
-#: src/gnome/image_options.rs:197
+#: src/gnome/image_options.rs:203
 msgid "Left (%)"
 msgstr ""
 
@@ -3125,7 +3129,7 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
-#: src/gnome/image_options.rs:199
+#: src/gnome/image_options.rs:205
 msgid "Right (%)"
 msgstr ""
 
@@ -3237,7 +3241,7 @@ msgstr ""
 msgid "Save a Copy — DOCX or ODT"
 msgstr ""
 
-#: src/saving.rs:138
+#: src/saving.rs:143
 msgid "Save as DOCX to preserve all table of contents and automatic field options."
 msgstr ""
 
@@ -3245,7 +3249,7 @@ msgstr ""
 msgid "Save as DOCX to preserve caption associations and hidden caption text."
 msgstr ""
 
-#: src/saving.rs:81
+#: src/saving.rs:86
 msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
 msgstr ""
 
@@ -3253,11 +3257,15 @@ msgstr ""
 msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
 msgstr ""
 
-#: src/saving.rs:142
+#: src/saving.rs:147
 msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 msgstr ""
 
 #: src/saving.rs:53
+msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+msgstr ""
+
+#: src/saving.rs:58
 msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
 msgstr ""
 
@@ -3273,19 +3281,19 @@ msgstr ""
 msgid "Save as DOCX to preserve the following paragraph style. The current ODT exporter cannot keep it."
 msgstr ""
 
-#: src/saving.rs:134
+#: src/saving.rs:139
 msgid "Save as DOCX to preserve the original equation structure and formatting."
 msgstr ""
 
-#: src/saving.rs:64
+#: src/saving.rs:69
 msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
 msgstr ""
 
-#: src/saving.rs:86
+#: src/saving.rs:91
 msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
 msgstr ""
 
-#: src/saving.rs:91
+#: src/saving.rs:96
 msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
 msgstr ""
 
@@ -3981,7 +3989,7 @@ msgstr ""
 msgid "The document has changed; export it again"
 msgstr ""
 
-#: src/gnome/image_options.rs:101 src/gnome/image_options.rs:289
+#: src/gnome/image_options.rs:101 src/gnome/image_options.rs:295
 msgid "The document has changed; open the image tools again."
 msgstr ""
 
@@ -4021,7 +4029,7 @@ msgstr ""
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
-#: src/saving.rs:225
+#: src/saving.rs:230
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -4073,7 +4081,7 @@ msgstr ""
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
-#: src/pdf_export.rs:38 src/pictures.rs:41 src/pictures.rs:93 src/saving.rs:160 src/templates.rs:116
+#: src/pdf_export.rs:38 src/pictures.rs:41 src/pictures.rs:93 src/saving.rs:165 src/templates.rs:116
 msgid "The path is not UTF-8"
 msgstr ""
 
@@ -4201,7 +4209,7 @@ msgstr ""
 msgid "This font is not installed. Its document identity is preserved."
 msgstr ""
 
-#: src/gnome/image_options.rs:156
+#: src/gnome/image_options.rs:156 src/gnome/image_options.rs:162
 msgid "This image cannot be previewed in the crop editor."
 msgstr ""
 
@@ -4245,7 +4253,7 @@ msgstr ""
 msgid "Top"
 msgstr ""
 
-#: src/gnome/image_options.rs:198
+#: src/gnome/image_options.rs:204
 msgid "Top (%)"
 msgstr ""
 
@@ -4397,7 +4405,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:156
+#: src/saving.rs:161
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -4505,7 +4513,7 @@ msgstr ""
 msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
 msgstr ""
 
-#: src/saving.rs:197
+#: src/saving.rs:202
 msgid "WordCraft did not confirm that the document was saved"
 msgstr ""
 

@@ -1,6 +1,13 @@
 # Current state of Leaf
 
 
+## 28/12/2026 — linked pictures, for the release after alpha.46
+
+Saving a DOCX deleted the pictures that are only linked to another file, also in alpha.45
+and alpha.46. They are now kept, drawn as a grey box, and saved with their link, which is
+never followed. The change is in the vendored craft-docx ([patches](patches/README.md)).
+Tests: `tests/linked_pictures.rs`. Not tried in Word or in the installed Flatpak.
+
 ## 28/12/2026 — everyday improvements, for the release after alpha.46
 
 Ctrl+Backspace and Ctrl+Delete remove a word, Ctrl+Up and Ctrl+Down move by paragraph and
