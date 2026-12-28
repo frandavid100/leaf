@@ -11,6 +11,8 @@ pub enum Edit {
     LineBreak,
     Backspace,
     Delete,
+    DeleteWordBack,
+    DeleteWordForward,
     Paste(String),
     Undo,
     Redo,
@@ -20,6 +22,12 @@ pub enum Edit {
 /// rejected in read-only mode). Applying an edit never writes to disk.
 pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
     let rev = session.rev();
+    // With a selection the word keys delete it, following the same rules as the plain keys.
+    let edit = match edit {
+        Edit::DeleteWordBack if !session.sel.is_collapsed() => Edit::Backspace,
+        Edit::DeleteWordForward if !session.sel.is_collapsed() => Edit::Delete,
+        edit => edit,
+    };
     let (command, args) = match edit {
         Edit::Insert(text) if !text.is_empty() => ("text.insert", json!({"text": text})),
         Edit::Insert(_) => return Ok(false),
@@ -27,6 +35,8 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::LineBreak => ("text.lineBreak", json!({})),
         Edit::Backspace => ("text.backspace", json!({})),
         Edit::Delete => ("text.delete", json!({})),
+        Edit::DeleteWordBack => ("text.deleteWordBack", json!({})),
+        Edit::DeleteWordForward => ("text.deleteWordForward", json!({})),
         Edit::Paste(text) if !text.is_empty() => ("edit.pasteText", json!({"text": text})),
         Edit::Paste(_) => return Ok(false),
         Edit::Undo => ("edit.undo", json!({})),

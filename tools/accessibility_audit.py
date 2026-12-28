@@ -168,7 +168,7 @@ def main():
                     canvas = wait(find_canvas, 25)
                 finally:
                     dump_tree()
-                window = wait(lambda: command("xdotool", "search", "--onlyvisible", *( ["--name", "^Leaf$"] if sandbox else ["--pid", app.pid] )).splitlines()[0])
+                window = wait(lambda: command("xdotool", "search", "--onlyvisible", *( ["--name", "Leaf$"] if sandbox else ["--pid", app.pid] )).splitlines()[0])
                 command("xdotool", "windowactivate", "--sync", window)
                 # Test the real pane-navigation path and wait until the reader
                 # has acquired the document, not merely until GTK has focus.

@@ -91,6 +91,10 @@ pub(super) fn run() {
                             false,
                             Some(initial),
                         );
+                        if let (Some(path), Some(ui)) = (file.path(), window_document(&window)) {
+                            matches_disk(&ui, &path);
+                            recent::remember(&path);
+                        }
                         if diagnostics::flag("--launch-file-test") {
                             let app = app.clone();
                             glib::timeout_add_local_once(

@@ -10,6 +10,13 @@ pub(super) fn selected_ui(host: &Workspace) -> Option<Rc<Ui>> {
         .find(|(p, _)| *p == page)
         .map(|(_, u)| u.clone())
 }
+pub(super) fn window_document(window: &ApplicationWindow) -> Option<Rc<Ui>> {
+    let host = WORKSPACES.with(|hosts| {
+        let hosts = hosts.borrow();
+        hosts.iter().find(|h| h.window == *window).cloned()
+    })?;
+    selected_ui(&host)
+}
 pub(super) fn refresh_main_actions(host: &Workspace) {
     let ui = selected_ui(host);
     let (undo, redo) = ui
@@ -167,6 +174,12 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
             ui.open_button.emit_clicked();
         }
     });
+    recent::install(host);
+    window_action(host, "word-count", |h| {
+        if let Some(ui) = selected_ui(h) {
+            word_count::show(&ui, &h.window);
+        }
+    });
     window_action(host, "undo", |h| {
         if let Some(ui) = selected_ui(h) {
             apply_user_edit(&ui, Edit::Undo);
@@ -321,6 +334,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         ("insert-footnote", vec!["<Control><Alt>f"]),
         ("print", vec!["<Control>p"]),
         ("check-spelling", vec!["F7"]),
+        ("word-count", vec!["<Control><Shift>g"]),
     ] {
         app.set_accels_for_action(&format!("win.{name}"), &keys);
     }
@@ -328,6 +342,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     host.tabs.connect_selected_page_notify(move |_| {
         if let Some(h) = weak.upgrade() {
             refresh_main_actions(&h);
+            sync_window_title(&h);
         }
     });
 }
@@ -366,6 +381,7 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         "open",
         Some("<Control>o"),
     );
+    files.append_submenu(Some(wordcraft_gnome::t!("Open Recent")), &recent::menu());
     root.append_section(None, &files);
     let help = gio::Menu::new();
     menu_item(
@@ -409,7 +425,7 @@ fn break_items() -> [(&'static str, &'static str); 7] {
     ]
 }
 
-fn insert_break(ui: &Rc<Ui>, kind: &str) {
+pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
     let odt = ui
         .save_path
         .borrow()
@@ -565,6 +581,12 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "document-properties",
         None,
     );
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Word Count"),
+        "word-count",
+        Some("<Control><Shift>g"),
+    );
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
     zoom.set_attribute_value("custom", Some(&"zoom-controls".to_variant()));
@@ -649,18 +671,60 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
             vec![
                 (wordcraft_gnome::t!("Undo"), "<Control>z"),
                 (wordcraft_gnome::t!("Redo"), "<Control><Shift>z"),
-                (wordcraft_gnome::t!("Link"), "<Control>k"),
+                (
+                    wordcraft_gnome::t!("Paste without Formatting"),
+                    "<Control><Shift>v",
+                ),
+                (wordcraft_gnome::t!("Copy Formatting"), "<Control><Shift>c"),
+                (
+                    wordcraft_gnome::t!("Delete Previous Word"),
+                    "<Control>BackSpace",
+                ),
+                (wordcraft_gnome::t!("Delete Next Word"), "<Control>Delete"),
+                (wordcraft_gnome::t!("Previous Paragraph"), "<Control>Up"),
+                (wordcraft_gnome::t!("Next Paragraph"), "<Control>Down"),
                 (wordcraft_gnome::t!("Search"), "<Control>f"),
                 (wordcraft_gnome::t!("Replace"), "<Control>h"),
+                (wordcraft_gnome::t!("Spelling and Grammar"), "F7"),
+                (wordcraft_gnome::t!("Word Count"), "<Control><Shift>g"),
+            ],
+        ),
+        (
+            wordcraft_gnome::t!("Formatting"),
+            vec![
                 (wordcraft_gnome::t!("Bold"), "<Control>b"),
                 (wordcraft_gnome::t!("Italic"), "<Control>i"),
                 (wordcraft_gnome::t!("Underline"), "<Control>u"),
+                (wordcraft_gnome::t!("Heading 1"), "<Control><Alt>1"),
+                (wordcraft_gnome::t!("Heading 2"), "<Control><Alt>2"),
+                (wordcraft_gnome::t!("Heading 3"), "<Control><Alt>3"),
+                (wordcraft_gnome::t!("Align Left"), "<Control>l"),
+                (wordcraft_gnome::t!("Center"), "<Control>e"),
+                (wordcraft_gnome::t!("Align Right"), "<Control>r"),
+                (wordcraft_gnome::t!("Justify"), "<Control>j"),
+                (wordcraft_gnome::t!("Increase Indent"), "<Control>m"),
+                (wordcraft_gnome::t!("Decrease Indent"), "<Control><Shift>m"),
+                (wordcraft_gnome::t!("Bulleted List"), "<Control><Shift>l"),
+            ],
+        ),
+        (
+            wordcraft_gnome::t!("Insert"),
+            vec![
+                (wordcraft_gnome::t!("Page Break"), "<Control>Return"),
+                (wordcraft_gnome::t!("Link"), "<Control>k"),
+                (wordcraft_gnome::t!("Footnote"), "<Control><Alt>f"),
+                (wordcraft_gnome::t!("Comment"), "<Control><Alt>m"),
+                (wordcraft_gnome::t!("Bookmark"), "<Control><Shift>F5"),
+                (wordcraft_gnome::t!("Equation"), "<Alt>equal"),
             ],
         ),
         (
             wordcraft_gnome::t!("Interface"),
             vec![
                 (wordcraft_gnome::t!("Show or Hide Sidebar"), "F9"),
+                (wordcraft_gnome::t!("Zoom In"), "<Control>plus"),
+                (wordcraft_gnome::t!("Zoom Out"), "<Control>minus"),
+                (wordcraft_gnome::t!("Fit Width"), "<Control>0"),
                 (wordcraft_gnome::t!("Preferences"), "<Control>comma"),
                 (wordcraft_gnome::t!("Switch Pane"), "F6"),
                 (wordcraft_gnome::t!("Focus ruler"), "<Control><Alt>r"),

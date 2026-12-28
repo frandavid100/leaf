@@ -46,7 +46,11 @@ pub(super) fn print_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     }
     ui.toasts
         .add_toast(Toast::new(wordcraft_gnome::t!("Preparing to Print…")));
-    let title = format!("Imprimir — {}", ui.document_name.borrow());
+    let title = format!(
+        "{} — {}",
+        wordcraft_gnome::t!("Print"),
+        ui.document_name.borrow()
+    );
     let weak = Rc::downgrade(ui);
     let parent = parent.downgrade();
     // Keep the main loop alive for cleanup if the last tab closes during export.

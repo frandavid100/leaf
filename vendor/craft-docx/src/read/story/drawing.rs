@@ -328,15 +328,8 @@ impl Reader<'_> {
         let blip = pic.find("a:blip")?;
         let props = pic.find("pic:spPr");
         float.set_spin(xfrm_spin(props));
-        let Some(embed) = blip.attr("r:embed") else {
-            // A linked picture holds no copy: nothing to draw, and nothing is fetched.
-            if let Some(link) = blip.attr("r:link") {
-                let target = rels.by_id(link).map_or_else(|| link.to_string(), |r| r.target.clone());
-                self.note_missing_picture(&target, craft_wordmodel::MissingPictureReason::LinkOnly);
-            }
-            return None;
-        };
-        let media = self.media_for(rels, embed)?;
+        // A picture that is only linked holds no copy: it is kept, but never fetched.
+        let media = self.picture_for(rels, blip.attr("r:embed").or_else(|| blip.attr("r:link"))?)?;
         let rect = pic.find("a:srcRect");
         let crop = ["l", "t", "r", "b"].map(|side| rect.and_then(|r| r.attr(side)).and_then(crop_fraction).unwrap_or(0.0));
         let radius = props

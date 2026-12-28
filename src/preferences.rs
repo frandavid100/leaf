@@ -106,6 +106,41 @@ pub fn set_default_language(tag: &str) -> Result<(), String> {
     ))?;
     update("language", serde_json::json!(tag))
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowSize {
+    pub width: i32,
+    pub height: i32,
+    pub maximized: bool,
+}
+/// The size of the last window closed, or `None` when it is missing or not usable.
+pub fn window_size() -> Option<WindowSize> {
+    let settings = read();
+    let saved = &settings["window"];
+    let length = |name: &str, least: i64| {
+        saved[name]
+            .as_i64()
+            .filter(|v| (least..=16_384).contains(v))
+            .map(|v| v as i32)
+    };
+    Some(WindowSize {
+        width: length("width", 360)?,
+        height: length("height", 420)?,
+        maximized: saved["maximized"].as_bool().unwrap_or(false),
+    })
+}
+pub fn set_window_size(size: WindowSize) -> Result<(), String> {
+    if window_size() == Some(size) {
+        return Ok(());
+    }
+    update(
+        "window",
+        serde_json::json!({
+            "width": size.width,
+            "height": size.height,
+            "maximized": size.maximized,
+        }),
+    )
+}
 pub fn check_spelling() -> bool {
     read()["spelling"].as_bool().unwrap_or(true)
 }

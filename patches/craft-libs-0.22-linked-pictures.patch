@@ -1,0 +1,165 @@
+--- a/craft-docx/src/lib.rs
++++ b/craft-docx/src/lib.rs
+@@ -19,6 +19,7 @@
+ mod custom;
+ mod flat;
+ mod fonts;
++mod linked;
+ mod package;
+ 
+ static APPLICATION_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+--- a/craft-docx/src/linked.rs
++++ b/craft-docx/src/linked.rs
+@@ -0,0 +1,27 @@
++//! Pictures that only link to a file outside the document (`r:link`, or an external target).
++//!
++//! The model names a picture by its `Document::media` key and has no place for a link. The key of
++//! a linked picture is therefore its target after [`PREFIX`], with no entry in `Document::media`:
++//! nothing is fetched, a missing picture is drawn, and saving writes the link back. A key made
++//! from a part's name never has a `:`, so the two can't be confused.
++
++const PREFIX: &str = "linked:";
++
++/// Longest target kept; a longer one is not a usable address.
++const MAX_TARGET: usize = 8192;
++
++/// The media key of a picture linked to `target`. `None` when it is empty or too long.
++pub(crate) fn key(target: &str) -> Option<String> {
++    (!target.trim().is_empty() && target.len() <= MAX_TARGET).then(|| format!("{PREFIX}{target}"))
++}
++
++/// Where a linked picture's file is. `None` for any other media key.
++pub(crate) fn target(media: &str) -> Option<&str> {
++    media.strip_prefix(PREFIX)
++}
++
++/// The name of the file at `target`, for the picture's own name.
++pub(crate) fn file_name(target: &str) -> String {
++    let name: String = target.rsplit(['/', '\\']).next().unwrap_or_default().chars().take(80).collect();
++    if name.is_empty() { "image".into() } else { name }
++}
+--- a/craft-docx/src/read/parts.rs
++++ b/craft-docx/src/read/parts.rs
+@@ -130,6 +130,20 @@
+         Some(key)
+     }
+ 
++    /// Media key for a picture's relationship. A picture outside the file is never fetched, but
++    /// its key says where it is ([`crate::linked`]), so it keeps its place and is saved again.
++    pub fn picture_for(&mut self, rels: &Rels, id: &str) -> Option<String> {
++        match rels.by_id(id).filter(|rel| rel.external).and_then(|rel| crate::linked::key(&rel.target)) {
++            Some(key) => {
++                // What a strict export calls the picture it can't draw.
++                let target = crate::linked::target(&key).unwrap_or_default().chars().take(1024).collect();
++                self.doc.missing_pictures.media_parts.insert(key.clone(), target);
++                Some(key)
++            }
++            None => self.media_for(rels, id),
++        }
++    }
++
+     /// Remember a picture that was dropped at open, in the story being read.
+     pub(super) fn note_missing_picture(&mut self, part: &str, reason: MissingPictureReason) {
+         let part: String = part.chars().take(1024).collect();
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -328,15 +328,8 @@
+         let blip = pic.find("a:blip")?;
+         let props = pic.find("pic:spPr");
+         float.set_spin(xfrm_spin(props));
+-        let Some(embed) = blip.attr("r:embed") else {
+-            // A linked picture holds no copy: nothing to draw, and nothing is fetched.
+-            if let Some(link) = blip.attr("r:link") {
+-                let target = rels.by_id(link).map_or_else(|| link.to_string(), |r| r.target.clone());
+-                self.note_missing_picture(&target, craft_wordmodel::MissingPictureReason::LinkOnly);
+-            }
+-            return None;
+-        };
+-        let media = self.media_for(rels, embed)?;
++        // A picture that is only linked holds no copy: it is kept, but never fetched.
++        let media = self.picture_for(rels, blip.attr("r:embed").or_else(|| blip.attr("r:link"))?)?;
+         let rect = pic.find("a:srcRect");
+         let crop = ["l", "t", "r", "b"].map(|side| rect.and_then(|r| r.attr(side)).and_then(crop_fraction).unwrap_or(0.0));
+         let radius = props
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -266,15 +266,9 @@
+             None => vml_float(shape, style, sc.in_hf),
+         };
+         if let Some(img) = shape.find("v:imagedata") {
+-            let Some(id) = img.attr("r:id").or_else(|| img.attr("r:pict")) else {
+-                // `r:href` names a file outside the package: never fetched.
+-                if let Some(href) = img.attr("r:href") {
+-                    let target = rels.by_id(href).map_or_else(|| href.to_string(), |r| r.target.clone());
+-                    self.note_missing_picture(&target, craft_wordmodel::MissingPictureReason::LinkOnly);
+-                }
+-                return None;
+-            };
+-            let media = self.media_for(rels, id)?;
++            // `r:href` names a file outside the package: kept, but never fetched.
++            let id = img.attr("r:id").or_else(|| img.attr("r:pict")).or_else(|| img.attr("r:href"))?;
++            let media = self.picture_for(rels, id)?;
+             let alt = shape.attr("alt").or_else(|| img.attr("o:title")).unwrap_or("").to_string();
+             // Brightness and contrast (Word's picture watermark "Washout" sets them, #1711).
+             let frac = |k: &str| img.attr(k).and_then(crate::units::vml_number);
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -31,11 +31,23 @@
+         Some(rels.add(rt::HYPERLINK, url, true))
+     }
+ 
+-    /// A picture's `pic:pic` (the image in `media/{file}`), at `off` in its group (or 0, 0).
++    /// The file name of a picture: in `media/`, or of the file outside it links to. `None` when
++    /// there is nothing to write.
++    pub(super) fn picture_file(&self, media: &str) -> Option<String> {
++        crate::linked::target(media).map(crate::linked::file_name).or_else(|| self.media_files.get(media).cloned())
++    }
++
++    /// A picture's `pic:pic` (the image in `media/{file}`, or the one it links to), at `off` in
++    /// its group (or 0, 0).
+     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
+         let InlineObject::Image { media, w: iw, h: ih, alt, crop, float, fx, .. } = o else { return };
+-        let rid = rels.add(rt::IMAGE, &format!("media/{file}"), false);
+-        self.used_media.insert(media.clone());
++        let (source, rid) = match crate::linked::target(media) {
++            Some(target) => ("r:link", rels.add(rt::IMAGE, target, true)),
++            None => {
++                self.used_media.insert(media.clone());
++                ("r:embed", rels.add(rt::IMAGE, &format!("media/{file}"), false))
++            }
++        };
+         w.open("pic:pic", &[]);
+         w.open("pic:nvPicPr", &[]);
+         nv_props(w, "pic:cNvPr", (member.id.unwrap_or("0"), file), alt, &float.alt, float.hidden, member.link);
+@@ -48,9 +60,9 @@
+         // §20.1.8.13 CT_Blip: an unbounded choice of effects, in any order).
+         let fx = fx.clamped();
+         if !fx.changes_pixels() && fx.transparency == 0 {
+-            w.empty("a:blip", &[("r:embed", &rid)]);
++            w.empty("a:blip", &[(source, &rid)]);
+         } else {
+-            w.open("a:blip", &[("r:embed", &rid)]);
++            w.open("a:blip", &[(source, &rid)]);
+             if fx.transparency != 0 {
+                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
+             }
+--- a/craft-docx/src/write/story/object.rs
++++ b/craft-docx/src/write/story/object.rs
+@@ -274,7 +274,7 @@
+             self.rev_close(w, props);
+             return;
+         }
+-        let Some(file) = self.media_files.get(media).cloned() else { return };
++        let Some(file) = self.picture_file(media) else { return };
+         self.rev_open(w, props);
+         w.open("w:r", &[]);
+         self.rpr(w, props);
+@@ -651,7 +651,7 @@
+             let at = (c.x, c.y);
+             match &c.obj {
+                 InlineObject::Image { media, .. } => {
+-                    if let Some(file) = self.media_files.get(media).cloned() {
++                    if let Some(file) = self.picture_file(media) {
+                         let id = self.next_docpr();
+                         let link = member_link(c.link.as_deref(), rels);
+                         self.pic(w, &c.obj, &file, MemberInfo { id: Some(&id), off: at, link: link.as_deref() }, rels);

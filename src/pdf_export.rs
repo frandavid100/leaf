@@ -32,7 +32,7 @@ fn destination(path: &Path) -> Result<&str, String> {
         .and_then(|x| x.to_str())
         .is_some_and(|x| x.eq_ignore_ascii_case("pdf"))
     {
-        return Err("Incluye .pdf en el nombre del archivo".into());
+        return Err(wordcraft_gnome::t!("Include .pdf in the file name").into());
     }
     path.to_str()
         .ok_or_else(|| wordcraft_gnome::t!("The path is not UTF-8").to_owned())

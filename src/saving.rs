@@ -49,6 +49,11 @@ fn odt_structure_error(session: &Session) -> Option<&'static str> {
             "Save as DOCX to preserve caption associations and hidden caption text."
         ));
     }
+    if crate::pictures::has_linked(&session.doc) {
+        return Some(wordcraft_gnome::t!(
+            "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+        ));
+    }
     if crate::tables::has_descriptions(&session.doc) {
         return Some(wordcraft_gnome::t!(
             "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
