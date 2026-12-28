@@ -8,6 +8,7 @@ pub mod cell_borders;
 pub mod cell_margins;
 pub mod cleaning;
 pub mod clipboard_html;
+pub mod comparison;
 pub mod font_install;
 pub mod highlight;
 pub mod i18n;
@@ -190,6 +191,7 @@ pub mod navigation;
 
 pub mod dictionaries;
 pub mod document_properties;
+pub mod drawings;
 pub mod header_footer;
 pub mod page_background;
 pub mod page_options;

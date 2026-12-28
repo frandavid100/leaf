@@ -466,6 +466,20 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/design48-key-test.sh 2>&1 | tee "design48-$language.log"
         done
+    - name: Verify text boxes and shapes
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/drawings48-key-test.sh 2>&1 | tee "drawings48-$language.log"
+        done
+    - name: Verify passwords and comparisons
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/versions48-key-test.sh 2>&1 | tee "versions48-$language.log"
+        done
     - name: Verify the missing-font notice with failed, cancelled and live installations
       if: ${{ matrix.group == 'text' }}
       run: |

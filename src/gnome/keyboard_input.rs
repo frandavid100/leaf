@@ -248,11 +248,9 @@ pub(super) fn install_keyboard_input(
                         }
                         // F6 leaves the document. A selected picture keeps Tab for that too:
                         // typing a tab would replace it.
-                        let picture = ui
-                            .current
-                            .borrow()
-                            .as_ref()
-                            .is_some_and(|d| pictures::selected(&d.session).is_some());
+                        let picture = ui.current.borrow().as_ref().is_some_and(|d| {
+                            wordcraft_gnome::drawings::selected(&d.session).is_some()
+                        });
                         if !picture {
                             let back = shift || key == gdk::Key::ISO_Left_Tab;
                             apply_user_edit(&ui, if back { Edit::BackTab } else { Edit::Tab });

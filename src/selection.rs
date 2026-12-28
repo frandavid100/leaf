@@ -198,7 +198,8 @@ pub fn geometry(session: &mut Session) -> SelectionGeometry {
     let lay = session.layout();
     let selection = session.sel.clone();
     let mut out = SelectionGeometry::default();
-    if let Some((pos, wordcraft_doc::para::InlineObject::Image { .. })) =
+    use wordcraft_doc::para::InlineObject;
+    if let Some((pos, InlineObject::Image { .. } | InlineObject::Shape { .. })) =
         wordcraft_engine::cmd::objects::object_selection(session)
     {
         if let Some(hit) = lay.object(&pos, session.page_hint) {

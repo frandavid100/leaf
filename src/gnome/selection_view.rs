@@ -1,9 +1,12 @@
 use super::*;
 
 pub(super) fn selection_float_state(s: &Session) -> (Pos, usize) {
-    let count = s.doc.para_at(&s.sel.focus).map_or(0, |p| p.objects.iter().filter(|o| {
-        matches!(o, wordcraft_doc::InlineObject::Image {float, ..} if float.wrap != wordcraft_doc::para::Wrap::Inline)
-    }).count());
+    let count = s.doc.para_at(&s.sel.focus).map_or(0, |p| {
+        p.objects
+            .iter()
+            .filter(|o| o.is_floating() && o.is_drawing())
+            .count()
+    });
     (s.sel.focus.clone(), count)
 }
 pub(super) fn refresh_selection(ui: &Rc<Ui>) {
@@ -17,8 +20,8 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
         ui.selection_floating_objects
             .replace(Some(selection_float_state(&doc.session)));
         ui.selected_floating_image.set(
-            pictures::layout(&doc.session)
-                .is_some_and(|f| f.wrap != wordcraft_doc::para::Wrap::Inline),
+            wordcraft_gnome::drawings::selected(&doc.session)
+                .is_some_and(|(_, object)| !wordcraft_gnome::drawings::is_inline(&object)),
         );
         {
             let _p = perf_scope("boundary.selection_geometry");
@@ -216,38 +219,56 @@ pub(super) fn inspect_canvas_point(ui: &Rc<Ui>, x: f64, y: f64) -> Option<(usize
     header_footer::probe(&mut doc.session, page, px, py).map(|pos| (page, pos))
 }
 
-pub(super) fn select_picture_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
+/// The page and the place of the picture or shape under a point of the canvas.
+fn drawing_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> Option<(usize, Pos)> {
+    use wordcraft_gnome::drawings;
+    let mut value = ui.current.try_borrow_mut().ok()?;
+    let doc = value.as_mut()?;
+    let (page, r) = doc.page_frames.iter().enumerate().find_map(|(i, frame)| {
+        let r = frame.compute_bounds(&ui.document_box)?;
+        let inside = x >= r.x() as f64
+            && y >= r.y() as f64
+            && x <= (r.x() + r.width()) as f64
+            && y <= (r.y() + r.height()) as f64;
+        inside.then_some((i, r))
+    })?;
+    let z = doc.page_zoom(page) as f64;
+    let point = (
+        ((x - r.x() as f64) / z) as f32,
+        ((y - r.y() as f64) / z) as f32,
+    );
+    let layout = doc.session.layout();
+    drawings::at(&doc.session, &layout, page, point, drawings::BORDER).map(|pos| (page, pos))
+}
+
+fn select_drawing(ui: &Rc<Ui>, page: usize, pos: &Pos) -> bool {
     let mut value = ui.current.borrow_mut();
     let Some(doc) = value.as_mut() else {
         return false;
     };
-    for (i, frame) in doc.page_frames.iter().enumerate() {
-        let Some(r) = frame.compute_bounds(&ui.document_box) else {
-            continue;
-        };
-        if x < r.x() as f64
-            || y < r.y() as f64
-            || x > (r.x() + r.width()) as f64
-            || y > (r.y() + r.height()) as f64
-        {
-            continue;
-        }
-        let z = doc.page_zoom(i) as f64;
-        let px = ((x - r.x() as f64) / z) as f32;
-        let py = ((y - r.y() as f64) / z) as f32;
-        let layout = doc.session.layout();
-        let story = layout
-            .header_footer_at(i, py)
-            .map(|(story, _)| story)
-            .unwrap_or(wordcraft_doc::StoryRef::Body);
-        let Some(hit) = layout.object_at_in(i, px, py, 0.0, story) else {
-            return false;
-        };
-        doc.session.page_hint = i;
-        doc.active = i;
-        return pictures::select(&mut doc.session, &hit.pos()).is_ok();
-    }
-    false
+    doc.session.page_hint = page;
+    doc.active = page;
+    wordcraft_gnome::drawings::select(&mut doc.session, pos).is_ok()
+}
+
+pub(super) fn select_picture_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
+    drawing_at_canvas(ui, x, y).is_some_and(|(page, pos)| select_drawing(ui, page, &pos))
+}
+
+/// Select the shape under a point, so one press both selects and drags it.
+pub(super) fn select_shape_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
+    use wordcraft_doc::para::InlineObject;
+    let Some((page, pos)) = drawing_at_canvas(ui, x, y) else {
+        return false;
+    };
+    let shape = ui.current.borrow().as_ref().is_some_and(|doc| {
+        let paragraph = doc.session.doc.para_at(&pos);
+        matches!(
+            paragraph.and_then(|p| p.object_at(pos.off)),
+            Some(InlineObject::Shape { .. })
+        )
+    });
+    shape && select_drawing(ui, page, &pos)
 }
 
 /// The top of the caret or of the selected picture, in the scrolled content.
@@ -256,8 +277,8 @@ pub(super) fn caret_y(ui: &Ui) -> Option<f64> {
         let mut value = ui.current.try_borrow_mut().ok()?;
         let doc = value.as_mut()?;
         let layout = doc.session.layout();
-        let picture = pictures::selected(&doc.session)
-            .and_then(|(pos, _, _)| layout.object(&pos, doc.session.page_hint));
+        let picture = wordcraft_gnome::drawings::selected(&doc.session)
+            .and_then(|(pos, _)| layout.object(&pos, doc.session.page_hint));
         picture
             .as_ref()
             .map(|p| (p.page, p.rect.y))

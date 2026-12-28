@@ -570,8 +570,8 @@ pub fn drop_at(
     x: f32,
     y: f32,
 ) -> Result<(), String> {
-    let (_, _, _) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
-    let inline = layout(s).is_some_and(|f| f.wrap == Wrap::Inline);
+    let (_, object) = crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+    let inline = crate::drawings::is_inline(&object);
     let snapshot = s.edit_snapshot();
     let hint = s.page_hint;
     let args = if inline {
@@ -581,7 +581,7 @@ pub fn drop_at(
     };
     let result=crate::captions::image_bounds(s,&args).and_then(|_|{
         if !inline{
-            let (pos,_,_)=selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+            let (pos,_)=crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
             if s.layout().object(&pos,page).is_none_or(|hit|hit.page!=page){
                 return Err(wordcraft_gnome::t!("WordCraft cannot anchor this image on the destination page. Its original position has been kept.").into())
             }

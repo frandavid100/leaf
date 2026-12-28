@@ -1,0 +1,278 @@
+//! Insert shapes and text boxes, and change how the selected one looks.
+use super::*;
+use wordcraft_doc::para::Wrap;
+use wordcraft_gnome::drawings::{self, Look};
+
+fn shape_name(id: &str) -> &'static str {
+    match id {
+        "arrow" => wordcraft_gnome::t!("Arrow"),
+        "line" => wordcraft_gnome::t!("Line"),
+        "rectangle" => wordcraft_gnome::t!("Rectangle"),
+        "rounded" => wordcraft_gnome::t!("Rounded Rectangle"),
+        "ellipse" => wordcraft_gnome::t!("Ellipse"),
+        _ => wordcraft_gnome::t!("Block Arrow"),
+    }
+}
+
+pub(super) fn append_menu(menu: &gio::Menu) {
+    menu_item(
+        menu,
+        wordcraft_gnome::t!("Text Box"),
+        "insert-text-box",
+        None,
+    );
+    let shapes = gio::Menu::new();
+    for id in drawings::SHAPES {
+        menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
+    }
+    menu.append_submenu(Some(wordcraft_gnome::t!("Shape")), &shapes);
+}
+
+/// A switch that turns a color on, and the color itself.
+struct ColorRows {
+    on: adw::SwitchRow,
+    color: gtk::ColorDialogButton,
+}
+
+impl ColorRows {
+    fn new(
+        group: &adw::PreferencesGroup,
+        title: &str,
+        name: &str,
+        color: Option<&str>,
+        other: &str,
+    ) -> Self {
+        let on = adw::SwitchRow::new();
+        on.set_title(title);
+        on.set_widget_name(name);
+        on.set_active(color.is_some());
+        group.add(&on);
+        let button = gtk::ColorDialogButton::new(Some(
+            gtk::ColorDialog::builder().with_alpha(false).build(),
+        ));
+        if let Ok(rgba) = gdk::RGBA::parse(format!("#{}", color.unwrap_or(other))) {
+            button.set_rgba(&rgba);
+        }
+        button.set_valign(gtk::Align::Center);
+        accessible_name(&button, wordcraft_gnome::t!("Color"));
+        let row = adw::ActionRow::new();
+        row.set_title(wordcraft_gnome::t!("Color"));
+        row.add_suffix(&button);
+        row.set_activatable_widget(Some(&button));
+        on.bind_property("active", &row, "sensitive")
+            .sync_create()
+            .build();
+        group.add(&row);
+        Self { on, color: button }
+    }
+
+    fn value(&self) -> Option<String> {
+        self.on.is_active().then(|| {
+            rgba_hex(&self.color.rgba())
+                .trim_start_matches('#')
+                .to_uppercase()
+        })
+    }
+}
+
+fn number(
+    group: &adw::PreferencesGroup,
+    title: &str,
+    name: &str,
+    (least, most, step): (f64, f64, f64),
+    value: f32,
+) -> adw::SpinRow {
+    let row = adw::SpinRow::with_range(least, most, step);
+    row.set_title(title);
+    row.set_widget_name(name);
+    row.set_digits(1);
+    row.set_value(f64::from(value));
+    group.add(&row);
+    row
+}
+
+pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+    let (old, fills) = match ui.current.borrow().as_ref() {
+        Some(doc) => match drawings::look(&doc.session) {
+            Some(look) => (look, drawings::can_fill(&doc.session)),
+            None => return,
+        },
+        None => return,
+    };
+    let dialog = preferences_dialog(wordcraft_gnome::t!("Shape Options"));
+    dialog.set_search_enabled(false);
+    dialog.set_widget_name("shape-options");
+    let page = panel_page(&dialog, wordcraft_gnome::t!("Shape Options"));
+    let fill = fills.then(|| {
+        ColorRows::new(
+            &panel_group(&page, ""),
+            wordcraft_gnome::t!("Fill"),
+            "shape-fill",
+            old.fill.as_deref(),
+            "FFFFFF",
+        )
+    });
+    let group = panel_group(&page, "");
+    let stroke = ColorRows::new(
+        &group,
+        wordcraft_gnome::t!("Outline"),
+        "shape-outline",
+        old.stroke.as_deref(),
+        "000000",
+    );
+    let thickness = number(
+        &group,
+        wordcraft_gnome::t!("Thickness (points)"),
+        "shape-thickness",
+        (0.5, 72., 0.5),
+        old.stroke_width,
+    );
+    let group = panel_group(&page, wordcraft_gnome::t!("Size and Position"));
+    let width = number(
+        &group,
+        wordcraft_gnome::t!("Width (points)"),
+        "shape-width",
+        (1., 2000., 1.),
+        old.width,
+    );
+    let height = number(
+        &group,
+        wordcraft_gnome::t!("Height (points)"),
+        "shape-height",
+        (if old.height < 1. { 0. } else { 1. }, 2000., 1.),
+        old.height,
+    );
+    let rotation = number(
+        &group,
+        wordcraft_gnome::t!("Rotation (degrees)"),
+        "shape-rotation",
+        (0., 359.9, 1.),
+        old.rotation,
+    );
+    let wraps = [
+        (Wrap::Inline, wordcraft_gnome::t!("In Line with the Text")),
+        (Wrap::Square, wordcraft_gnome::t!("Text Around It")),
+        (
+            Wrap::TopAndBottom,
+            wordcraft_gnome::t!("Text Above and Below"),
+        ),
+        (Wrap::BehindText, wordcraft_gnome::t!("Behind the Text")),
+        (
+            Wrap::InFrontOfText,
+            wordcraft_gnome::t!("In Front of the Text"),
+        ),
+    ];
+    let wrap = adw::ComboRow::new();
+    wrap.set_title(wordcraft_gnome::t!("Text Wrapping"));
+    wrap.set_widget_name("shape-wrap");
+    wrap.set_model(Some(&gtk::StringList::new(&wraps.map(|(_, label)| label))));
+    // The tight ways of wrapping, which Leaf does not offer, look like the square one.
+    let chosen = wraps.iter().position(|(w, _)| *w == old.wrap).unwrap_or(1) as u32;
+    wrap.set_selected(chosen);
+    group.add(&wrap);
+
+    let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
+    apply.set_widget_name("shape-apply");
+    apply.add_css_class("suggested-action");
+    panel_group(&page, "").add(&apply);
+    let valid = panel_target(ui, &dialog);
+    let (weak, weak_dialog) = (Rc::downgrade(ui), dialog.downgrade());
+    apply.connect_clicked(move |_| {
+        let (Some(ui), Some(dialog)) = (weak.upgrade(), weak_dialog.upgrade()) else {
+            return;
+        };
+        if !valid() {
+            return;
+        }
+        // The rows round what they show, so only what was really moved changes.
+        let value = |row: &adw::SpinRow, old: f32| {
+            let new = row.value() as f32;
+            if (new - old).abs() < 0.06 { old } else { new }
+        };
+        let new = Look {
+            fill: match &fill {
+                Some(fill) => fill.value(),
+                None => old.fill.clone(),
+            },
+            stroke: stroke.value(),
+            stroke_width: value(&thickness, old.stroke_width),
+            width: value(&width, old.width),
+            height: value(&height, old.height),
+            rotation: value(&rotation, old.rotation),
+            wrap: if wrap.selected() == chosen {
+                old.wrap
+            } else {
+                wraps[wrap.selected() as usize].0
+            },
+        };
+        dialog.close();
+        tools_change(&ui, |s| drawings::set_look(s, &new).map(|_| ()));
+        ui.document_box.grab_focus();
+    });
+    dialog.present(Some(parent));
+}
+
+pub(super) fn context_items(
+    menu: &gio::Menu,
+    group: &gio::SimpleActionGroup,
+    pop: &gtk::PopoverMenu,
+    ui: &Rc<Ui>,
+    parent: &ApplicationWindow,
+) {
+    let p = parent.downgrade();
+    context_item(
+        menu,
+        group,
+        pop,
+        ui,
+        wordcraft_gnome::t!("Shape Options…"),
+        "shape-options",
+        true,
+        move |u| {
+            if let Some(p) = p.upgrade() {
+                show_options(u, &p);
+            }
+        },
+    );
+    for (label, id, vertical) in [
+        (
+            wordcraft_gnome::t!("Flip Horizontally"),
+            "shape-flip-h",
+            false,
+        ),
+        (wordcraft_gnome::t!("Flip Vertically"), "shape-flip-v", true),
+    ] {
+        context_item(menu, group, pop, ui, label, id, true, move |u| {
+            tools_change(u, |s| drawings::flip(s, vertical));
+        });
+    }
+    context_item(
+        menu,
+        group,
+        pop,
+        ui,
+        wordcraft_gnome::t!("Delete Shape"),
+        "shape-delete",
+        true,
+        |u| {
+            tools_change(u, drawings::delete);
+        },
+    );
+}
+
+pub(super) fn install(host: &Rc<Workspace>) {
+    window_action(host, "insert-text-box", |h| {
+        if let Some(ui) = selected_ui(h) {
+            tools_change(&ui, drawings::insert_text_box);
+            ui.document_box.grab_focus();
+        }
+    });
+    for id in drawings::SHAPES {
+        window_action(host, &format!("insert-shape-{id}"), move |h| {
+            if let Some(ui) = selected_ui(h) {
+                tools_change(&ui, |s| drawings::insert_shape(s, id));
+                ui.document_box.grab_focus();
+            }
+        });
+    }
+}

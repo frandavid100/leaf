@@ -4702,3 +4702,84 @@ msgstr "El documento tiene contraseña. Ábrelo y copia su contenido."
 
 msgid "Tools"
 msgstr "Herramientas"
+
+msgid "Arrow"
+msgstr "Flecha"
+
+msgid "Line"
+msgstr "Línea"
+
+msgid "Rectangle"
+msgstr "Rectángulo"
+
+msgid "Rounded Rectangle"
+msgstr "Rectángulo redondeado"
+
+msgid "Ellipse"
+msgstr "Elipse"
+
+msgid "Block Arrow"
+msgstr "Flecha gruesa"
+
+msgid "Text Box"
+msgstr "Cuadro de texto"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Shape Options"
+msgstr "Opciones de la forma"
+
+msgid "Shape Options…"
+msgstr "Opciones de la forma…"
+
+msgid "Fill"
+msgstr "Relleno"
+
+msgid "Thickness (points)"
+msgstr "Grosor (puntos)"
+
+msgid "Size and Position"
+msgstr "Tamaño y posición"
+
+msgid "Width (points)"
+msgstr "Anchura (puntos)"
+
+msgid "Height (points)"
+msgstr "Altura (puntos)"
+
+msgid "Rotation (degrees)"
+msgstr "Rotación (grados)"
+
+msgid "In Line with the Text"
+msgstr "En línea con el texto"
+
+msgid "Text Around It"
+msgstr "Texto alrededor"
+
+msgid "Delete Shape"
+msgstr "Eliminar forma"
+
+msgid "Insert Shape"
+msgstr "Insertar forma"
+
+msgid "Insert Text Box"
+msgstr "Insertar cuadro de texto"
+
+msgid "Select a shape or a text box"
+msgstr "Selecciona una forma o un cuadro de texto"
+
+msgid "Choose the Earlier Version"
+msgstr "Elige la versión anterior"
+
+msgid "The two versions have the same content"
+msgstr "Las dos versiones tienen el mismo contenido"
+
+msgid "Comparison"
+msgstr "Comparación"
+
+msgid "Compare with an Earlier Version…"
+msgstr "Comparar con una versión anterior…"
+
+msgid "Documents with a password cannot be compared. Remove the password first."
+msgstr "Los documentos con contraseña no se pueden comparar. Quita antes la contraseña."

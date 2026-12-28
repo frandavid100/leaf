@@ -24,6 +24,8 @@
 //! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
+//! | `drawings48` | Text boxes and shapes with the pointer |
+//! | `versions48` | Passwords and the comparison of two versions |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
@@ -197,6 +199,8 @@ pub(super) mod capture_ready;
 pub(super) mod cells265_checks;
 #[path = "design48.rs"]
 pub(super) mod design48_checks;
+#[path = "drawings48.rs"]
+pub(super) mod drawings48_checks;
 #[path = "everyday47.rs"]
 pub(super) mod everyday47_checks;
 #[path = "files48.rs"]
@@ -215,6 +219,8 @@ pub(super) mod maintenance45_checks;
 pub(super) mod toolbar41_checks;
 #[path = "typing48.rs"]
 pub(super) mod typing48_checks;
+#[path = "versions48.rs"]
+pub(super) mod versions48_checks;
 #[path = "windows.rs"]
 pub(super) mod windows_checks;
 #[path = "workflows37.rs"]

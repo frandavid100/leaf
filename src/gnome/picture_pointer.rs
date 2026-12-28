@@ -1,7 +1,10 @@
 use super::*;
 use serde_json::json;
+use wordcraft_doc::para::InlineObject;
+use wordcraft_gnome::drawings;
 
 type PictureRect = (f32, f32, f32, f32);
+type Grab = Option<(i8, i8)>;
 pub(super) struct PictureDrag {
     document: (u64, u64),
     pos: Pos,
@@ -9,6 +12,8 @@ pub(super) struct PictureDrag {
     target_page: usize,
     edges: (i8, i8),
     inline: bool,
+    /// Pictures keep their proportions when a corner moves; shapes do not.
+    free: bool,
     rect: PictureRect,
     preview: PictureRect,
     start: (f64, f64),
@@ -42,12 +47,37 @@ fn edges_at(rect: PictureRect, px: f32, py: f32, reach: f32) -> Option<(i8, i8)>
     Some((ex, ey))
 }
 
+/// What a press at a point does with the selected object: resize it by those edges, or move it
+/// with `(0, 0)`. Inside a text box the press belongs to its text.
+fn grab_at(object: &InlineObject, rect: PictureRect, px: f32, py: f32, reach: f32) -> Grab {
+    let edges = edges_at(rect, px, py, reach)?;
+    let (x, y, w, h) = rect;
+    if matches!(object, InlineObject::Image { .. }) {
+        return Some(edges);
+    }
+    if h < 2. * reach && w >= 2. * reach {
+        // A level line has room for a handle at each end only.
+        return Some((edges.0, if edges.0 == 0 { 0 } else { 1 }));
+    }
+    if !drawings::has_text(object) {
+        return Some(edges);
+    }
+    let middle = |at: f32, from: f32, size: f32| (at - from - size / 2.).abs() <= reach;
+    match edges {
+        (0, 0) => None,
+        // Between its handles, the border of a text box moves it.
+        (_, 0) if !middle(py, y, h) => Some((0, 0)),
+        (0, _) if !middle(px, x, w) => Some((0, 0)),
+        edges => Some(edges),
+    }
+}
+
 pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     let mut current = ui.current.borrow_mut();
     let Some(doc) = current.as_mut() else {
         return false;
     };
-    let Some((pos, _, _)) = pictures::selected(&doc.session) else {
+    let Some((pos, object)) = drawings::selected(&doc.session) else {
         return false;
     };
     let Some(hit) = doc.session.layout().object(&pos, doc.session.page_hint) else {
@@ -60,11 +90,10 @@ pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     let px = (x - frame.x() as f64) as f32 / z;
     let py = (y - frame.y() as f64) as f32 / z;
     let rect = (hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h);
-    let Some(edges) = edges_at(rect, px, py, 7. / z) else {
+    let Some(edges) = grab_at(&object, rect, px, py, 7. / z) else {
         return false;
     };
-    let inline =
-        pictures::layout(&doc.session).is_some_and(|f| f.wrap == wordcraft_doc::para::Wrap::Inline);
+    let inline = drawings::is_inline(&object);
     // Crop the already rendered document representation once, retaining image crop/effects.
     let image = render_page(
         &mut doc.session,
@@ -115,10 +144,14 @@ pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
         target_page: hit.page,
         edges,
         inline,
+        free: !matches!(object, InlineObject::Image { .. }),
         rect,
         preview: rect,
         start: (x, y),
-        grab: ((px - rect.0) / rect.2, (py - rect.1) / rect.3),
+        grab: (
+            (px - rect.0) / rect.2.max(1.),
+            (py - rect.1) / rect.3.max(1.),
+        ),
         zoom: z,
         moved: false,
         valid: true,
@@ -155,7 +188,11 @@ pub(super) fn picture_drag_at(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
         } else {
             (h + dy * ey as f32).clamp(1., 4000.)
         };
-        if ex != 0 && ey != 0 {
+        if drag.free && h < 1. && (dy * ey as f32) < 6. {
+            // A level line stays level unless it is clearly pulled down.
+            nh = h;
+        }
+        if ex != 0 && ey != 0 && !drag.free {
             let scale = if (nw / w - 1.).abs() >= (nh / h - 1.).abs() {
                 nw / w
             } else {
@@ -236,7 +273,7 @@ pub(super) fn picture_drag_finish(ui: &Rc<Ui>) -> bool {
     if drag.moved && drag.valid && document_identity(ui) == Some(drag.document) {
         let (x, y, w, h) = drag.preview;
         tools_change(ui, |s| {
-            pictures::select(s, &drag.pos)?;
+            drawings::select(s, &drag.pos)?;
             if drag.edges == (0, 0) {
                 pictures::drop_at(s, drag.target_page, drag.destination.as_ref(), x, y)?;
             } else {
@@ -270,7 +307,7 @@ pub(super) fn paint_picture_frame(ui: &Rc<Ui>, cr: &gtk::cairo::Context, page: u
     let rect = preview.map(|d| d.preview).or_else(|| {
         let mut c = ui.current.try_borrow_mut().ok()?;
         let d = c.as_mut()?;
-        let (pos, _, _) = pictures::selected(&d.session)?;
+        let (pos, _) = drawings::selected(&d.session)?;
         let hit = d.session.layout().object(&pos, d.session.page_hint)?;
         (hit.page == page).then_some((hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h))
     });
@@ -318,14 +355,15 @@ pub(super) fn picture_hover(ui: &Rc<Ui>, x: f64, y: f64) -> Option<&'static str>
     let mut c = ui.current.try_borrow_mut().ok()?;
     let d = c.as_mut()?;
     let layout = d.session.layout();
-    if let Some((pos, _, _)) = pictures::selected(&d.session) {
+    if let Some((pos, object)) = drawings::selected(&d.session) {
         if let Some(hit) = layout.object(&pos, d.session.page_hint) {
             let r = d
                 .page_frames
                 .get(hit.page)?
                 .compute_bounds(&ui.document_box)?;
             let z = d.page_zoom(hit.page);
-            if let Some(edges) = edges_at(
+            if let Some(edges) = grab_at(
+                &object,
                 (hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h),
                 (x - r.x() as f64) as f32 / z,
                 (y - r.y() as f64) as f32 / z,
@@ -349,16 +387,8 @@ pub(super) fn picture_hover(ui: &Rc<Ui>, x: f64, y: f64) -> Option<&'static str>
             ((x - r.x() as f64) / z) as f32,
             ((y - r.y() as f64) / z) as f32,
         );
-        if let Some(hit) = layout.object_at_in(page, px, py, 0., wordcraft_doc::StoryRef::Body) {
-            if matches!(
-                d.session
-                    .doc
-                    .para_at(&hit.pos())
-                    .and_then(|p| p.object_at(hit.off)),
-                Some(wordcraft_doc::para::InlineObject::Image { .. })
-            ) {
-                return Some("pointer");
-            }
+        if drawings::at(&d.session, &layout, page, (px, py), drawings::BORDER).is_some() {
+            return Some("pointer");
         }
     }
     None

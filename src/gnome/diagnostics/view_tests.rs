@@ -200,7 +200,8 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             "win.elements-toc",
             "win.insert-equation",
             "win.insert-document",
-            "win.text-to-table"
+            "win.text-to-table",
+            "win.insert-text-box"
         ]
     );
     assert_eq!(

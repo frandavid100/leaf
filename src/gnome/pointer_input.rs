@@ -296,7 +296,14 @@ pub(super) fn install_pointer_and_view_input(
                     if table_pointer_active(&ui) {
                         return;
                     }
-                    if picture_drag_begin(&ui, x, y) {
+                    let extend = gesture
+                        .current_event_state()
+                        .contains(gdk::ModifierType::SHIFT_MASK);
+                    if picture_drag_begin(&ui, x, y)
+                        || !extend
+                            && select_shape_at_canvas(&ui, x, y)
+                            && picture_drag_begin(&ui, x, y)
+                    {
                         gesture.set_state(gtk::EventSequenceState::Claimed);
                         return;
                     }

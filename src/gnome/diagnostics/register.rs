@@ -85,6 +85,12 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--design48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, design48_checks::run);
     }
+    if requested("--drawings48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, drawings48_checks::run);
+    }
+    if requested("--versions48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, versions48_checks::run);
+    }
     if requested("--typing48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, typing48_checks::run);
     }

@@ -40,8 +40,8 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
         if !history && !deletion {
             return false;
         }
-        let floating_now = pictures::layout(&d.session)
-            .is_some_and(|f| f.wrap != wordcraft_doc::para::Wrap::Inline);
+        let floating_now = wordcraft_gnome::drawings::selected(&d.session)
+            .is_some_and(|(_, object)| !wordcraft_gnome::drawings::is_inline(&object));
         if !ui.selected_floating_image.get() && !floating_now {
             return false;
         }
@@ -60,7 +60,7 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
         let geometry = ui.selection_data.borrow();
         let current = ui.current.borrow();
         current.as_ref().and_then(|d| {
-            pictures::selected(&d.session)?;
+            wordcraft_gnome::drawings::selected(&d.session)?;
             let old = geometry
                 .highlights
                 .first()
@@ -250,7 +250,7 @@ fn restore_picture_anchor(ui: &Rc<Ui>, anchor: Option<(usize, f64)>) {
     let top = {
         let mut current = ui.current.borrow_mut();
         current.as_mut().and_then(|d| {
-            let (pos, _, _) = pictures::selected(&d.session)?;
+            let (pos, _) = wordcraft_gnome::drawings::selected(&d.session)?;
             let hit = d.session.layout().object(&pos, d.session.page_hint)?;
             if hit.page != old_page {
                 return None;

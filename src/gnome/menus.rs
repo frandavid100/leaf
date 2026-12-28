@@ -177,6 +177,8 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     recent::install(host);
     reopen::install(host);
     document_drop::install(host);
+    comparison::install(host);
+    drawings::install(host);
     file_actions::install(host);
     page_background::install(host);
     picture_weight::install(host);
@@ -575,6 +577,7 @@ pub(super) fn elements_menu() -> gio::Menu {
         "text-to-table",
         None,
     );
+    drawings::append_menu(&content);
     add.append_section(None, &content);
     let context = gio::Menu::new();
     menu_item(
@@ -735,6 +738,10 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     );
     let tools = gio::Menu::new();
     for (label, action) in [
+        (
+            wordcraft_gnome::t!("Compare with an Earlier Version…"),
+            "compare",
+        ),
         (wordcraft_gnome::t!("Clean Up Text"), "clean-text"),
         (
             wordcraft_gnome::t!("Reduce Picture Size"),
