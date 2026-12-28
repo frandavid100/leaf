@@ -13,13 +13,12 @@ fn text(s: &Session) -> String {
     s.doc.plain_text(StoryRef::Body)
 }
 fn folder() -> std::path::PathBuf {
+    // Tests run in parallel, and a coarse clock can give two of them the same time.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let path = std::env::temp_dir().join(format!(
         "leaf35-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&path).unwrap();
     path
