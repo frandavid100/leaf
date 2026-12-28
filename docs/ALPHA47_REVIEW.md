@@ -9,8 +9,7 @@ Each pull request records its own checks and limits.
 | PR | Change | Issues |
 | --- | --- | --- |
 | [#317](https://github.com/frandavid100/leaf/pull/317) | Tables whose cells are a rounding error off their column can be joined | #277, reopened after alpha.46 |
-| [#318](https://github.com/frandavid100/leaf/pull/318) | Recent documents, word count, word and paragraph shortcuts, window title and size | None |
-| @IMG@ | Pictures linked to an outside file survive saving as DOCX | Found in David's test document |
+| [#318](https://github.com/frandavid100/leaf/pull/318) | Recent documents, word count, word and paragraph shortcuts, window title and size; pictures linked to an outside file survive saving as DOCX | None |
 | [#319](https://github.com/frandavid100/leaf/pull/319) | The Ubuntu workflow can add its deb to a release; does not change the application | None |
 
 ## What alpha.46 left wrong
