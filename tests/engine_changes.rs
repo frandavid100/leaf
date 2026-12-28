@@ -6,8 +6,8 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 use wordcraft_doc::{
-    Block, Document, Paragraph, PartKind, Path, Pos, StoryRef, Table,
-    para::Anchor,
+    Block, Document, InlineObject, Paragraph, PartKind, Path, Pos, StoryRef, Table,
+    para::{Anchor, Float, ShapeKind, Wrap},
     para_block,
     props::{HeightRule, TableFloat},
 };
@@ -342,4 +342,92 @@ fn floating_tables_one_after_another_do_not_cover_each_other() {
     let (first, second) = (table_rows(&mut s, 2), table_rows(&mut s, 4));
     assert_eq!((first.len(), second.len()), (3, 3));
     assert!(second[0].1 >= first[2].2 - 0.1, "{first:?} {second:?}");
+}
+
+/// A rectangle standing for a logo.
+fn logo(w: f32, h: f32, float: Float) -> InlineObject {
+    InlineObject::Shape {
+        kind: ShapeKind::Rectangle,
+        w,
+        h,
+        fill: None,
+        stroke: None,
+        stroke_width: 1.0,
+        float,
+        story: None,
+        freeform: None,
+        effects: Default::default(),
+        extra: Default::default(),
+    }
+}
+
+/// The document as a DOCX file brings it back.
+fn reopened(doc: Document, name: &str) -> Session {
+    let path = std::env::temp_dir().join(format!("leaf-{name}-{}.docx", std::process::id()));
+    saving::save(&mut Session::new(doc), &path).unwrap();
+    let s = wordcraft_gnome::open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    s
+}
+
+/// The left edge and top of each paragraph's text in `items`, in order.
+fn text_places(items: &[Placed]) -> Vec<(f32, f32)> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Placed::Lines { para, x, y, .. } => Some((x + para.lines[0].left, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_title_stays_beside_a_logo_in_a_narrow_column() {
+    let mut doc = Document::from_text("\nTitle of the leaflet\nWhat it is about\n\nAfter");
+    let shape = logo(80.0, 100.0, Float::default());
+    doc.insert_object(&Pos::body(0, 0), shape, &Default::default())
+        .unwrap();
+    let mut top = doc.last_section.clone();
+    top.columns.count = 2;
+    top.columns.widths = vec![(90.0, 36.0), (340.0, 0.0)];
+    doc.para_mut(StoryRef::Body, &Path::top(3)).unwrap().section = Some(Box::new(top));
+    doc.last_section.start = wordcraft_doc::section::SectionStart::Continuous;
+    let mut s = reopened(doc, "narrow-logo");
+    let places = text_places(&s.layout().pages[0].items);
+    let (logo, title, after) = (places[0], places[1], places[places.len() - 1]);
+    assert!(title.0 > logo.0 + 90.0, "in the wide column: {places:?}");
+    assert!(after.1 < logo.1 + 140.0, "no gap below: {places:?}");
+}
+
+#[test]
+fn a_logo_in_a_header_cell_stands_at_its_top_with_the_text_beside_it() {
+    let mut doc = Document::from_text("Body");
+    let mut second = Paragraph::with_text("Second line", Default::default());
+    let float = Float {
+        wrap: Wrap::Square,
+        h_rel: Anchor::Page,
+        v_rel: Anchor::Page,
+        ..Default::default()
+    };
+    second
+        .insert_object(0, logo(100.0, 60.0, float), &Default::default())
+        .unwrap();
+    let first = Paragraph::with_text("First line", Default::default());
+    let mut table = Table::new(1, 1, 400.0);
+    table.rows[0].cells[0].blocks = vec![para_block(first), para_block(second)];
+    let end = para_block(Paragraph::default());
+    let id = doc.add_part(PartKind::Header, vec![Arc::new(Block::Table(table)), end]);
+    doc.last_section.headers.default = Some(id);
+    let mut s = reopened(doc, "cell-logo");
+    let header = &s.layout().pages[0].header;
+    let places = text_places(header);
+    let shape = header.iter().find_map(|item| match item {
+        Placed::Shape { rect, .. } => Some(*rect),
+        _ => None,
+    });
+    let shape = shape.expect("the logo is drawn");
+    assert!((shape.y - places[0].1).abs() < 1.0, "{shape:?} {places:?}");
+    for line in &places[..2] {
+        assert!(line.0 >= shape.right(), "{shape:?} {places:?}");
+    }
 }

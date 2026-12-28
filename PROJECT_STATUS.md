@@ -65,6 +65,11 @@ lost them. A comment written in a note or a text box now goes on its mark in the
 says that a header can't have one. Test: `tests/annotations.rs`. Comments that a file already has
 in those places are shown and kept as they are.
 
+Item 56, columns of different widths: text goes to the wide column as soon as it fits there, and
+logos inside a header's table stand at the top of their cell with the text beside them. Measured
+against the breaks Word saved in 160 documents ([details](docs/REAL_DOCUMENTS.md)). Engine
+`ef22f90d8`; tests: `tests/engine_changes.rs`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.
