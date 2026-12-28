@@ -19,12 +19,18 @@ Each pull request records its own checks and limits.
   the engine allowed a fifth of a twip. #277 was reopened and closes with this version.
 - Saving a DOCX removed pictures that are only linked. Alpha.45 did it too.
 
-## First candidate
+## Candidates that failed
 
-[Run 52213980518](https://github.com/frandavid100/leaf/actions/runs/52213980518) passed the
-native suite and GNOME 51 but failed one installed check: it looked for a window titled only
-"Leaf". The window now names its document, so the check clicked on the main menu's window
-instead. The check was corrected; the application did not change.
+Neither was handed over or published. The failures were in the checks of the installed
+package, not in the application.
+
+- [Run 52213980518](https://github.com/frandavid100/leaf/actions/runs/52213980518): the theme
+  check looked for a window titled only "Leaf". The window now names its document, so it
+  clicked on the main menu's window instead.
+- [Run 52224833582](https://github.com/frandavid100/leaf/actions/runs/52224833582): the font
+  server answered 503 once; on the repeat, the print check expected the dialog title in
+  Spanish, which now follows the language of the application. The font check now tries a
+  failed download up to three times.
 
 ## Pending
 

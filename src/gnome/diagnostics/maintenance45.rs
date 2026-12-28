@@ -192,12 +192,20 @@ pub(in crate::gnome) fn fonts(ui: &Rc<Ui>, window: &ApplicationWindow, app: &App
                 .unwrap()
                 .downcast::<gtk::Button>()
                 .unwrap();
-            button.emit_clicked();
-            for _ in 0..120 {
-                if button.is_sensitive() {
+            // The font server is real and can answer 503 for a moment: try again, as a person
+            // would. A download that keeps failing still fails the check.
+            for _ in 0..3 {
+                button.emit_clicked();
+                for _ in 0..120 {
+                    if button.is_sensitive() {
+                        break;
+                    }
+                    settle().await;
+                }
+                if button.label().as_deref() == Some(wordcraft_gnome::t!("Open Font File")) {
                     break;
                 }
-                settle().await;
+                glib::timeout_future_seconds(3).await;
             }
             assert_eq!(
                 button.label().as_deref(),
