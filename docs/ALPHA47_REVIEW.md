@@ -1,6 +1,6 @@
 # Alpha.47: joining tables, linked pictures and everyday tools
 
-Not published. David has to test this candidate and approve it.
+Published and verified: #277 are completed. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 

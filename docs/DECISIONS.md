@@ -1,5 +1,11 @@
 # Current decisions
 
+## Published and verified automatically: 0.1.0-alpha.47
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing #277. [Identity and limits](LATEST_RELEASE.md).
+
 ## 28/12/2026 — alpha.47 candidate, not authorized for publication
 
 David tested the third alpha.46 candidate and asked to go on alone overnight; alpha.46 was
