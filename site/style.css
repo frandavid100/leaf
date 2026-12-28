@@ -46,7 +46,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .hero .shot{width:min(1074px,100%);margin-inline:auto}
 
 /* Short statements in large type */
-.idea{padding-block:clamp(88px,13vw,190px) clamp(48px,7vw,100px);text-align:center}
+.idea{padding-block:clamp(88px,12vw,170px);text-align:center}
 .idea h2,.sea h2,.word h2{font-size:clamp(40px,7.4vw,88px);letter-spacing:-.035em;line-height:1.02}
 .idea p,.big{margin-top:24px;font-size:clamp(20px,2.4vw,28px);line-height:1.4;color:var(--soft);text-wrap:balance}
 
@@ -57,7 +57,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .word .shot{margin:clamp(32px,5vw,64px) auto -13%}
 
 /* Features */
-.features{padding-top:clamp(28px,4vw,56px)}
+.features{padding-bottom:0}
 .feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
 .feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
 .feature.flip .figure{order:-1}
@@ -107,7 +107,7 @@ summary:hover{text-decoration:underline;text-underline-offset:4px}
 .end .wrap>*{max-width:620px}
 .end p{margin-top:16px}
 .end .buttons{justify-content:flex-start}
-footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
+footer{border-top:1px solid var(--line);padding-block:36px 48px;font-size:15px;color:var(--soft)}
 footer p+p{margin-top:8px}
 
 @media(max-width:820px){

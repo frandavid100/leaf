@@ -15,6 +15,8 @@ If the document or its photographs change, update the credits in the footer.
 They say the four things that decide whether someone tries it: clean, simple, compatible
 with Word, and free of accounts, ads and subscriptions. Leaf is for
 everyone: Linux, GNOME and Windows are named only where people choose a download.
+The order is deliberate: clean, simple, nothing missing, works with Word, yours, everyone’s,
+still young, download.
 Explanations, feature lists, shortcuts and step-by-step detail belong in the documentation. They
 describe the published version, and must not promise full Word compatibility nor anything
 that is only in a candidate.
