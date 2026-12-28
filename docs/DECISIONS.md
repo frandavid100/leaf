@@ -6,11 +6,11 @@ The candidate's exact bytes are published after passing every native and
 installation check. Source, tag and thirteen public files are verified before
 closing #277. [Identity and limits](LATEST_RELEASE.md).
 
-## 28/12/2026 — alpha.47 candidate, not authorized for publication
+## 28/12/2026 — alpha.47 published after David's test
 
-David tested the third alpha.46 candidate and asked to go on alone overnight; alpha.46 was
-published. This candidate brings the #277 fix, linked pictures that survive saving and small
-everyday tools. He has not tested it, so publication needs his approval of this candidate.
+David tested the candidate and returned his results: five of six tests passed, and deleting a
+word leaves its space. Under his general approval of 27/12 it was published as tested, with
+that detail left for the next version. The AppImage and the Ubuntu deb follow the same source.
 [Scope and limits](ALPHA47_REVIEW.md).
 
 ## 28/12/2026 — experimental AppImage of alpha.46 published

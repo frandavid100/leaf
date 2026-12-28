@@ -1,6 +1,6 @@
 # Alpha.47: joining tables, linked pictures and everyday tools
 
-Published and verified: #277 are completed. See [published identity and validation](LATEST_RELEASE.md).
+Published and verified: #277 is completed. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 
@@ -34,8 +34,11 @@ package, not in the application.
 - [Run 52238785381](https://github.com/frandavid100/leaf/actions/runs/52238785381): stopped
   before building, because the translation template still had the previous source lines.
 
-## Pending
+## David's test
 
-- David's test. Recent documents matter most, because the installed Flatpak opens files
-  through the document portal.
-- Nothing was tried in Microsoft Word.
+On 28/12/2026 David tried the candidate with six short tests. Recent documents, joining two
+tables, the linked picture, the word count and the window and tabs worked. In the keys test he
+noted that the word is removed but its space stays. It did not hold up the release; it is left
+for the next version.
+
+Nothing was tried in Microsoft Word.
