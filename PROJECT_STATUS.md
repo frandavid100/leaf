@@ -59,6 +59,12 @@ headers, notes and text boxes are listed too, and saving no longer adds changes 
 brings an index up to date. Tests: `tests/review.rs` and `tools/review67-key-test.sh`. Still wrong:
 changes inside an equation are kept but not listed (1 document).
 
+Item 68, comments in notes and headers: none of the 5,000 documents has one, because Word ignores
+comments inside notes, text boxes, headers and footers. Leaf wrote them there, so Word would have
+lost them. A comment written in a note or a text box now goes on its mark in the text, and Leaf
+says that a header can't have one. Test: `tests/annotations.rs`. Comments that a file already has
+in those places are shown and kept as they are.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.
