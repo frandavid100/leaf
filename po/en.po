@@ -4546,3 +4546,93 @@ msgstr "Keep the First Row on Top"
 
 msgid "Sort and Convert"
 msgstr "Sort and Convert"
+
+msgid "Brightness and contrast must be between -100 and 100 percent."
+msgstr "Brightness and contrast must be between -100 and 100 percent."
+
+msgid "Reduce Picture Size"
+msgstr "Reduce Picture Size"
+
+msgid "Page Background"
+msgstr "Page Background"
+
+msgid "Page Background…"
+msgstr "Page Background…"
+
+msgid "Drop caps cannot be used in a table."
+msgstr "Drop caps cannot be used in a table."
+
+msgid "The paragraph must start with a letter."
+msgstr "The paragraph must start with a letter."
+
+msgid "Brightness (%)"
+msgstr "Brightness (%)"
+
+msgid "Image Brightness"
+msgstr "Image Brightness"
+
+msgid "Contrast (%)"
+msgstr "Contrast (%)"
+
+msgid "Image Contrast"
+msgstr "Image Contrast"
+
+msgid "Beside the Text"
+msgstr "Beside the Text"
+
+msgid "In the Margin"
+msgstr "In the Margin"
+
+msgid "Drop Cap"
+msgstr "Drop Cap"
+
+msgid "Page Color"
+msgstr "Page Color"
+
+msgid "The color also appears in PDF files. Printing it uses a lot of ink."
+msgstr "The color also appears in PDF files. Printing it uses a lot of ink."
+
+msgid "Color the Pages"
+msgstr "Color the Pages"
+
+msgid "Watermark"
+msgstr "Watermark"
+
+msgid "Large, pale text behind the content of every page."
+msgstr "Large, pale text behind the content of every page."
+
+msgid "Diagonal"
+msgstr "Diagonal"
+
+msgid "Draft"
+msgstr "Draft"
+
+msgid "Confidential"
+msgstr "Confidential"
+
+msgid "Sample"
+msgstr "Sample"
+
+msgid "The pictures already have the size they need"
+msgstr "The pictures already have the size they need"
+
+msgid "Pictures reduced: {count}. Space saved: {size}"
+msgstr "Pictures reduced: {count}. Space saved: {size}"
+
+msgid "Always Show the Words"
+msgstr "Always Show the Words"
+
+msgid "In a corner of the window"
+msgstr "In a corner of the window"
+
+msgid "Words: {selected} of {total}"
+msgstr "Words: {selected} of {total}"
+
+msgid "Words: {total}"
+msgstr "Words: {total}"
+
+msgid "Two Pages"
+msgstr "Two Pages"
+
+msgid "Whole Page"
+msgstr "Whole Page"

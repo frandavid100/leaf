@@ -141,6 +141,55 @@ pub fn set_window_size(size: WindowSize) -> Result<(), String> {
         }),
     )
 }
+/// How documents are shown when they open: fitted to the window, or at a fixed zoom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum View {
+    Fit(crate::viewer_layout::Fit),
+    Zoom(f32),
+}
+pub fn view() -> View {
+    use crate::viewer_layout::{Fit, MAX_ZOOM, MIN_ZOOM};
+    let saved = &read()["view"];
+    match (saved.as_str(), saved.as_f64()) {
+        (Some("page"), _) => View::Fit(Fit::Page),
+        (Some("spread"), _) => View::Fit(Fit::Spread),
+        (_, Some(zoom)) if (f64::from(MIN_ZOOM)..=f64::from(MAX_ZOOM)).contains(&zoom) => {
+            View::Zoom(zoom as f32)
+        }
+        _ => View::Fit(Fit::Width),
+    }
+}
+pub fn set_view(new: View) -> Result<(), String> {
+    use crate::viewer_layout::Fit;
+    if view() == new {
+        return Ok(());
+    }
+    update(
+        "view",
+        match new {
+            View::Fit(Fit::Width) => serde_json::json!("width"),
+            View::Fit(Fit::Page) => serde_json::json!("page"),
+            View::Fit(Fit::Spread) => serde_json::json!("spread"),
+            View::Zoom(zoom) => serde_json::json!(zoom),
+        },
+    )
+}
+pub fn sidebar_shown() -> bool {
+    read()["sidebar"].as_bool().unwrap_or(true)
+}
+pub fn set_sidebar_shown(on: bool) -> Result<(), String> {
+    if sidebar_shown() == on {
+        return Ok(());
+    }
+    update("sidebar", serde_json::json!(on))
+}
+/// Whether the window always shows the word count.
+pub fn word_counter() -> bool {
+    read()["word_counter"].as_bool().unwrap_or(false)
+}
+pub fn set_word_counter(on: bool) -> Result<(), String> {
+    update("word_counter", serde_json::json!(on))
+}
 /// The last symbols and emoji inserted, newest first.
 pub fn recent_symbols() -> Vec<String> {
     let mut symbols: Vec<String> =

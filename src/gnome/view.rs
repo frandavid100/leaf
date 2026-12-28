@@ -428,12 +428,16 @@ pub(super) fn zoom_step(ui: &Rc<Ui>, positive: bool) {
             .copied()
             .rev()
             .find(|&v| v < zoom - 0.005)
-            .unwrap_or(0.5)
+            .unwrap_or(zoom.min(viewer_layout::MIN_ZOOM))
     };
+    if next == zoom {
+        return;
+    }
     if let Some(doc) = ui.current.borrow_mut().as_mut() {
         doc.fit_to_width = false;
     }
     zoom_to(ui, next);
+    view_modes::remember(ui);
 }
 
 pub(super) fn refit_if_needed(ui: &Rc<Ui>) {
@@ -465,6 +469,7 @@ pub(super) fn viewport_width(ui: &Ui) -> f64 {
 
 pub(super) fn layout_pages(ui: &Rc<Ui>) {
     let width = viewport_width(ui);
+    let height = f64::from(ui.viewport_height.get().max(250));
     let Ok(mut value) = ui.current.try_borrow_mut() else {
         return;
     };
@@ -472,7 +477,7 @@ pub(super) fn layout_pages(ui: &Rc<Ui>) {
         return;
     };
     let scales = if doc.fit_to_width {
-        viewer_layout::fitted_scales(&doc.sizes, &doc.sections, width)
+        viewer_layout::fit_scales(ui.fit.get(), &doc.sizes, &doc.sections, (width, height))
     } else {
         vec![doc.zoom; doc.sizes.len()]
     };
@@ -496,6 +501,11 @@ pub(super) fn layout_pages(ui: &Rc<Ui>) {
         .zip(&doc.page_scales)
         .map(|(&(w, h), z)| (w * z, h * z))
         .collect();
+    let width = if doc.fit_to_width {
+        viewer_layout::fit_width_limit(ui.fit.get(), &displayed, width)
+    } else {
+        width
+    };
     let next = viewer_layout::arrange_sections(&displayed, &doc.sections, 1.0, width);
     for (frame, p) in doc.page_frames.iter().zip(&next.pages) {
         ui.document_box.move_(frame, p.x, p.y);
@@ -505,13 +515,17 @@ pub(super) fn layout_pages(ui: &Rc<Ui>) {
     doc.arrangement = next;
 }
 
+/// Follow the size of the window, in the way that `Ui::fit` says.
 pub(super) fn fit_width(ui: &Rc<Ui>) {
-    let width = viewport_width(ui);
+    let viewport = (
+        viewport_width(ui),
+        f64::from(ui.viewport_height.get().max(250)),
+    );
     let zoom = {
         let mut value = ui.current.borrow_mut();
         let Some(doc) = value.as_mut() else { return };
         doc.fit_to_width = true;
-        viewer_layout::fitted_scales(&doc.sizes, &doc.sections, width)
+        viewer_layout::fit_scales(ui.fit.get(), &doc.sizes, &doc.sections, viewport)
             .get(doc.active)
             .copied()
             .unwrap_or(1.0)

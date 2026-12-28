@@ -8,6 +8,7 @@ pub(super) fn selection_float_state(s: &Session) -> (Pos, usize) {
 }
 pub(super) fn refresh_selection(ui: &Rc<Ui>) {
     let _perf = perf_scope("leaf.refresh_selection");
+    word_count::schedule(ui);
     let snapshot = {
         let Ok(mut value) = ui.current.try_borrow_mut() else {
             return;

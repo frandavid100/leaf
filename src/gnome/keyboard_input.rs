@@ -491,7 +491,9 @@ pub(super) fn install_keyboard_input(
                 match key {
                     gdk::Key::plus | gdk::Key::equal | gdk::Key::KP_Add => zoom_step(&ui, true),
                     gdk::Key::minus | gdk::Key::KP_Subtract => zoom_step(&ui, false),
-                    gdk::Key::_0 | gdk::Key::KP_0 => fit_width(&ui),
+                    gdk::Key::_0 | gdk::Key::KP_0 => {
+                        view_modes::choose(&ui, viewer_layout::Fit::Width);
+                    }
                     _ if translated.is_some()
                         && activate_accelerator(&key_app, &save_parent, key, modifiers) => {}
                     _ => return glib::Propagation::Proceed,

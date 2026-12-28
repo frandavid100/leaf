@@ -176,6 +176,7 @@ pub mod navigation;
 pub mod dictionaries;
 pub mod document_properties;
 pub mod header_footer;
+pub mod page_background;
 pub mod page_options;
 pub mod pdf_export;
 pub mod pictures;

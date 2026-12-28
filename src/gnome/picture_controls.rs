@@ -66,7 +66,7 @@ pub(super) struct PicturePopover {
     pub(super) height: gtk::SpinButton,
     pub(super) lock: gtk::CheckButton,
     spacing: gtk::SpinButton,
-    transparency: gtk::SpinButton,
+    tones: [(pictures::Tone, gtk::SpinButton); 3],
     border: std::cell::OnceCell<BorderControls>,
     placement: std::cell::OnceCell<PlacementControls>,
     move_with_text: gtk::CheckButton,
@@ -144,22 +144,26 @@ impl PicturePopover {
             self.width.set_text("");
             self.height.set_text("");
             self.spacing.set_text("");
-            self.transparency.set_text("");
+            for (_, number) in &self.tones {
+                number.set_text("");
+            }
             self.move_with_text.set_active(false);
             if let Some(placement) = self.placement.get() {
                 placement.sync(None);
             }
         }
         if let Some(ui) = self.ui.upgrade() {
-            if let Some((percent, outline)) = ui.current.borrow().as_ref().and_then(|d| {
+            if let Some((percents, outline)) = ui.current.borrow().as_ref().and_then(|d| {
                 let (p, _, _) = target.as_ref()?;
                 let object = d.session.doc.para_at(p)?.object_at(p.off)?;
                 Some((
-                    pictures::transparency_of(object)?,
+                    pictures::Tone::ALL.map(|tone| pictures::tone_of(object, tone)),
                     pictures::outline_of(object),
                 ))
             }) {
-                self.transparency.set_value(percent);
+                for ((_, number), percent) in self.tones.iter().zip(percents) {
+                    number.set_value(percent.unwrap_or(0.));
+                }
                 if let Some(border) = self.border.get() {
                     let style = pictures::border_style(outline.as_ref());
                     let index = pictures::BORDER_STYLES.iter().position(|s| *s == style);
@@ -757,20 +761,45 @@ pub(super) fn install_picture_controls(
     spacing_slot.set_widget_name("format-row-elements-image-spacing");
     spacing_slot.append(&spacing_body);
     context.insert_child_after(&spacing_slot, Some(&size_slot));
-    let transparency = gtk::SpinButton::with_range(0., 100., 5.);
-    transparency.set_widget_name("picture-transparency");
-    transparency.set_width_chars(5);
-    transparency.set_valign(gtk::Align::Center);
-    accessible_name(&transparency, wordcraft_gnome::t!("Image Transparency"));
-    let transparency_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let label = gtk::Label::new(Some(wordcraft_gnome::t!("Transparency (%)")));
-    label.set_hexpand(true);
-    label.set_xalign(0.);
-    transparency_row.append(&label);
-    transparency_row.append(&transparency);
+    let transparency_rows = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let tones = [
+        (
+            pictures::Tone::Transparency,
+            "picture-transparency",
+            wordcraft_gnome::t!("Transparency (%)"),
+            wordcraft_gnome::t!("Image Transparency"),
+        ),
+        (
+            pictures::Tone::Brightness,
+            "picture-brightness",
+            wordcraft_gnome::t!("Brightness (%)"),
+            wordcraft_gnome::t!("Image Brightness"),
+        ),
+        (
+            pictures::Tone::Contrast,
+            "picture-contrast",
+            wordcraft_gnome::t!("Contrast (%)"),
+            wordcraft_gnome::t!("Image Contrast"),
+        ),
+    ]
+    .map(|(tone, id, title, name)| {
+        let number = gtk::SpinButton::with_range(tone.least(), 100., 5.);
+        number.set_widget_name(id);
+        number.set_width_chars(5);
+        number.set_valign(gtk::Align::Center);
+        accessible_name(&number, name);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let label = gtk::Label::new(Some(title));
+        label.set_hexpand(true);
+        label.set_xalign(0.);
+        row.append(&label);
+        row.append(&number);
+        transparency_rows.append(&row);
+        (tone, number)
+    });
     let transparency_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     transparency_slot.set_widget_name("format-row-elements-image-transparency");
-    transparency_slot.append(&transparency_row);
+    transparency_slot.append(&transparency_rows);
     let border_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let border_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
     border_slot.set_widget_name("format-row-elements-image-border");
@@ -831,7 +860,7 @@ pub(super) fn install_picture_controls(
         height,
         lock,
         spacing,
-        transparency,
+        tones,
         border: std::cell::OnceCell::new(),
         placement: std::cell::OnceCell::new(),
         move_with_text,
@@ -945,11 +974,11 @@ pub(super) fn install_picture_controls(
     }
     install_placement(&state, &wrap_body, &position_body);
     install_border(ui, &state, &border_body);
-    {
-        let weak = Rc::downgrade(&state);
-        bind_numeric(ui, &state.transparency, move |value| {
+    for (tone, number) in &state.tones {
+        let (weak, tone) = (Rc::downgrade(&state), *tone);
+        bind_numeric(ui, number, move |value| {
             let p = weak.upgrade().ok_or("Document closed")?;
-            p.number_edit(move |session| pictures::transparency(session, value))
+            p.number_edit(move |session| pictures::set_tone(session, tone, value))
         });
     }
     {

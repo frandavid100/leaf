@@ -50,6 +50,7 @@ pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
     recent::remember(path);
     // Plain text keeps no path in the engine, which would let it be overwritten.
     ui.source_path.replace(Some(path.to_path_buf()));
+    view_modes::restore(ui);
     let restored = ui
         .current
         .borrow_mut()

@@ -397,6 +397,7 @@ pub(super) fn install_pointer_and_view_input(
             if let Some(ui) = weak.upgrade() {
                 if !syncing.get() && !ui.sidebar.is_collapsed() {
                     preferred.set(button.is_active());
+                    let _ = wordcraft_gnome::preferences::set_sidebar_shown(button.is_active());
                 }
                 ui.sidebar.set_show_sidebar(button.is_active());
             }
@@ -460,6 +461,17 @@ pub(super) fn install_pointer_and_view_input(
         ));
     }
     {
+        let weak = Rc::downgrade(&ui);
+        ui.scroll.vadjustment().connect_changed(move |a| {
+            let Some(ui) = weak.upgrade() else { return };
+            let height = a.page_size().round() as i32;
+            if height > 0
+                && ui.viewport_height.replace(height) != height
+                && ui.fit.get() != viewer_layout::Fit::Width
+            {
+                schedule_layout(&ui);
+            }
+        });
         let weak = Rc::downgrade(&ui);
         ui.scroll.hadjustment().connect_changed(move |a| {
             if let Some(ui) = weak.upgrade() {

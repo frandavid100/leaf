@@ -4546,3 +4546,93 @@ msgstr "Mantener la primera fila arriba"
 
 msgid "Sort and Convert"
 msgstr "Ordenar y convertir"
+
+msgid "Brightness and contrast must be between -100 and 100 percent."
+msgstr "El brillo y el contraste deben estar entre -100 y 100 por ciento."
+
+msgid "Reduce Picture Size"
+msgstr "Reducir el peso de las imágenes"
+
+msgid "Page Background"
+msgstr "Fondo de página"
+
+msgid "Page Background…"
+msgstr "Fondo de página…"
+
+msgid "Drop caps cannot be used in a table."
+msgstr "No se puede poner una letra capital en una tabla."
+
+msgid "The paragraph must start with a letter."
+msgstr "El párrafo debe empezar por una letra."
+
+msgid "Brightness (%)"
+msgstr "Brillo (%)"
+
+msgid "Image Brightness"
+msgstr "Brillo de la imagen"
+
+msgid "Contrast (%)"
+msgstr "Contraste (%)"
+
+msgid "Image Contrast"
+msgstr "Contraste de la imagen"
+
+msgid "Beside the Text"
+msgstr "Junto al texto"
+
+msgid "In the Margin"
+msgstr "En el margen"
+
+msgid "Drop Cap"
+msgstr "Letra capital"
+
+msgid "Page Color"
+msgstr "Color de página"
+
+msgid "The color also appears in PDF files. Printing it uses a lot of ink."
+msgstr "El color aparece también en los archivos PDF. Imprimirlo gasta mucha tinta."
+
+msgid "Color the Pages"
+msgstr "Dar color a las páginas"
+
+msgid "Watermark"
+msgstr "Marca de agua"
+
+msgid "Large, pale text behind the content of every page."
+msgstr "Texto grande y claro detrás del contenido de cada página."
+
+msgid "Diagonal"
+msgstr "En diagonal"
+
+msgid "Draft"
+msgstr "Borrador"
+
+msgid "Confidential"
+msgstr "Confidencial"
+
+msgid "Sample"
+msgstr "Muestra"
+
+msgid "The pictures already have the size they need"
+msgstr "Las imágenes ya tienen el tamaño que necesitan"
+
+msgid "Pictures reduced: {count}. Space saved: {size}"
+msgstr "Imágenes reducidas: {count}. Espacio ahorrado: {size}"
+
+msgid "Always Show the Words"
+msgstr "Mostrar siempre las palabras"
+
+msgid "In a corner of the window"
+msgstr "En una esquina de la ventana"
+
+msgid "Words: {selected} of {total}"
+msgstr "Palabras: {selected} de {total}"
+
+msgid "Words: {total}"
+msgstr "Palabras: {total}"
+
+msgid "Two Pages"
+msgstr "Dos páginas"
+
+msgid "Whole Page"
+msgstr "Página completa"

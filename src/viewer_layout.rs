@@ -191,6 +191,68 @@ pub fn fitted_scales(sizes: &[(f32, f32)], sections: &[usize], available: f64) -
     scales
 }
 
+/// How the pages follow the size of the window while no fixed zoom is chosen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fit {
+    #[default]
+    Width,
+    /// One whole page.
+    Page,
+    /// Two whole pages side by side.
+    Spread,
+}
+
+impl Fit {
+    fn columns(self) -> Option<usize> {
+        match self {
+            Self::Width => None,
+            Self::Page => Some(1),
+            Self::Spread => Some(2),
+        }
+    }
+}
+
+/// The scale of every page to fit a viewport. Whole pages may be smaller than the
+/// least fixed zoom, down to a size that still can be recognized.
+pub fn fit_scales(
+    fit: Fit,
+    sizes: &[(f32, f32)],
+    sections: &[usize],
+    viewport: (f64, f64),
+) -> Vec<f32> {
+    let Some(columns) = fit.columns() else {
+        return fitted_scales(sizes, sections, viewport.0);
+    };
+    let mut scales = Vec::with_capacity(sizes.len());
+    let mut first = 0;
+    for section in sections.chunk_by(|a, b| a == b) {
+        let pages = &sizes[first..first + section.len()];
+        let largest = |side: fn(&(f32, f32)) -> f32| {
+            f64::from(pages.iter().map(side).fold(1.0_f32, f32::max))
+        };
+        // Sizes are rounded up to whole pixels, so leave one for each page.
+        let columns = columns as f64;
+        let across = viewport.0 - PAGE_GAP * (columns + 1.0) - columns;
+        let down = viewport.1 - PAGE_GAP * 2.0 - 1.0;
+        let scale = (across / (columns * largest(|s| s.0))).min(down / largest(|s| s.1));
+        let scale = (scale as f32).clamp(0.15, MAX_ZOOM);
+        scales.extend(std::iter::repeat_n(scale, section.len()));
+        first += section.len();
+    }
+    scales
+}
+
+/// The width to share out between columns, so that a wide window does not place more
+/// pages in a row than the mode shows.
+pub fn fit_width_limit(fit: Fit, displayed: &[(f32, f32)], available: f64) -> f64 {
+    let Some(columns) = fit.columns() else {
+        return available;
+    };
+    let widest = displayed.iter().map(|s| s.0.ceil()).fold(1.0_f32, f32::max);
+    let columns = columns as f64;
+    available.min(columns * f64::from(widest) + PAGE_GAP * (columns + 1.0) + 1.0)
+}
+
 pub fn thumbnail_scale(width: f32) -> f32 {
     168.0 / width.max(1.0)
 }
@@ -545,5 +607,23 @@ fn mixed_section_fit_and_thumbnails_keep_a_common_width() {
             .collect();
         assert_eq!(thumbs[0].0, thumbs[2].0);
         assert!(thumbs[0].1 > thumbs[2].1);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn whole_pages_fit_the_window_one_or_two_in_a_row() {
+    let sizes = [(595., 842.); 5];
+    let sections = [0; 5];
+    for (fit, columns) in [(Fit::Page, 1), (Fit::Spread, 2)] {
+        for viewport in [(900., 700.), (2600., 900.), (500., 1200.)] {
+            let scales = fit_scales(fit, &sizes, &sections, viewport);
+            let displayed: Vec<_> = scales.iter().map(|z| (595. * z, 842. * z)).collect();
+            let limit = fit_width_limit(fit, &displayed, viewport.0);
+            let layout = arrange_sections(&displayed, &sections, 1., limit);
+            assert_eq!(layout.columns, columns, "{fit:?} {viewport:?}");
+            assert!(layout.width <= viewport.0, "{fit:?} {viewport:?}");
+            assert!(layout.rows[0].height + 2. * PAGE_GAP <= viewport.1);
+        }
     }
 }

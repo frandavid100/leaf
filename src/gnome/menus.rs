@@ -178,6 +178,8 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     reopen::install(host);
     document_drop::install(host);
     file_actions::install(host);
+    page_background::install(host);
+    picture_weight::install(host);
     window_action(host, "text-to-table", |h| {
         if let Some(ui) = selected_ui(h) {
             table_data::text_to_table(&ui);
@@ -645,6 +647,15 @@ pub(super) fn elements_menu() -> gio::Menu {
         menu_item(&breaks, label, &format!("break-{kind}"), None);
     }
     sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks);
+    let caps = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
+        (wordcraft_gnome::t!("In the Margin"), "drop-cap-margin"),
+        (wordcraft_gnome::t!("None"), "drop-cap-none"),
+    ] {
+        menu_item(&caps, label, action, None);
+    }
+    sections.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
     let notes = gio::Menu::new();
     for (label, action) in [
         (
@@ -708,6 +719,18 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         &properties,
         wordcraft_gnome::t!("Document Properties"),
         "document-properties",
+        None,
+    );
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Page Background…"),
+        "page-background",
+        None,
+    );
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Reduce Picture Size"),
+        "reduce-pictures",
         None,
     );
     menu_item(
