@@ -563,16 +563,22 @@ pub(in crate::gnome) fn save_read_only_ui_test(
         let folder = std::env::temp_dir().join(format!("leaf-read-only-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let copy = folder.join("copy.docx");
+        // A chooser that has just appeared still opens a folder of its own, in the background.
+        for _ in 0..40 {
+            if dialog.current_folder().is_some() {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
+        }
         dialog
             .set_current_folder(Some(&gio::File::for_path(&folder)))
             .unwrap();
         dialog.set_current_name("copy.docx");
-        // The folder is read in the background, and the name goes to the old one until then.
-        for _ in 0..400 {
+        for _ in 0..100 {
             if dialog.file().and_then(|file| file.path()).as_ref() == Some(&copy) {
                 break;
             }
-            glib::timeout_future(std::time::Duration::from_millis(25)).await;
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
         }
         settle().await;
         dialog.response(gtk::ResponseType::Accept);
