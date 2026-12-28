@@ -4580,9 +4580,6 @@ msgstr "Formas rellenas con una trama"
 msgid "Files embedded in the document"
 msgstr "Archivos incrustados en el documento"
 
-msgid "A document can have one table of contents. Edit the one that it already has instead."
-msgstr "Un documento puede tener una tabla de contenido. Modifica la que ya tiene."
-
 msgid "Add to the Toolbar"
 msgstr "Añadir a la barra"
 
@@ -4972,3 +4969,6 @@ msgstr "Título de la tabla o imagen"
 
 msgid "Turn the Selected Text into a Table"
 msgstr "Convertir el texto seleccionado en tabla"
+
+msgid "Update Indexes"
+msgstr "Actualizar índices"

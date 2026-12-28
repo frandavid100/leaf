@@ -168,7 +168,14 @@ craft-docx, on top of the ones above. It is storytold/craft-libs#1882, by dpkrus
 percentage pattern (`pct10`, `solid`) is read as the color it averages to, as Word's PDF shows it;
 upstream takes only its fill, so a gray heading could come out white. It is saved as that color.
 
-With all nine patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Several indexes in one document
+
+[craft-libs-0.22-several-indexes.patch](craft-libs-0.22-several-indexes.patch) changes craft-docx and
+craft-odf, on top of the ones above. A second table of contents under its own title was read as the
+engine's table, whose entries only the first gets back inside its field on saving; it now stays a
+field around its entries. An index that starts right after another isn't taken as its entries.
+
+With all ten patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

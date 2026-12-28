@@ -302,12 +302,16 @@ impl ElementsPanel {
         self.remember_displayed(ui);
         clear_box(&self.toc);
         let existing = ui.current.borrow().as_ref().and_then(|d| {
-            wordcraft_engine::cmd::references::caret_in_toc(&d.session)
-                .then(|| wordcraft_gnome::references::toc_field(&d.session))
-                .flatten()
+            wordcraft_gnome::references::toc_field_at(&d.session, &d.session.sel.focus)
         });
         let targeted = existing.is_some();
-        let insert = style_menu_button(if targeted {
+        let (contents, index) = ui.current.borrow().as_ref().map_or((false, false), |d| {
+            (
+                wordcraft_gnome::references::toc_field(&d.session).is_some(),
+                wordcraft_gnome::references::has_index(&d.session),
+            )
+        });
+        let insert = style_menu_button(if contents {
             wordcraft_gnome::t!("Insert Another Table of Contents…")
         } else {
             wordcraft_gnome::t!("Insert Table of Contents…")
@@ -359,6 +363,20 @@ impl ElementsPanel {
         if targeted {
             self.toc
                 .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        }
+        if index {
+            let update = style_menu_button(wordcraft_gnome::t!("Update Indexes"));
+            update.set_widget_name("elements-toc-update");
+            let (weak, pop) = (Rc::downgrade(ui), self.pop.downgrade());
+            update.connect_clicked(move |_| {
+                if let Some(pop) = pop.upgrade() {
+                    close_format_popover(&pop);
+                }
+                if let Some(ui) = weak.upgrade() {
+                    super::references::reference_action(&ui, wordcraft_gnome::references::update);
+                }
+            });
+            self.toc.append(&update);
         }
         self.toc.append(&insert);
         let can_caption = ui

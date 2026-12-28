@@ -96,12 +96,31 @@ pub(super) fn toc_control_to_toc(body: &mut Blocks) {
 
 /// Normalize only a complete TOC range that the engine's heading/entry representation can
 /// reproduce exactly. Other imported TOCs keep their explicit boundaries, independent of styles.
+/// Only the first one: the writer puts one table back around its entries (`toc_span`), and the
+/// field of a second one would be saved without them.
 pub(super) fn toc_field_to_heading(body: &mut Blocks) {
+    let in_heading = |b: &Arc<Block>| b.as_para().is_some_and(|p| p.objects.iter().any(is_toc_field));
+    if body.iter().any(in_heading) {
+        return;
+    }
     for i in 1..body.len() {
         if body.get(i - 1).and_then(|b| b.as_para()).is_some_and(|p| p.props.style.as_deref() == Some("TOCHeading")) {
             field_to_heading(body, i);
+            if body.get(i - 1).is_some_and(in_heading) {
+                return;
+            }
         }
     }
+}
+
+/// A TOC held in one object, not a table of figures.
+fn is_toc_field(o: &InlineObject) -> bool {
+    matches!(o, InlineObject::Field { instr, result, .. } if is_toc(instr) && result.is_empty() && !lists_captions(instr))
+}
+
+/// `TOC \c` or `TOC \a`: a table of figures.
+fn lists_captions(instr: &str) -> bool {
+    instr.split_whitespace().any(|w| matches!(w.get(..2), Some("\\c" | "\\C" | "\\a" | "\\A")))
 }
 
 /// Moves the TOC field that opens paragraph `i` (a complete range over the entries, or an empty

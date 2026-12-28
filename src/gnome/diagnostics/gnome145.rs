@@ -185,6 +185,26 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     );
     apply_user_edit(ui, Edit::Undo);
 
+    // Without an index there is nothing to update; with one, another can be added.
+    panel.show("toc");
+    settle().await;
+    assert!(
+        mapped(&panel.pop, "elements-insert-toc") && !mapped(&panel.pop, "elements-toc-update")
+    );
+    panel.pop.popdown();
+    wordcraft_gnome::references::insert_toc(
+        &mut ui.current.borrow_mut().as_mut().unwrap().session,
+        &serde_json::json!({}),
+    )
+    .unwrap();
+    refresh_selection(ui);
+    panel.show("toc");
+    settle().await;
+    assert!(mapped(&panel.pop, "elements-insert-toc") && mapped(&panel.pop, "elements-toc-update"));
+    panel.pop.popdown();
+    apply_user_edit(ui, Edit::Undo);
+    settle().await;
+
     assert!(!page("shape").contains(&"shape-options".into()));
 
     // The image and table buttons only insert until there is one to change.

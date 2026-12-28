@@ -4580,9 +4580,6 @@ msgstr "Shapes filled with a pattern"
 msgid "Files embedded in the document"
 msgstr "Files embedded in the document"
 
-msgid "A document can have one table of contents. Edit the one that it already has instead."
-msgstr "A document can have one table of contents. Edit the one that it already has instead."
-
 msgid "Add to the Toolbar"
 msgstr "Add to the Toolbar"
 
@@ -4972,3 +4969,6 @@ msgstr "Table or Image Title"
 
 msgid "Turn the Selected Text into a Table"
 msgstr "Turn the Selected Text into a Table"
+
+msgid "Update Indexes"
+msgstr "Update Indexes"

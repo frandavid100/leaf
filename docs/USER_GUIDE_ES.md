@@ -283,6 +283,10 @@ permite elegir niveles, números de página y enlaces. Clic derecho sobre el
 índice → Editar índice de contenidos cambia ese mismo índice y conserva las
 opciones importadas que no modificas. Las referencias y el índice se actualizan
 automáticamente tras editar y antes de guardar, exportar PDF o imprimir.
+Un documento puede tener varios índices: crear otro no cambia el que ya hay, y cada uno
+se edita por separado. Los que trae un documento, también los de figuras y tablas, y los
+que añadas después del primero no cambian solos, salvo sus números de página: clic derecho
+sobre cualquiera, o Elementos → Índice de contenidos → Actualizar índices, los rehace todos, cada uno con sus opciones.
 
 Selecciona una imagen y activa **Mostrar leyenda** en sus propiedades de Imagen.
 Para una tabla, coloca el cursor en ella y usa la misma casilla en Tabla.
@@ -328,5 +332,3 @@ campos automáticos, ecuaciones o imágenes flotantes. Ajustar al ancho adapta c
 sección a su papel; un porcentaje explícito mantiene la misma escala entre
 secciones. Páginas muestra la miniatura activa con su posición física y el total;
 redibujar el documento no interrumpe una consulta manual de otras miniaturas.
-
-El motor actual admite un único índice automático por documento. Intentar crear otro muestra esta limitación y conserva el existente; sus propiedades se editan desde Elementos o el clic derecho.

@@ -51,7 +51,9 @@ fn toc_span(bl: &Blocks) -> Option<(usize, usize)> {
     let entries = bl[start + 1..]
         .iter()
         .take_while(|b| {
-            b.as_para().is_some_and(|p| p.section.is_none() && p.props.style.as_deref().is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading"))
+            // Another table's field starts after this one's entries.
+            let another = |o: &InlineObject| matches!(o, InlineObject::FieldStart { instr, .. } if is_toc(instr));
+            b.as_para().is_some_and(|p| !p.objects.iter().any(another) && p.section.is_none() && p.props.style.as_deref().is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading"))
         })
         .count();
     (entries > 0).then_some((start, start + entries))
