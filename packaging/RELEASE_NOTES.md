@@ -6,7 +6,7 @@
 - Saving a DOCX keeps pictures that are only linked to an outside file, and the page shows where they are. Earlier versions removed them.
 - The window title names the document and Leaf reopens at its last window size. The autosave error and the print dialog title follow the language of the application.
 
-Linked pictures are never downloaded, so they appear as an empty frame. ODT cannot keep them: Leaf asks to save those documents as DOCX.
+Linked pictures are never downloaded, so they appear as a grey box. ODT cannot keep them: Leaf asks to save those documents as DOCX.
 
 In the Flatpak, a recent document appears only while Leaf still has permission to open it. The new features have not been tried in Microsoft Word.
 
@@ -18,6 +18,6 @@ In the Flatpak, a recent document appears only while Leaf still has permission t
 - Al guardar un DOCX se conservan las imágenes que solo están enlazadas a un archivo externo, y la página muestra dónde están. Las versiones anteriores las eliminaban.
 - El título de la ventana nombra el documento y Leaf se abre con el último tamaño de ventana. El error de autoguardado y el título del diálogo de impresión siguen el idioma de la aplicación.
 
-Las imágenes enlazadas nunca se descargan, así que aparecen como un marco vacío. ODT no puede conservarlas: Leaf pide guardar esos documentos como DOCX.
+Las imágenes enlazadas nunca se descargan, así que aparecen como un recuadro gris. ODT no puede conservarlas: Leaf pide guardar esos documentos como DOCX.
 
 En el Flatpak, un documento reciente solo aparece mientras Leaf conserve el permiso para abrirlo. Las funciones nuevas no se han probado en Microsoft Word.
