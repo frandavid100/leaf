@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `cbb72645c522d69633fc63d92e4e2a5c88563c99` of
+- Engine/doc/render: `d7fa36b0d048212236d975d4c33b611da308e8fa` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -45,6 +45,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
 | Section break | Own, not proposed upstream yet | Updating a table of contents keeps the section break that one of its paragraphs carried. | `tests/real_documents.rs` |
 | Missing fonts | Own, not proposed upstream yet | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
+| Anchor after a wide picture | Own, not proposed upstream yet | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

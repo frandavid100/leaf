@@ -129,7 +129,20 @@ of the linked pictures patch. `w:numId="0"` takes a paragraph out of its style's
 writes it with `w:ilvl="12"`; upstream ignores the pair because no list has that level, and the
 paragraph shows a number it does not have.
 
-With all seven patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Drawings that were missing, covered or cut, in DOCX
+
+[craft-libs-0.22-drawings.patch](craft-libs-0.22-drawings.patch) changes only craft-docx, on top
+of the ones above, in how four things are read:
+
+- The `z-index` of a VML object is its stacking order. Upstream leaves it out, so an older text
+  box over a picture was drawn under it. OLE objects are left as they were.
+- A path without `a:close` is filled when its shape has no outline.
+- The picture that fills a drawing canvas's background becomes its lowest member. It is saved as
+  a picture in the canvas, not as its background.
+- WordArt from Word 2007 or older gets a size at which its longest line fits, instead of only its
+  height, so its text isn't cut.
+
+With all eight patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

@@ -392,6 +392,23 @@ impl Reader<'_> {
         };
         let mut children = Vec::new();
         let mut remaining = craft_wordmodel::para::MAX_GROUP_CHILDREN;
+        // A picture as the background: the model has none, so it is the lowest member.
+        if let Some(blip) = c.child("wpc:bg").and_then(|b| b.child("a:blipFill")).and_then(|f| f.child("a:blip"))
+            && let Some(media) = blip.attr("r:embed").or_else(|| blip.attr("r:link")).and_then(|id| self.picture_for(rels, id))
+        {
+            let obj = InlineObject::Image {
+                media,
+                w,
+                h,
+                alt: String::new(),
+                float: Float::default(),
+                crop: [0.0; 4],
+                fx: crate::units::blip_fx(blip),
+                ole: None,
+            };
+            children.push(craft_wordmodel::para::GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() });
+            remaining -= 1;
+        }
         self.group_members(sc, c, rels, (0.0, 0.0, 1.0, 1.0), 0, (&mut children, &mut remaining));
         InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: Some(style) }
     }
@@ -667,7 +684,7 @@ impl Reader<'_> {
         }
         extra.warp = wsp.child("wps:bodyPr").and_then(|b| b.child("a:prstTxWarp")).and_then(text_warp);
         // A freeform: its custom geometry (#743: in a group too).
-        let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h)).map(|mut f| {
+        let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, stroke.is_some())).map(|mut f| {
             f.alpha = crate::read::freeform::line_alpha(ln);
             kind = ShapeKind::Freeform;
             Arc::new(f)

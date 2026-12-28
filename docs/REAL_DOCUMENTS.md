@@ -75,10 +75,11 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
-- **Drawings.** Of the first pages of 399 documents, chosen among the complex ones, about ten had
-  a real fault: a text box under a picture and so unseen (2767, 2050), a drawing canvas
-  missing (4858), a group partly drawn (2655, 2657), a star as a rectangle (4025), text around
-  a picture (1201), WordArt cut (4755).
+- **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
+  boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
+  drawings, the first pages of 35 changed. Still wrong: about 35 kinds of preset shapes, in some
+  60 documents, are drawn as the nearest one or a rectangle (a star burst in 4025), WordArt is not
+  stretched to its frame (4755), and a floating picture can wrap the text of the page before (1201).
 - **Lost in DOCX without notice.** Picture bullets (45 use them), space between cells (80),
   shadows and other effects of shapes (about 60), embedded objects that float: the picture stays
   and the object goes (16), text fitted to its cell (21).

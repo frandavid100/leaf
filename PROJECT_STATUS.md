@@ -23,6 +23,11 @@ Verdana, Tahoma, Gill Sans MT or Century Gothic, is drawn with a substitute scal
 average width and line height, measured from public PDF files. Pages break as in Word in 33
 more of the 1,542 documents that record it. Test: `tests/word_fonts.rs`.
 
+Drawings missing or covered: older text boxes are stacked as Word orders them, filled shapes
+with open paths are filled, canvases show their background picture, WordArt from older versions
+shows all its text and objects anchored after a page-wide picture stay on its page. Tests:
+`tests/real_documents.rs`. Preset shapes without a drawing of their own remain.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

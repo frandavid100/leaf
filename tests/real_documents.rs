@@ -34,7 +34,7 @@ fn docx(name: &str, body: &str, styles: &str, settings: &str) -> PathBuf {
         (
             "word/_rels/document.xml.rels",
             format!(
-                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationships}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{relationships}/settings" Target="settings.xml"/><Relationship Id="rId3" Type="{relationships}/header" Target="header1.xml"/></Relationships>"#
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationships}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{relationships}/settings" Target="settings.xml"/><Relationship Id="rId3" Type="{relationships}/header" Target="header1.xml"/><Relationship Id="rId4" Type="{relationships}/image" Target="https://example.invalid/logo.png" TargetMode="External"/></Relationships>"#
             ),
         ),
         (
@@ -225,5 +225,156 @@ fn odt_keeps_the_style_of_the_following_paragraph() {
         assert_eq!(follows("Heading2"), style("Heading2").unwrap().name);
         assert_eq!(follows("Title"), "Normal");
     }
+    std::fs::remove_file(path).unwrap();
+}
+
+/// The drawings of the first paragraph of a document with this run content.
+fn drawings(name: &str, runs: &str) -> Vec<InlineObject> {
+    let names = [
+        ("v", "urn:schemas-microsoft-com:vml"),
+        ("o", "urn:schemas-microsoft-com:office:office"),
+        (
+            "wp",
+            "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+        ),
+        ("a", "http://schemas.openxmlformats.org/drawingml/2006/main"),
+        (
+            "wps",
+            "http://schemas.microsoft.com/office/word/2010/wordprocessingShape",
+        ),
+        (
+            "wpc",
+            "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas",
+        ),
+    ]
+    .map(|(prefix, uri)| format!(r#" xmlns:{prefix}="{uri}""#))
+    .concat();
+    let path = docx(name, &format!("<w:p{names}>{runs}</w:p>"), "", "");
+    let mut s = open_document(&path).unwrap();
+    let objects = |s: &Session| {
+        let p = s
+            .doc
+            .para(StoryRef::Body, &wordcraft_doc::Path(vec![0]))
+            .unwrap();
+        p.objects.iter().cloned().collect::<Vec<_>>()
+    };
+    let read = objects(&s);
+    // What is drawn is what is saved.
+    saving::save(&mut s, &path).unwrap();
+    assert_eq!(
+        objects(&open_document(&path).unwrap()).len(),
+        read.len(),
+        "{name}"
+    );
+    std::fs::remove_file(path).unwrap();
+    read
+}
+
+fn anchor(uri: &str, order: u32, content: &str) -> String {
+    format!(
+        r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="{order}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1270000" cy="1270000"/><wp:wrapNone/><wp:docPr id="{order}" name="Drawing"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/{uri}">{content}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
+    )
+}
+
+#[test]
+fn an_older_text_box_keeps_its_place_above_a_picture() {
+    let old = |z: i64| {
+        format!(
+            r#"<w:r><w:pict><v:shape type="\#_x0000_t202" style="position:absolute;margin-left:0;margin-top:0;width:100pt;height:50pt;z-index:{z}" filled="f" stroked="f"><v:textbox><w:txbxContent><w:p><w:r><w:t>Title</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>"#
+        )
+    };
+    let shape = anchor(
+        "wordprocessingShape",
+        251_658_240,
+        r#"<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp>"#,
+    );
+    // Word numbers what is behind the text from below zero, in the same order.
+    let runs = [
+        old(251_659_264),
+        shape,
+        old(-251_645_952),
+        old(-251_650_000),
+    ]
+    .concat();
+    let order: Vec<u32> = drawings("order.docx", &runs)
+        .iter_mut()
+        .map(|o| o.float_mut().unwrap().z)
+        .collect();
+    assert!(order[0] > order[1], "{order:?}");
+    assert!(order[2] > order[3] && order[3] > 0, "{order:?}");
+}
+
+#[test]
+fn a_shape_whose_paths_are_left_open_is_filled() {
+    let shape = |line: &str| {
+        let open = r#"<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="100" h="100"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="100" y="0"/></a:lnTo><a:lnTo><a:pt x="100" y="100"/></a:lnTo></a:path></a:pathLst></a:custGeom>"#;
+        let xml = format!(
+            r#"<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm>{open}<a:solidFill><a:srgbClr val="AA0022"/></a:solidFill>{line}</wps:spPr><wps:bodyPr/></wps:wsp>"#
+        );
+        let read = drawings("open.docx", &anchor("wordprocessingShape", 1, &xml));
+        let InlineObject::Shape {
+            freeform: Some(f), ..
+        } = &read[0]
+        else {
+            panic!("{read:?}")
+        };
+        f.paths[0].closed
+    };
+    assert!(shape("<a:ln><a:noFill/></a:ln>"));
+    // An outline would show the side that closes it.
+    assert!(!shape(
+        r#"<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>"#
+    ));
+}
+
+#[test]
+fn a_canvas_shows_the_picture_it_has_as_background() {
+    let canvas = r#"<wpc:wpc><wpc:bg><a:blipFill><a:blip r:link="rId4"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></wpc:bg><wpc:whole/></wpc:wpc>"#;
+    let read = drawings("canvas.docx", &anchor("wordprocessingCanvas", 1, canvas));
+    let InlineObject::Group { children, w, h, .. } = &read[0] else {
+        panic!("{read:?}")
+    };
+    let [picture] = &children[..] else {
+        panic!("{children:?}")
+    };
+    let InlineObject::Image { w: pw, h: ph, .. } = &picture.obj else {
+        panic!("{picture:?}")
+    };
+    assert_eq!((pw, ph), (w, h));
+}
+
+#[test]
+fn older_wordart_is_sized_for_all_its_text_to_show() {
+    let art = r#"<w:r><w:pict><v:shape type="_x0000_t136" o:spt="136" style="position:absolute;width:200pt;height:60pt" fillcolor="blue"><v:textpath style="font-family:Arial" string="The complete name of the school"/></v:shape></w:pict></w:r>"#;
+    let read = drawings("wordart.docx", art);
+    let InlineObject::Shape {
+        story: Some(id), ..
+    } = &read[0]
+    else {
+        panic!("{read:?}")
+    };
+    assert!(*id > 0);
+    let path = docx(
+        "wordart-lines.docx",
+        &format!(
+            r#"<w:p xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">{art}</w:p>"#
+        ),
+        "",
+        "",
+    );
+    let mut s = open_document(&path).unwrap();
+    let lines: Vec<usize> = s.layout().pages[0]
+        .items
+        .iter()
+        .filter_map(|it| match it {
+            wordcraft_engine::layout::Placed::Lines {
+                story: StoryRef::Part(part),
+                para,
+                ..
+            } if part == id => Some(para.lines.len()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines, [1]);
     std::fs::remove_file(path).unwrap();
 }
