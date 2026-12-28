@@ -1,20 +1,7 @@
 {
-  "version": "0.1.0-alpha.46",
+  "version": "0.1.0-alpha.47",
   "issues": [
-    1,
-    99,
-    152,
-    252,
-    261,
-    265,
-    267,
-    268,
-    277,
-    281,
-    284,
-    292,
-    293,
-    300
+    277
   ],
-  "report": "docs/ALPHA46_REVIEW.md"
+  "report": "docs/ALPHA47_REVIEW.md"
 }

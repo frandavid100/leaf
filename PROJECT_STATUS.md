@@ -1,6 +1,14 @@
 # Current state of Leaf
 
 
+<!-- candidate-alpha:start -->
+## Candidate: 0.1.0-alpha.47
+
+Joins tables with rounded widths (#277), keeps linked pictures in DOCX and adds recent
+documents, word count and word shortcuts. Waits for David's test and approval.
+[Scope and limits](docs/ALPHA47_REVIEW.md).
+<!-- candidate-alpha:end -->
+
 ## 28/12/2026 — linked pictures, for the release after alpha.46
 
 Saving a DOCX deleted the pictures that are only linked to another file, also in alpha.45
