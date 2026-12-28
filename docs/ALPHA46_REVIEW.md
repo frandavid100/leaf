@@ -1,7 +1,6 @@
 # Alpha.46: WordCraft 0.22, speed and clarity
 
-Third candidate, prepared on 27/12/2026. Neither of the two earlier ones, described
-below, was published.
+Published and verified: #1, #99, #152, #252, #261, #265, #267, #268, #277, #281, #284, #292, #293, #300 are completed. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Third candidate
 
