@@ -50,7 +50,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | Index rewritten, or other fields updated, on saving | 245 | 60 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
 | Refused as ODT | 2,751 | 964 |
-| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,427 |
+| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,432 |
 
 5,000 DOC: no crash, hang or failure to open.
 
@@ -70,11 +70,14 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 
 ### What is still wrong
 
-- **Page breaks.** 92.5% of the documents where Word recorded its breaks have its page count.
+- **Page breaks.** 92.9% of the documents where Word recorded its breaks have its page count.
   Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Floating tables.** 734 documents have them. In 53, Leaf drew text over other text where
+  LibreOffice did not; now in 20, most for other causes (chart labels, footers, framed paragraphs).
+  Word splits some tables placed on the page (3133, 1481, 1369); Leaf does not.
 - **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
   boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
   drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file

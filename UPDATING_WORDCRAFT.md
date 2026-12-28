@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `3d721d5466efedbbee2d9e1101e3321bb08ca3ce` of
+- Engine/doc/render: `fde6f9db70829586229f85c255d858df9a547e6a` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -41,14 +41,17 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | --- | --- | --- | --- |
 | Leaf #1 | [storytold/wordcraft#5891](https://github.com/storytold/wordcraft/pull/5891) | Text running on into a column of another width is broken again for that width. | `tests/engine_changes.rs` |
 | Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
-| Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
+| Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one, and fixed ones whose width is a share of the page, as ODT tables are read. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
-| Section break | Own, not proposed upstream yet | Updating a table of contents keeps the section break that one of its paragraphs carried. | `tests/real_documents.rs` |
-| Missing fonts | Own, not proposed upstream yet | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
-| Anchor after a wide picture | Own, not proposed upstream yet | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
+| Section break | [storytold/wordcraft#12425](https://github.com/storytold/wordcraft/pull/12425) | Updating a table of contents keeps the section break that one of its paragraphs carried, and the text after its end. | `tests/real_documents.rs` |
+| Missing fonts | [storytold/wordcraft#12427](https://github.com/storytold/wordcraft/pull/12427), with more fonts | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
+| Anchor after a wide picture | [storytold/wordcraft#12426](https://github.com/storytold/wordcraft/pull/12426) | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
 | Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
 | Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
+| Floating table across pages | storytold/wordcraft#2463 | A floating table that doesn't fit beside its paragraph's text runs on across pages. | `tests/engine_changes.rs` |
+| Table after a floating table | storytold/wordcraft#3332 | A table in the text starts below the floating table that its first row would meet. | `tests/engine_changes.rs` |
+| Floating tables kept apart | storytold/wordcraft#5080, and own rules not proposed upstream yet | Text and floating tables make room for each other; one placed above its paragraph moves whole to the next page, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

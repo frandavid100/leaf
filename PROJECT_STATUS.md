@@ -41,6 +41,12 @@ Item 51, older Word files: `.doc` opens as a new document, to be saved as DOCX o
 original is never written over. Tables whose rows have different cells are no longer broken
 ([patches](patches/README.md)). Test: `tests/other_formats.rs`.
 
+Item 58, floating tables: long ones run on across pages, and they and the text make room for each
+other. Leaf drew text over other text, and LibreOffice did not, in 53 of the 734 documents that
+have them; now in 20, most for other causes. Test: `tests/engine_changes.rs`. Still wrong: long
+tables placed on the page rather than beside a paragraph are not split, and neither `.doc` nor ODT
+places its floating tables.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.
