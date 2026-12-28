@@ -58,7 +58,8 @@ First seven of the improvements David accepted. Tab types a tab or changes the l
 instead of leaving the document (F6 still does). Page Up and Page Down move the caret by
 what the window shows. There are keys for a nonbreaking space, moving paragraphs, changing
 case, strikethrough, subscript, superscript, numbered lists and line spacing. Preferences
-can turn off each kind of correction while typing. Tests: `tests/typing_keys.rs` and
+can turn off each kind of correction while typing. Ctrl+Backspace and Ctrl+Delete leave one
+space between the words that remain, which David missed when testing alpha.47. Tests: `tests/typing_keys.rs` and
 `tools/typing48-key-test.sh`.
 
 ## 28/12/2026 — linked pictures, for the release after alpha.46

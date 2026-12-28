@@ -299,6 +299,7 @@ pub const MESSAGES: &[&str] = &[
     "Delete Shape",
     "Delete Style",
     "Delete Table",
+    "Delete Word",
     "Delete “{word}”",
     "Deletion",
     "Descending (Z to A, 9 to 1)",

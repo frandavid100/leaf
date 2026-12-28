@@ -1201,6 +1201,10 @@ msgstr ""
 msgid "Delete Table"
 msgstr ""
 
+#: src/editing.rs:74
+msgid "Delete Word"
+msgstr ""
+
 #: src/gnome/word_lists.rs:29
 msgid "Delete “{word}”"
 msgstr ""

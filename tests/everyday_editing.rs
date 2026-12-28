@@ -4,7 +4,7 @@ use wordcraft_engine::Session;
 use wordcraft_gnome::{
     editing::{Edit, apply},
     formatting::{self, Format},
-    selection::{move_caret, select_all, select_range},
+    selection::{move_caret, select_all, select_range, set_caret},
     statistics,
 };
 
@@ -26,6 +26,76 @@ fn word_keys_delete_one_word_and_undo_in_one_step() {
     move_caret(&mut s, "docStart", false).unwrap();
     assert!(apply(&mut s, Edit::DeleteWordForward).unwrap());
     assert_eq!(body(&s), "dos tres");
+}
+
+#[test]
+fn word_keys_leave_one_space_between_the_words_that_remain() {
+    // The caret is at the bar.
+    for (edit, before, after) in [
+        (
+            Edit::DeleteWordBack,
+            "hacia delante| y atrás",
+            "hacia |y atrás",
+        ),
+        (
+            Edit::DeleteWordBack,
+            "hacia delante |y atrás",
+            "hacia |y atrás",
+        ),
+        (
+            Edit::DeleteWordBack,
+            "hacia delante|, y atrás",
+            "hacia |, y atrás",
+        ),
+        (Edit::DeleteWordBack, "hacia delante|", "hacia |"),
+        (
+            Edit::DeleteWordForward,
+            "hacia |delante y atrás",
+            "hacia |y atrás",
+        ),
+        (
+            Edit::DeleteWordForward,
+            "hacia| delante y atrás",
+            "hacia| y atrás",
+        ),
+        (
+            Edit::DeleteWordForward,
+            "hacia del|ante y atrás",
+            "hacia del| y atrás",
+        ),
+        (Edit::DeleteWordForward, "hacia| delante", "hacia|"),
+    ] {
+        let caret = before.find('|').unwrap();
+        let text = before.replace('|', "");
+        let mut s = session(&text);
+        set_caret(&mut s, &Pos::body(0, caret), false).unwrap();
+        assert!(apply(&mut s, edit.clone()).unwrap());
+        let mut result = body(&s);
+        result.insert(s.sel.focus.off, '|');
+        assert_eq!(result, after, "{edit:?} at {before}");
+        apply(&mut s, Edit::Undo).unwrap();
+        assert_eq!(body(&s), text, "one undo step");
+        assert_eq!(s.sel.focus, Pos::body(0, caret));
+    }
+}
+
+#[test]
+fn word_keys_go_on_through_tracked_deletions() {
+    let text = "uno dos tres cuatro";
+    for (edit, caret, left) in [
+        (Edit::DeleteWordBack, 12, "uno cuatro"),
+        (Edit::DeleteWordForward, 3, "uno cuatro"),
+    ] {
+        let mut s = session(text);
+        s.doc.settings.track_changes = true;
+        set_caret(&mut s, &Pos::body(0, caret), false).unwrap();
+        for _ in 0..2 {
+            assert!(apply(&mut s, edit.clone()).unwrap());
+        }
+        assert_eq!(body(&s), text, "nothing is lost before accepting");
+        s.run("review.acceptAll", &serde_json::json!({})).unwrap();
+        assert_eq!(body(&s), left, "{edit:?}");
+    }
 }
 
 #[test]

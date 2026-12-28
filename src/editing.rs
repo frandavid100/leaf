@@ -68,6 +68,37 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::Undo => ("edit.undo", json!({})),
         Edit::Redo => ("edit.redo", json!({})),
     };
+    if matches!(command, "text.deleteWordBack" | "text.deleteWordForward")
+        && let Some((start, end)) = word_with_its_space(session, command == "text.deleteWordBack")
+    {
+        crate::operations::atomic(session, crate::t!("Delete Word"), |s| {
+            let length = |s: &Session| s.doc.para_at(&start).map_or(0, |p| p.len());
+            let before = length(s);
+            let back = command == "text.deleteWordBack";
+            let (command, from, to) = if back {
+                ("text.backspace", &end, &start)
+            } else {
+                ("text.delete", &start, &end)
+            };
+            crate::selection::select_range(s, from, to)?;
+            s.run(command, &json!({})).map_err(|e| e.to_string())?;
+            // What track changes keeps is stepped over, so the next press goes on from there.
+            let kept = (end.off - start.off).saturating_sub(before - length(s));
+            if !back && kept > 0 {
+                let off = start.off + kept;
+                crate::selection::set_caret(
+                    s,
+                    &Pos {
+                        off,
+                        ..start.clone()
+                    },
+                    false,
+                )?;
+            }
+            Ok(())
+        })?;
+        return Ok(session.rev() != rev);
+    }
     if matches!(command, "text.delete" | "text.backspace")
         && let Some((start, end)) = whole_paragraphs(session)
     {
@@ -88,6 +119,44 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Ok(_) => {}
     }
     Ok(session.rev() != rev)
+}
+
+/// What a word key deletes when the engine's own command would leave two spaces in a row or
+/// join two words. `None` leaves the deletion to the engine.
+fn word_with_its_space(s: &Session, back: bool) -> Option<(Pos, Pos)> {
+    let caret = &s.sel.focus;
+    let paragraph = s.doc.para_at(caret)?;
+    let text = &paragraph.text;
+    let (before, after) = (text.get(..caret.off)?, text.get(caret.off..)?);
+    let (from, to) = if back {
+        let from = paragraph.word_start(caret.off);
+        // "one two| three" keeps one of the two spaces around the word.
+        let doubled = before[..from].ends_with(' ')
+            && after.starts_with(' ')
+            && !before[from..].trim().is_empty();
+        (from, caret.off + usize::from(doubled))
+    } else {
+        // "one| two three" deletes the next word, not only the space before it.
+        let spaces = after.len() - after.trim_start_matches(' ').len();
+        let mut to = paragraph.word_end(caret.off + spaces);
+        if caret.off > 0 && !before.ends_with(char::is_whitespace) {
+            let end = text[..to].trim_end_matches(' ').len();
+            if end > caret.off {
+                to = end;
+            }
+        }
+        (caret.off, to)
+    };
+    let engine = if back {
+        (paragraph.word_start(caret.off), caret.off)
+    } else {
+        (caret.off, paragraph.word_end(caret.off))
+    };
+    let at = |off| Pos {
+        off,
+        ..caret.clone()
+    };
+    (from < to && (from, to) != engine).then(|| (at(from), at(to)))
 }
 
 /// The selection when it runs from the start of a paragraph with content to the start of a

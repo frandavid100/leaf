@@ -4786,3 +4786,6 @@ msgstr "Más elementos"
 
 msgid "Text Box or Shape"
 msgstr "Cuadro de texto o forma"
+
+msgid "Delete Word"
+msgstr "Borrar palabra"
