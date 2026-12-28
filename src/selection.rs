@@ -120,6 +120,58 @@ pub fn move_caret(session: &mut Session, action: &str, extend: bool) -> Result<(
     Ok(())
 }
 
+/// Move the caret one view up or down, `step` points of page, keeping its column. The engine's
+/// own command jumps a whole page, however little of it the window shows.
+pub fn move_view(session: &mut Session, down: bool, step: f32, extend: bool) -> Result<(), String> {
+    let from = session.sel.focus.clone();
+    let layout = session.layout();
+    let caret = layout
+        .caret_on(&from, session.page_hint)
+        .filter(|_| from.story == StoryRef::Body && step.is_finite() && step > 0.0);
+    let Some(caret) = caret else {
+        let id = if down {
+            "caret.pageDown"
+        } else {
+            "caret.pageUp"
+        };
+        session
+            .run(id, &json!({"extend": extend}))
+            .map_err(|e| e.to_string())?;
+        return Ok(());
+    };
+    let mut page = caret.page;
+    let mut y = caret.top + if down { step } else { -step };
+    let edge = if down { "docEnd" } else { "docStart" };
+    loop {
+        let height = layout.pages.get(page).map_or(0.0, |p| p.h);
+        if y >= height {
+            if page + 1 >= layout.pages.len() {
+                return move_caret(session, edge, extend);
+            }
+            y -= height;
+            page += 1;
+        } else if y < 0.0 {
+            if page == 0 {
+                return move_caret(session, edge, extend);
+            }
+            page -= 1;
+            y += layout.pages.get(page).map_or(0.0, |p| p.h);
+        } else {
+            break;
+        }
+    }
+    let target = layout.hit(page, caret.x, y + 1.0, from.story);
+    match target {
+        Some(pos) if (down && pos > from) || (!down && pos < from) => {
+            set_caret(session, &pos, extend)
+        }
+        // Only a margin or the text's edge was left on that side.
+        _ if down && page + 1 >= layout.pages.len() => move_caret(session, edge, extend),
+        _ if !down && page == 0 => move_caret(session, edge, extend),
+        _ => move_caret(session, if down { "down" } else { "up" }, extend),
+    }
+}
+
 pub fn select_all(session: &mut Session) -> Result<(), String> {
     session
         .run("select.all", &json!({"whole": true}))

@@ -246,6 +246,18 @@ pub(super) fn install_keyboard_input(
                             table_navigate(&ui, shift || key == gdk::Key::ISO_Left_Tab, control);
                             return glib::Propagation::Stop;
                         }
+                        // F6 leaves the document. A selected picture keeps Tab for that too:
+                        // typing a tab would replace it.
+                        let picture = ui
+                            .current
+                            .borrow()
+                            .as_ref()
+                            .is_some_and(|d| pictures::selected(&d.session).is_some());
+                        if !picture {
+                            let back = shift || key == gdk::Key::ISO_Left_Tab;
+                            apply_user_edit(&ui, if back { Edit::BackTab } else { Edit::Tab });
+                            return glib::Propagation::Stop;
+                        }
                     }
                     // Commands which change the document are resolved by
                     // WordCraft, including replacement of selected text.
@@ -277,6 +289,38 @@ pub(super) fn install_keyboard_input(
                         }
                         if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter) {
                             insert_break(&ui, "page");
+                            return glib::Propagation::Stop;
+                        }
+                    }
+                    let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
+                    if shift && alt && !control {
+                        let change = match key {
+                            gdk::Key::Up | gdk::Key::KP_Up => Some(Edit::MoveParagraphUp),
+                            gdk::Key::Down | gdk::Key::KP_Down => Some(Edit::MoveParagraphDown),
+                            _ => None,
+                        };
+                        if let Some(edit) = change {
+                            apply_user_edit(&ui, edit);
+                            return glib::Propagation::Stop;
+                        }
+                    }
+                    if control && shift && !alt && key == gdk::Key::space {
+                        apply_user_edit(&ui, Edit::NonBreakingSpace);
+                        return glib::Propagation::Stop;
+                    }
+                    if shift && !control && !alt && key == gdk::Key::F3 {
+                        apply_user_format(&ui, Format::NextCase);
+                        return glib::Propagation::Stop;
+                    }
+                    // Ctrl+Page Up and Ctrl+Page Down switch tabs.
+                    if !control && !alt {
+                        let down = match key {
+                            gdk::Key::Page_Up | gdk::Key::KP_Page_Up => Some(false),
+                            gdk::Key::Page_Down | gdk::Key::KP_Page_Down => Some(true),
+                            _ => None,
+                        };
+                        if let Some(down) = down {
+                            page_command(&ui, down, shift);
                             return glib::Propagation::Stop;
                         }
                     }
@@ -355,6 +399,10 @@ pub(super) fn install_keyboard_input(
                             gdk::Key::n | gdk::Key::N => Some(Format::Normal),
                             gdk::Key::m | gdk::Key::M => Some(Format::Outdent),
                             gdk::Key::l | gdk::Key::L => Some(Format::Bullets),
+                            gdk::Key::k | gdk::Key::K => Some(Format::Numbering),
+                            gdk::Key::x | gdk::Key::X => Some(Format::Strikethrough),
+                            gdk::Key::b | gdk::Key::B => Some(Format::Subscript),
+                            gdk::Key::p | gdk::Key::P => Some(Format::Superscript),
                             _ => None,
                         }
                     } else {
@@ -367,6 +415,9 @@ pub(super) fn install_keyboard_input(
                             gdk::Key::r | gdk::Key::R => Some(Format::AlignRight),
                             gdk::Key::j | gdk::Key::J => Some(Format::Justify),
                             gdk::Key::m | gdk::Key::M => Some(Format::Indent),
+                            gdk::Key::_1 | gdk::Key::KP_1 => Some(Format::SingleSpacing),
+                            gdk::Key::_2 | gdk::Key::KP_2 => Some(Format::DoubleSpacing),
+                            gdk::Key::_5 | gdk::Key::KP_5 => Some(Format::OneAndHalfSpacing),
                             _ => None,
                         }
                     };

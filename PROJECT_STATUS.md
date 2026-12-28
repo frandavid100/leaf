@@ -9,6 +9,15 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — typing keys and corrections, for the release after alpha.47
+
+First seven of the improvements David accepted. Tab types a tab or changes the list level
+instead of leaving the document (F6 still does). Page Up and Page Down move the caret by
+what the window shows. There are keys for a nonbreaking space, moving paragraphs, changing
+case, strikethrough, subscript, superscript, numbered lists and line spacing. Preferences
+can turn off each kind of correction while typing. Tests: `tests/typing_keys.rs` and
+`tools/typing48-key-test.sh`.
+
 ## 28/12/2026 — linked pictures, for the release after alpha.46
 
 Saving a DOCX deleted the pictures that are only linked to another file, also in alpha.45

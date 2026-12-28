@@ -1,12 +1,18 @@
 //! Native formatting commands routed to the WordCraft engine.
 use serde_json::json;
-use wordcraft_engine::Session;
+use wordcraft_doc::Pos;
+use wordcraft_engine::{Selection, Session};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Format {
     Bold,
     Italic,
     Underline,
+    Strikethrough,
+    Subscript,
+    Superscript,
+    /// Lowercase, UPPERCASE and Capitalize Each Word, in turn.
+    NextCase,
     Normal,
     NoSpacing,
     Heading1,
@@ -21,6 +27,9 @@ pub enum Format {
     Numbering,
     Indent,
     Outdent,
+    SingleSpacing,
+    OneAndHalfSpacing,
+    DoubleSpacing,
 }
 
 pub fn apply(session: &mut Session, action: Format) -> Result<(), String> {
@@ -32,6 +41,13 @@ pub fn apply(session: &mut Session, action: Format) -> Result<(), String> {
         Format::Bold => ("format.bold", json!({})),
         Format::Italic => ("format.italic", json!({})),
         Format::Underline => ("format.underline", json!({})),
+        Format::Strikethrough => ("format.strikethrough", json!({})),
+        Format::Subscript => ("format.subscript", json!({})),
+        Format::Superscript => ("format.superscript", json!({})),
+        Format::NextCase => ("format.changeCase", json!({})),
+        Format::SingleSpacing => ("para.lineSpacing", json!({"value": 1.0})),
+        Format::OneAndHalfSpacing => ("para.lineSpacing", json!({"value": 1.5})),
+        Format::DoubleSpacing => ("para.lineSpacing", json!({"value": 2.0})),
         Format::NoSpacing => ("para.style", json!({"style":"NoSpacing"})),
         Format::Normal => ("para.normal", json!({})),
         Format::Heading1 => ("para.heading1", json!({})),
@@ -48,8 +64,49 @@ pub fn apply(session: &mut Session, action: Format) -> Result<(), String> {
             return Err(wordcraft_gnome::t!("Font size must be between 6 and 96 points").into());
         }
     };
+    let touched = (name == "format.changeCase")
+        .then(|| touching_word(session))
+        .flatten();
+    if let Some((start, end)) = &touched {
+        // The engine only takes the word when the caret is inside it, and leaves the caret
+        // at the start.
+        let caret = session.sel.focus.clone();
+        session.sel = Selection {
+            anchor: start.clone(),
+            focus: end.clone(),
+        };
+        let result = session.run(name, &params);
+        // "ß" becomes "SS": keep the caret at the end, or within the changed word.
+        let last = session.sel.ordered().1;
+        let within = caret != *end
+            && caret.off < last.off
+            && session
+                .doc
+                .para_at(&caret)
+                .is_some_and(|p| p.text.is_char_boundary(caret.off));
+        session.sel = Selection::caret(if within { caret } else { last });
+        return result.map(|_| ()).map_err(|error| error.to_string());
+    }
     session.run(name, &params).map_err(|err| err.to_string())?;
     Ok(())
+}
+
+/// The word around the caret, also when the caret is at its start or end.
+fn touching_word(session: &Session) -> Option<(Pos, Pos)> {
+    if !session.sel.is_collapsed() {
+        return None;
+    }
+    let caret = &session.sel.focus;
+    let text = &session.doc.para_at(caret)?.text;
+    let (before, after) = (text.get(..caret.off)?, text.get(caret.off..)?);
+    let word = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’' | '_');
+    let start = before.trim_end_matches(word).len();
+    let end = caret.off + (after.len() - after.trim_start_matches(word).len());
+    let at = |off| Pos {
+        off,
+        ..caret.clone()
+    };
+    (start < end).then(|| (at(start), at(end)))
 }
 
 /// A point size may include decimals; reject non-finite input before dispatch.

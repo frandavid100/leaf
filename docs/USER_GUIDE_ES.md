@@ -15,6 +15,15 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
   Ctrl+Intro inserta un salto de página. Recuento de palabras, en el menú del
   documento o con Ctrl+Mayús+G, cuenta el documento y la selección.
+- Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
+  Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
+  mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.
+- Ctrl+Mayús+Espacio inserta un espacio que no se separa al final de la línea. Mayús+F3
+  alterna minúsculas, mayúsculas e iniciales. Ctrl+Mayús+X tacha; Ctrl+Mayús+P y
+  Ctrl+Mayús+B ponen superíndice y subíndice; Ctrl+Mayús+K crea una lista numerada;
+  Ctrl+1, Ctrl+5 y Ctrl+2 ponen interlineado sencillo, de 1,5 y doble.
+- Preferencias permite desactivar por separado las correcciones al escribir: comillas
+  curvas, mayúsculas, listas, erratas y símbolos, y enlaces.
 - El menú de tres puntos corresponde al documento: Guardar, Guardar como,
   propiedades, PDF, imprimir, zoom y los modos Editar/Sugerir. Elementos está en la barra inferior.
 - Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como. DOCX/ODT se eligen por el

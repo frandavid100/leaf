@@ -4213,3 +4213,39 @@ msgstr "Save as DOCX to preserve pictures linked to another file. The current OD
 
 msgid "Include .pdf in the file name"
 msgstr "Include .pdf in the file name"
+
+msgid "Move Paragraph Down"
+msgstr "Move Paragraph Down"
+
+msgid "Move Paragraph Up"
+msgstr "Move Paragraph Up"
+
+msgid "Nonbreaking Space"
+msgstr "Nonbreaking Space"
+
+msgid "Single Line Spacing"
+msgstr "Single Line Spacing"
+
+msgid "1.5 Line Spacing"
+msgstr "1.5 Line Spacing"
+
+msgid "Double Line Spacing"
+msgstr "Double Line Spacing"
+
+msgid "Corrections While Typing"
+msgstr "Corrections While Typing"
+
+msgid "Curly Quotes"
+msgstr "Curly Quotes"
+
+msgid "Automatic Capitals"
+msgstr "Automatic Capitals"
+
+msgid "Lists from Hyphens and Numbers"
+msgstr "Lists from Hyphens and Numbers"
+
+msgid "Typos, Dashes and Symbols"
+msgstr "Typos, Dashes and Symbols"
+
+msgid "Links from Web Addresses"
+msgstr "Links from Web Addresses"

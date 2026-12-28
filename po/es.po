@@ -4213,3 +4213,39 @@ msgstr "Guarda como DOCX para conservar las imágenes enlazadas a otro archivo. 
 
 msgid "Include .pdf in the file name"
 msgstr "Incluye .pdf en el nombre del archivo"
+
+msgid "Move Paragraph Down"
+msgstr "Bajar párrafo"
+
+msgid "Move Paragraph Up"
+msgstr "Subir párrafo"
+
+msgid "Nonbreaking Space"
+msgstr "Espacio de no separación"
+
+msgid "Single Line Spacing"
+msgstr "Interlineado sencillo"
+
+msgid "1.5 Line Spacing"
+msgstr "Interlineado de 1,5"
+
+msgid "Double Line Spacing"
+msgstr "Interlineado doble"
+
+msgid "Corrections While Typing"
+msgstr "Correcciones al escribir"
+
+msgid "Curly Quotes"
+msgstr "Comillas curvas"
+
+msgid "Automatic Capitals"
+msgstr "Mayúsculas automáticas"
+
+msgid "Lists from Hyphens and Numbers"
+msgstr "Listas a partir de guiones y números"
+
+msgid "Typos, Dashes and Symbols"
+msgstr "Erratas, rayas y símbolos"
+
+msgid "Links from Web Addresses"
+msgstr "Enlaces a partir de direcciones web"

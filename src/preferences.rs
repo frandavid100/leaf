@@ -81,14 +81,14 @@ pub fn set_autosave_mode(mode: u32) -> Result<(), String> {
     }
     update("autosave", serde_json::json!(mode))
 }
-fn read() -> serde_json::Value {
+pub(crate) fn read() -> serde_json::Value {
     std::fs::read(config_root().join("preferences.json"))
         .ok()
         .and_then(|v| serde_json::from_slice(&v).ok())
         .filter(|v: &serde_json::Value| v.is_object())
         .unwrap_or_else(|| serde_json::json!({}))
 }
-fn update(key: &str, value: serde_json::Value) -> Result<(), String> {
+pub(crate) fn update(key: &str, value: serde_json::Value) -> Result<(), String> {
     let dir = config_root();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut settings = read();

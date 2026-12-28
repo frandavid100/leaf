@@ -336,4 +336,5 @@ pub fn configure(s: &mut Session) {
     s.prefs.default_language = Some(crate::proofing_defaults::language(s));
     s.view.proofing = true;
     s.prefs.check_spelling = true;
+    crate::autocorrect::configure(s);
 }

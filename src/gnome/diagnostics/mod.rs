@@ -19,6 +19,7 @@
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
+//! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
 //! | `issues300` | Shortcuts in non-Latin layouts (#300), toolbar font size (#284), incomplete PDF warning (#293) |
@@ -199,6 +200,8 @@ pub(super) mod issues300_checks;
 pub(super) mod maintenance45_checks;
 #[path = "toolbar41.rs"]
 pub(super) mod toolbar41_checks;
+#[path = "typing48.rs"]
+pub(super) mod typing48_checks;
 #[path = "windows.rs"]
 pub(super) mod windows_checks;
 #[path = "workflows37.rs"]

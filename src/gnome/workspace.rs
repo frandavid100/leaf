@@ -420,11 +420,51 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
         }
     });
     page.add(&proofing);
+    page.add(&corrections(&dialog));
     page.add(&templates::preferences(&dialog));
     dialog.add(&page);
     toolbar_preferences::add(&dialog);
     dialog.present(Some(parent));
     dialog
+}
+
+/// What Leaf corrects while typing. A change reaches every open document at once.
+fn corrections(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+    use wordcraft_gnome::autocorrect::{self, Correction};
+    let group = adw::PreferencesGroup::new();
+    group.set_title(wordcraft_gnome::t!("Corrections While Typing"));
+    for correction in Correction::ALL {
+        let title = match correction {
+            Correction::Quotes => wordcraft_gnome::t!("Curly Quotes"),
+            Correction::Capitals => wordcraft_gnome::t!("Automatic Capitals"),
+            Correction::Lists => wordcraft_gnome::t!("Lists from Hyphens and Numbers"),
+            Correction::Replacements => wordcraft_gnome::t!("Typos, Dashes and Symbols"),
+            Correction::Links => wordcraft_gnome::t!("Links from Web Addresses"),
+        };
+        let switch = option_switch(&group, title);
+        switch.set_widget_name(&format!("preferences-correct-{}", correction.key()));
+        switch.set_active(autocorrect::enabled(correction));
+        let weak = dialog.downgrade();
+        switch.connect_active_notify(move |switch| {
+            let on = switch.is_active();
+            if let Err(e) = autocorrect::set_enabled(correction, on) {
+                if let Some(dialog) = weak.upgrade() {
+                    dialog.add_toast(Toast::new(&e));
+                }
+                return;
+            }
+            WORKSPACES.with(|hosts| {
+                for host in hosts.borrow().iter() {
+                    for (_, ui) in host.docs.borrow().iter() {
+                        if let Some(d) = ui.current.borrow_mut().as_mut() {
+                            autocorrect::apply(&mut d.session, correction, on);
+                        }
+                    }
+                }
+            });
+        });
+    }
+    group
 }
 
 /// WordCraft keeps a recovery copy of every document it considers modified. Show that state in

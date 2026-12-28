@@ -2,7 +2,7 @@
 //! No usamos GtkTextBuffer para remaquetar DOCX.
 use serde_json::json;
 use wordcraft_doc::Pos;
-use wordcraft_engine::Session;
+use wordcraft_engine::{CmdError, Session};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
@@ -13,6 +13,13 @@ pub enum Edit {
     Delete,
     DeleteWordBack,
     DeleteWordForward,
+    /// A tab, or the next level at the start of a list item.
+    Tab,
+    /// The previous list level, or less indent.
+    BackTab,
+    NonBreakingSpace,
+    MoveParagraphUp,
+    MoveParagraphDown,
     Paste(String),
     Undo,
     Redo,
@@ -37,6 +44,11 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::Delete => ("text.delete", json!({})),
         Edit::DeleteWordBack => ("text.deleteWordBack", json!({})),
         Edit::DeleteWordForward => ("text.deleteWordForward", json!({})),
+        Edit::Tab => ("text.tab", json!({})),
+        Edit::BackTab => ("text.backTab", json!({})),
+        Edit::NonBreakingSpace => ("text.nbsp", json!({})),
+        Edit::MoveParagraphUp => ("para.moveUp", json!({})),
+        Edit::MoveParagraphDown => ("para.moveDown", json!({})),
         Edit::Paste(text) if !text.is_empty() => ("edit.pasteText", json!({"text": text})),
         Edit::Paste(_) => return Ok(false),
         Edit::Undo => ("edit.undo", json!({})),
@@ -48,9 +60,19 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         delete_whole_paragraphs(session, command, &start, &end)?;
         return Ok(session.rev() != rev);
     }
-    session
-        .run(command, &args)
-        .map_err(|error| error.to_string())?;
+    if matches!(command, "para.moveUp" | "para.moveDown") && session.sel.focus.path.cell().is_some()
+    {
+        // The engine would move the whole table.
+        return Ok(false);
+    }
+    match session.run(command, &args) {
+        // Nothing to do at the start or end of the text, and nothing to report.
+        Err(CmdError::Failed(reason))
+            if matches!(command, "para.moveUp" | "para.moveDown")
+                && reason.starts_with("already at the") => {}
+        Err(error) => return Err(error.to_string()),
+        Ok(_) => {}
+    }
     Ok(session.rev() != rev)
 }
 

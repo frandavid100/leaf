@@ -286,6 +286,35 @@ pub(super) fn caret_ensure_visible(ui: &Rc<Ui>) {
     }
 }
 
+/// Page Up and Page Down: the caret moves with the view, by what the window shows.
+pub(super) fn page_command(ui: &Rc<Ui>, down: bool, extend: bool) {
+    ui.caret_navigation_generation
+        .set(ui.caret_navigation_generation.get().wrapping_add(1));
+    let adjustment = ui.scroll.vadjustment();
+    // Keep a couple of lines in sight, as a reader needs.
+    let shown = (adjustment.page_size() - 60.0).max(60.0);
+    let result = {
+        let mut value = ui.current.borrow_mut();
+        value.as_mut().map(|doc| {
+            let page = doc
+                .session
+                .layout()
+                .caret_on(&doc.session.sel.focus, doc.session.page_hint)
+                .map_or(0, |caret| caret.page);
+            let step = (shown / f64::from(doc.page_zoom(page))) as f32;
+            selection::move_view(&mut doc.session, down, step, extend)
+        })
+    };
+    if let Some(Err(e)) = result {
+        ui.toasts.add_toast(Toast::new(&e));
+    }
+    let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
+    let to = adjustment.value() + if down { shown } else { -shown };
+    adjustment.set_value(to.clamp(0.0, end));
+    refresh_selection(ui);
+    caret_ensure_visible(ui);
+}
+
 pub(super) fn selected_command(ui: &Rc<Ui>, action: &str, extend: bool) {
     // End at an existing line end still requests a reveal. Selection equality
     // alone cannot tell a queued zoom restoration that navigation superseded it.

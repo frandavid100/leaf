@@ -70,6 +70,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--everyday47-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, everyday47_checks::run);
     }
+    if requested("--typing48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, typing48_checks::run);
+    }
     if requested("--layout300-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, issues300_checks::run);
     }

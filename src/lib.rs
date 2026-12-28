@@ -2,6 +2,7 @@
 //! Opening, pagination and rendering logic here does not depend on GTK.
 
 extern crate self as wordcraft_gnome;
+pub mod autocorrect;
 pub mod captions;
 pub mod cell_borders;
 pub mod cell_margins;
