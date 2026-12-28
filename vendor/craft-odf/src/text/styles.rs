@@ -273,6 +273,8 @@ fn language_tag(a: &Attrs, language: &str, script: &str, country: &str) -> Optio
 #[derive(Clone, Debug, Default)]
 struct StyleInfo {
     parent: Option<String>,
+    /// Leaf: `style:next-style-name`.
+    next: Option<String>,
     display: Option<String>,
     auto: bool,
     fmt: FmtDelta,
@@ -524,6 +526,8 @@ thread_local! {
 pub(super) struct NamedStyle {
     pub(super) name: String,
     pub(super) parent: Parent,
+    /// Leaf: the style of the paragraph after it, when it isn't its own.
+    pub(super) next: Option<Parent>,
     pub(super) look: ParaLook,
     /// What it turns off, which a style it is based on may turn on: bold, italic, underline,
     /// strike-through (`fo:font-weight="normal"`…).
@@ -1223,6 +1227,7 @@ impl Styles {
                     if let Some(name) = get(&a, "style:name") {
                         let info = StyleInfo {
                             parent: get(&a, "style:parent-style-name").map(String::from),
+                            next: get(&a, "style:next-style-name").map(String::from),
                             family: get(&a, "style:family").map(String::from),
                             display: get(&a, "style:display-name").map(String::from),
                             auto: in_auto && auto_section_is_auto,
@@ -1730,15 +1735,10 @@ impl Styles {
         self.default_widows.or_else(|| self.map.get("Standard").filter(|s| !s.auto).and_then(|s| s.widow_control))
     }
 
-    pub(super) fn named_style(&self, odt: &str) -> Option<NamedStyle> {
-        if !self.is_named(odt) {
-            return None;
-        }
-        let s = self.map.get(odt)?;
-        #[cfg(test)]
-        BUILT.with(|n| n.set(n.get().saturating_add(1)));
+    /// The style another one names as its parent or as the next one.
+    fn reference(&self, name: Option<&str>) -> Parent {
         let lower = |n: &str| n.to_ascii_lowercase().replace("_20_", " ");
-        let parent = match s.parent.as_deref() {
+        match name {
             None | Some("Standard") => Parent::Normal,
             Some(p) => match self.map.get(p) {
                 None => Parent::Normal,
@@ -1748,7 +1748,32 @@ impl Styles {
                     None => Parent::Named(p.to_string()),
                 },
             },
-        };
+        }
+    }
+
+    /// Leaf: the style after each paragraph kind's, where the file has the kind's style and says
+    /// so; the kind itself when it says none.
+    pub(super) fn kinds_next(&self) -> Vec<(Kind, Parent)> {
+        let headings = (1..=6).map(|n| (format!("Heading_20_{n}"), Kind::Heading(n)));
+        let others = [("Title", Kind::Title), ("Quotations", Kind::Quote), ("Preformatted_20_Text", Kind::Code)];
+        headings
+            .chain(others.map(|(n, k)| (n.to_string(), k)))
+            .filter_map(|(name, kind)| {
+                let next = self.map.get(&name)?.next.as_deref()?;
+                Some((kind, if next == name { Parent::Kind(kind) } else { self.reference(Some(next)) }))
+            })
+            .collect()
+    }
+
+    pub(super) fn named_style(&self, odt: &str) -> Option<NamedStyle> {
+        if !self.is_named(odt) {
+            return None;
+        }
+        let s = self.map.get(odt)?;
+        #[cfg(test)]
+        BUILT.with(|n| n.set(n.get().saturating_add(1)));
+        let parent = self.reference(s.parent.as_deref());
+        let next = s.next.as_deref().filter(|n| *n != odt).map(|n| self.reference(Some(n)));
         let mut fmt = Fmt::default();
         s.fmt.apply(&mut fmt);
         // A percent is of what's under it: the parent's size, or with none the default style's.
@@ -1799,7 +1824,7 @@ impl Styles {
         let name = s.display.clone().unwrap_or_else(|| odt.replace("_20_", " "));
         let off = [s.fmt.bold, s.fmt.italic, s.fmt.underline, s.fmt.strike].map(|v| v == Some(false));
         let outline = s.outline.filter(|o| (1..=10).contains(o));
-        Some(NamedStyle { name: name.chars().take(craft_flow::MAX_FONT_NAME).collect(), parent, look, off, outline })
+        Some(NamedStyle { name: name.chars().take(craft_flow::MAX_FONT_NAME).collect(), parent, next, look, off, outline })
     }
 
     pub(super) fn para(&self, name: &str) -> ParaLook {

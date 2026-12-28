@@ -72,6 +72,25 @@ licenses and standalone manifests, and run
 tests: apply it in a craft-libs checkout and run `cargo test -p craft-docx -p craft-wordmodel`.
 Drop it once WordCraft and craft-libs keep picture outlines themselves.
 
+### Tables of older Word files (.doc)
+
+[craft-libs-0.22-doc-tables.patch](craft-libs-0.22-doc-tables.patch) is independent of the
+others, on crates/doc-binary of the same craft-libs revision, kept in
+`vendor/craft-doc-binary`. It joins three open upstream proposals and one change of ours:
+
+- storytold/craft-libs#1855 (Pasquale Iannace): row ends whose properties are in the Data stream.
+- storytold/craft-libs#1856 (Pasquale Iannace): cell widths, and one grid for rows with
+  different cells.
+- storytold/craft-libs#2414 (mmazzieri): vertical merges and alignment that only the cell
+  records have.
+- Ours, not proposed upstream yet: rows stored as inserted and resized cells, without
+  `sprmTDefTable`, keep their columns.
+
+Reproduce it like the others: copy `src` and `README.md`, add the licenses and the standalone
+manifest, and run `patch -p1 < ../patches/craft-libs-0.22-doc-tables.patch` from `vendor`.
+Upstream's tests: apply it in a craft-libs checkout, with `craft-doc-binary` replaced by
+`crates/doc-binary`, and run `cargo test -p craft-doc-binary`. Drop each part once upstream has it.
+
 ### Underlining words only, with any line
 
 [craft-libs-0.22-words-underline.patch](craft-libs-0.22-words-underline.patch) is the
@@ -113,6 +132,37 @@ dropped and fail with the patch: `missing_pictures::external_missing_and_link_on
 `missing_pictures::vml_image_data_links_are_recorded` and
 `alt_chunks::a_picture_dropped_inside_a_chunk_is_recorded_against_the_chunk`. The other 619
 of that group pass.
+
+### The style of the following paragraph, in ODT
+
+[craft-libs-0.22-next-style.patch](craft-libs-0.22-next-style.patch) changes only craft-odf.
+Apply it after the ones above. Upstream writes `style:next-style-name="Standard"` for every
+built-in style and nothing for the others, and does not read it, so Leaf refused to save half
+of 5,000 public documents as ODT. The patch writes and reads it. A style that only another
+one names as its next is written and read too, so that no name is left without its style.
+
+### Leaving a style's list with level 12, in DOCX
+
+[craft-libs-0.22-no-list.patch](craft-libs-0.22-no-list.patch) changes only craft-docx, on top
+of the linked pictures patch. `w:numId="0"` takes a paragraph out of its style's list, and Word
+writes it with `w:ilvl="12"`; upstream ignores the pair because no list has that level, and the
+paragraph shows a number it does not have.
+
+### Drawings that were missing, covered or cut, in DOCX
+
+[craft-libs-0.22-drawings.patch](craft-libs-0.22-drawings.patch) changes only craft-docx, on top
+of the ones above, in how four things are read:
+
+- The `z-index` of a VML object is its stacking order. Upstream leaves it out, so an older text
+  box over a picture was drawn under it. OLE objects are left as they were.
+- A path without `a:close` is filled when its shape has no outline.
+- The picture that fills a drawing canvas's background becomes its lowest member. It is saved as
+  a picture in the canvas, not as its background.
+- WordArt from Word 2007 or older gets a size at which its longest line fits, instead of only its
+  height, so its text isn't cut.
+
+With all eight patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0
 

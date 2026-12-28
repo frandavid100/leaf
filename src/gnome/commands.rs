@@ -202,7 +202,7 @@ pub(super) fn apply_user_edit(ui: &Rc<Ui>, edit: Edit) {
             }
         }
         Some(Ok(false)) | None => {}
-        Some(Err(err)) => ui.toasts.add_toast(Toast::new(&err)),
+        Some(Err(err)) => forms::show_error(ui, &err),
     }
 }
 
@@ -235,7 +235,7 @@ pub(super) fn apply_format_operation(
             remember_repeat(ui);
             refresh_selection(ui);
         }
-        Some(Err(err)) => ui.toasts.add_toast(Toast::new(&err)),
+        Some(Err(err)) => forms::show_error(ui, &err),
         None => {}
     }
     ui.document_box.grab_focus();

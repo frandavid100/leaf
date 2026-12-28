@@ -1,0 +1,104 @@
+# Leaf with real documents
+
+A manual audit with 10,000 public Word documents. It is not a release requirement. First run:
+28/12/2026, for item 61 of David's second list.
+
+## The documents
+
+[NapierOne](http://napierone.com.s3.eu-north-1.amazonaws.com/index.html), of Edinburgh Napier
+University (Simon R. Davies, Richard Macfarlane, William J. Buchanan), on the AWS Open Data
+program: 5,000 DOCX and 5,000 DOC, 1.4 and 0.8 GB. All of them are used, with no selection.
+They are mostly from British public bodies, 2012 to 2021, and saved by Word: forms and
+reports are frequent, and there are hardly any novels, theses or languages other than English.
+Do not add them to the repository or to a public page.
+
+## How to repeat it
+
+```sh
+cargo build --release --locked --example real_documents
+python3 tools/real_documents.py fetch ~/napierone
+python3 tools/real_documents.py run ~/napierone/docx ~/audit/docx     # 4 minutes, 4 cores
+python3 tools/real_documents.py run ~/napierone/doc ~/audit/doc
+python3 tools/real_documents.py report ~/audit/docx --against ~/audit-before/docx
+```
+
+`run` goes on where it stopped, so use a new folder for each version. It keeps the saved
+copies, 1.4 GB. The report counts documents, not cases, and with `--against` it names the first
+ones that got worse. For each document Leaf opens it, lays it out, types and undoes, saves it as
+DOCX and ODT, and reopens both:
+
+- **problem**, **not saved**: must stay at zero, except the edits that protection refuses and the
+  ODT refusals.
+- **refresh changes**: what saving updates on purpose (indexes, fields).
+- **docx changes**, **odt changes**: what differs after reopening. Many are the same look
+  written otherwise.
+- **xml gone**: elements the source had and the saved copy has none of. Most are aids Word
+  writes for itself. Compare with the earlier run instead of reading it as a list of losses.
+- **pages**: compared only where the page count Word stored agrees with the breaks it recorded.
+
+Drawing is not judged by the report. `run … png` draws the first three pages, to compare with
+LibreOffice by eye. LibreOffice is often the wrong one of the two.
+
+## Results of 28/12/2026
+
+Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
+
+| 5,000 DOCX | Before | After |
+| --- | ---: | ---: |
+| Crashes, hangs, or failures to open or reopen | 0 | 0 |
+| Could not be saved as DOCX (protected, with fields) | 81 | 0 |
+| Index rewritten, or other fields updated, on saving | 245 | 60 |
+| A number on paragraphs taken out of their style's list | 39 | 0 |
+| Refused as ODT | 2,751 | 964 |
+| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,427 |
+
+5,000 DOC: no crash, hang or failure to open.
+
+### What the documents contain
+
+| Feature | Documents | | Feature | Documents |
+| --- | ---: | --- | --- | ---: |
+| Tables | 66.3% | | Columns, unequal columns | 3.3%, 1.2% |
+| Floating objects | 50.8% | | Tracked insertions or deletions | 2.2% |
+| Text boxes | 26.2% | | Charts | 1.5% |
+| Fields to fill in, or protection | 15.6% | | SmartArt | 0.7% |
+| Floating tables | 14.7% | | Several indexes | 0.3% |
+| Footnotes | 8.4% | | Comments (none in notes or headers) | 0.3% |
+| Index | 5.3% | | Equations | 0.2% |
+| Enforced protection | 4.7% | | Ink | 0.1% |
+| Embedded objects | 4.6% | | Macros | 1 document |
+
+### What is still wrong
+
+- **Page breaks.** 92.5% of the documents where Word recorded its breaks have its page count.
+  Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
+  Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
+  141. In total 44 documents came closer to Word and 8 moved a page away.
+  The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
+  boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
+  drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file
+  asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
+  one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
+  floating picture can wrap the text of the page before (1201).
+- **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only
+  and 12 only take comments. Of 518 with fields or protection, 516 were filled in, saved and
+  reopened; the other two rightly refuse (1401 is read-only, 4655 only takes comments). In 11 forms
+  Word leaves some sections free, and they can now be edited; that came after the count above.
+  Fields that the author disabled stay so.
+- **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
+  5,000: space between cells (48), color changes in pictures (41), shadows and other effects (40),
+  text fitted to its cell (22), embedded files whose picture stays (21), picture bullets that a
+  paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
+  included spacing of zero, unused bullets and effects that Word had turned off.
+- **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
+- **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
+  effects 65, table descriptions 63, language and review settings 52, category 27, tracked
+  formatting 18, section settings 17, linked pictures 7, equations 7.
+- **DOC.** Tables whose rows have different cells came out broken; they are fixed. The page count
+  changed in 1,196 of the 5,000. Of 170 compared with LibreOffice (one of every 25; the rest of
+  the 200 were not converted), 130 have the same count (116 before) and 12 differ in more than
+  one page or 5% (24 before); 9 moved away and 32 came closer. Floating tables are not placed
+  (1132), and some header cells lose their shading.
+
+Nothing here was compared with Word itself.

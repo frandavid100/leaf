@@ -64,8 +64,11 @@ fn kind_styles(doc: &Document, on_outline: &std::collections::BTreeSet<String>) 
             para.push_str(&format!(" style:contextual-spacing=\"{c}\""));
         }
         let outline = outline.map(|n| outline_attrs(doc, n, &pp, on_outline.contains(&id))).unwrap_or_default();
+        // Leaf: the paragraph Enter starts after this one (§19.511). A style that names none is
+        // followed by itself.
+        let next = doc.styles.get(&id).map_or_else(|| "Standard".into(), |st| odf_parent(doc, Some(st.next.as_deref().unwrap_or(&id))));
         s.push_str(&format!(
-            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"Standard\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}/><style:text-properties{}/></style:style>",
+            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"{next}\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}/><style:text-properties{}/></style:style>",
             props_text(&cp)
         ));
     }
@@ -124,11 +127,17 @@ fn odf_parent(doc: &Document, id: Option<&str>) -> String {
     }
 }
 
+/// Leaf: the custom styles that a paragraph kind's style names as the one after it.
+fn styles_after_kinds(doc: &Document) -> impl Iterator<Item = String> + '_ {
+    let kinds = (1..=6).map(|n| format!("Heading{n}")).chain(["Title", "Quote", model::CODE_STYLE].map(String::from));
+    kinds.filter_map(|id| doc.styles.get(&id)?.next.clone()).filter(|next| model::is_custom_style(doc, next))
+}
+
 /// The custom paragraph styles in `named` and the custom styles they are based on, as common
 /// styles (ODF 1.3 §16.2): named by their document id, shown by their name, each with its own
 /// paragraph and text formatting over its parent's.
 fn custom_styles(doc: &Document, named: &std::collections::BTreeSet<String>, on_outline: &std::collections::BTreeSet<String>) -> String {
-    let mut todo: Vec<String> = named.iter().cloned().collect();
+    let mut todo: Vec<String> = named.iter().cloned().chain(styles_after_kinds(doc)).collect();
     let mut done = std::collections::BTreeSet::new();
     let mut s = String::new();
     while let Some(id) = todo.pop() {
@@ -139,6 +148,12 @@ fn custom_styles(doc: &Document, named: &std::collections::BTreeSet<String>, on_
         if let Some(b) = st.based_on.as_deref().filter(|b| model::is_custom_style(doc, b)) {
             todo.push(b.to_string());
         }
+        // Leaf: the paragraph Enter starts after one in this style (§19.511), written too.
+        let next = st.next.as_deref().filter(|n| *n != id);
+        if let Some(n) = next.filter(|n| model::is_custom_style(doc, n)) {
+            todo.push(n.to_string());
+        }
+        let next = next.map(|n| format!(" style:next-style-name=\"{}\"", odf_parent(doc, Some(n)))).unwrap_or_default();
         let pp = &st.para;
         let mut attrs = spacing_props(&model::Spacing {
             before: pp.space_before,
@@ -180,7 +195,7 @@ fn custom_styles(doc: &Document, named: &std::collections::BTreeSet<String>, on_
         let parent = odf_parent(doc, st.based_on.as_deref());
         let outline = pp.outline_level.filter(|l| *l < 9).map(|l| outline_attrs(doc, l + 1, pp, on_outline.contains(&id))).unwrap_or_default();
         s.push_str(&format!(
-            "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{outline}><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
+            "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{next}{outline}><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
             super::writer::odf_name(&id),
             x(&super::writer::generated_style(&id).map_or_else(|| st.name.clone(), |(_, d)| d)),
             props_text(&with_complex_size(doc, &id, &st.chr))

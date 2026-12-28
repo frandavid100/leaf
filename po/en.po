@@ -4816,3 +4816,96 @@ msgstr "Split or Join"
 
 msgid "Sort and Calculate"
 msgstr "Sort and Calculate"
+
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+
+msgid "This document is read-only."
+msgstr "This document is read-only."
+
+msgid "Only some parts of this document can be changed."
+msgstr "Only some parts of this document can be changed."
+
+msgid "Only the fields of this form can be filled in."
+msgstr "Only the fields of this form can be filled in."
+
+msgid "Only comments can be added to this document."
+msgstr "Only comments can be added to this document."
+
+msgid "All changes to this document are tracked."
+msgstr "All changes to this document are tracked."
+
+msgid "The formatting of this document is limited to its styles."
+msgstr "The formatting of this document is limited to its styles."
+
+msgid "This part of the document can't be changed."
+msgstr "This part of the document can't be changed."
+
+msgid "Leaf can't check this kind of password."
+msgstr "Leaf can't check this kind of password."
+
+msgid "That is not the password of this document. Try again."
+msgstr "That is not the password of this document. Try again."
+
+msgid "Form Field"
+msgstr "Form Field"
+
+msgid "Choose an Option"
+msgstr "Choose an Option"
+
+msgid "Today"
+msgstr "Today"
+
+msgid "Choose"
+msgstr "Choose"
+
+msgid "Text of the Field"
+msgstr "Text of the Field"
+
+msgid "Allow Editing…"
+msgstr "Allow Editing…"
+
+msgid "Allow Editing"
+msgstr "Allow Editing"
+
+msgid "The author of this document protected it with a password."
+msgstr "The author of this document protected it with a password."
+
+msgid "The whole document can be changed now"
+msgstr "The whole document can be changed now"
+
+msgid "Allow Editing?"
+msgstr "Allow Editing?"
+
+msgid "Unsupported Parts"
+msgstr "Unsupported Parts"
+
+msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+msgstr "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+
+msgid "Save a copy to keep the original as it is."
+msgstr "Save a copy to keep the original as it is."
+
+msgid "Save a Copy…"
+msgstr "Save a Copy…"
+
+msgid "Space between table cells"
+msgstr "Space between table cells"
+
+msgid "Text stretched to fit its cell"
+msgstr "Text stretched to fit its cell"
+
+msgid "Bullets that are pictures"
+msgstr "Bullets that are pictures"
+
+msgid "Shadows, 3D and other effects"
+msgstr "Shadows, 3D and other effects"
+
+msgid "Shapes filled with a pattern"
+msgstr "Shapes filled with a pattern"
+
+msgid "Color changes in pictures"
+msgstr "Color changes in pictures"
+
+msgid "Files embedded in the document"
+msgstr "Files embedded in the document"

@@ -93,6 +93,7 @@ fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     ui.save_path.replace(Some(path.to_path_buf()));
     matches_disk(ui, path);
     recent::remember(path);
+    ui.losses.clear();
     if derived_changed {
         refresh_after_content_change(ui);
     }

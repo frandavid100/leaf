@@ -186,6 +186,13 @@ fn derived_field(instr: &str) -> bool {
     )
 }
 
+/// Whether the automatic refresh recomputes a field. `ranged` is a field read from a file with
+/// its result as ordinary text.
+fn refreshed_field(instr: &str, ranged: bool) -> bool {
+    derived_field(instr)
+        && !(ranged && wordcraft_engine::cmd::references::FieldCode::parse(instr).name == "TOC")
+}
+
 /// Check canonical blocks before cloning a Session; ordinary documents need no refresh.
 fn has_derived_fields(doc: &wordcraft_doc::Document) -> bool {
     fn in_blocks(blocks: &wordcraft_doc::Blocks) -> bool {
@@ -254,6 +261,9 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
     let pending = s.pending.clone();
     let hint = s.page_hint;
     // Lock non-derived fields while invoking the canonical public update command.
+    // An index read from a file is locked too: rebuilding it replaces the entries its author
+    // may have edited, and saving a small correction must not do that. The page numbers in it
+    // are fields of their own and still follow the text; Update rebuilds the entries.
     let stories: Vec<_> = std::iter::once(StoryRef::Body)
         .chain(s.doc.parts.keys().copied().map(StoryRef::Part))
         .collect();
@@ -262,10 +272,11 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         for path in s.doc.para_paths(*story) {
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
+                let ranged = matches!(o, InlineObject::FieldStart { .. });
                 if let InlineObject::Field { instr, locked, .. }
                 | InlineObject::FieldStart { instr, locked, .. } = o
                 {
-                    if !derived_field(instr) {
+                    if !refreshed_field(instr, ranged) {
                         locks.push(*locked);
                         *locked = true;
                     }
@@ -278,6 +289,10 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         s.restore(snapshot);
         s.pending = pending;
         s.page_hint = hint;
+        // A protected document refuses the update, not the save: its values stay as they were.
+        if s.doc.settings.protection.is_some() {
+            return Ok(false);
+        }
         return result.map(|_| false);
     }
     let mut locks = locks.into_iter();
@@ -285,10 +300,11 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         for path in s.doc.para_paths(*story) {
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
+                let ranged = matches!(o, InlineObject::FieldStart { .. });
                 if let InlineObject::Field { instr, locked, .. }
                 | InlineObject::FieldStart { instr, locked, .. } = o
                 {
-                    if !derived_field(instr) {
+                    if !refreshed_field(instr, ranged) {
                         *locked = locks.next().unwrap_or(*locked);
                     }
                 }

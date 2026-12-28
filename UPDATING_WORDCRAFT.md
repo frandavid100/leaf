@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `badbeb0fe42ae01d7796b604e4726b62712dfde0` of
+- Engine/doc/render: `3d721d5466efedbbee2d9e1101e3321bb08ca3ce` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -16,7 +16,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   with a residual ODT compatibility delta documented in
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
   [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
-  words-only underlining to and from DOCX.
+  words-only underlining to and from DOCX, and [vendor/craft-doc-binary](vendor/craft-doc-binary),
+  which reads the tables of older Word files.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -43,6 +44,11 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
+| Section break | Own, not proposed upstream yet | Updating a table of contents keeps the section break that one of its paragraphs carried. | `tests/real_documents.rs` |
+| Missing fonts | Own, not proposed upstream yet | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
+| Anchor after a wide picture | Own, not proposed upstream yet | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
+| Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
+| Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

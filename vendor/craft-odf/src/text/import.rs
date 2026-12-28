@@ -257,22 +257,47 @@ fn custom_styles(blocks: &mut [FBlock], styles: &Styles, odt: Vec<String>) -> (V
     (odt, defs)
 }
 
+/// The document id of the style `style` stands for.
+fn style_reference(doc: &Document, style: &super::styles::Parent) -> String {
+    use super::styles::{Parent, style_id};
+    match style {
+        Parent::Normal => "Normal".to_string(),
+        Parent::Kind(model::Kind::Heading(n)) => format!("Heading{}", (*n).clamp(1, 6)),
+        Parent::Kind(model::Kind::Title) => "Title".into(),
+        Parent::Kind(model::Kind::Quote) => "Quote".into(),
+        Parent::Kind(model::Kind::Code) if doc.styles.get(model::CODE_STYLE).is_some() => model::CODE_STYLE.into(),
+        Parent::Kind(_) => "Normal".into(),
+        Parent::Named(p) => style_id(p),
+    }
+}
+
+/// Leaf: add to `named` (ODF names `odt`) the custom styles that only come after another one,
+/// with their own parents, so that no style names one the document lacks.
+fn styles_that_follow(styles: &Styles, kinds: &[(model::Kind, super::styles::Parent)], odt: &mut Vec<String>, named: &mut Vec<super::styles::NamedStyle>) {
+    use super::styles::Parent;
+    let target = |p: &Parent| if let Parent::Named(n) = p { Some(n.clone()) } else { None };
+    let mut todo: Vec<String> = kinds.iter().filter_map(|(_, p)| target(p)).chain(named.iter().filter_map(|d| target(d.next.as_ref()?))).collect();
+    while let Some(name) = todo.pop() {
+        if odt.contains(&name) || odt.len() >= 10_000 {
+            continue;
+        }
+        let Some(def) = styles.named_style(&name) else { continue };
+        todo.extend(target(&def.parent));
+        todo.extend(def.next.as_ref().and_then(target));
+        odt.push(name);
+        named.push(def);
+    }
+}
+
 /// Add the custom styles `named` (ODF names `odt`, parents first) to the document: each with its
 /// name, the style it is based on and its own formatting. A style WordCraft has under the same id
 /// takes the file's definition.
 fn add_custom_styles(doc: &mut Document, named: &[super::styles::NamedStyle], odt: &[String], tabs_from_indent: bool) {
-    use super::styles::{Parent, style_id};
+    use super::styles::style_id;
     for (def, name) in named.iter().zip(odt) {
         let id = style_id(name);
-        let based_on = match &def.parent {
-            Parent::Normal => "Normal".to_string(),
-            Parent::Kind(model::Kind::Heading(n)) => format!("Heading{}", (*n).clamp(1, 6)),
-            Parent::Kind(model::Kind::Title) => "Title".into(),
-            Parent::Kind(model::Kind::Quote) => "Quote".into(),
-            Parent::Kind(model::Kind::Code) if doc.styles.get(model::CODE_STYLE).is_some() => model::CODE_STYLE.into(),
-            Parent::Kind(_) => "Normal".into(),
-            Parent::Named(p) => style_id(p),
-        };
+        let based_on = style_reference(doc, &def.parent);
+        let next = def.next.as_ref().map(|n| style_reference(doc, n)).filter(|n| *n != id);
         let look = &def.look;
         let sp = &look.spacing;
         let para = craft_wordmodel::props::ParaProps {
@@ -309,6 +334,7 @@ fn add_custom_styles(doc: &mut Document, named: &[super::styles::NamedStyle], od
             name,
             kind: craft_wordmodel::styles::StyleKind::Paragraph,
             based_on: (based_on != id).then_some(based_on),
+            next,
             para,
             chr: turned_off(model::char_props(&look.fmt), def.off),
             ..Default::default()
@@ -786,6 +812,8 @@ struct Parsed {
     named: Vec<super::styles::NamedStyle>,
     /// Their ODF names, alongside.
     named_odt: Vec<String>,
+    /// Leaf: the style after each paragraph kind's.
+    kinds_next: Vec<(model::Kind, super::styles::Parent)>,
     /// The custom character styles the text uses: ODF name and document id, parents first.
     char_styles: Vec<(String, String)>,
     /// Their names, parents and own formatting, alongside.
@@ -961,6 +989,8 @@ fn parse_tracked(bytes: &[u8], paper: (f32, f32)) -> Result<Parsed, String> {
         named_odt = o;
         named.extend(n);
     }
+    let kinds_next = styles.kinds_next();
+    styles_that_follow(&styles, &kinds_next, &mut named_odt, &mut named);
     let para_ids: Vec<String> = named_odt.iter().map(|n| super::styles::style_id(n)).collect();
     let mut char_styles = Vec::new();
     custom_char_styles(&mut blocks, &styles, &para_ids, &mut char_styles);
@@ -1016,6 +1046,7 @@ fn parse_tracked(bytes: &[u8], paper: (f32, f32)) -> Result<Parsed, String> {
         color: styles.doc_color(),
         spacing: styles.doc_spacing(),
         looks: styles.kind_looks(),
+        kinds_next,
         named,
         named_odt,
         char_styles,
@@ -1064,6 +1095,7 @@ pub fn import_on(bytes: &[u8], page: &SectionProps) -> Result<Document, String> 
         looks,
         named,
         named_odt,
+        kinds_next,
         char_styles,
         char_defs,
         settings,
@@ -1150,6 +1182,16 @@ pub fn import_on(bytes: &[u8], page: &SectionProps) -> Result<Document, String> 
         doc.passthrough.insert(super::package::SETTINGS_PART.into(), std::sync::Arc::new(s));
     }
     add_custom_styles(&mut doc, &named, &named_odt, tabs_from_indent);
+    for (kind, next) in &kinds_next {
+        let id = style_reference(&doc, &super::styles::Parent::Kind(*kind));
+        let next = style_reference(&doc, next);
+        // One the file names and doesn't define leaves WordCraft's own choice.
+        if doc.styles.get(&next).is_some()
+            && let Some(st) = Arc::make_mut(&mut doc.styles).get_mut(&id).filter(|st| st.id != "Normal")
+        {
+            st.next = (next != id).then_some(next);
+        }
+    }
     add_char_styles(&mut doc, &char_styles, &char_defs);
     if let Some(levels) = &outline {
         number_headings(&mut doc, levels);

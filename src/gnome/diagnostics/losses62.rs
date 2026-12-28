@@ -1,0 +1,100 @@
+//! The button that says which parts of a file are neither shown nor kept.
+use super::*;
+use std::io::{Read, Write};
+
+async fn until(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..400 {
+        if done() {
+            return;
+        }
+        glib::timeout_future(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("timed out waiting for {what}");
+}
+
+/// A document with a table, with or without space between its cells.
+fn file(folder: &Path, name: &str, spaced: bool) -> PathBuf {
+    let mut session = Session::new(wordcraft_doc::Document::from_text("Prices"));
+    session
+        .run("insert.table", &serde_json::json!({"rows": 2, "cols": 2}))
+        .unwrap();
+    let bytes = wordcraft_engine::io::save_bytes(name, &session.doc).unwrap();
+    let mut package = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let path = folder.join(name);
+    let mut out = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for i in 0..package.len() {
+        let mut part = package.by_index(i).unwrap();
+        let name = part.name().unwrap().into_owned();
+        let mut content = Vec::new();
+        part.read_to_end(&mut content).unwrap();
+        if spaced && name == "word/document.xml" {
+            let xml = String::from_utf8(content).unwrap();
+            assert!(xml.contains("</w:tblPr>"));
+            content = xml
+                .replace(
+                    "</w:tblPr>",
+                    r#"<w:tblCellSpacing w:w="60" w:type="dxa"/></w:tblPr>"#,
+                )
+                .into_bytes();
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        out.write_all(&content).unwrap();
+    }
+    out.finish().unwrap();
+    path
+}
+
+pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Application) {
+    let (ui, window) = (ui.clone(), window.clone());
+    glib::spawn_future_local(async move {
+        let folder = std::env::temp_dir().join(format!("leaf-losses62-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let open = |path: &Path| {
+            let session = open_document(path).unwrap();
+            opened(&ui, session, "Prices");
+            reopen::shows_file(&ui, path);
+        };
+        let button = ui.losses.button().clone();
+        window.set_title(Some("Leaf Losses62"));
+        window.present();
+
+        // A file that loses nothing says nothing.
+        open(&file(&folder, "plain.docx", false));
+        glib::timeout_future(std::time::Duration::from_millis(1500)).await;
+        assert!(!button.is_visible());
+
+        let spaced = file(&folder, "spaced.docx", true);
+        open(&spaced);
+        until("the notice", || button.is_visible()).await;
+        glib::timeout_future(std::time::Duration::from_millis(500)).await;
+        let middle =
+            gtk::graphene::Point::new(button.width() as f32 / 2., button.height() as f32 / 2.);
+        let at = button.compute_point(&window, &middle).unwrap();
+        // The window's shadow is part of its X11 surface.
+        let (dx, dy) = window.surface_transform();
+        let scale = f64::from(window.scale_factor());
+        eprintln!(
+            "LOSSES62_POINT button {} {}",
+            ((f64::from(at.x()) + dx) * scale) as i32,
+            ((f64::from(at.y()) + dy) * scale) as i32
+        );
+        let popover = button.popover().unwrap();
+        until("the explanation", || popover.is_visible()).await;
+        eprintln!("LOSSES62_READY open");
+        until("Escape", || !popover.is_visible()).await;
+
+        // Building the pages again keeps the notice; saving over the file ends it.
+        ui.document_box.grab_focus();
+        eprintln!("LOSSES62_READY type");
+        until("the new text", || ui.dirty.get()).await;
+        glib::timeout_future(std::time::Duration::from_millis(500)).await;
+        assert!(button.is_visible());
+        eprintln!("LOSSES62_READY save");
+        until("the notice to go", || !button.is_visible()).await;
+        assert!(!ui.dirty.get());
+        std::fs::remove_dir_all(&folder).unwrap();
+        eprintln!("LOSSES62_UI_OK");
+        std::process::exit(0);
+    });
+}

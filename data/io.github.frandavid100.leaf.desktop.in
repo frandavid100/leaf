@@ -7,6 +7,6 @@ Exec=leaf %U
 Icon=io.github.frandavid100.leaf
 Terminal=false
 Categories=Office;WordProcessor;GTK;
-MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;text/plain;application/rtf;text/rtf;text/markdown;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;text/plain;application/rtf;text/rtf;text/markdown;
 Keywords=document;word;docx;odt;txt;write;
 StartupNotify=true
