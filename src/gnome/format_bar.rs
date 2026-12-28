@@ -8,6 +8,7 @@ pub(super) struct QuickTools {
     alignment: gtk::Button,
     ui: std::rc::Weak<Ui>,
     width: Cell<i32>,
+    left_out: RefCell<Vec<Vec<String>>>,
     subject: Cell<Subject>,
     separators: Vec<gtk::Separator>,
     opening: Cell<bool>,
@@ -31,13 +32,21 @@ fn of_selection(id: &str) -> bool {
 
 /// The word gives way to an icon when the toolbar has little room.
 fn label_elements(button: &gtk::MenuButton, width: i32) {
-    if width >= 900 {
-        button.set_label(wordcraft_gnome::t!("Elements"));
-        button.set_always_show_arrow(true);
-    } else {
-        button.set_icon_name("list-add-symbolic");
-    }
-    accessible_name(button, wordcraft_gnome::t!("Elements"));
+    let Some(content) = button.child() else {
+        return;
+    };
+    // Both stay in the button: GTK loads icons in the background, and destroying one that has
+    // just been asked for can stop the program (GTK 4.14).
+    let named = width >= 900;
+    content.first_child().unwrap().set_visible(!named);
+    content.last_child().unwrap().set_visible(named);
+}
+
+fn elements_content() -> gtk::Box {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    content.append(&gtk::Image::from_icon_name("list-add-symbolic"));
+    content.append(&gtk::Label::new(Some(wordcraft_gnome::t!("Elements"))));
+    content
 }
 
 fn icon_button(icon: &str, label: &str, name: &str) -> gtk::Button {
@@ -195,10 +204,33 @@ impl QuickTools {
         self.rebuild_overflow();
     }
 
+    /// The tools of a group that did not fit, for the menu at the end of the toolbar.
+    fn left_out(&self, group: &str, tools: &[(String, gtk::Widget)]) -> Vec<String> {
+        let mut placements = self.placements(group);
+        placements.retain(|(id, mode)| {
+            let widget = &tools.iter().find(|(key, _)| key == id).unwrap().1;
+            *mode == Placement::Toolbar
+                && !widget.get_visible()
+                && (group != "elements" || of_selection(id))
+        });
+        placements.into_iter().map(|(id, _)| id).collect()
+    }
+
     fn rebuild_overflow(&self) {
+        let left_out: Vec<_> = self
+            .groups
+            .iter()
+            .map(|(group, _, tools)| self.left_out(group, tools))
+            .collect();
+        // While the window changes its size this runs for every width. Rows that would be the
+        // same stay: GTK 4.14 can fail if an icon goes away while it is still being loaded.
+        if self.overflow_main.first_child().is_some() && *self.left_out.borrow() == left_out {
+            return;
+        }
+        self.left_out.replace(left_out.clone());
         clear_box(&self.overflow_main);
         let mut above: Option<(gtk::Separator, bool)> = None;
-        for (group, _, tools) in &self.groups {
+        for ((group, _, tools), left_out) in self.groups.iter().zip(left_out) {
             let label = match *group {
                 "text" => wordcraft_gnome::t!("Text"),
                 "paragraph" => wordcraft_gnome::t!("Paragraph"),
@@ -212,14 +244,8 @@ impl QuickTools {
             // Without tools that did not fit, the section is only its own entry.
             let mut listed = false;
             let catalog = wordcraft_gnome::toolbar::tools(group);
-            for (id, mode) in self.placements(group) {
+            for id in left_out {
                 let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
-                if mode != Placement::Toolbar || widget.get_visible() {
-                    continue;
-                }
-                if *group == "elements" && !of_selection(&id) {
-                    continue;
-                }
                 listed = true;
                 let tool = catalog.iter().find(|t| t.id == id).unwrap();
                 if tool_actions::split_tool(group, &id) {
@@ -1090,6 +1116,9 @@ pub(super) fn install_quick_tools(
     elements_button.set_direction(gtk::ArrowType::Up);
     elements_button.add_css_class("flat");
     elements_button.set_tooltip_text(Some(wordcraft_gnome::t!("Insert and Edit Elements")));
+    elements_button.set_child(Some(&elements_content()));
+    elements_button.set_always_show_arrow(true);
+    accessible_name(&elements_button, wordcraft_gnome::t!("Elements"));
     label_elements(&elements_button, 0);
     connect_picker(ui, &elements_button, &elements.menu, "elements", None);
     ui.format_buttons.borrow_mut().push(elements_button.clone());
@@ -1173,6 +1202,7 @@ pub(super) fn install_quick_tools(
         alignment: alignment.unwrap(),
         ui: Rc::downgrade(ui),
         width: Cell::new(0),
+        left_out: RefCell::default(),
         subject: Cell::default(),
         separators,
         opening: Cell::new(false),

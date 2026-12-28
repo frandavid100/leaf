@@ -87,7 +87,7 @@ pub(in crate::gnome) fn document_tools_ui_test(
                     .downcast::<gtk::Button>()
                     .unwrap()
                     .emit_clicked();
-                assert!(panel.context.is_visible() && !panel.context.is_sensitive());
+                assert!(!panel.context.is_visible());
                 apply_user_edit(&ui, Edit::Undo);
                 assert!(panel.context.is_visible() && panel.context.is_sensitive());
                 panel.pop.popdown();
