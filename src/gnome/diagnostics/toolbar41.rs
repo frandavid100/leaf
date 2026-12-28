@@ -376,6 +376,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             std::fs::write(folder.join(format!("{name}.docx")), &template).unwrap();
         }
         wordcraft_gnome::preferences::set_template_folder(&folder).unwrap();
+        // The controls above left the sidebar hidden, and new tabs remember it.
+        wordcraft_gnome::preferences::set_sidebar_shown(true).unwrap();
         let host = ui.host.upgrade().unwrap();
         blank_tab(&app, &host);
         let blank = selected_ui(&host).unwrap();
