@@ -987,6 +987,7 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
     if let Some(w) = find_widget(&root, "table-merge") {
         let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
         w.set_sensitive(merge);
+        w.set_visible(merge);
         w.set_tooltip_text((!merge).then_some(wordcraft_gnome::t!(
             "Select a rectangle of two or more whole cells."
         )));

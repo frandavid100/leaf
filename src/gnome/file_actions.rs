@@ -136,12 +136,16 @@ pub(super) fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     }
 }
 
-pub(super) fn choose_export(
-    ui: &Rc<Ui>,
-    parent: &ApplicationWindow,
-    format: &str,
-    extension: &str,
-) {
+pub(super) fn export_name(format: &str) -> &'static str {
+    match format {
+        "rtf" => wordcraft_gnome::t!("Rich Text (.rtf)"),
+        "md" => wordcraft_gnome::t!("Markdown (.md)"),
+        "html" => wordcraft_gnome::t!("Web Page (.html)"),
+        _ => wordcraft_gnome::t!("Plain Text (.txt)"),
+    }
+}
+
+pub(super) fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow, format: &'static str) {
     let name = document_path(ui).unwrap_or_else(|| {
         let current = ui.current.borrow();
         let suggested = current
@@ -153,13 +157,13 @@ pub(super) fn choose_export(
     let dialog = gtk::FileDialog::new();
     dialog.set_title(wordcraft_gnome::t!("Export"));
     dialog.set_modal(true);
-    let filters = gio::ListStore::new::<gtk::FileFilter>();
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(format));
-    filter.add_suffix(extension);
+    filter.set_name(Some(export_name(format)));
+    filter.add_suffix(format);
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
     filters.append(&filter);
     dialog.set_filters(Some(&filters));
-    dialog.set_initial_name(Some(&format!("{stem}.{extension}")));
+    dialog.set_initial_name(Some(&format!("{stem}.{format}")));
     if let Some(folder) = name.parent().filter(|folder| folder.is_dir()) {
         dialog.set_initial_folder(Some(&gio::File::for_path(folder)));
     }
@@ -168,15 +172,29 @@ pub(super) fn choose_export(
         let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) else {
             return;
         };
-        if let Some(path) = result.ok().and_then(|file| file.path()) {
-            export(&ui, &path);
+        match result {
+            Ok(file) => match file.path() {
+                Some(path) => export(&ui, &path, format),
+                None => ui
+                    .toasts
+                    .add_toast(Toast::new(wordcraft_gnome::t!("Choose a Local File"))),
+            },
+            Err(error)
+                if error.matches(gtk::DialogError::Dismissed)
+                    || error.matches(gtk::DialogError::Cancelled) => {}
+            Err(error) => ui
+                .toasts
+                .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("Could Not Open Save Dialog: {e}"),
+                    &[("e", error.to_string())],
+                ))),
         }
     });
 }
 
-pub(super) fn export(ui: &Rc<Ui>, path: &Path) {
+pub(super) fn export(ui: &Rc<Ui>, path: &Path, format: &str) {
     let result = match ui.current.borrow().as_ref() {
-        Some(doc) => wordcraft_gnome::saving::export(&doc.session, path),
+        Some(doc) => wordcraft_gnome::saving::export_as(&doc.session, path, format),
         None => return,
     };
     let text = match result {

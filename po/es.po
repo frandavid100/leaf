@@ -4972,3 +4972,6 @@ msgstr "Convertir el texto seleccionado en tabla"
 
 msgid "Update Indexes"
 msgstr "Actualizar índices"
+
+msgid "Could Not Open Save Dialog: {e}"
+msgstr "No se pudo abrir el guardado: {e}"

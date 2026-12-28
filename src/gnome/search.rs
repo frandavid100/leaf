@@ -20,8 +20,19 @@ pub(super) struct SearchPanel {
     pub(super) status: gtk::Label,
     pub(super) hits: RefCell<Vec<wordcraft_gnome::search::Hit>>,
     pub(super) pending: Cell<bool>,
+    /// The document and the selection as the search left them.
+    shown: RefCell<Option<((u64, u64), wordcraft_engine::Selection)>>,
 }
 impl SearchPanel {
+    fn selection(ui: &Ui) -> Option<((u64, u64), wordcraft_engine::Selection)> {
+        let selection = ui.current.borrow().as_ref()?.session.sel.clone();
+        Some((document_identity(ui)?, selection))
+    }
+    /// Whether what is selected is still the match the search went to.
+    pub(super) fn at_match(&self) -> bool {
+        let shown = self.shown.borrow();
+        shown.is_some() && self.ui.upgrade().and_then(|ui| Self::selection(&ui)) == *shown
+    }
     fn options(&self) -> wordcraft_gnome::search::Options {
         use wordcraft_gnome::search::{Options, Scope};
         Options {
@@ -266,6 +277,7 @@ impl SearchPanel {
             ui.toasts.add_toast(toast(&e));
             return false;
         }
+        self.shown.replace(Self::selection(ui));
         refresh_selection(ui);
         caret_ensure_visible(ui);
         true
@@ -477,6 +489,7 @@ pub(super) fn install_search_panel(
         status,
         hits: RefCell::new(Vec::new()),
         pending: Cell::new(false),
+        shown: RefCell::new(None),
     });
     for button in [&whole_word, &regex, &preserve_case] {
         let weak = Rc::downgrade(&s);

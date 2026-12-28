@@ -1,13 +1,6 @@
 //! Native PDF destination picker; export remains separate from document saving.
 use super::*;
-
-/// The formats that a document can be exported to besides PDF, and their extensions.
-const OTHER_FORMATS: [(fn() -> &'static str, &str); 4] = [
-    (|| wordcraft_gnome::t!("Rich Text (.rtf)"), "rtf"),
-    (|| wordcraft_gnome::t!("Markdown (.md)"), "md"),
-    (|| wordcraft_gnome::t!("Web Page (.html)"), "html"),
-    (|| wordcraft_gnome::t!("Plain Text (.txt)"), "txt"),
-];
+use wordcraft_gnome::saving::EXPORTED;
 
 /// Ask for the format and, for a PDF with several pages, which of them.
 pub(super) fn show_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
@@ -20,7 +13,7 @@ pub(super) fn show_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     dialog.set_widget_name("export-dialog");
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
     let names: Vec<_> = std::iter::once(wordcraft_gnome::t!("PDF Document (.pdf)"))
-        .chain(OTHER_FORMATS.map(|(name, _)| name()))
+        .chain(EXPORTED.map(file_actions::export_name))
         .collect();
     let format = gtk::DropDown::from_strings(&names);
     format.set_widget_name("export-format");
@@ -91,11 +84,11 @@ pub(super) fn show_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         if response != "next" || ui.closed.get() {
             return;
         }
-        if let Some((name, extension)) = (format.selected() as usize)
+        if let Some(extension) = (format.selected() as usize)
             .checked_sub(1)
-            .and_then(|other| OTHER_FORMATS.get(other))
+            .and_then(|other| EXPORTED.get(other))
         {
-            file_actions::choose_export(&ui, &window, name(), extension);
+            file_actions::choose_export(&ui, &window, extension);
             return;
         }
         let pages = if some.is_active() {

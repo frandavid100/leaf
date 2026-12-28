@@ -567,6 +567,13 @@ pub(in crate::gnome) fn save_read_only_ui_test(
             .set_current_folder(Some(&gio::File::for_path(&folder)))
             .unwrap();
         dialog.set_current_name("copy.docx");
+        // The folder is read in the background, and the name goes to the old one until then.
+        for _ in 0..400 {
+            if dialog.file().and_then(|file| file.path()).as_ref() == Some(&copy) {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(25)).await;
+        }
         settle().await;
         dialog.response(gtk::ResponseType::Accept);
         settle().await;

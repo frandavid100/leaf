@@ -582,16 +582,18 @@ pub(super) fn show_document_context(
                 }
                 specific.append_submenu(Some(title), &sub);
             }
-            context_item(
-                &specific,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Merge Cells"),
-                "merge",
-                merge,
-                |u| table_command(u, "table.merge", serde_json::json!({})),
-            );
+            if merge {
+                context_item(
+                    &specific,
+                    &group,
+                    &pop,
+                    ui,
+                    wordcraft_gnome::t!("Merge Cells"),
+                    "merge",
+                    true,
+                    |u| table_command(u, "table.merge", serde_json::json!({})),
+                );
+            }
             let p = parent.downgrade();
             context_item(
                 &specific,

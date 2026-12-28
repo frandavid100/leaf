@@ -4,7 +4,8 @@
 ## Candidate: 0.1.0-alpha.48
 
 Brings the fifty improvements David chose on 28/12 and the fix for the space left when
-deleting a word. Waits for David's test and approval.
+deleting a word. David's test of the third candidate found four faults; the fourth one
+corrects them and waits for his test of those four and his approval.
 [Scope and limits](docs/ALPHA48_REVIEW.md).
 <!-- candidate-alpha:end -->
 

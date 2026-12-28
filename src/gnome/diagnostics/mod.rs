@@ -31,6 +31,7 @@
 //! | `review67` | Reading without the marks of changes, and resolving one alone |
 //! | `versions48` | Passwords and the comparison of two versions |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
+//! | `retest48` | What failed in the first test of alpha.48: export, Tab in styled lists, split changes and Shift+F3 |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
 //! | `issues300` | Shortcuts in non-Latin layouts (#300), toolbar font size (#284), incomplete PDF warning (#293) |
@@ -241,6 +242,8 @@ pub(super) mod issues300_checks;
 pub(super) mod losses62_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
+#[path = "retest48.rs"]
+pub(super) mod retest48_checks;
 #[path = "review67.rs"]
 pub(super) mod review67_checks;
 #[path = "toolbar41.rs"]

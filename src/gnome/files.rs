@@ -340,6 +340,13 @@ fn choose_destination(
             done(false);
             return;
         };
+        // Leaf writes these formats as copies, so the document stays unsaved.
+        if let Some(format) = wordcraft_gnome::saving::exported_format(&chosen) {
+            file_actions::export(&ui, &chosen, format);
+            refuse(None);
+            done(false);
+            return;
+        }
         let picked = chooser
             .filter()
             .and_then(|filter| filters.iter().position(|other| *other == filter))
