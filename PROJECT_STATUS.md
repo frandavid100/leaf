@@ -8,6 +8,14 @@ deleting a word. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA48_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — menus organized by element, after alpha.48
+
+Asked for and approved by David. An Elements button in the toolbar has one menu for each element,
+to insert it and to change it; right click, the format menu, the main menu, Open and the document
+menu are shorter; Export is one window; Page Setup includes background and columns. No function
+was removed. [Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests:
+`--gnome145-ui-test` (menus of the elements) and the earlier interface checks with the new places.
+
 ## 28/12/2026 — 45 improvements towards GNOME's design, after alpha.48
 
 Items 101 to 145, chosen by David. One Leaf process for all its windows, tabs that become
@@ -23,11 +31,9 @@ earlier interface checks were adapted. Not tried in the installed Flatpak nor in
 Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
 level down.
 
-- Document menu: word count, go to page and page background are under Tools. Main menu:
-  Reopen Closed Tab is under Open Recent.
-- Elements: contents, equations, bookmarks, fields, symbols and dates are under More
-  Elements. Table context menu: Split or Join, and Sort and Calculate.
-- The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
+- Document menu: word count and go to page are under Tools.
+- Table context menu: Split or Join, and Sort and Calculate.
+- The formatting menu lists Text and Paragraph directly when every tool fits.
 - Preferences: one short page. New Documents and Corrections While Typing open their own.
   Bottom Toolbar lists the tools in use; the others are under Add More Tools.
 - The toolbar shows font size and text color by default. They leave it first when space runs

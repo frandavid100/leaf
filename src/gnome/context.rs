@@ -240,6 +240,7 @@ pub(super) fn context_item(
     let item = gio::MenuItem::new(Some(label), Some(&format!("context.{name}")));
     let accel = match name {
         "link" => Some("<Control>k"),
+        "comment" => Some("<Control><Alt>m"),
         "cut" => Some("<Control>x"),
         "copy" => Some("<Control>c"),
         "paste" => Some("<Control>v"),
@@ -404,7 +405,21 @@ pub(super) fn show_document_context(
                 }
             },
         );
+        context_item(
+            &specific,
+            &group,
+            &pop,
+            ui,
+            wordcraft_gnome::t!("Comment…"),
+            "comment",
+            ui.current
+                .borrow()
+                .as_ref()
+                .is_some_and(|d| wordcraft_gnome::annotations::can_comment(&d.session)),
+            |u| compose_comment(u, None),
+        );
     }
+    let formats = gio::Menu::new();
     match kind {
         DocumentContext::Text => {
             for (label, id) in [
@@ -415,7 +430,7 @@ pub(super) fn show_document_context(
                 if ui.format_group.docks() {
                     // The panel opens at the side or at the bottom, where it is now.
                     context_item(
-                        &specific,
+                        &formats,
                         &group,
                         &pop,
                         ui,
@@ -440,7 +455,7 @@ pub(super) fn show_document_context(
                 let item = gio::MenuItem::new(None, None);
                 item.set_attribute_value("custom", Some(&id.to_variant()));
                 page.append_item(&item);
-                specific.append_submenu(Some(label), &page);
+                formats.append_submenu(Some(label), &page);
             }
         }
         DocumentContext::Picture => {
@@ -449,22 +464,10 @@ pub(super) fn show_document_context(
                 &group,
                 &pop,
                 ui,
-                wordcraft_gnome::t!("Image Size…"),
+                wordcraft_gnome::t!("Size and Layout…"),
                 "picture-size",
                 true,
                 |u| context_picture_editor(u),
-            );
-            context_item(
-                &specific,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Restore Original Size"),
-                "picture-original",
-                true,
-                |u| {
-                    tools_change(u, pictures::original);
-                },
             );
             let p = parent.downgrade();
             context_item(
@@ -592,7 +595,7 @@ pub(super) fn show_document_context(
                 &group,
                 &pop,
                 ui,
-                wordcraft_gnome::t!("Table Properties"),
+                wordcraft_gnome::t!("Table Properties…"),
                 "table-properties",
                 true,
                 move |u| {
@@ -601,30 +604,10 @@ pub(super) fn show_document_context(
                     }
                 },
             );
-            context_item(
-                &specific,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("More Table Options…"),
-                "table-tools",
-                true,
-                context_table_editor,
-            );
         }
     }
     root.append_section(None, &specific);
-    // Inside a table, "Insert" is about its rows and columns.
-    let insert = gio::Menu::new();
-    insert.append_submenu(
-        Some(if kind == DocumentContext::Table {
-            wordcraft_gnome::t!("Insert in the Cell")
-        } else {
-            wordcraft_gnome::t!("Insert")
-        }),
-        &insert_menu(),
-    );
-    root.append_section(None, &insert);
+    root.append_section(None, &formats);
     let lease = if kind == DocumentContext::Text && !ui.format_group.docks() {
         Some(mount_context_formats(ui, &pop))
     } else {
@@ -761,16 +744,6 @@ pub(super) fn context_picture_editor(ui: &Rc<Ui>) {
     if let Some(s) = ui.picture.borrow().as_ref() {
         s.refresh();
         s.pop.popup();
-    }
-}
-pub(super) fn context_table_editor(ui: &Rc<Ui>) {
-    if let Some(panel) = ui.elements.borrow().as_ref() {
-        panel.show("table");
-        return;
-    }
-    if let Some(p) = ui.table_popover.borrow().as_ref() {
-        refresh_table_controls(ui, p);
-        p.popup();
     }
 }
 pub(super) fn tool_diagnostics() -> bool {

@@ -1,5 +1,25 @@
 # Current decisions
 
+## 28/12/2026 — one menu for each element, to insert it and to change it
+
+David asked for a clean-up of the menus after testing alpha.48, and chose this organization. His
+rule: there is no Insert menu, because "each element has its insertion and its editing together,
+in the same menu".
+
+- Image, Table and Elements are in the bottom toolbar. Elements lists the other twelve in one
+  level. Image and Table join the list when they are not in the toolbar.
+- A menu shows only what applies: nothing greyed out. Without a table at the cursor, the Table
+  panel only inserts one.
+- The last button of the toolbar is for text and paragraph format. It adds the tools of the
+  selected element only when they do not fit.
+- A right click has only what is about the thing under the pointer, without an Insert submenu.
+- Recent documents and closed tabs are only in the Open button. Export is one entry, with the
+  format in its window. Page background and columns are in Page Setup.
+- Menus have 3 to 12 entries and one level of submenus, as GNOME's guidelines ask.
+
+This replaces "More Elements" and, for elements, the rule below about new entries: a new element
+goes in the Elements list, and a new action on one goes in its own menu.
+
 ## 28/12/2026 — GNOME's design (items 101 to 145)
 
 David approved the 45 proposals, including the five that change designs he had asked for:
@@ -8,7 +28,7 @@ David approved the 45 proposals, including the five that change designs he had a
 - With a table or a picture selected, the toolbar shows its tools. The saved toolbar does not
   change (127).
 - A tool is in the toolbar or in the menu. The third choice, always visible, is gone: what does
-  not fit goes to the menu, and nothing scrolls (130).
+  not fit goes to a menu, and nothing scrolls (130).
 - A pinned panel goes beside the page instead of floating over it (132).
 - Pages, Structure and Review are three named buttons. The sidebar keeps its fixed width of 240,
   so a long translation is shortened (140).

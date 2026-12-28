@@ -175,7 +175,7 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         .collect();
     assert_eq!(
         actions,
-        ["win.save", "win.save-as", "win.export-pdf", "win.print"]
+        ["win.save", "win.save-as", "win.export", "win.print"]
     );
     let properties = model.item_link(2, "section").unwrap();
     let actions: Vec<_> = (0..properties.n_items())
@@ -347,7 +347,7 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     assert!(menu.is_mapped());
     ui.quick_tools.borrow().as_ref().unwrap().root();
     settle().await;
-    for group in ["text", "paragraph", "elements"] {
+    for group in ["text", "paragraph"] {
         let listed = wordcraft_gnome::toolbar::tools(group).iter().any(|tool| {
             let name = format!("overflow-tool-{group}-{}", tool.id);
             find_widget(window, &name).is_some()
@@ -366,7 +366,9 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
         );
     }
     assert!(find_widget(window, "overflow-tool-text-language").is_some());
-    assert!(find_widget(window, "overflow-tool-elements-image").is_some());
+    // What does not fit of the elements is in their own button.
+    assert!(find_widget(window, "overflow-tool-elements-image").is_none());
+    assert!(find_widget(window, "overflow-more-elements").is_none());
     let root = find_widget(window, "overflow-section-text")
         .unwrap()
         .parent()
@@ -379,14 +381,19 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
         if widget.is::<gtk::Separator>() {
             separators += 1;
             assert!(
-                names
-                    .last()
-                    .is_some_and(|n: &String| n.starts_with("overflow-more-"))
+                names.last().is_some_and(
+                    |n: &String| n.starts_with("overflow-more-") || n.contains("-elements-")
+                ),
+                "{names:?}"
             );
         }
         names.push(widget.widget_name().to_string());
     }
-    assert_eq!(separators, 3);
+    // One more when the selected element has tools that did not fit.
+    let selected = names
+        .iter()
+        .any(|n| n.starts_with("overflow-tool-elements-"));
+    assert_eq!(separators, 2 + usize::from(selected));
     assert_eq!(names.last().unwrap(), "overflow-customize-toolbar");
     menu.popdown();
     window.set_default_size(1280, 850);
@@ -402,18 +409,15 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     ui.quick_tools.borrow().as_ref().unwrap().layout();
     ui.quick_tools.borrow().as_ref().unwrap().root();
     settle().await;
-    for group in ["text", "paragraph", "elements"] {
+    for group in ["text", "paragraph"] {
         assert!(
             find_widget(window, &format!("overflow-more-{group}"))
                 .unwrap()
                 .is_mapped()
         );
     }
-    find_widget(window, "overflow-more-elements")
-        .unwrap()
-        .downcast::<gtk::Button>()
-        .unwrap()
-        .emit_clicked();
+    menu.popdown();
+    format_button(ui, "format-elements-menu").unwrap().popup();
     settle().await;
     let elements = ui.elements.borrow().as_ref().unwrap().clone();
     find_widget(&elements.pop, "format-row-elements-table")
@@ -426,14 +430,8 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     elements.header.button.emit_clicked();
     settle().await;
     assert_eq!(elements.stack.visible_child_name().as_deref(), Some("home"));
-    elements.header.button.emit_clicked();
+    elements.pop.popdown();
     settle().await;
-    assert!(
-        find_widget(window, "overflow-more-text")
-            .unwrap()
-            .is_mapped()
-    );
-    menu.popdown();
     for width in [420, 1280] {
         window.set_default_size(width, 850);
         settle().await;

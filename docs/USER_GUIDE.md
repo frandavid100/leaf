@@ -13,9 +13,10 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
   turn on **Preferences › Save Automatically**.
 - Use DOCX for footnotes, equations, contents, floating images and comments. Leaf says so before
   it would lose something in ODT.
-- The document menu, with three dots, has Export to PDF, Print, Page Setup, Document Properties,
-  the zoom, **File** (rename, duplicate, other formats, password) and **Tools** (word count,
-  go to page, page background, compare versions, clean up text).
+- The document menu, with three dots, has Export (PDF and other formats), Print, Page Setup, Document Properties,
+  the zoom, **File** (rename, duplicate, template, password) and **Tools** (word count,
+  go to page, compare versions, clean up text, reduce image size). Page Setup has the paper, the
+  margins, the background and the columns of the selected text.
 
 ## Tabs and windows
 
@@ -27,8 +28,12 @@ to show the bars.
 ## Format
 
 - The bottom toolbar has the style and the usual tools. With the cursor in a table or a picture
-  selected, it shows the tools for them. The menu at its end has everything else, and
-  **Customize Toolbar**.
+  selected, it shows the tools for them. The menu at its end has the rest of the text and paragraph format,
+  and **Customize Toolbar**.
+- **Image**, **Table** and **Elements** have one menu for each element, to insert it and to change
+  it. Elements has shapes, links, comments, notes, headers and footers, breaks, contents,
+  bookmarks, equations, symbols, dates and other documents. Each menu shows only what can be done
+  at the cursor.
 - The pin in a format panel keeps it at the side of the page. In a narrow window, panels open at
   the bottom.
 - Right-click the text, a table or a picture for its own commands.

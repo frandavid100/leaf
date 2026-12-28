@@ -14,7 +14,15 @@ fn shape_name(id: &str) -> &'static str {
     }
 }
 
-pub(super) fn append_menu(menu: &gio::Menu) {
+/// What can be done with the selected shape, for every menu that offers it.
+pub(super) const EDIT: [(fn() -> &'static str, &str); 4] = [
+    (|| wordcraft_gnome::t!("Shape Options…"), "shape-options"),
+    (|| wordcraft_gnome::t!("Flip Horizontally"), "shape-flip-h"),
+    (|| wordcraft_gnome::t!("Flip Vertically"), "shape-flip-v"),
+    (|| wordcraft_gnome::t!("Delete Shape"), "shape-delete"),
+];
+
+pub(super) fn shapes_menu() -> gio::Menu {
     let shapes = gio::Menu::new();
     menu_item(
         &shapes,
@@ -25,7 +33,7 @@ pub(super) fn append_menu(menu: &gio::Menu) {
     for id in drawings::SHAPES {
         menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
     }
-    menu.append_submenu(Some(wordcraft_gnome::t!("Text Box or Shape")), &shapes);
+    shapes
 }
 
 /// A switch that turns a color on, and the color itself.
@@ -224,6 +232,18 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     dialog.present(Some(parent));
 }
 
+fn edit(ui: &Rc<Ui>, parent: &ApplicationWindow, action: &str) {
+    match action {
+        "shape-options" => show_options(ui, parent),
+        "shape-delete" => {
+            tools_change(ui, drawings::delete);
+        }
+        _ => {
+            tools_change(ui, |s| drawings::flip(s, action == "shape-flip-v"));
+        }
+    }
+}
+
 pub(super) fn context_items(
     menu: &gio::Menu,
     group: &gio::SimpleActionGroup,
@@ -231,48 +251,24 @@ pub(super) fn context_items(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
 ) {
-    let p = parent.downgrade();
-    context_item(
-        menu,
-        group,
-        pop,
-        ui,
-        wordcraft_gnome::t!("Shape Options…"),
-        "shape-options",
-        true,
-        move |u| {
-            if let Some(p) = p.upgrade() {
-                show_options(u, &p);
+    for (label, action) in EDIT {
+        let parent = parent.downgrade();
+        context_item(menu, group, pop, ui, label(), action, true, move |ui| {
+            if let Some(parent) = parent.upgrade() {
+                edit(ui, &parent, action);
             }
-        },
-    );
-    for (label, id, vertical) in [
-        (
-            wordcraft_gnome::t!("Flip Horizontally"),
-            "shape-flip-h",
-            false,
-        ),
-        (wordcraft_gnome::t!("Flip Vertically"), "shape-flip-v", true),
-    ] {
-        context_item(menu, group, pop, ui, label, id, true, move |u| {
-            tools_change(u, |s| drawings::flip(s, vertical));
         });
     }
-    context_item(
-        menu,
-        group,
-        pop,
-        ui,
-        wordcraft_gnome::t!("Delete Shape"),
-        "shape-delete",
-        true,
-        |u| {
-            tools_change(u, drawings::delete);
-        },
-    );
 }
 
 pub(super) fn install(host: &Rc<Workspace>) {
+    for (_, action) in EDIT {
+        window_action(host, action, move |h| {
+            if let Some(ui) = selected_ui(h) {
+                edit(&ui, &h.window, action);
+            }
+        });
+    }
     window_action(host, "insert-text-box", |h| {
         if let Some(ui) = selected_ui(h) {
             tools_change(&ui, drawings::insert_text_box);

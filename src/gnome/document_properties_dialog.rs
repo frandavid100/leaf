@@ -296,6 +296,58 @@ fn show_properties(
         });
         widths.push((width, spacing));
     }
+    let more = adw::PreferencesGroup::new();
+    more.set_visible(target.is_some());
+    page.add(&more);
+    let selected = ui
+        .current
+        .borrow()
+        .as_ref()
+        .is_some_and(|d| !d.session.sel.is_collapsed());
+    for (title, name, visible) in [
+        (
+            wordcraft_gnome::t!("Page Background"),
+            "page-setup-background",
+            true,
+        ),
+        (
+            wordcraft_gnome::t!("Columns for the Selected Text"),
+            "page-setup-columns",
+            selected,
+        ),
+    ] {
+        let row = adw::ActionRow::new();
+        row.set_title(title);
+        row.set_widget_name(name);
+        row.set_activatable(true);
+        row.set_visible(visible);
+        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        more.add(&row);
+        let (weak, parent) = (Rc::downgrade(ui), parent.downgrade());
+        let (window, identity) = (window.downgrade(), identity.clone());
+        row.connect_activated(move |_| {
+            let (Some(ui), Some(parent)) = (weak.upgrade(), parent.upgrade()) else {
+                return;
+            };
+            if name == "page-setup-columns" {
+                // It changes the same section as this dialog, which would be out of date.
+                if let Some(window) = window.upgrade() {
+                    window.close();
+                }
+                show_columns(&ui, &parent);
+            } else if document_identity(&ui) == identity.get()
+                && let Some(background) = page_background::show(&ui, &parent)
+            {
+                // Its changes apply at once; the rest of this dialog is still good.
+                let (weak, identity) = (Rc::downgrade(&ui), identity.clone());
+                background.connect_closed(move |_| {
+                    if let Some(ui) = weak.upgrade() {
+                        identity.set(document_identity(&ui));
+                    }
+                });
+            }
+        });
+    }
     let vertical_modes = [
         PageVAlign::Top,
         PageVAlign::Center,

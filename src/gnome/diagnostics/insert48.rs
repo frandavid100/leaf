@@ -16,7 +16,7 @@ fn body(ui: &Ui) -> String {
     let session = &current.as_ref().unwrap().session;
     session.doc.plain_text(StoryRef::Body)
 }
-fn find_all(root: &gtk::Widget, found: &mut dyn FnMut(&gtk::Widget)) {
+pub(super) fn find_all(root: &gtk::Widget, found: &mut dyn FnMut(&gtk::Widget)) {
     found(root);
     let mut child = root.first_child();
     while let Some(widget) = child {
@@ -97,12 +97,21 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         for _ in 0..2 {
             insert_break(&ui, "page");
         }
-        gtk::prelude::ActionGroupExt::activate_action(&window, "export-pdf", None);
-        let pages = dialog(&window, "pdf-pages-dialog").await;
+        gtk::prelude::ActionGroupExt::activate_action(&window, "export", None);
+        let pages = dialog(&window, "export-dialog").await;
         let entry = find_widget(&pages, "pdf-page-list")
             .and_downcast::<gtk::Entry>()
             .unwrap();
         let alert = pages.clone().downcast::<adw::AlertDialog>().unwrap();
+        // The pages are only a choice for PDF.
+        let format = find_widget(&pages, "export-format")
+            .and_downcast::<gtk::DropDown>()
+            .unwrap();
+        assert!(entry.is_mapped());
+        format.set_selected(1);
+        assert!(!entry.is_mapped());
+        format.set_selected(0);
+        assert!(entry.is_mapped());
         for (text, valid) in [("4", false), ("2-", false), ("1,3", true)] {
             entry.set_text(text);
             assert_eq!(alert.is_response_enabled("next"), valid, "{text}");

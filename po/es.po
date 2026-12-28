@@ -478,9 +478,6 @@ msgstr "Expandir sección"
 msgid "Export to PDF"
 msgstr "Exportar a PDF"
 
-msgid "Export to PDF…"
-msgstr "Exportar a PDF…"
-
 msgid "Exporting PDF…"
 msgstr "Exportando PDF…"
 
@@ -549,9 +546,6 @@ msgstr "Si continúas sin guardar, se perderán los cambios del documento."
 
 msgid "Image"
 msgstr "Imagen"
-
-msgid "Image Size…"
-msgstr "Tamaño de la imagen…"
 
 msgid "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)"
 msgstr "Imágenes (PNG, JPEG, GIF, WebP, BMP, TIFF)"
@@ -3191,9 +3185,6 @@ msgstr "La descripción de la tienda y las nuevas capturas públicas (#185) qued
 msgid "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
 msgstr "Elige dónde aparece cada herramienta. Las ancladas permanecen en la barra desplazable; las demás ocupan el espacio disponible o quedan en Más opciones. Arrastra las filas o usa Subir y Bajar para ordenarlas."
 
-msgid "More Elements Options…"
-msgstr "Más opciones de elementos"
-
 msgid "More Formatting Options"
 msgstr "Más opciones de formato"
 
@@ -4226,9 +4217,6 @@ msgstr "Archivo"
 msgid "Another Document…"
 msgstr "Otro documento…"
 
-msgid "Text to Table"
-msgstr "Texto a tabla"
-
 msgid "Table to Text"
 msgstr "Tabla a texto"
 
@@ -4279,9 +4267,6 @@ msgstr "El brillo y el contraste deben estar entre -100 y 100 por ciento."
 
 msgid "Page Background"
 msgstr "Fondo de página"
-
-msgid "Page Background…"
-msgstr "Fondo de página…"
 
 msgid "Drop caps cannot be used in a table."
 msgstr "No se puede poner una letra capital en una tabla."
@@ -4400,12 +4385,6 @@ msgstr "Guarda el documento para proteger el archivo"
 msgid "Save the document to remove the password"
 msgstr "Guarda el documento para quitar la contraseña"
 
-msgid "Export to Another Format"
-msgstr "Exportar a otro formato"
-
-msgid "Export to Another Format…"
-msgstr "Exportar a otro formato…"
-
 msgid "Rich Text (.rtf)"
 msgstr "Texto enriquecido (.rtf)"
 
@@ -4495,9 +4474,6 @@ msgstr "Comparar con una versión anterior…"
 
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr "Los documentos con contraseña no se pueden comparar. Quita antes la contraseña."
-
-msgid "More Elements"
-msgstr "Más elementos"
 
 msgid "Text Box or Shape"
 msgstr "Cuadro de texto o forma"
@@ -4640,9 +4616,6 @@ msgstr "Aquí aparecen las correcciones, los cambios y los comentarios"
 msgid "Could Not Open “{name}”"
 msgstr "No se ha podido abrir «{name}»"
 
-msgid "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected; its last button has the rest. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
-msgstr "DOCUMENTOS\nEl botón Abrir muestra los documentos recientes y abre otros. Ctrl+S guarda; Ctrl+Mayús+S guarda una copia. Usa DOCX para notas, ecuaciones, referencias automáticas, comentarios y control de cambios avanzado.\n\nNAVEGACIÓN Y REVISIÓN\nF9 muestra u oculta el panel con Páginas, Estructura y Revisión. Ctrl+F busca; Ctrl+H reemplaza. Revisión filtra correcciones, cambios y comentarios. Puedes aplicar o ignorar una corrección, aceptar o rechazar cambios, y responder a los comentarios o resolverlos. F7 abre las correcciones. El menú del documento permite elegir entre editar y sugerir; mientras sugieres, la cabecera lo indica.\n\nFORMATO Y ELEMENTOS\nLa barra inferior tiene las herramientas de cada día y muestra las propias de una imagen o una tabla cuando la seleccionas; su último botón tiene el resto. Las filas de formato muestran el valor actual; una casilla mixta se activa para toda la selección. Las flechas abren opciones internas, con Atrás. Reaplicar recuerda los ajustes aplicados de esa función. La chincheta pone un panel junto a la página, donde se queda; en una ventana estrecha los paneles se abren abajo. Ctrl+Z deshace; Ctrl+Mayús+Z rehace. Escape cancela un arrastre en la regla.\n\nGUARDADO AUTOMÁTICO\nEn Preferencias se decide si los cambios se guardan en el documento mientras trabajas. Leaf guarda siempre una copia de recuperación de lo que no está guardado. Los documentos por recuperar aparecen sobre la página en blanco en cada pestaña o ventana nueva."
-
 msgid "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
 msgstr "Los archivos DOCX conservan las columnas de distinto ancho. Los ODT las igualan. La vista previa muestra las columnas, no cómo se repartirá el texto."
 
@@ -4706,9 +4679,6 @@ msgstr "Leaf solo abre archivos de este equipo o de una carpeta que Archivos man
 msgid "Mark Changes in Text"
 msgstr "Marcar los cambios en el texto"
 
-msgid "More Elements…"
-msgstr "Más elementos…"
-
 msgid "Move to New Window"
 msgstr "Mover a una ventana nueva"
 
@@ -4771,9 +4741,6 @@ msgstr "Configurar página…"
 
 msgid "Place the cursor in a footnote first."
 msgstr "Sitúa primero el cursor en una nota al pie."
-
-msgid "Place the cursor in a table of contents."
-msgstr "Coloca el cursor en un índice."
 
 msgid "Place the cursor in a table."
 msgstr "Coloca el cursor en una tabla."
@@ -4942,3 +4909,66 @@ msgstr "«{name}» no se ha guardado"
 
 msgid "“{name}” already exists. Its content will be replaced."
 msgstr "«{name}» ya existe. Se sustituirá su contenido."
+
+msgid "Break"
+msgstr "Salto"
+
+msgid "Columns for the Selected Text"
+msgstr "Columnas del texto seleccionado"
+
+msgid "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Image, Table and Elements have one menu for each element, to insert it and to change it. The last button has the rest of the text and paragraph options. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+msgstr "DOCUMENTOS\nEl botón Abrir muestra los documentos recientes y abre otros. Ctrl+S guarda; Ctrl+Mayús+S guarda una copia. Usa DOCX para notas, ecuaciones, referencias automáticas, comentarios y control de cambios avanzado.\n\nNAVEGACIÓN Y REVISIÓN\nF9 muestra u oculta el panel con Páginas, Estructura y Revisión. Ctrl+F busca; Ctrl+H reemplaza. Revisión filtra correcciones, cambios y comentarios. Puedes aplicar o ignorar una corrección, aceptar o rechazar cambios, y responder a los comentarios o resolverlos. F7 abre las correcciones. El menú del documento permite elegir entre editar y sugerir; mientras sugieres, la cabecera lo indica.\n\nFORMATO Y ELEMENTOS\nLa barra inferior tiene las herramientas de cada día y muestra las propias de una imagen o una tabla cuando la seleccionas. Imagen, Tabla y Elementos tienen un menú por elemento, para insertarlo y para cambiarlo. El último botón tiene el resto de las opciones de texto y párrafo. Las filas de formato muestran el valor actual; una casilla mixta se activa para toda la selección. Las flechas abren opciones internas, con Atrás. Reaplicar recuerda los ajustes aplicados de esa función. La chincheta pone un panel junto a la página, donde se queda; en una ventana estrecha los paneles se abren abajo. Ctrl+Z deshace; Ctrl+Mayús+Z rehace. Escape cancela un arrastre en la regla.\n\nGUARDADO AUTOMÁTICO\nEn Preferencias se decide si los cambios se guardan en el documento mientras trabajas. Leaf guarda siempre una copia de recuperación de lo que no está guardado. Los documentos por recuperar aparecen sobre la página en blanco en cada pestaña o ventana nueva."
+
+msgid "Date and Fields"
+msgstr "Fecha y datos"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Export…"
+msgstr "Exportar…"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Go to Its Place in the Text"
+msgstr "Ir a su lugar en el texto"
+
+msgid "Insert Another"
+msgstr "Insertar otro"
+
+msgid "Insert Another Image…"
+msgstr "Insertar otra imagen…"
+
+msgid "Insert Another Table of Contents…"
+msgstr "Insertar otro índice…"
+
+msgid "Insert Another Table…"
+msgstr "Insertar otra tabla…"
+
+msgid "Insert Footnote"
+msgstr "Insertar nota al pie"
+
+msgid "Insert and Edit Elements"
+msgstr "Insertar y editar elementos"
+
+msgid "Note"
+msgstr "Nota"
+
+msgid "Number the Pages…"
+msgstr "Numerar las páginas…"
+
+msgid "Selected Element"
+msgstr "Elemento seleccionado"
+
+msgid "Size and Layout…"
+msgstr "Tamaño y ajuste…"
+
+msgid "Table Properties…"
+msgstr "Propiedades de la tabla…"
+
+msgid "Table or Image Title"
+msgstr "Título de la tabla o imagen"
+
+msgid "Turn the Selected Text into a Table"
+msgstr "Convertir el texto seleccionado en tabla"

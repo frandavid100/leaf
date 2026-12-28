@@ -10,7 +10,7 @@ deleting a word. Waits for David's test and approval.
 
 ## 28/12/2026 — GNOME's design, for the version after alpha.48
 
-The 45 improvements 101 to 145 are done and wait for alpha.48 to be published. See
+The 45 improvements 101 to 145 and the menus organized by element are done and wait for alpha.48 to be published. See
 [PROJECT_STATUS](PROJECT_STATUS.md).
 
 ## 27/12/2026 — WordCraft 0.22.0 update

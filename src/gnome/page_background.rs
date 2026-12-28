@@ -7,11 +7,9 @@ fn hex_color(hex: Option<&str>) -> gdk::RGBA {
         .unwrap_or_else(|| gdk::RGBA::new(1., 0.97, 0.88, 1.))
 }
 
-fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
-    let old = match ui.current.borrow().as_ref() {
-        Some(doc) => page_background::current(&doc.session),
-        None => return,
-    };
+/// The dialog, when there is a document, so that the caller can follow its closing.
+pub(super) fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) -> Option<adw::PreferencesDialog> {
+    let old = page_background::current(&ui.current.borrow().as_ref()?.session);
     let dialog = preferences_dialog(wordcraft_gnome::t!("Page Background"));
     dialog.set_search_enabled(false);
     dialog.set_widget_name("page-background");
@@ -108,6 +106,7 @@ fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         });
     }
     dialog.present(Some(parent));
+    Some(dialog)
 }
 
 pub(super) fn install(host: &Rc<Workspace>) {

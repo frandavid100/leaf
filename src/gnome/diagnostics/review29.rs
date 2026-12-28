@@ -231,7 +231,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     let table = ui.table_popover.borrow().as_ref().unwrap().clone();
     let body = elements.body_for(&table).unwrap();
     assert!(find_widget(&body, "table-insert").unwrap().is_visible());
-    assert!(!find_widget(&body, "table-context").unwrap().is_sensitive());
+    assert!(!find_widget(&body, "table-context").unwrap().is_visible());
     elements.pop.popdown();
     assert!(table.child().is_some());
     elements.show("image");
@@ -243,7 +243,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     assert!(
         !find_widget(&elements.pop, "picture-context")
             .unwrap()
-            .is_sensitive()
+            .is_visible()
     );
     elements.pop.popdown();
     elements.show("toc");
@@ -251,7 +251,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     assert!(
         !find_widget(&elements.pop, "elements-toc-apply")
             .unwrap()
-            .is_sensitive()
+            .is_mapped()
     );
     elements.pop.popdown();
     // The shared table body keeps operation groups in their requested order,
@@ -264,7 +264,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     elements.show("table");
     let body = elements.body_for(&table).unwrap();
     let context = find_widget(&body, "table-context").unwrap();
-    assert!(context.is_sensitive());
+    assert!(context.is_visible());
     let mut order = Vec::new();
     let mut child = context.first_child();
     while let Some(w) = child {

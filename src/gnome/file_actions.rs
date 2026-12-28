@@ -136,7 +136,12 @@ pub(super) fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     }
 }
 
-fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+pub(super) fn choose_export(
+    ui: &Rc<Ui>,
+    parent: &ApplicationWindow,
+    format: &str,
+    extension: &str,
+) {
     let name = document_path(ui).unwrap_or_else(|| {
         let current = ui.current.borrow();
         let suggested = current
@@ -146,22 +151,15 @@ fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     });
     let stem = name.file_stem().unwrap_or_default().to_string_lossy();
     let dialog = gtk::FileDialog::new();
-    dialog.set_title(wordcraft_gnome::t!("Export to Another Format"));
+    dialog.set_title(wordcraft_gnome::t!("Export"));
     dialog.set_modal(true);
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    for (label, extension) in [
-        (wordcraft_gnome::t!("Rich Text (.rtf)"), "rtf"),
-        (wordcraft_gnome::t!("Markdown (.md)"), "md"),
-        (wordcraft_gnome::t!("Web Page (.html)"), "html"),
-        (wordcraft_gnome::t!("Plain Text (.txt)"), "txt"),
-    ] {
-        let filter = gtk::FileFilter::new();
-        filter.set_name(Some(label));
-        filter.add_suffix(extension);
-        filters.append(&filter);
-    }
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some(format));
+    filter.add_suffix(extension);
+    filters.append(&filter);
     dialog.set_filters(Some(&filters));
-    dialog.set_initial_name(Some(&format!("{stem}.rtf")));
+    dialog.set_initial_name(Some(&format!("{stem}.{extension}")));
     if let Some(folder) = name.parent().filter(|folder| folder.is_dir()) {
         dialog.set_initial_folder(Some(&gio::File::for_path(folder)));
     }
@@ -256,10 +254,6 @@ pub(super) fn menu() -> gio::Menu {
         (wordcraft_gnome::t!("Duplicate in a New Tab"), "duplicate"),
         (wordcraft_gnome::t!("Save as Template…"), "save-template"),
         (
-            wordcraft_gnome::t!("Export to Another Format…"),
-            "export-format",
-        ),
-        (
             wordcraft_gnome::t!("Protect with a Password…"),
             "protect-password",
         ),
@@ -283,11 +277,6 @@ pub(super) fn install(host: &Rc<Workspace>) {
     window_action(host, "duplicate", |h| {
         if let Some(ui) = selected_ui(h) {
             duplicate(h, &ui);
-        }
-    });
-    window_action(host, "export-format", |h| {
-        if let Some(ui) = selected_ui(h) {
-            choose_export(&ui, &h.window);
         }
     });
     window_action(host, "protect-password", |h| {

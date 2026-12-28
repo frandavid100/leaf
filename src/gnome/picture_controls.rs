@@ -61,7 +61,7 @@ pub(super) struct PicturePopover {
     pub(super) ui: std::rc::Weak<Ui>,
     pub(super) pop: gtk::Popover,
     pub(super) context: gtk::Box,
-    pub(super) hint: gtk::Label,
+    pub(super) insert: gtk::Button,
     pub(super) width: gtk::SpinButton,
     pub(super) height: gtk::SpinButton,
     pub(super) lock: gtk::CheckButton,
@@ -83,13 +83,12 @@ impl PicturePopover {
                 .as_ref()
                 .and_then(|d| picture_properties_target(&d.session))
         });
-        self.context.set_sensitive(target.is_some());
-        self.hint.set_visible(false);
-        if let Some(parent) = self.context.parent() {
-            parent.set_tooltip_text(target.is_none().then_some(wordcraft_gnome::t!(
-                "Select an image in the document to edit it."
-            )));
-        }
+        self.context.set_visible(target.is_some());
+        self.insert.set_label(if target.is_some() {
+            wordcraft_gnome::t!("Insert Another Image…")
+        } else {
+            wordcraft_gnome::t!("Insert Image…")
+        });
         self.syncing.set(true);
         let shown = self
             .ui
@@ -641,13 +640,6 @@ pub(super) fn install_picture_controls(
     insert.set_widget_name("picture-insert");
 
     root.append(&insert);
-    let hint = gtk::Label::new(Some(wordcraft_gnome::t!(
-        "Select an image in the document to edit it."
-    )));
-    hint.set_wrap(true);
-    hint.set_max_width_chars(30);
-    hint.add_css_class("dim-label");
-    root.append(&hint);
     let context = gtk::Box::new(gtk::Orientation::Vertical, 8);
     context.set_widget_name("picture-context");
     root.append(&context);
@@ -709,6 +701,17 @@ pub(super) fn install_picture_controls(
     let replace = style_menu_button(wordcraft_gnome::t!("Replace Image…"));
     replace.set_widget_name("picture-replace");
     context.append(&replace);
+    let save = style_menu_button(wordcraft_gnome::t!("Save Image As…"));
+    save.set_widget_name("picture-save");
+    {
+        let (weak, parent) = (Rc::downgrade(ui), parent.downgrade());
+        save.connect_clicked(move |_| {
+            if let (Some(ui), Some(parent)) = (weak.upgrade(), parent.upgrade()) {
+                save_picture(&ui, &parent);
+            }
+        });
+    }
+    context.append(&save);
     let delete = style_menu_button(wordcraft_gnome::t!("Delete Image"));
     delete.set_widget_name("picture-delete");
     context.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -842,12 +845,19 @@ pub(super) fn install_picture_controls(
     scroll.set_propagate_natural_height(true);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
     root.remove(&insert);
-    root.remove(&hint);
     root.remove(&context);
     body.append(&context);
     scroll.set_child(Some(&body));
     root.append(&scroll);
-    root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    // Without an image, only what inserts one is shown.
+    let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+    for hidden in [scroll.upcast_ref::<gtk::Widget>(), separator.upcast_ref()] {
+        context
+            .bind_property("visible", hidden, "visible")
+            .sync_create()
+            .build();
+    }
+    root.append(&separator);
     root.append(&insert);
     pop.set_child(Some(&root));
     menu.set_popover(Some(&pop));
@@ -857,7 +867,7 @@ pub(super) fn install_picture_controls(
         ui: Rc::downgrade(ui),
         pop: pop.clone(),
         context,
-        hint,
+        insert: insert.clone(),
         width,
         height,
         lock,

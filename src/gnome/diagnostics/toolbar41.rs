@@ -310,11 +310,17 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         window.set_default_size(420, 850);
         settle().await;
         assert!(!table.is_mapped());
+        // An element that does not fit is listed with the others.
+        assert!(find_widget(&window, "overflow-tool-elements-table").is_none());
+        format_button(&ui, "format-elements-menu").unwrap().popup();
+        settle().await;
         assert!(
-            find_widget(&window, "overflow-tool-elements-table")
+            find_widget(&window, "format-row-elements-table")
                 .unwrap()
-                .get_visible()
+                .is_mapped()
         );
+        ui.elements.borrow().as_ref().unwrap().pop.popdown();
+        settle().await;
         assert_eq!(wordcraft_gnome::preferences::toolbar("elements"), saved);
         format_bar::open_group(&ui, "paragraph", None);
         settle().await;

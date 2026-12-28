@@ -11,6 +11,8 @@ pub(super) struct ElementsPanel {
     borrowed: RefCell<Vec<(gtk::Popover, gtk::Widget, Rc<FormatHeader>)>>,
     tool_borrowed: RefCell<Vec<(gtk::Box, gtk::Widget, gtk::Box)>>,
     toc: gtk::Box,
+    /// The page of an element that is only a list of actions.
+    actions: gtk::Box,
     active: RefCell<String>,
     pub(super) requested_page: RefCell<Option<String>>,
     displayed: RefCell<Option<(u64, u64, wordcraft_engine::Selection)>>,
@@ -76,11 +78,10 @@ impl ElementsPanel {
         if let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) {
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
                 if format_dock::shown(&self.pop)
-                    && self.pop.parent().as_ref() == Some(tools.overflow.upcast_ref())
+                    && self.pop.parent().as_ref() == Some(tools.elements.upcast_ref())
                     && self.header.entry_page.borrow().is_none()
                 {
-                    // A row inside More Elements is nested navigation, so its
-                    // Back target remains that page before the shared root.
+                    // A row of the list is nested navigation: Back returns to the list.
                     self.prepare(page);
                 } else {
                     tools.open_group("elements", Some(page));
@@ -188,14 +189,27 @@ impl ElementsPanel {
             }
         } else if page == "toc" {
             self.toc_page(&ui);
+        } else if ELEMENT_PAGES.contains(&page) {
+            self.actions_page(&ui, page);
         }
         self.active.replace(page.into());
-        self.stack.set_visible_child_name(page);
+        self.stack
+            .set_visible_child_name(if ELEMENT_PAGES.contains(&page) {
+                "actions"
+            } else {
+                page
+            });
         let weak = Rc::downgrade(self);
         let title = match page {
             "table" => wordcraft_gnome::t!("Table"),
             "image" => wordcraft_gnome::t!("Image"),
             "toc" => wordcraft_gnome::t!("Table of Contents"),
+            "shape" => wordcraft_gnome::t!("Text Box or Shape"),
+            "note" => wordcraft_gnome::t!("Note"),
+            "headers" => wordcraft_gnome::t!("Header and Footer"),
+            "breaks" => wordcraft_gnome::t!("Break"),
+            "bookmark" => wordcraft_gnome::t!("Bookmark"),
+            "data" => wordcraft_gnome::t!("Date and Fields"),
             id if id.starts_with("image-") => wordcraft_gnome::toolbar::tools("elements")
                 .into_iter()
                 .find(|t| t.id == id)
@@ -219,7 +233,9 @@ impl ElementsPanel {
                 }
             }
         }
-        if !format_dock::shown(&self.pop) || self.active.borrow().as_str() != "toc" {
+        let active = self.active.borrow().clone();
+        let actions = ELEMENT_PAGES.contains(&active.as_str());
+        if !format_dock::shown(&self.pop) || !(actions || active == "toc") {
             return;
         }
         let Some(ui) = self.ui.upgrade().filter(|u| !u.closed.get()) else {
@@ -235,6 +251,13 @@ impl ElementsPanel {
         if *self.displayed.borrow() == state {
             return;
         }
+        if actions {
+            // The pressed row keeps the focus until its action is done.
+            if !format_dock::has_focus(&ui, &self.pop) {
+                self.actions_page(&ui, &active);
+            }
+            return;
+        }
         if format_dock::has_focus(&ui, &self.pop) {
             if let Some(apply) = find_widget(&self.toc, "elements-toc-apply") {
                 apply.set_sensitive(false);
@@ -246,7 +269,7 @@ impl ElementsPanel {
             self.toc_page(&ui);
         }
     }
-    fn toc_page(self: &Rc<Self>, ui: &Rc<Ui>) {
+    fn remember_displayed(&self, ui: &Ui) {
         self.displayed
             .replace(ui.current.borrow().as_ref().map(|d| {
                 (
@@ -255,8 +278,40 @@ impl ElementsPanel {
                     d.session.sel.clone(),
                 )
             }));
+    }
+    fn actions_page(&self, ui: &Rc<Ui>, page: &str) {
+        self.remember_displayed(ui);
+        clear_box(&self.actions);
+        if page == "bookmark" {
+            let names: Vec<_> = ui.current.borrow().as_ref().map_or(Vec::new(), |doc| {
+                wordcraft_gnome::annotations::bookmarks(&doc.session)
+            });
+            for name in &names {
+                self.actions.append(&bookmark_row(ui, name));
+            }
+            if !names.is_empty() {
+                self.actions
+                    .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            }
+        }
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        action_rows(&list, &self.pop, &element_page(ui, page), "elements-action");
+        self.actions.append(&list);
+    }
+    fn toc_page(self: &Rc<Self>, ui: &Rc<Ui>) {
+        self.remember_displayed(ui);
         clear_box(&self.toc);
-        let insert = style_menu_button(wordcraft_gnome::t!("Insert Table of Contents…"));
+        let existing = ui.current.borrow().as_ref().and_then(|d| {
+            wordcraft_engine::cmd::references::caret_in_toc(&d.session)
+                .then(|| wordcraft_gnome::references::toc_field(&d.session))
+                .flatten()
+        });
+        let targeted = existing.is_some();
+        let insert = style_menu_button(if targeted {
+            wordcraft_gnome::t!("Insert Another Table of Contents…")
+        } else {
+            wordcraft_gnome::t!("Insert Table of Contents…")
+        });
         insert.set_widget_name("elements-insert-toc");
         // Append insertion only after every editing control below.
         let weak = Rc::downgrade(ui);
@@ -271,18 +326,8 @@ impl ElementsPanel {
                 }
             }
         });
-        let existing = ui.current.borrow().as_ref().and_then(|d| {
-            wordcraft_engine::cmd::references::caret_in_toc(&d.session)
-                .then(|| wordcraft_gnome::references::toc_field(&d.session))
-                .flatten()
-        });
-        let targeted = existing.is_some();
         let properties = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        properties.set_sensitive(targeted);
-        self.toc
-            .set_tooltip_text((!targeted).then_some(wordcraft_gnome::t!(
-                "Place the cursor in a table of contents."
-            )));
+        properties.set_visible(targeted);
         let options = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let scroll = gtk::ScrolledWindow::new();
         scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -291,6 +336,7 @@ impl ElementsPanel {
         options.append(&properties);
         scroll.set_child(Some(&options));
         self.toc.append(&scroll);
+        scroll.set_visible(targeted);
         let label = gtk::Label::new(Some(wordcraft_gnome::t!("Current Table of Contents")));
         label.set_xalign(0.);
         label.add_css_class("heading");
@@ -310,9 +356,26 @@ impl ElementsPanel {
         hint.add_css_class("dim-label");
         hint.set_visible(false);
         options.append(&hint);
-        self.toc
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        if targeted {
+            self.toc
+                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        }
         self.toc.append(&insert);
+        let can_caption = ui
+            .current
+            .borrow()
+            .as_ref()
+            .is_some_and(|d| wordcraft_gnome::references::caption_kind(&d.session).is_some());
+        if can_caption {
+            let caption = gio::Menu::new();
+            menu_item(
+                &caption,
+                wordcraft_gnome::t!("Table or Image Title"),
+                "insert-caption",
+                None,
+            );
+            action_rows(&self.toc, &self.pop, &caption, "elements-action");
+        }
         let identity = document_identity(ui);
         let selection = ui.current.borrow().as_ref().map(|d| d.session.sel.clone());
         let weak = Rc::downgrade(ui);
@@ -380,7 +443,7 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     stack.set_vhomogeneous(false);
     stack.set_hhomogeneous(false);
     let home = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    elements_home(&home, &elements_menu().upcast::<gio::MenuModel>());
+    action_rows(&home, &pop, &elements_menu(), "format-row-elements");
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     scroll.set_propagate_natural_height(true);
@@ -388,6 +451,8 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     stack.add_named(&scroll, Some("home"));
     let toc = gtk::Box::new(gtk::Orientation::Vertical, 6);
     stack.add_named(&toc, Some("toc"));
+    let actions = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    stack.add_named(&actions, Some("actions"));
     root.append(&stack);
     pop.set_child(Some(&root));
     menu.set_popover(Some(&pop));
@@ -400,6 +465,7 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
         borrowed: RefCell::new(Vec::new()),
         tool_borrowed: RefCell::new(Vec::new()),
         toc,
+        actions,
         active: RefCell::new("home".into()),
         requested_page: RefCell::new(None),
         displayed: RefCell::new(None),
@@ -417,69 +483,64 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     s
 }
 
-fn elements_home(root: &gtk::Box, model: &gio::MenuModel) {
+/// One row for each action. Rows that lead to a page of the panel end in an arrow; the others
+/// close it, unless it is pinned.
+fn action_rows(
+    root: &gtk::Box,
+    pop: &gtk::Popover,
+    model: &impl IsA<gio::MenuModel>,
+    prefix: &str,
+) {
+    let text = |n: i32, name: &str| {
+        model
+            .item_attribute_value(n, name, None)
+            .and_then(|value| value.str().map(str::to_owned))
+    };
     for n in 0..model.n_items() {
         if let Some(section) = model.item_link(n, "section") {
             if root.first_child().is_some() {
                 root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
             }
-            if let Some(title) = model
-                .item_attribute_value(n, "label", None)
-                .and_then(|v| v.str().map(str::to_owned))
-            {
+            if let Some(title) = text(n, "label") {
                 let label = gtk::Label::new(Some(&title));
                 label.set_xalign(0.);
                 label.set_margin_start(7);
                 label.add_css_class("dim-label");
                 root.append(&label);
             }
-            elements_home(root, &section);
+            action_rows(root, pop, &section, prefix);
             continue;
         }
-        let label = model
-            .item_attribute_value(n, "label", None)
-            .and_then(|v| v.str().map(str::to_owned))
-            .unwrap_or_default();
-        if let Some(submenu) = model.item_link(n, "submenu") {
-            let action = submenu
-                .item_attribute_value(0, "action", None)
-                .and_then(|v| v.str().map(str::to_owned))
-                .unwrap_or_default();
-            if action.contains("insert-header") || action.contains("insert-footer") {
-                elements_home(root, &submenu);
-                continue;
-            }
-            let button = gtk::MenuButton::new();
-            button.set_has_frame(false);
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let name = gtk::Label::new(Some(&label));
-            name.set_xalign(0.);
-            name.set_hexpand(true);
-            // In line with the rows without a submenu.
-            name.set_margin_start(7);
-            row.append(&name);
+        let label = text(n, "label").unwrap_or_default();
+        let action = text(n, "action").unwrap_or_default();
+        let id = action
+            .trim_start_matches("win.")
+            .trim_start_matches("elements-")
+            .trim_start_matches("insert-");
+        let button = style_menu_button(&label);
+        button.set_widget_name(&format!("{prefix}-{id}"));
+        button.set_action_name(Some(&action));
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let name = gtk::Label::new(Some(&label));
+        name.set_xalign(0.);
+        name.set_hexpand(true);
+        row.append(&name);
+        button.set_child(Some(&row));
+        accessible_name(&button, &label);
+        if action.starts_with("win.elements-") {
             row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
-            button.set_child(Some(&row));
-            button.set_menu_model(Some(&submenu));
-            if action.contains("break") {
-                button.set_widget_name("format-row-elements-breaks");
-            }
-            accessible_name(&button, &label);
-            root.append(&button);
         } else {
-            let button = style_menu_button(&label);
-            if let Some(action) = model
-                .item_attribute_value(n, "action", None)
-                .and_then(|v| v.str().map(str::to_owned))
-            {
-                button.set_action_name(Some(&action));
-                let id = action
-                    .trim_start_matches("win.")
-                    .trim_start_matches("elements-")
-                    .trim_start_matches("insert-");
-                button.set_widget_name(&format!("format-row-elements-{id}"));
-            }
-            root.append(&button);
+            let pop = pop.downgrade();
+            button.connect_clicked(move |_| {
+                // The action itself runs after this handler.
+                let pop = pop.clone();
+                glib::idle_add_local_once(move || {
+                    if let Some(pop) = pop.upgrade() {
+                        close_format_popover(&pop);
+                    }
+                });
+            });
         }
+        root.append(&button);
     }
 }

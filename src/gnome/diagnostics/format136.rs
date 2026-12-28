@@ -92,7 +92,7 @@ pub(in crate::gnome) fn format136_ui_test(
         (1, "paragraph-more-spacing", wordcraft_gnome::t!("Spacing")),
         (1, "paragraph-more-borders", wordcraft_gnome::t!("Borders")),
         (1, "paragraph-more-shading", wordcraft_gnome::t!("Shading")),
-        (1, "paragraph-columns", wordcraft_gnome::t!("Columns")),
+        (1, "paragraph-drop-cap", wordcraft_gnome::t!("Drop Cap")),
         (2, "style-new", wordcraft_gnome::t!("New Style")),
         (3, "table", wordcraft_gnome::t!("Table")),
         (3, "image", wordcraft_gnome::t!("Image")),
@@ -201,11 +201,11 @@ pub(in crate::gnome) fn format136_ui_test(
             1 if pop.is_mapped() => {
                 let target = if family == 3 {
                     let target = action_widget(pop.upcast_ref(), &format!("win.elements-{row}"));
-                    if let Some(target) = target.filter(|t| t.is_sensitive()) {
+                    if let Some(target) = target.filter(|t| t.is_mapped() && t.is_sensitive()) {
                         target
                     } else {
-                        // Existing no-target actions remain disabled; inspect
-                        // their shared contained body without inventing a target.
+                        // Table and Image have their own buttons, and are only listed
+                        // when those do not fit; inspect their shared body.
                         elements.show(row);
                         phase.set(3);
                         return glib::ControlFlow::Continue;

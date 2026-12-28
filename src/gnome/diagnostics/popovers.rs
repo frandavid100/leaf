@@ -155,7 +155,7 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
             assert!(
                 !find_widget(&format_dock::body(&table).unwrap(), "table-context")
                     .unwrap()
-                    .is_sensitive()
+                    .is_visible()
             );
         }
         _ => {

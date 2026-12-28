@@ -1,20 +1,34 @@
 //! Native PDF destination picker; export remains separate from document saving.
 use super::*;
 
-/// Ask which pages first, unless there is only one.
-pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+/// The formats that a document can be exported to besides PDF, and their extensions.
+const OTHER_FORMATS: [(fn() -> &'static str, &str); 4] = [
+    (|| wordcraft_gnome::t!("Rich Text (.rtf)"), "rtf"),
+    (|| wordcraft_gnome::t!("Markdown (.md)"), "md"),
+    (|| wordcraft_gnome::t!("Web Page (.html)"), "html"),
+    (|| wordcraft_gnome::t!("Plain Text (.txt)"), "txt"),
+];
+
+/// Ask for the format and, for a PDF with several pages, which of them.
+pub(super) fn show_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let (current, total) = {
         let value = ui.current.borrow();
         let Some(doc) = value.as_ref() else { return };
         (doc.active + 1, doc.sizes.len())
     };
-    if total < 2 {
-        choose_destination(ui, parent, None);
-        return;
-    }
-    let dialog = adw::AlertDialog::new(Some(wordcraft_gnome::t!("Export to PDF")), None);
-    dialog.set_widget_name("pdf-pages-dialog");
+    let dialog = adw::AlertDialog::new(Some(wordcraft_gnome::t!("Export")), None);
+    dialog.set_widget_name("export-dialog");
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    let names: Vec<_> = std::iter::once(wordcraft_gnome::t!("PDF Document (.pdf)"))
+        .chain(OTHER_FORMATS.map(|(name, _)| name()))
+        .collect();
+    let format = gtk::DropDown::from_strings(&names);
+    format.set_widget_name("export-format");
+    accessible_name(&format, wordcraft_gnome::t!("Format"));
+    body.append(&format);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    content.set_visible(total > 1);
+    body.append(&content);
     let all = gtk::CheckButton::with_label(wordcraft_gnome::t!("All Pages"));
     let this = gtk::CheckButton::with_label(&wordcraft_gnome::i18n::interpolate(
         wordcraft_gnome::t!("Current Page ({page})"),
@@ -34,7 +48,7 @@ pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         content.append(choice);
     }
     content.append(&entry);
-    dialog.set_extra_child(Some(&content));
+    dialog.set_extra_child(Some(&body));
     dialog.add_response("cancel", wordcraft_gnome::t!("Cancel"));
     dialog.add_response("next", wordcraft_gnome::t!("Continue"));
     dialog.set_response_appearance("next", adw::ResponseAppearance::Suggested);
@@ -43,6 +57,16 @@ pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let valid = move |some: &gtk::CheckButton, entry: &gtk::Entry| {
         !some.is_active() || pdf_export::page_list(&entry.text(), total).is_some()
     };
+    let (weak, some_ref, entry_ref) = (dialog.downgrade(), some.downgrade(), entry.downgrade());
+    format.connect_selected_notify(move |format| {
+        let pdf = format.selected() == 0;
+        content.set_visible(pdf && total > 1);
+        if let (Some(dialog), Some(some), Some(entry)) =
+            (weak.upgrade(), some_ref.upgrade(), entry_ref.upgrade())
+        {
+            dialog.set_response_enabled("next", !pdf || valid(&some, &entry));
+        }
+    });
     let (weak, some_ref) = (dialog.downgrade(), some.downgrade());
     entry.connect_changed(move |entry| {
         if let (Some(dialog), Some(some)) = (weak.upgrade(), some_ref.upgrade()) {
@@ -65,6 +89,13 @@ pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
             return;
         };
         if response != "next" || ui.closed.get() {
+            return;
+        }
+        if let Some((name, extension)) = (format.selected() as usize)
+            .checked_sub(1)
+            .and_then(|other| OTHER_FORMATS.get(other))
+        {
+            file_actions::choose_export(&ui, &window, name(), extension);
             return;
         }
         let pages = if some.is_active() {

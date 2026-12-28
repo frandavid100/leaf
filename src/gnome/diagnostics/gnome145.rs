@@ -132,6 +132,84 @@ fn notices(ui: &Rc<Ui>) {
     assert!(!banner.is_revealed());
 }
 
+fn names(root: &gtk::Widget, prefix: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    insert48_checks::find_all(root, &mut |widget| {
+        if let Some(name) = widget.widget_name().strip_prefix(prefix)
+            && widget.is_mapped()
+        {
+            found.push(name.to_owned());
+        }
+    });
+    found
+}
+
+/// Every element has one menu, to insert and to edit, with only what applies now.
+async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
+    opened(
+        ui,
+        Session::new(wordcraft_doc::Document::from_text("Elements")),
+        "One menu for each element",
+    );
+    settle().await;
+    let panel = ui.elements.borrow().as_ref().unwrap().clone();
+    let page = |name: &str| {
+        panel.show(name);
+        let rows = names(panel.pop.upcast_ref(), "elements-action-");
+        panel.pop.popdown();
+        rows
+    };
+    format_button(ui, "format-elements-menu").unwrap().popup();
+    settle().await;
+    let rows = names(panel.pop.upcast_ref(), "format-row-elements-");
+    assert_eq!(
+        rows,
+        [
+            "shape", "link", "comment", "note", "headers", "breaks", "toc", "bookmark", "equation",
+            "symbol", "data", "document"
+        ],
+        "twelve elements, in one level"
+    );
+    panel.pop.popdown();
+
+    assert_eq!(page("note"), ["footnote"]);
+    selected_command(ui, "docEnd", false);
+    gtk::prelude::ActionGroupExt::activate_action(window, "insert-footnote", None);
+    settle().await;
+    let rows = page("note");
+    assert!(
+        rows.contains(&"footnote-reference".into())
+            && rows.contains(&"footnote-options".into())
+            && !rows.contains(&"footnote".into()),
+        "inside a note: {rows:?}"
+    );
+    apply_user_edit(ui, Edit::Undo);
+
+    assert!(!page("shape").contains(&"shape-options".into()));
+
+    // The image and table buttons only insert until there is one to change.
+    for (name, insert, context) in [
+        ("image", "picture-insert", "picture-context"),
+        ("table", "table-insert", "table-context"),
+    ] {
+        panel.show(name);
+        settle().await;
+        assert!(mapped(&panel.pop, insert) && !mapped(&panel.pop, context));
+        panel.pop.popdown();
+        settle().await;
+    }
+    table_command(
+        ui,
+        "insert.table",
+        serde_json::json!({"rows": 2, "cols": 2}),
+    );
+    panel.show("table");
+    settle().await;
+    assert!(mapped(&panel.pop, "table-insert") && mapped(&panel.pop, "table-context"));
+    panel.pop.popdown();
+    settle().await;
+}
+
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {
     let (ui, window) = (ui.clone(), window.clone());
     glib::spawn_future_local(async move {
@@ -147,6 +225,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         subject_tools(&ui).await;
         sidebar_views(&ui, &window).await;
         notices(&ui);
+        element_menus(&ui, &window).await;
 
         selected_command(&ui, "select-all", false);
         let empty = || {

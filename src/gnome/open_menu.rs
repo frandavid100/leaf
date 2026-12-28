@@ -11,6 +11,7 @@ pub(super) struct OpenMenu {
     pages: gtk::Stack,
     empty: gtk::Label,
     shown: RefCell<Vec<(String, PathBuf)>>,
+    clear: gtk::Button,
 }
 
 impl OpenMenu {
@@ -52,7 +53,23 @@ impl OpenMenu {
         content.set_size_request(320, -1);
         content.append(&top);
         content.append(&pages);
+        content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        for (label, action, name) in [
+            (t!("Reopen Closed Tab"), "win.reopen-tab", "open-reopen"),
+            (
+                t!("Clear Recent Documents"),
+                "win.clear-recent",
+                "open-clear",
+            ),
+        ] {
+            let button = style_menu_button(label);
+            button.set_widget_name(name);
+            button.set_action_name(Some(action));
+            content.append(&button);
+        }
+        let clear = find_widget(&content, "open-clear").and_downcast().unwrap();
         let popover = gtk::Popover::new();
+        popover.add_css_class("plain-rows");
         popover.set_child(Some(&content));
         button.set_popover(Some(&popover));
         let menu = Self {
@@ -62,6 +79,7 @@ impl OpenMenu {
             pages,
             empty,
             shown: RefCell::default(),
+            clear,
         };
         menu.width(900);
         menu
@@ -111,6 +129,7 @@ impl OpenMenu {
             }
             self.list.append(&labels);
         }
+        self.clear.set_visible(!documents.is_empty());
         if documents.is_empty() {
             widgets::set_empty(
                 &self.empty,
@@ -177,12 +196,14 @@ pub(super) fn install(ui: &Rc<Ui>) {
             button.popdown();
         }
     });
-    if let Some(files) = find_widget(&popover, "open-files").and_downcast::<gtk::Button>() {
-        let button = menu.button.downgrade();
-        files.connect_clicked(move |_| {
-            if let Some(button) = button.upgrade() {
-                button.popdown();
-            }
-        });
+    for name in ["open-files", "open-reopen", "open-clear"] {
+        if let Some(entry) = find_widget(&popover, name).and_downcast::<gtk::Button>() {
+            let button = menu.button.downgrade();
+            entry.connect_clicked(move |_| {
+                if let Some(button) = button.upgrade() {
+                    button.popdown();
+                }
+            });
+        }
     }
 }

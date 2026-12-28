@@ -66,6 +66,24 @@ pub fn footnote_refs(s: &Session) -> Vec<(Pos, u32)> {
         .collect()
 }
 
+/// Whether the cursor is beside the number of a footnote in the text.
+pub fn at_footnote(s: &Session) -> bool {
+    footnote_refs(s).iter().any(|(pos, _)| beside(s, pos))
+}
+
+fn beside(s: &Session, pos: &Pos) -> bool {
+    let focus = &s.sel.focus;
+    pos.path == focus.path
+        && pos.story == focus.story
+        && (pos.off == focus.off || pos.off + wordcraft_doc::para::OBJ.len_utf8() == focus.off)
+}
+
+/// Whether the cursor is in the text of a footnote.
+pub fn in_footnote(s: &Session) -> bool {
+    matches!(s.sel.focus.story, StoryRef::Part(id)
+        if s.doc.parts.get(&id).is_some_and(|part| part.kind == PartKind::Footnote))
+}
+
 pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
     let refs = footnote_refs(s);
     let current = match s.sel.focus.story {
@@ -80,12 +98,7 @@ pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
             .find(|(p, _)| current.as_ref().is_some_and(|c| p > c))
             .or(refs.first())
     } else {
-        refs.iter().find(|(p, _)| {
-            p.path == s.sel.focus.path
-                && p.story == s.sel.focus.story
-                && (p.off == s.sel.focus.off
-                    || p.off + wordcraft_doc::para::OBJ.len_utf8() == s.sel.focus.off)
-        })
+        refs.iter().find(|(p, _)| beside(s, p))
     };
     let (_, id) = target.ok_or(wordcraft_gnome::t!(
         "Select a footnote reference, or use Next Footnote."

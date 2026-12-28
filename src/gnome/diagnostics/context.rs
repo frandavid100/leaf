@@ -224,7 +224,6 @@ pub(in crate::gnome) fn context_ui_test(
                     wordcraft_gnome::t!("Select"),
                     wordcraft_gnome::t!("Insert"),
                     wordcraft_gnome::t!("Delete"),
-                    wordcraft_gnome::t!("Insert in the Cell"),
                 ] {
                     assert!(has_submenu(&table.menu_model().unwrap(), label));
                 }
@@ -236,9 +235,19 @@ pub(in crate::gnome) fn context_ui_test(
                     ) > 1
                 );
                 let table = show_document_context(&ui, &parent, 100, 150, DocumentContext::Table);
-                context_activate_row(&table, wordcraft_gnome::t!("More Table Options…"));
+                for label in [
+                    wordcraft_gnome::t!("Insert in the Cell"),
+                    wordcraft_gnome::t!("More Table Options…"),
+                ] {
+                    assert!(context_model_row(&table, label).is_none());
+                }
+                assert!(
+                    context_model_row(&table, wordcraft_gnome::t!("Table Properties…")).is_some()
+                );
+                table.popdown();
                 {
                     let elements = ui.elements.borrow().as_ref().unwrap().clone();
+                    elements.show("table");
                     let origin = ui.table_popover.borrow().as_ref().unwrap().clone();
                     assert!(elements.pop.is_visible());
                     assert!(!origin.is_visible());
@@ -279,7 +288,7 @@ pub(in crate::gnome) fn context_ui_test(
                     assert_eq!(u.current.borrow().as_ref().unwrap().session.rev(), rev);
                     let pop =
                         show_document_context(&u, &p, x as i32, y as i32, DocumentContext::Picture);
-                    context_activate_row(&pop, wordcraft_gnome::t!("Image Size…"));
+                    context_activate_row(&pop, wordcraft_gnome::t!("Size and Layout…"));
                     {
                         let elements = u.elements.borrow().as_ref().unwrap().clone();
                         let origin = u.picture.borrow().as_ref().unwrap().pop.clone();

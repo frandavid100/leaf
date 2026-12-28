@@ -271,7 +271,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         }
     });
     install_reference_actions(host);
-    for page in ["table", "image", "toc"] {
+    for page in ["table", "image", "toc"].iter().chain(&ELEMENT_PAGES) {
         window_action(host, &format!("elements-{page}"), move |h| {
             if let Some(ui) = selected_ui(h) {
                 if let Some(panel) = ui.elements.borrow().as_ref() {
@@ -351,9 +351,9 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
             print_document(&ui, &h.window);
         }
     });
-    window_action(host, "export-pdf", |h| {
+    window_action(host, "export", |h| {
         if let Some(ui) = selected_ui(h) {
-            export_pdf_dialog(&ui, &h.window);
+            show_export(&ui, &h.window);
         }
     });
     window_action(host, "preferences", |h| {
@@ -458,21 +458,7 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         "tab-overview",
         Some("<Control><Shift>o"),
     );
-    menu_item(
-        &files,
-        wordcraft_gnome::t!("Reopen Closed Tab"),
-        "reopen-tab",
-        Some("<Control><Shift>t"),
-    );
     root.append_section(None, &files);
-    let recent = gio::Menu::new();
-    menu_item(
-        &recent,
-        wordcraft_gnome::t!("Clear Recent Documents"),
-        "clear-recent",
-        None,
-    );
-    root.append_section(None, &recent);
     let help = gio::Menu::new();
     menu_item(
         &help,
@@ -613,146 +599,159 @@ pub(super) fn elements_submenu(id: &str) -> Option<gio::Menu> {
     }
 }
 
-/// What is used less often, one level below the Elements menu.
-fn more_elements() -> gio::Menu {
-    let more = gio::Menu::new();
-    let content = gio::Menu::new();
-    for (label, action, accel) in [
-        (
-            wordcraft_gnome::t!("Table of Contents"),
-            "elements-toc",
-            None,
-        ),
-        (wordcraft_gnome::t!("Equation…"), "insert-equation", None),
-        (
-            wordcraft_gnome::t!("Symbols and Emoji…"),
-            "insert-symbol",
-            Some("<Control>period"),
-        ),
-        (
-            wordcraft_gnome::t!("Date and Time…"),
-            "insert-date",
-            Some("<Alt><Shift>d"),
-        ),
-        (
-            wordcraft_gnome::t!("Bookmark…"),
-            "insert-bookmark",
-            Some("<Control><Shift>F5"),
-        ),
+/// Every element in one list. Those with something to choose or to edit have a page of their
+/// own, where inserting and editing are together: there is no menu only for inserting.
+pub(super) fn elements_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    for section in [
+        [
+            // Listed only while they are not in the toolbar.
+            (wordcraft_gnome::t!("Table"), "elements-table"),
+            (wordcraft_gnome::t!("Image"), "elements-image"),
+            (wordcraft_gnome::t!("Text Box or Shape"), "elements-shape"),
+            (wordcraft_gnome::t!("Link…"), "insert-link"),
+            (wordcraft_gnome::t!("Comment…"), "insert-comment"),
+            (wordcraft_gnome::t!("Note"), "elements-note"),
+        ]
+        .as_slice(),
+        &[
+            (wordcraft_gnome::t!("Header and Footer"), "elements-headers"),
+            (wordcraft_gnome::t!("Break"), "elements-breaks"),
+            (wordcraft_gnome::t!("Table of Contents"), "elements-toc"),
+            (wordcraft_gnome::t!("Bookmark"), "elements-bookmark"),
+        ],
+        &[
+            (wordcraft_gnome::t!("Equation…"), "insert-equation"),
+            (wordcraft_gnome::t!("Symbols and Emoji…"), "insert-symbol"),
+            (wordcraft_gnome::t!("Date and Fields"), "elements-data"),
+            (wordcraft_gnome::t!("Another Document…"), "insert-document"),
+        ],
     ] {
-        menu_item(&content, label, action, accel);
+        let items = gio::Menu::new();
+        for (label, action) in section {
+            menu_item(&items, label, action, None);
+        }
+        menu.append_section(None, &items);
     }
-    more.append_section(None, &content);
-    let text = gio::Menu::new();
-    for (label, action) in [
-        (wordcraft_gnome::t!("Text to Table"), "text-to-table"),
-        (wordcraft_gnome::t!("Another Document…"), "insert-document"),
-    ] {
-        menu_item(&text, label, action, None);
-    }
-    more.append_section(None, &text);
-    let caps = gio::Menu::new();
-    for (label, action) in [
-        (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
-        (wordcraft_gnome::t!("In the Margin"), "drop-cap-margin"),
-        (wordcraft_gnome::t!("None"), "drop-cap-none"),
-    ] {
-        menu_item(&caps, label, action, None);
-    }
-    more.append_section(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
-    more
+    menu
 }
 
-/// The everyday elements are in sight and the rest under "More Elements". A new entry goes
-/// there: GTK does not open a popover that is taller than the space it has. A submenu holds
-/// no other submenu.
-pub(super) fn elements_menu() -> gio::Menu {
-    let add = gio::Menu::new();
-    let content = gio::Menu::new();
-    for (label, action) in [
-        (wordcraft_gnome::t!("Table"), "elements-table"),
-        (wordcraft_gnome::t!("Image"), "elements-image"),
-    ] {
-        menu_item(&content, label, action, None);
-    }
-    drawings::append_menu(&content);
-    add.append_section(None, &content);
-    let context = gio::Menu::new();
-    for (label, action, accel) in [
-        (wordcraft_gnome::t!("Link…"), "insert-link", "<Control>k"),
-        (
-            wordcraft_gnome::t!("Comment…"),
-            "insert-comment",
-            "<Control><Alt>m",
-        ),
-        (
-            wordcraft_gnome::t!("Footnote"),
-            "insert-footnote",
-            "<Control><Alt>f",
-        ),
-    ] {
-        menu_item(&context, label, action, Some(accel));
-    }
-    add.append_section(None, &context);
-    let sections = gio::Menu::new();
-    let headers = gio::Menu::new();
-    let places = gio::Menu::new();
-    for (label, action) in [
-        (wordcraft_gnome::t!("Header"), "insert-header"),
-        (wordcraft_gnome::t!("Footer"), "insert-footer"),
-    ] {
-        menu_item(&places, label, action, None);
-    }
-    headers.append_section(None, &places);
-    headers.append_section(
-        Some(wordcraft_gnome::t!("Automatic Fields")),
-        &fields_menu(),
-    );
-    sections.append_submenu(Some(wordcraft_gnome::t!("Header and Footer")), &headers);
-    sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks_menu());
-    sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more_elements());
-    add.append_section(None, &sections);
-    add
-}
-/// What the context menu offers to insert; the last entry opens the whole Elements panel.
-pub(super) fn insert_menu() -> gio::Menu {
+/// The pages of the Elements panel that are only a list of actions.
+pub(super) const ELEMENT_PAGES: [&str; 6] =
+    ["shape", "note", "headers", "breaks", "bookmark", "data"];
+
+/// What one element offers now: with the cursor in one, how to change it comes first. What
+/// cannot be used is left out.
+pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
     let menu = gio::Menu::new();
-    let common = gio::Menu::new();
-    for (label, action, accel) in [
-        (wordcraft_gnome::t!("Table"), "elements-table", None),
-        (wordcraft_gnome::t!("Image"), "elements-image", None),
-        (
-            wordcraft_gnome::t!("Link…"),
-            "insert-link",
-            Some("<Control>k"),
+    let section = |title: Option<&str>, items: &[(&str, &str)]| {
+        if items.is_empty() {
+            return;
+        }
+        let list = gio::Menu::new();
+        for (label, action) in items {
+            menu_item(&list, label, action, None);
+        }
+        menu.append_section(title, &list);
+    };
+    let current = ui.current.borrow();
+    let Some(session) = current.as_ref().map(|doc| &doc.session) else {
+        return menu;
+    };
+    match page {
+        "shape" => {
+            let selected = wordcraft_gnome::drawings::shape(session).is_some();
+            if selected {
+                section(
+                    None,
+                    &drawings::EDIT.map(|(label, action)| (label(), action)),
+                );
+            }
+            menu.append_section(
+                selected.then_some(wordcraft_gnome::t!("Insert Another")),
+                &drawings::shapes_menu(),
+            );
+        }
+        "note" => {
+            use wordcraft_doc::PartKind;
+            let has = |kind| session.doc.parts.values().any(|part| part.kind == kind);
+            let (footnotes, endnotes) = (has(PartKind::Footnote), has(PartKind::Endnote));
+            let inside = matches!(session.sel.focus.story, wordcraft_doc::StoryRef::Part(_));
+            if !inside {
+                section(
+                    None,
+                    &[(wordcraft_gnome::t!("Insert Footnote"), "insert-footnote")],
+                );
+            }
+            let mut edit = Vec::new();
+            if wordcraft_gnome::references::at_footnote(session) {
+                edit.push((wordcraft_gnome::t!("Edit Footnote"), "edit-footnote"));
+            }
+            if wordcraft_gnome::references::in_footnote(session) {
+                edit.push((
+                    wordcraft_gnome::t!("Go to Its Place in the Text"),
+                    "footnote-reference",
+                ));
+            }
+            if footnotes || endnotes {
+                edit.push((wordcraft_gnome::t!("Footnote Options…"), "footnote-options"));
+            }
+            if footnotes {
+                edit.push((
+                    wordcraft_gnome::t!("Convert Footnotes to Endnotes"),
+                    "notes-to-endnotes",
+                ));
+            }
+            if endnotes {
+                edit.push((
+                    wordcraft_gnome::t!("Convert Endnotes to Footnotes"),
+                    "notes-to-footnotes",
+                ));
+            }
+            section(None, &edit);
+        }
+        "headers" => {
+            section(
+                None,
+                &[
+                    (wordcraft_gnome::t!("Header"), "insert-header"),
+                    (wordcraft_gnome::t!("Footer"), "insert-footer"),
+                    (
+                        wordcraft_gnome::t!("Number the Pages…"),
+                        "insert-page-number",
+                    ),
+                ],
+            );
+            section(
+                Some(wordcraft_gnome::t!("At the Cursor")),
+                &[
+                    (wordcraft_gnome::t!("Page Number"), "field-page"),
+                    (wordcraft_gnome::t!("Total Pages"), "field-pages"),
+                ],
+            );
+        }
+        "breaks" => return breaks_menu(),
+        "bookmark" => section(
+            None,
+            &[(wordcraft_gnome::t!("Add Bookmark…"), "insert-bookmark")],
         ),
-        (
-            wordcraft_gnome::t!("Comment…"),
-            "insert-comment",
-            Some("<Control><Alt>m"),
-        ),
-        (
-            wordcraft_gnome::t!("Footnote"),
-            "insert-footnote",
-            Some("<Control><Alt>f"),
-        ),
-        (
-            wordcraft_gnome::t!("Page Break"),
-            "break-page",
-            Some("<Control>Return"),
-        ),
-    ] {
-        menu_item(&common, label, action, accel);
+        _ => {
+            section(
+                None,
+                &[(wordcraft_gnome::t!("Date and Time…"), "insert-date")],
+            );
+            section(
+                Some(wordcraft_gnome::t!("Automatic Fields")),
+                &[
+                    (wordcraft_gnome::t!("Author"), "field-author"),
+                    (wordcraft_gnome::t!("Document Title"), "field-title"),
+                    (wordcraft_gnome::t!("File Name"), "field-filename"),
+                    (wordcraft_gnome::t!("Date"), "field-date"),
+                    (wordcraft_gnome::t!("Time"), "field-time"),
+                ],
+            );
+        }
     }
-    menu.append_section(None, &common);
-    let rest = gio::Menu::new();
-    menu_item(
-        &rest,
-        wordcraft_gnome::t!("More Elements…"),
-        "elements-home",
-        None,
-    );
-    menu.append_section(None, &rest);
     menu
 }
 
@@ -771,12 +770,7 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "save-as",
         Some("<Control><Shift>s"),
     );
-    menu_item(
-        &save,
-        wordcraft_gnome::t!("Export to PDF…"),
-        "export-pdf",
-        None,
-    );
+    menu_item(&save, wordcraft_gnome::t!("Export…"), "export", None);
     menu_item(
         &save,
         wordcraft_gnome::t!("Print…"),
@@ -799,7 +793,6 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         None,
     );
     let tools = gio::Menu::new();
-    let look = gio::Menu::new();
     for (label, action, accel) in [
         (
             wordcraft_gnome::t!("Word Count"),
@@ -812,40 +805,19 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
             Some("<Control>g"),
         ),
         (
-            wordcraft_gnome::t!("Page Background…"),
-            "page-background",
+            wordcraft_gnome::t!("Compare with an Earlier Version…"),
+            "compare",
+            None,
+        ),
+        (wordcraft_gnome::t!("Clean Up Text"), "clean-text", None),
+        (
+            wordcraft_gnome::t!("Reduce Image Size"),
+            "reduce-pictures",
             None,
         ),
     ] {
-        menu_item(&look, label, action, accel);
+        menu_item(&tools, label, action, accel);
     }
-    tools.append_section(None, &look);
-    let changes = gio::Menu::new();
-    for (label, action) in [
-        (
-            wordcraft_gnome::t!("Compare with an Earlier Version…"),
-            "compare",
-        ),
-        (wordcraft_gnome::t!("Clean Up Text"), "clean-text"),
-        (wordcraft_gnome::t!("Reduce Image Size"), "reduce-pictures"),
-    ] {
-        menu_item(&changes, label, action, None);
-    }
-    tools.append_section(None, &changes);
-    let notes = gio::Menu::new();
-    for (label, action) in [
-        (
-            wordcraft_gnome::t!("Convert Footnotes to Endnotes"),
-            "notes-to-endnotes",
-        ),
-        (
-            wordcraft_gnome::t!("Convert Endnotes to Footnotes"),
-            "notes-to-footnotes",
-        ),
-    ] {
-        menu_item(&notes, label, action, None);
-    }
-    tools.append_section(None, &notes);
     properties.append_submenu(Some(wordcraft_gnome::t!("Tools")), &tools);
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
@@ -872,7 +844,7 @@ pub(super) fn show_editor_help(parent: &ApplicationWindow) {
     let toolbar = ToolbarView::new();
     toolbar.add_top_bar(&HeaderBar::new());
     let text = wordcraft_gnome::t!(
-        "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected; its last button has the rest. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+        "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Image, Table and Elements have one menu for each element, to insert it and to change it. The last button has the rest of the text and paragraph options. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
     );
     let l = gtk::Label::new(Some(text));
     l.set_wrap(true);

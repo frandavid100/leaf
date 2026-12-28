@@ -155,21 +155,8 @@ pub(in crate::gnome) fn annotations_ui_test(
         anchor
     };
     let pop = show_document_context(ui, parent, 100, 150, DocumentContext::Text);
-    context_activate_row(&pop, wordcraft_gnome::t!("Insert"));
-    for label in [
-        wordcraft_gnome::t!("Table"),
-        wordcraft_gnome::t!("Image"),
-        wordcraft_gnome::t!("Link…"),
-        wordcraft_gnome::t!("Comment…"),
-        wordcraft_gnome::t!("Footnote"),
-        wordcraft_gnome::t!("Page Break"),
-        wordcraft_gnome::t!("More Elements…"),
-    ] {
-        assert!(context_model_row(&pop, label).is_some(), "missing {label}");
-    }
-    pop.popdown();
-    let pop = show_document_context(ui, parent, 100, 150, DocumentContext::Text);
-    context_activate_row(&pop, wordcraft_gnome::t!("Insert"));
+    // Elements are inserted from their own menus.
+    assert!(context_model_row(&pop, wordcraft_gnome::t!("Insert")).is_none());
     context_activate_row(&pop, wordcraft_gnome::t!("Comment…"));
     assert!(!pop.is_visible());
     let (_, text, submit) = composer(ui);

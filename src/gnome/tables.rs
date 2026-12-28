@@ -587,6 +587,22 @@ pub(super) const DELETE: [(fn() -> &'static str, &str); 5] = [
     (|| wordcraft_gnome::t!("Table"), "table.deleteTable"),
 ];
 
+/// The names of the rows start at the same place, as in the other panels.
+fn align_labels(root: &gtk::Widget) {
+    if let Some(label) = root.downcast_ref::<gtk::Label>() {
+        label.set_xalign(0.);
+        label.set_hexpand(true);
+        label.set_halign(gtk::Align::Fill);
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if !widget.is::<gtk::Popover>() {
+            align_labels(&widget);
+        }
+    }
+}
+
 fn table_submenu(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
@@ -687,6 +703,19 @@ pub(super) fn install_table_controls(
             }
         ));
     }
+    let from_text =
+        gtk::Button::with_label(wordcraft_gnome::t!("Turn the Selected Text into a Table"));
+    from_text.add_css_class("flat");
+    from_text.set_widget_name("table-from-text");
+    let (weak, outer) = (Rc::downgrade(ui), pop.downgrade());
+    from_text.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            if let Some(pop) = outer.upgrade() {
+                close_format_popover(&pop);
+            }
+            table_data::text_to_table(&ui);
+        }
+    });
     let context = gtk::Box::new(gtk::Orientation::Vertical, 6);
     context.set_widget_name("table-context");
     content.append(&context);
@@ -825,7 +854,7 @@ pub(super) fn install_table_controls(
         }
     });
     context.append(&join);
-    let properties = gtk::Button::with_label(wordcraft_gnome::t!("Table Properties"));
+    let properties = gtk::Button::with_label(wordcraft_gnome::t!("Table Properties…"));
     properties.set_widget_name("table-properties");
     properties.add_css_class("flat");
     context.append(&properties);
@@ -906,8 +935,24 @@ pub(super) fn install_table_controls(
     scroll.set_propagate_natural_height(true);
     scroll.set_child(Some(&body));
     content.append(&scroll);
-    content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    for row in [
+        context.upcast_ref::<gtk::Widget>(),
+        insert.upcast_ref(),
+        from_text.upcast_ref(),
+    ] {
+        align_labels(row);
+    }
+    // Without a table, only what makes one is shown.
+    let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+    for hidden in [scroll.upcast_ref::<gtk::Widget>(), separator.upcast_ref()] {
+        context
+            .bind_property("visible", hidden, "visible")
+            .sync_create()
+            .build();
+    }
+    content.append(&separator);
     content.append(&insert);
+    content.append(&from_text);
     pop.set_child(Some(&content));
     menu.set_popover(Some(&pop));
     bar.append(&menu);
@@ -927,10 +972,17 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
             wordcraft_gnome::tables::in_table(&d.session)
                 || wordcraft_gnome::captions::table_target(&d.session).is_some()
         });
-        w.set_sensitive(targeted);
-        root.set_tooltip_text(
-            (!targeted).then_some(wordcraft_gnome::t!("Place the cursor in a table.")),
-        );
+        w.set_visible(targeted);
+        if let Some(insert) = find_widget(&root, "table-insert").and_downcast::<gtk::Button>() {
+            insert.set_label(if targeted {
+                wordcraft_gnome::t!("Insert Another Table…")
+            } else {
+                wordcraft_gnome::t!("Insert Table…")
+            });
+        }
+        if let Some(from_text) = find_widget(&root, "table-from-text") {
+            from_text.set_visible(!targeted && doc.is_some_and(|d| !d.session.sel.is_collapsed()));
+        }
     }
     if let Some(w) = find_widget(&root, "table-merge") {
         let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));

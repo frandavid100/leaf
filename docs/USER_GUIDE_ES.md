@@ -33,12 +33,13 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   por «también», y el diccionario personal, donde se borran las palabras añadidas por error.
 - Limpiar texto, en Herramientas del menú del documento, quita espacios de más y párrafos vacíos de lo
   seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios.
-- Elementos › Más elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
+- Elementos › Nota tiene insertar, editar y las opciones de las notas, y cambia las notas al pie en
+  notas al final y al revés.
   Propiedades del documento puede dividir palabras al final de la línea.
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
-  duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
-  texto, y proteger con contraseña. La contraseña se aplica al guardar y no se puede
-  recuperar. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
+  duplicar en otra pestaña, guardar como plantilla y proteger con contraseña. La contraseña se aplica al guardar y no se puede
+  recuperar. Exportar, en el mismo menú, crea un PDF o una copia en RTF, Markdown, página web o
+  texto; el formato se elige en su ventana. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
   documento nuevo: se guardan como DOCX u ODT y el original no cambia.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
@@ -46,10 +47,10 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
 - Con el botón derecho en una tabla se puede ordenar, calcular sumas y medias o convertirla
-  en texto. Elementos › Más elementos › Texto a tabla hace lo contrario.
-- Herramientas › Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
+  en texto. Con texto seleccionado, el botón Tabla hace lo contrario.
+- Configurar página › Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
   entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
-- Elementos › Más elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
+- Elementos incluye Símbolos y emojis (Ctrl+.) y, en Fecha y datos, Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
 - Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
@@ -66,9 +67,9 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   Ctrl+1, Ctrl+5 y Ctrl+2 ponen interlineado sencillo, de 1,5 y doble.
 - Preferencias › Correcciones al escribir permite desactivar cada corrección por separado: comillas
   curvas, mayúsculas, listas, erratas y símbolos, y enlaces.
-- El menú de tres puntos corresponde al documento: Guardar, Guardar como, PDF, imprimir,
+- El menú de tres puntos corresponde al documento: Guardar, Guardar como, Exportar, imprimir,
   Configurar página, Propiedades del documento, zoom y los modos Editar/Sugerir.
-  Elementos está en la barra inferior.
+  Imagen, Tabla y Elementos están en la barra inferior.
 - Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como, donde se elige DOCX u ODT en una lista. Un documento abierto se guarda sobre su archivo; un documento
   nuevo pide su destino la primera vez. Guardar como elige otra copia. Al cerrar con cambios se
   puede cancelar, descartar o guardar. El punto junto al nombre indica cambios sin guardar
@@ -108,7 +109,7 @@ conserva texto enriquecido, tablas e imágenes; el texto externo también se adm
 Deshacer/Rehacer están a la izquierda de la cabecera. La barra inferior reúne
 Estilo → Párrafo → Texto → Elementos, con separadores entre grupos. El nombre del
 estilo abre el selector y la flecha contigua sus acciones. Alineación, listas,
-negrita, cursiva, subrayado, tamaño, color, Imagen y Tabla tienen accesos directos; los menús de
+negrita, cursiva, subrayado, tamaño, color, Imagen, Tabla y Elementos tienen accesos directos; los menús de
 cada grupo conservan todas las opciones cuando la ventana se estrecha. Con una imagen
 seleccionada o el cursor en una tabla, la barra muestra las herramientas para ellas.
 Los desplegables comparten cabecera, vuelta atrás y chincheta: fijar pone el panel al
@@ -135,9 +136,9 @@ marcador, Izquierda/Derecha lo ajustan (Mayús: 10 pt), Insertar añade tabulaci
 Suprimir la elimina y Escape vuelve al texto.
 
 Estilo muestra los estilos del documento con búsqueda, aplicación y gestión.
-Párrafo reúne alineación, listas, sangría, interlineado, bordes/sombreado y columnas en filas con nombre y valor actual.
+Párrafo reúne alineación, listas, sangría, interlineado, bordes/sombreado y letra capital en filas con nombre y valor actual.
 Texto conserva fuente y tamaño editables, opciones y vistas previas. Negrita, cursiva y otros interruptores usan casillas nativas: un estado mixto se activa para toda la selección al pulsarlo. Las flechas abren opciones internas con vuelta atrás; los botones de reaplicar usan el último ajuste aplicado de esa propiedad. Leer otra selección o cancelar no cambia ese recuerdo. Idioma muestra «Predeterminado» junto al idioma efectivo heredado. Los valores válidos de formato se aplican directamente. Los controles principales de los paneles
-fijados siguen la selección y muestran valores mixtos. El editor de columnas se
+fijados siguen la selección y muestran valores mixtos. El editor de columnas, en Configurar página, se
 sincroniza al cambiar de sección. Texto también contiene formato e idioma. Las opciones avanzadas están
 un nivel dentro de sus paneles. Columnas admite el alcance que ofrece su editor;
 las anchuras desiguales tienen limitaciones de conservación en ODT.
@@ -215,13 +216,13 @@ La apariencia de páginas y miniaturas sigue el modo claro/oscuro de GNOME.
 
 ## Insertar y configurar
 
-Elementos, en la cabecera adaptable y el menú contextual, agrupa tabla, imagen, índice y
-ecuación; marcador, comentario, enlace y nota al pie; y los submenús de
-encabezados/pies, campos automáticos y saltos. Las tablas e imágenes se editan
-desde el mismo panel compartido de Elementos o su menú contextual. Las propiedades
-aparecen primero y la acción Insertar permanece al final, también cuando hay un
-elemento seleccionado. Sin un destino válido, las propiedades siguen visibles
-pero desactivadas. Tab/Mayús+Tab recorren celdas y Tab al final puede
+Cada elemento tiene un solo menú, para insertarlo y para cambiarlo. Imagen y Tabla son botones
+de la barra inferior; Elementos reúne los otros doce: cuadro de texto o forma, enlace,
+comentario, nota, encabezado y pie, salto, índice de contenidos, marcador, ecuación, símbolos,
+fecha y datos, y otro documento. Cada menú muestra solo lo que se puede hacer donde está el
+cursor: sin una imagen seleccionada, Imagen solo permite insertar; con ella, aparecen primero sus
+propiedades y al final Insertar otra imagen. Si la ventana es estrecha, Imagen y Tabla pasan a la
+lista de Elementos. Con el botón derecho se abre lo propio de lo que hay bajo el puntero. Tab/Mayús+Tab recorren celdas y Tab al final puede
 añadir una fila. Los campos automáticos incluyen página, total, autor, título,
 nombre de archivo, fecha y hora. Fecha/hora no se recalculan al teclear texto.
 
@@ -271,13 +272,13 @@ puede deshacer. Tras triple clic, arrastrar amplía la selección por párrafos.
 
 ## Notas al pie, índices y referencias
 
-Elementos → Nota al pie (Ctrl+Alt+F) crea una nota numerada y lleva el cursor a su
+Elementos → Nota → Insertar nota al pie (Ctrl+Alt+F) crea una nota numerada y lleva el cursor a su
 texto. Clica su número para ir desde el cuerpo a la nota o desde la nota a la
 referencia. Alt+Intro ofrece la misma navegación con teclado. La numeración,
 el formato y los reinicios están en Propiedades del documento o de la sección;
 los controles que no cambias conservan la configuración heredada.
 
-Elementos → Más elementos → Índice de contenidos crea un índice de los títulos. El diálogo
+Elementos → Índice de contenidos crea un índice de los títulos. El diálogo
 permite elegir niveles, números de página y enlaces. Clic derecho sobre el
 índice → Editar índice de contenidos cambia ese mismo índice y conserva las
 opciones importadas que no modificas. Las referencias y el índice se actualizan
