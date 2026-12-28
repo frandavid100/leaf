@@ -19,6 +19,13 @@ Each pull request records its own checks and limits.
   the engine allowed a fifth of a twip. #277 was reopened and closes with this version.
 - Saving a DOCX removed pictures that are only linked. Alpha.45 did it too.
 
+## First candidate
+
+[Run 52213980518](https://github.com/frandavid100/leaf/actions/runs/52213980518) passed the
+native suite and GNOME 51 but failed one installed check: it looked for a window titled only
+"Leaf". The window now names its document, so the check clicked on the main menu's window
+instead. The check was corrected; the application did not change.
+
 ## Pending
 
 - David's test. Recent documents matter most, because the installed Flatpak opens files
