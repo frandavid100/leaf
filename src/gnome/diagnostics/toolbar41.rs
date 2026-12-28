@@ -446,9 +446,18 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert_eq!(blank.sidebar.sidebar().unwrap().width(), sidebar_width);
         assert!(blank.sidebar_selector.is_mapped());
+        // A busy machine can still be laying out the first thumbnail.
+        let thumbnail = || blank.current.borrow().as_ref().unwrap().thumbs[0].width();
+        for _ in 0..50 {
+            if thumbnail() > 0 {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
+        }
+        let (thumbnail, preview) = (thumbnail(), preview.width());
         assert!(
-            (blank.current.borrow().as_ref().unwrap().thumbs[0].width() - preview.width()).abs()
-                <= 2
+            (thumbnail - preview).abs() <= 2,
+            "the first page is {thumbnail} wide and its template {preview}"
         );
         assert!(
             (blank.sidebar_selector.compute_bounds(&window).unwrap().y() - footer_y).abs() < 1.,
