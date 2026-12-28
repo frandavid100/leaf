@@ -64,7 +64,7 @@
           <li>Join with Next Table now works when the saved widths of cells and columns differ by a rounding error. In alpha.46 it stayed disabled for those tables, although its notes did not say so.</li>
           <li>Saving a DOCX keeps pictures that are only linked to an outside file, and the page shows where they are. Earlier versions removed them.</li>
           <li>The window title names the document and Leaf reopens at its last window size. The autosave error and the print dialog title follow the language of the application.</li>
-          <li xml:lang="es">Abrir recientes, en el menú principal, muestra los últimos diez documentos usados en Leaf y se puede vaciar. Abrir admite varios archivos a la vez, y abrir uno que ya está abierto muestra su pestaña.</li>
+          <li xml:lang="es">Abrir reciente, en el menú principal, muestra los últimos diez documentos usados en Leaf y se puede vaciar. Abrir admite varios archivos a la vez, y abrir uno que ya está abierto muestra su pestaña.</li>
           <li xml:lang="es">Recuento de palabras, en el menú del documento o con Ctrl+Mayús+G, cuenta el documento y la selección. Ctrl+Retroceso y Ctrl+Supr borran una palabra, Ctrl+Intro inserta un salto de página, y Ctrl+Arriba y Ctrl+Abajo avanzan por párrafos.</li>
           <li xml:lang="es">Unir con la tabla siguiente funciona ahora cuando las anchuras guardadas de celdas y columnas difieren por un redondeo. En alpha.46 seguía desactivado en esas tablas, aunque sus notas no lo decían.</li>
           <li xml:lang="es">Al guardar un DOCX se conservan las imágenes que solo están enlazadas a un archivo externo, y la página muestra dónde están. Las versiones anteriores las eliminaban.</li>

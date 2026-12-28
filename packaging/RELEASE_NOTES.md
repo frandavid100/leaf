@@ -12,7 +12,7 @@ In the Flatpak, a recent document appears only while Leaf still has permission t
 
 ## Leaf 0.1.0-alpha.47 — Documentos recientes, recuento de palabras y atajos por palabra
 
-- Abrir recientes, en el menú principal, muestra los últimos diez documentos usados en Leaf y se puede vaciar. Abrir admite varios archivos a la vez, y abrir uno que ya está abierto muestra su pestaña.
+- Abrir reciente, en el menú principal, muestra los últimos diez documentos usados en Leaf y se puede vaciar. Abrir admite varios archivos a la vez, y abrir uno que ya está abierto muestra su pestaña.
 - Recuento de palabras, en el menú del documento o con Ctrl+Mayús+G, cuenta el documento y la selección. Ctrl+Retroceso y Ctrl+Supr borran una palabra, Ctrl+Intro inserta un salto de página, y Ctrl+Arriba y Ctrl+Abajo avanzan por párrafos.
 - Unir con la tabla siguiente funciona ahora cuando las anchuras guardadas de celdas y columnas difieren por un redondeo. En alpha.46 seguía desactivado en esas tablas, aunque sus notas no lo decían.
 - Al guardar un DOCX se conservan las imágenes que solo están enlazadas a un archivo externo, y la página muestra dónde están. Las versiones anteriores las eliminaban.
