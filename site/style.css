@@ -47,8 +47,14 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 
 /* Short statements in large type */
 .idea{padding-block:clamp(88px,13vw,190px) clamp(48px,7vw,100px);text-align:center}
-.idea h2,.sea h2{font-size:clamp(40px,7.4vw,88px);letter-spacing:-.035em;line-height:1.02}
+.idea h2,.sea h2,.word h2{font-size:clamp(40px,7.4vw,88px);letter-spacing:-.035em;line-height:1.02}
 .idea p,.big{margin-top:24px;font-size:clamp(20px,2.4vw,28px);line-height:1.4;color:var(--soft);text-wrap:balance}
+
+/* Word has the boldest band, with the window rising from its edge */
+.word{background:var(--field);color:#fff;text-align:center;overflow:hidden;padding-top:clamp(72px,10vw,140px)}
+.word h2 span{display:block}
+.word .big{color:#fff;max-width:29em;margin-inline:auto}
+.word .shot{margin:clamp(32px,5vw,64px) auto -13%}
 
 /* Features */
 .features{padding-top:clamp(28px,4vw,56px)}
@@ -83,7 +89,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .get .main{margin-top:4px;padding:16px 34px;font-size:19px}
 .get .box,.code{text-align:left}
 .get summary{margin-top:12px}
-.get p{margin:18px 0 12px;font-size:16px}
+.get .soft{margin:18px 0 12px;font-size:16px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,5vw,72px);align-items:start}
 .two p{margin-top:16px}
 .main{display:inline-block;margin-top:24px;background:var(--link);color:light-dark(#fff,#1d1d20)}
