@@ -29,9 +29,10 @@ for variant in light dark high-contrast high-contrast-dark; do
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true; rm -rf "$config" "$state" "$data"' EXIT
   window=
+  # The window names its document; its menus are also windows, called just "Leaf".
   for attempt in $(seq 1 150); do
     kill -0 "$pid" || { cat "$log"; exit 1; }
-    window=$(xdotool search --onlyvisible --name '^Leaf$' 2>/dev/null | head -n1 || true)
+    window=$(xdotool search --onlyvisible --name ' — Leaf$' 2>/dev/null | head -n1 || true)
     [[ -z "$window" ]] || break
     sleep 0.1
   done
