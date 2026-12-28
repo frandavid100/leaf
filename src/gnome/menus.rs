@@ -565,18 +565,6 @@ pub(super) fn elements_menu() -> gio::Menu {
         "insert-equation",
         None,
     );
-    menu_item(
-        &content,
-        wordcraft_gnome::t!("Another Document…"),
-        "insert-document",
-        None,
-    );
-    menu_item(
-        &content,
-        wordcraft_gnome::t!("Text to Table"),
-        "text-to-table",
-        None,
-    );
     drawings::append_menu(&content);
     add.append_section(None, &content);
     let context = gio::Menu::new();
@@ -603,18 +591,6 @@ pub(super) fn elements_menu() -> gio::Menu {
         wordcraft_gnome::t!("Footnote"),
         "insert-footnote",
         Some("<Control><Alt>f"),
-    );
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Symbols and Emoji…"),
-        "insert-symbol",
-        Some("<Control>period"),
-    );
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Date and Time…"),
-        "insert-date",
-        Some("<Alt><Shift>d"),
     );
     add.append_section(None, &context);
     let sections = gio::Menu::new();
@@ -650,6 +626,32 @@ pub(super) fn elements_menu() -> gio::Menu {
         menu_item(&breaks, label, &format!("break-{kind}"), None);
     }
     sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks);
+    // The menu must fit a small window, so what is used less goes one level down.
+    let more = gio::Menu::new();
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Symbols and Emoji…"),
+        "insert-symbol",
+        Some("<Control>period"),
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Date and Time…"),
+        "insert-date",
+        Some("<Alt><Shift>d"),
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Another Document…"),
+        "insert-document",
+        None,
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Text to Table"),
+        "text-to-table",
+        None,
+    );
     let caps = gio::Menu::new();
     for (label, action) in [
         (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
@@ -658,7 +660,7 @@ pub(super) fn elements_menu() -> gio::Menu {
     ] {
         menu_item(&caps, label, action, None);
     }
-    sections.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
+    more.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
     let notes = gio::Menu::new();
     for (label, action) in [
         (
@@ -672,7 +674,8 @@ pub(super) fn elements_menu() -> gio::Menu {
     ] {
         menu_item(&notes, label, action, None);
     }
-    sections.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
+    more.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
+    sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more);
     add.append_section(None, &sections);
     add
 }

@@ -198,10 +198,7 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             "win.elements-table",
             "win.elements-image",
             "win.elements-toc",
-            "win.insert-equation",
-            "win.insert-document",
-            "win.text-to-table",
-            "win.insert-text-box"
+            "win.insert-equation"
         ]
     );
     assert_eq!(
@@ -210,13 +207,11 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             "win.insert-bookmark",
             "win.insert-comment",
             "win.insert-link",
-            "win.insert-footnote",
-            "win.insert-symbol",
-            "win.insert-date"
+            "win.insert-footnote"
         ]
     );
     let sections = add.item_link(2, "section").unwrap();
-    assert_eq!(sections.n_items(), 5);
+    assert_eq!(sections.n_items(), 4);
     assert_eq!(
         actions(sections.item_link(0, "submenu").unwrap()),
         ["win.insert-header", "win.insert-footer"]

@@ -4724,9 +4724,6 @@ msgstr "Block Arrow"
 msgid "Text Box"
 msgstr "Text Box"
 
-msgid "Shape"
-msgstr "Shape"
-
 msgid "Shape Options"
 msgstr "Shape Options"
 
@@ -4783,3 +4780,9 @@ msgstr "Compare with an Earlier Version…"
 
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr "Documents with a password cannot be compared. Remove the password first."
+
+msgid "More Elements"
+msgstr "More Elements"
+
+msgid "Text Box or Shape"
+msgstr "Text Box or Shape"

@@ -29,7 +29,7 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   por «también», y el diccionario personal, donde se borran las palabras añadidas por error.
 - Limpiar texto, en Herramientas del menú del documento, quita espacios de más y párrafos vacíos de lo
   seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios.
-- Elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
+- Elementos › Más elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
   Propiedades del documento puede dividir palabras al final de la línea.
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
   duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
@@ -37,14 +37,14 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   recuperar. Leaf también abre esos formatos, como documento nuevo.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
-- Elementos › Cuadro de texto y Forma añaden cuadros, flechas, líneas, rectángulos y
+- Elementos › Cuadro de texto o forma añade cuadros, flechas, líneas, rectángulos y
   elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
 - Con el botón derecho en una tabla se puede ordenar, calcular sumas y medias o convertirla
-  en texto. Elementos › Texto a tabla hace lo contrario.
+  en texto. Elementos › Más elementos › Texto a tabla hace lo contrario.
 - Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
   entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
-- Elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
+- Elementos › Más elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
 - Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas

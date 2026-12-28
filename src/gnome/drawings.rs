@@ -15,17 +15,17 @@ fn shape_name(id: &str) -> &'static str {
 }
 
 pub(super) fn append_menu(menu: &gio::Menu) {
+    let shapes = gio::Menu::new();
     menu_item(
-        menu,
+        &shapes,
         wordcraft_gnome::t!("Text Box"),
         "insert-text-box",
         None,
     );
-    let shapes = gio::Menu::new();
     for id in drawings::SHAPES {
         menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
     }
-    menu.append_submenu(Some(wordcraft_gnome::t!("Shape")), &shapes);
+    menu.append_submenu(Some(wordcraft_gnome::t!("Text Box or Shape")), &shapes);
 }
 
 /// A switch that turns a color on, and the color itself.
