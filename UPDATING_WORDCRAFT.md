@@ -16,7 +16,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   with a residual ODT compatibility delta documented in
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
   [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
-  words-only underlining to and from DOCX.
+  words-only underlining to and from DOCX, and [vendor/craft-doc-binary](vendor/craft-doc-binary),
+  which reads the tables of older Word files.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.

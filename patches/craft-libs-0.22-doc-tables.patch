@@ -1,0 +1,1077 @@
+diff --git a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
+index 577449d839..3488ca064c 100644
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -78,10 +78,11 @@ const MAX_TOTAL_CHARS: u64 = 64 << 20;
+ const MAX_PARAGRAPHS: usize = 2_000_000;
+ /// Bytes of repeated work per document beyond the text itself: piece Prm grpprls (Prcs, up
+ /// to 64 KB each) interpreted (#3692), hyperlink targets (#3708), picture alt text (#3709)
+-/// and floating objects (#3710) copied into every run or anchor, and bookmarks copied into
+-/// every walk of their story (#1818; a header is walked once per section). Past it Prms are
+-/// skipped, copied strings left empty and floating objects and bookmarks dropped, each kind
+-/// logged once a document ([`Work::log`]).
++/// and floating objects (#3710) copied into every run or anchor, bookmarks copied into
++/// every walk of their story (#1818; a header is walked once per section), and the paragraph
++/// properties each mark reads from the Data stream (`sprmPHugePapx`, up to 64 KB a mark). Past
++/// it Prms are skipped, copied strings left empty, floating objects and bookmarks dropped and a
++/// mark keeps its own PAPX, each kind logged once a document ([`Work::log`]).
+ const MAX_WORK: u64 = 64 << 20;
+ 
+ /// What the [`MAX_WORK`] budget pays for, and leaves out once it is spent.
+@@ -98,10 +99,13 @@ enum Cost {
+     /// A bookmark's start and end copied into a story walk: past it the bookmark is left out
+     /// and its text kept.
+     Bookmark,
++    /// A paragraph's properties read from the Data stream (`sprmPHugePapx`), once per mark: past
++    /// it a mark keeps the properties its own PAPX holds.
++    ParagraphProps,
+ }
+ 
+ impl Cost {
+-    const ALL: [Cost; 5] = [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark];
++    const ALL: [Cost; 6] = [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark, Cost::ParagraphProps];
+ 
+     /// What is left out, for the log.
+     fn left_out(self) -> &'static str {
+@@ -111,6 +115,7 @@ impl Cost {
+             Cost::AltText => "some pictures are left without their alt text",
+             Cost::FloatingObject => "some floating shapes and pictures are left out",
+             Cost::Bookmark => "some bookmarks are left out",
++            Cost::ParagraphProps => "some paragraphs and table rows keep only the properties their own PAPX holds",
+         }
+     }
+ }
+@@ -174,6 +179,18 @@ const C_SYMBOL: u16 = 0x6A09;
+ /// `sprmPIlvl` / `sprmPIlfo`: the paragraph's list level and list.
+ const P_ILVL: u16 = 0x260A;
+ const P_ILFO: u16 = 0x460B;
++/// `sprmPHugePapx`: the whole PAPX of a paragraph that is too large for its FKP page (a table row with
++/// many cells) is this one sprm, whose operand is the offset of the real properties in the Data stream.
++const P_HUGE_PAPX: u16 = 0x6646;
++/// `sprmPTableProps`: like `sprmPHugePapx`, the offset of a `PrcData` in the Data stream. The two
++/// may refer to records that begin with each other, and the chain ends in one that begins with
++/// neither ([MS-DOC] §2.6.2).
++const P_TABLE_PROPS: u16 = 0x646B;
++/// `sprmPIstd`: the paragraph style. The FKP's own istd is zero when its PAPX is a `sprmPHugePapx`,
++/// so the style is the expanded properties' one.
++const P_ISTD: u16 = 0x4600;
++/// Most references followed from one PAPX. A chain longer than this, or a cycle, is not read.
++const MAX_PAPX_CHAIN: usize = 8;
+ 
+ /// Errors from reading a Word 97-2003 binary file.
+ #[derive(Debug, thiserror::Error, Clone, PartialEq)]
+@@ -583,6 +600,45 @@ fn story(base: u32, len: u32, (a, b): (u32, u32)) -> Option<(u32, u32)> {
+     Some((base.checked_add(a)?, base.checked_add(b)?))
+ }
+ 
++/// The properties a PAPX that is only a `sprmPHugePapx` stands for, read from the Data stream: a
++/// `PrcData` is a two-byte byte count and then a grpprl, and it may begin with another
++/// `sprmPHugePapx` or `sprmPTableProps` whose record is read in turn ([MS-DOC] §2.6.2). A reference
++/// counts only as the first sprm of its array. Each record is charged to `work`.
++///
++/// `None` when `papx` is not such a PAPX, or when the chain can't be read: a reference that points
++/// outside the stream, a chain longer than [`MAX_PAPX_CHAIN`] or one that loops, or a spent work
++/// budget. The mark then keeps the PAPX it has.
++fn expand_papx<'d>(data: &'d [u8], papx: &'d [u8], work: &Work) -> Option<&'d [u8]> {
++    let mut props = papx;
++    for hop in 0..=MAX_PAPX_CHAIN {
++        // The PAPX itself starts the chain only with a `sprmPHugePapx`; a `sprmPTableProps` beside
++        // the `sprmTDefTable` this reader uses is left as it is.
++        let reference = sprm::iter(props).next().filter(|p| p.op == P_HUGE_PAPX || (hop > 0 && p.op == P_TABLE_PROPS));
++        let Some(prl) = reference else {
++            return (hop > 0).then_some(props);
++        };
++        if hop == MAX_PAPX_CHAIN {
++            return None;
++        }
++        let [a, b, c, d, ..] = *prl.operand else { return None };
++        let at = u32::from_le_bytes([a, b, c, d]) as usize;
++        let body = at.checked_add(2)?;
++        let cb = u16::from_le_bytes(data.get(at..body)?.try_into().ok()?) as usize;
++        props = data.get(body..body.checked_add(cb)?)?;
++        if !work.charge(props.len() as u64, Cost::ParagraphProps) {
++            return None;
++        }
++    }
++    None
++}
++
++/// The paragraph style the sprms name with a `sprmPIstd`, the last one winning.
++fn papx_istd(props: &[u8]) -> Option<u16> {
++    let prl = sprm::iter(props).filter(|p| p.op == P_ISTD).last()?;
++    let [a, b, ..] = *prl.operand else { return None };
++    Some(u16::from_le_bytes([a, b]))
++}
++
+ /// Everything the walker needs besides its CP range.
+ struct WalkCtx<'a> {
+     word: &'a [u8],
+@@ -863,6 +919,12 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                 // querying at the mark's own FC finds that paragraph's properties.
+                 let fc_mark = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
+                 let (istd, papx) = ctx.papx_bins.papx(ctx.word, fc_mark);
++                // A PAPX that is only a `sprmPHugePapx` has istd 0: the style is in the properties it
++                // stands for.
++                let (istd, papx) = match expand_papx(ctx.data, papx, ctx.work) {
++                    Some(props) => (papx_istd(props).unwrap_or(istd), props),
++                    None => (istd, papx),
++                };
+                 // The Prm of the piece holding the mark adds its paragraph sprms after the PAPX's
+                 // ([MS-DOC] §2.4.6.1, step 5), as Word 6/95's fast saves record a paragraph change.
+                 let extra = prm_paragraph_sprms(ctx.pieces.piece_prm(cp), ctx.work);
+diff --git a/craft-doc-binary/src/table.rs b/craft-doc-binary/src/table.rs
+index 086cb96390..7178bcc557 100644
+--- a/craft-doc-binary/src/table.rs
++++ b/craft-doc-binary/src/table.rs
+@@ -40,6 +40,10 @@ const T_DEF_TABLE_SHD_RAW_2ND: u16 = 0xD671;
+ const T_DEF_TABLE_SHD_RAW_3RD: u16 = 0xD672;
+ const T_CANT_SPLIT_90: u16 = 0x3403;
+ const T_MERGE: u16 = 0x5624;
++/// `sprmTDelete`, `sprmTInsert` and `sprmTDxaCol`: a row's cells removed, added and resized.
++const T_DELETE: u16 = 0x5622;
++const T_INSERT: u16 = 0x7621;
++const T_DXA_COL: u16 = 0x7623;
+ const T_VERT_MERGE: u16 = 0xD62B;
+ const T_VERT_ALIGN: u16 = 0xD62C;
+ const T_SET_SHD: u16 = 0xD62D;
+@@ -86,6 +90,39 @@ pub(crate) struct RowInfo {
+ 
+ /// Read the table context out of a paragraph mark's PAPX grpprl.
+ impl RowInfo {
++    /// Take what the row's TC80s say where no sprm said otherwise.
++    fn start_from(&mut self, tc_flags: Vec<TcFlags>) {
++        // The TC80s are each cell's starting point; an explicit `sprmTVertMerge` or
++        // `sprmTVertAlign` for the cell overrides them wherever it stands in the grpprl. Word
++        // writes the modifiers after the `sprmTDefTable`; letting them win when a file puts one
++        // before it too is a robustness choice, not an observed Word behaviour.
++        for f in tc_flags {
++            if let Some(m) = f.vmerge
++                && !self.vmerge.iter().any(|(k, _)| *k == f.cell)
++            {
++                self.vmerge.push((f.cell, m));
++            }
++            if let Some(v) = f.valign
++                && !self.valign.iter().any(|(k, _)| *k == f.cell)
++            {
++                self.valign.push((f.cell, v));
++            }
++        }
++    }
++
++    /// Give the row the cell widths (points) that its sprms changed or, in a row without a
++    /// `sprmTDefTable`, made. Such a row starts where `sprmTDxaLeft` puts its text, less the gap.
++    fn resize(&mut self, columns: Option<Vec<f32>>, dxa_left: Option<i16>, gap_half: Option<i16>) {
++        let Some(columns) = columns else { return };
++        let left = f32::from(dxa_left.unwrap_or(0)) - f32::from(gap_half.unwrap_or(0));
++        let mut edge = self.edges.first().copied().unwrap_or(left / 20.0);
++        self.edges = vec![edge];
++        for width in columns {
++            edge += width;
++            self.edges.push(edge);
++        }
++    }
++
+     /// Does the mark belong to a table: inside one, ending a row, or ending a cell?
+     pub(crate) fn is_table(&self) -> bool {
+         self.in_table || self.ttp || self.cell_mark
+@@ -109,6 +146,18 @@ impl RowInfo {
+         self.widths.iter().rfind(|(k, _)| *k == i).map(|(_, w)| *w)
+     }
+ 
++    /// The vertical merge cell `i` ends up with, for tests.
++    #[cfg(test)]
++    pub(crate) fn vmerge_of(&self, i: u8) -> Option<VMerge> {
++        self.vmerge.iter().find(|(k, _)| *k == i).map(|(_, m)| *m)
++    }
++
++    /// The vertical alignment cell `i` ends up with, for tests.
++    #[cfg(test)]
++    pub(crate) fn valign_of(&self, i: u8) -> Option<VAlign> {
++        self.valign.iter().rfind(|(k, _)| *k == i).map(|(_, v)| *v)
++    }
++
+     /// How many per-cell overrides the row keeps, for tests.
+     #[cfg(test)]
+     pub(crate) fn overrides(&self) -> usize {
+@@ -142,6 +191,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
+     let mut dxa_left: Option<i16> = None;
+     let mut old_snap: Option<Box<RowInfo>> = None;
+     let mut prop_rmark = PropRMark::default();
++    let mut tc_flags: Vec<TcFlags> = Vec::new();
++    let mut columns: Option<Vec<f32>> = None;
+     for prl in sprm::iter(papx) {
+         // The membership sprms are paragraph sprms (sgc 1); the rest here are table sprms
+         // (sgc 5), so match opcodes directly.
+@@ -162,7 +213,15 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
+             P_IN_TABLE => r.in_table = prl.operand.first().copied().unwrap_or(0) != 0,
+             P_TTP => r.ttp = prl.operand.first().copied().unwrap_or(0) != 0,
+             P_ITAP => r.depth = i32_of(&prl).unwrap_or(0).max(0) as u32,
+-            T_DEF_TABLE => r.edges = def_table_edges(prl.operand),
++            T_DEF_TABLE => {
++                r.edges = def_table_edges(prl.operand);
++                tc_flags = def_table_cell_flags(prl.operand);
++                columns = None;
++            }
++            T_INSERT | T_DELETE | T_DXA_COL => {
++                let columns = columns.get_or_insert_with(|| r.edges.windows(2).map(|w| w[1] - w[0]).collect());
++                change_columns(columns, &prl);
++            }
+             T_TABLE_HEADER => r.header = prl.operand.first().copied().unwrap_or(0) != 0,
+             T_CANT_SPLIT | T_CANT_SPLIT_90 => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
+             T_ROW_HEIGHT => {
+@@ -278,6 +337,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
+             _ => {}
+         }
+     }
++    r.resize(columns, dxa_left, gap_half);
++    r.start_from(tc_flags);
+     // The table indent is the row origin minus half the cell gap.
+     if let Some(l) = dxa_left {
+         let gap = gap_half.unwrap_or(0) as f32 / 20.0;
+@@ -312,6 +373,8 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+     let mut cells: Vec<Cell> = Vec::new();
+     let mut cell: Blocks = Vec::new();
+     let mut grid: Vec<f32> = Vec::new();
++    // Each row's own cell edges, parallel to `rows` (a row without a `sprmTDefTable` has none).
++    let mut row_edges: Vec<Vec<f32>> = Vec::new();
+     let mut props = TableProps::default();
+     let mut tbl_rev: Option<u32> = None;
+     let mut old_borders: Option<Option<Borders>> = None;
+@@ -320,6 +383,7 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+     let mut open = false;
+     let mut depth_seen = 0u32;
+ 
++    /// Close the open cell: its blocks (an empty paragraph when it has none) go onto the row's cells.
+     fn flush_cell(cells: &mut Vec<Cell>, cell: &mut Blocks) {
+         let mut blocks = std::mem::take(cell);
+         if blocks.is_empty() {
+@@ -369,9 +433,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+             props.fmt_change = PropChange::boxed(rev, old_tp);
+         }
+     }
+-    fn edge_width(edges: &[f32], idx: u8) -> Option<f32> {
+-        edges.windows(2).nth(idx as usize).map(|w| (w[1] - w[0]).max(0.0))
+-    }
+     fn build_row(mut cells: Vec<Cell>, info: &RowInfo) -> Row {
+         // Per-cell overrides first (sprm cell indices count pre-merge cells), then merges.
+         for (i, c) in cells.iter_mut().enumerate() {
+@@ -389,8 +450,8 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+                 }
+                 let old_override = old_props.width.is_some();
+                 let new_override = new_compare.width.is_some();
+-                let old_resolved = old_props.width.or_else(|| edge_width(&old_info.edges, idx));
+-                let new_resolved = new_compare.width.or_else(|| edge_width(&info.edges, idx));
++                let old_resolved = old_props.width.or_else(|| edge_width(&old_info.edges, i));
++                let new_resolved = new_compare.width.or_else(|| edge_width(&info.edges, i));
+                 let width_differs = old_override != new_override || old_resolved != new_resolved;
+                 if width_differs {
+                     old_props.width = old_resolved;
+@@ -402,14 +463,31 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+                     c.props.fmt_change = PropChange::boxed(rev, old_props);
+                 }
+             }
++            // A cell with no width of its own is as wide as the row's `sprmTDefTable` edges make it,
++            // the width Word's own docx export writes on every cell. Without one, a table that asks
++            // for no width anywhere is laid out by its content alone and shrinks.
++            if c.props.width.is_none() && c.props.width_pct.is_none() {
++                c.props.width = edge_width(&info.edges, i);
++            }
+         }
+-        for &(a, b) in info.merges.iter().take(MAX_COLS) {
++        // Rightmost merge first: a merge drains only the cells after its first one, so the original
++        // indices of the merges to its left stay valid.
++        let mut merges: Vec<(u8, u8)> = info.merges.iter().take(MAX_COLS).copied().collect();
++        merges.sort_by_key(|m| std::cmp::Reverse(m.0));
++        for &(a, b) in &merges {
+             let a = a as usize;
+             let b = (b as usize).min(cells.len());
+             if a < b && b <= cells.len() && b - a > 1 {
++                // A merged cell is as wide as the cells it spans together.
++                // When one of them has only a percentage width, the row's outer edges give the sum.
++                let merged_width =
++                    cells.get(a..b).and_then(|s| s.iter().map(|c| c.props.width).sum::<Option<f32>>()).or_else(|| edge_span(&info.edges, a, b));
+                 let removed: Vec<Cell> = cells.drain(a + 1..b).collect();
+                 if let Some(first) = cells.get_mut(a) {
+                     first.props.span = ((b - a) as u32).min(63);
++                    if merged_width.is_some() {
++                        first.props.width = merged_width;
++                    }
+                     for c in removed {
+                         first.blocks.extend(c.blocks.into_iter().filter(|x| x.as_para().is_none_or(|p| !p.is_empty())));
+                     }
+@@ -428,7 +506,18 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+         }
+         Row { props: row_props, cells, controls: Default::default() }
+     }
+-    fn flush_table(out: &mut Blocks, rows: &mut Vec<Row>, cells: &mut Vec<Cell>, cell: &mut Blocks, grid: &[f32], props: &TableProps, nested: bool) {
++    /// Close the open table: the pending cell and row first, then the rows go out as a [`Table`]
++    /// block (or as plain paragraphs when the table is nested deeper than the model goes). The rows
++    /// come with each one's own `sprmTDefTable` edges.
++    fn flush_table(
++        out: &mut Blocks,
++        (rows, row_edges): (&mut Vec<Row>, &mut Vec<Vec<f32>>),
++        cells: &mut Vec<Cell>,
++        cell: &mut Blocks,
++        grid: &[f32],
++        props: &TableProps,
++        nested: bool,
++    ) {
+         if !cells.is_empty() || !cell.is_empty() {
+             flush_cell(cells, cell);
+             // A stray trailing row (no TTP of its own): size its cells from the grid.
+@@ -439,6 +528,7 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+                 }
+             }
+             rows.push(stray);
++            row_edges.push(Vec::new());
+         }
+         if rows.is_empty() {
+             return;
+@@ -451,21 +541,23 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+                 }
+             }
+         } else {
++            let aligned = align_rows(rows, row_edges);
+             out.push(Arc::new(Block::Table(Table {
+                 props: props.clone(),
+-                grid: grid.to_vec(),
++                grid: aligned.unwrap_or_else(|| grid.to_vec()),
+                 rows: std::mem::take(rows),
+                 controls: Default::default(),
+             })));
+         }
+         rows.clear();
++        row_edges.clear();
+     }
+ 
+     for p in paras {
+         let Some(info) = p.row else {
+             if open {
+                 finalize_table_change(&mut props, tbl_rev.take(), old_borders.take(), old_align.take(), old_indent.take());
+-                flush_table(&mut out, &mut rows, &mut cells, &mut cell, &grid, &props, depth_seen > 1);
++                flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
+                 grid.clear();
+                 // Table props are per-table (first row carrying the sprm wins within the
+                 // table): reset the accumulator so one table's borders, align, indent and
+@@ -537,6 +629,7 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+             if info.ttp {
+                 let row = build_row(std::mem::take(&mut cells), &info);
+                 rows.push(row);
++                row_edges.push(info.edges.clone());
+             }
+         } else {
+             cell.push(para_block(p.para));
+@@ -544,11 +637,35 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+     }
+     if open {
+         finalize_table_change(&mut props, tbl_rev, old_borders, old_align, old_indent);
+-        flush_table(&mut out, &mut rows, &mut cells, &mut cell, &grid, &props, depth_seen > 1);
++        flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
+     }
+     out
+ }
+ 
++/// Apply a `sprmTInsert`, `sprmTDelete` or `sprmTDxaCol` to a row's column widths (points). Word
++/// can store a row as these alone, with no `sprmTDefTable`. At most [`MAX_COLS`] are kept.
++fn change_columns(columns: &mut Vec<f32>, prl: &Prl) {
++    let [first, second, rest @ ..] = prl.operand else { return };
++    let (first, second) = (usize::from(*first), usize::from(*second));
++    let width = match rest {
++        [a, b, ..] => (f32::from(i16::from_le_bytes([*a, *b])) / 20.0).max(0.0),
++        _ => 0.0,
++    };
++    let lim = second.min(columns.len());
++    match prl.op {
++        // The first new cell and how many: a first cell past the row's end fills the gap too.
++        T_INSERT => {
++            let at = first.min(columns.len());
++            let count = (first - at + second).min(MAX_COLS.saturating_sub(columns.len()));
++            columns.splice(at..at, std::iter::repeat_n(width, count));
++        }
++        // The others name the first cell and the one after the last.
++        T_DELETE if first < lim => drop(columns.drain(first..lim)),
++        T_DXA_COL if first < lim => columns[first..lim].fill(width),
++        _ => {}
++    }
++}
++
+ /// Cell-edge positions (points) from a `sprmTDefTable` operand: cb u16, itcMac u8, then
+ /// itcMac+1 twip boundaries followed by the TC80s (skipped). Edges are returned as stored:
+ /// per-row, in operand order; sorting and capping happen when the table grid is assembled.
+@@ -568,6 +685,125 @@ fn def_table_edges(operand: &[u8]) -> Vec<f32> {
+     edges
+ }
+ 
++/// The width between `sprmTDefTable` edges `a` and `b`, when they give a usable one.
++fn edge_span(edges: &[f32], a: usize, b: usize) -> Option<f32> {
++    let w = edges.get(b)? - edges.get(a)?;
++    (w.is_finite() && w > 0.0).then_some(w)
++}
++
++/// The width of cell `i` between its `sprmTDefTable` edges, when they give a usable one.
++fn edge_width(edges: &[f32], i: usize) -> Option<f32> {
++    edge_span(edges, i, i + 1)
++}
++
++/// How far (points) two rows' cell edges may differ and still be the same column boundary.
++const EDGE_TOL: f32 = 0.5;
++
++/// A row of a .doc table carries its own cell edges, while the model's rows share one grid. The
++/// grid is every row's edges together (two wide cells under a row of four narrow ones, or rows
++/// whose edges only partly coincide), and each cell spans the grid columns its own edges cover.
++/// `None` when the rows agree (the first row's grid then stands), or when a row has no usable edges
++/// or its cells can't be mapped onto the grid: the grid and spans then stay as they were.
++fn align_rows(rows: &mut [Row], row_edges: &[Vec<f32>]) -> Option<Vec<f32>> {
++    if rows.is_empty() || rows.len() != row_edges.len() {
++        return None;
++    }
++    if row_edges.iter().any(|e| e.len() < 2 || e.iter().any(|x| !x.is_finite()) || e.windows(2).any(|w| w[0] >= w[1])) {
++        return None;
++    }
++    // The grid's boundaries: every row's edges, those within `EDGE_TOL` of each other as one.
++    let mut all: Vec<f32> = row_edges.iter().flatten().copied().collect();
++    all.sort_by(f32::total_cmp);
++    let mut bounds: Vec<f32> = Vec::new();
++    for e in all {
++        if bounds.last().is_none_or(|&l| e - l > EDGE_TOL) {
++            bounds.push(e);
++        }
++    }
++    if bounds.len() > MAX_COLS + 1 {
++        return None;
++    }
++    let col_of = |e: f32| bounds.iter().position(|f| (f - e).abs() <= EDGE_TOL);
++    let mut cols_of_row: Vec<Vec<usize>> = Vec::with_capacity(row_edges.len());
++    for edges in row_edges {
++        let cols = edges.iter().map(|&e| col_of(e)).collect::<Option<Vec<usize>>>()?;
++        if !cols.windows(2).all(|w| w[0] < w[1]) {
++            return None;
++        }
++        cols_of_row.push(cols);
++    }
++    if cols_of_row.iter().all(|c| c.len() == bounds.len()) {
++        return None;
++    }
++    // Work out every row's spans before changing any, so a row that can't be mapped leaves all as they were.
++    let mut plans: Vec<(Vec<u32>, u32, u32)> = Vec::with_capacity(rows.len());
++    for (row, cols) in rows.iter().zip(&cols_of_row) {
++        let mut at = 0usize;
++        let mut spans = Vec::with_capacity(row.cells.len());
++        for c in &row.cells {
++            let span = c.props.span.max(1) as usize;
++            let (Some(&l), Some(&r)) = (cols.get(at), cols.get(at + span)) else { return None };
++            spans.push(((r - l) as u32).min(63));
++            at += span;
++        }
++        let first = cols.first().copied().unwrap_or(0);
++        let last = cols.get(at).copied().unwrap_or(first);
++        plans.push((spans, first as u32, (bounds.len() - 1).saturating_sub(last) as u32));
++    }
++    for (row, (spans, before, after)) in rows.iter_mut().zip(plans) {
++        for (c, s) in row.cells.iter_mut().zip(spans) {
++            c.props.span = s;
++        }
++        row.props.grid_before = before;
++        row.props.grid_after = after;
++    }
++    Some(bounds.windows(2).map(|w| w[1] - w[0]).collect())
++}
++
++/// What one cell's `TC80` in a `sprmTDefTable` says about its vertical merge and alignment.
++struct TcFlags {
++    cell: u8,
++    vmerge: Option<VMerge>,
++    valign: Option<VAlign>,
++}
++
++/// Bytes in one `TC80`: `TCGRF` (u16), `wWidth` (u16), then four `Brc80MayBeNil`s.
++const TC80_LEN: usize = 20;
++
++/// The vertical merge and alignment in the `TCGRF` of each `TC80` that follows the edges of a
++/// `sprmTDefTable` operand ([MS-DOC] `TC80`, `TCGRF`): bits 5-6 are `vertMerge` (1 = continues
++/// the merge from the cell above, 3 = starts one) and bits 7-8 `vertAlign` (1 = centre,
++/// 2 = bottom). Current Word (checked with Microsoft 365) writes a cell's vertical merge and alignment only here,
++/// with no `sprmTVertMerge` or `sprmTVertAlign`. A top-aligned or unmerged cell gives `None`,
++/// as do cells whose TC80 the operand does not hold (Word may write fewer TC80s than cells;
++/// the Word 6.0/95 translation writes none).
++fn def_table_cell_flags(operand: &[u8]) -> Vec<TcFlags> {
++    let itc = operand.get(2).copied().unwrap_or(0) as usize;
++    // cb (2 bytes), itcMac (1), then itcMac + 1 edges of 2 bytes each.
++    let first = 3 + (itc + 1) * 2;
++    let mut out = Vec::new();
++    for i in 0..itc.min(MAX_COLS) {
++        let at = first + i * TC80_LEN;
++        // Only a complete TC80 counts: a cut-off one is the end of the array.
++        let Some(&[lo, hi, ..]) = operand.get(at..at + TC80_LEN) else { break };
++        let rgf = u16::from_le_bytes([lo, hi]);
++        let vmerge = match (rgf >> 5) & 3 {
++            3 => Some(VMerge::Restart),
++            1 => Some(VMerge::Continue),
++            _ => None,
++        };
++        let valign = match (rgf >> 7) & 3 {
++            1 => Some(VAlign::Center),
++            2 => Some(VAlign::Bottom),
++            _ => None,
++        };
++        if vmerge.is_some() || valign.is_some() {
++            out.push(TcFlags { cell: i as u8, vmerge, valign });
++        }
++    }
++    out
++}
++
+ /// Table borders from `sprmTTableBorders80`: cb (0x18) then six Brc80s in the order top,
+ /// left, bottom, right, inside-horizontal, inside-vertical, read as paragraph borders are.
+ fn table_borders(operand: &[u8]) -> Option<Borders> {
+@@ -625,3 +861,27 @@ fn i32_of(p: &Prl) -> Option<i32> {
+         _ => None,
+     }
+ }
++
++#[cfg(test)]
++mod align_tests {
++    use super::*;
++
++    /// `n` two-cell rows, each with its own middle edge, two points apart.
++    fn rows(n: usize) -> (Vec<Row>, Vec<Vec<f32>>) {
++        let cell = || Cell { props: CellProps { span: 1, ..Default::default() }, blocks: Vec::new(), controls: Default::default() };
++        let rows = (0..n).map(|_| Row { props: Default::default(), cells: vec![cell(), cell()], controls: Default::default() }).collect();
++        let edges = (0..n).map(|i| vec![0.0, 10.0 + 2.0 * i as f32, 300.0]).collect();
++        (rows, edges)
++    }
++
++    /// Rows with different edges share a grid of every edge together, which `MAX_COLS` bounds: past it
++    /// the grid and every row's spans stay as they were.
++    #[test]
++    fn a_grid_wider_than_the_column_cap_is_declined() {
++        let (mut within, edges) = rows(20);
++        assert_eq!(align_rows(&mut within, &edges).map(|g| g.len()), Some(21), "20 middle edges and the two outer ones: 21 columns");
++        let (mut too_wide, edges) = rows(MAX_COLS);
++        assert!(align_rows(&mut too_wide, &edges).is_none());
++        assert!(too_wide.iter().all(|r| r.cells.iter().all(|c| c.props.span == 1) && r.props.grid_before == 0 && r.props.grid_after == 0));
++    }
++}
+diff --git a/craft-doc-binary/src/tests.rs b/craft-doc-binary/src/tests.rs
+index 90eb4c95a8..6a6d0ead26 100644
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -1146,7 +1146,8 @@ fn struct_doc(spec: &StructSpec) -> Vec<u8> {
+     table.extend_from_slice(&plcf_sed);
+     let hdd_plc_at = table.len();
+     table.extend_from_slice(&plcf_hdd);
+-    let stsh = stsh_bytes(&[std_bytes(1, 0x0FFF, "Normal", &Vec::new(), &Vec::new())]);
++    // Normal, and a second paragraph style based on it, for tests that move a paragraph to istd 1.
++    let stsh = stsh_bytes(&[std_bytes(1, 0x0FFF, "Normal", &Vec::new(), &Vec::new()), std_bytes(1, 0, "Second", &Vec::new(), &Vec::new())]);
+     let stsh_at = table.len();
+     table.extend_from_slice(&stsh);
+     let ffn = ffn_bytes(&["Times New Roman", "Wingdings"]);
+@@ -1238,6 +1239,115 @@ fn two_sections_box_the_first() {
+     assert!(!doc.last_section.title_page);
+ }
+ 
++/// A `sprmTDefTable` Prl for `edges` whose TC80s carry the `TCGRF` words in `rgfs` (one per
++/// TC80, the rest of each TC80 zero); `rgfs` may be shorter than the cell count, as Word may
++/// write fewer TC80s than cells.
++fn t_def_table_tcgrf(edges: &[i16], rgfs: &[u16]) -> Vec<u8> {
++    let itc = edges.len() as u8 - 1;
++    let mut body = vec![itc];
++    for e in edges {
++        body.extend_from_slice(&e.to_le_bytes());
++    }
++    for rgf in rgfs {
++        body.extend_from_slice(&rgf.to_le_bytes());
++        body.extend_from_slice(&[0u8; 18]);
++    }
++    let cb = (body.len() + 1) as u16;
++    let mut v = (0xD608u16).to_le_bytes().to_vec();
++    v.extend_from_slice(&cb.to_le_bytes());
++    v.extend_from_slice(&body);
++    v
++}
++
++/// `TCGRF` bits ([MS-DOC] `TCGRF`): `vertMerge` in bits 5-6, `vertAlign` in bits 7-8.
++const TCGRF_VMERGE_RESTART: u16 = 3 << 5;
++const TCGRF_VMERGE_CONTINUE: u16 = 1 << 5;
++const TCGRF_VALIGN_CENTER: u16 = 1 << 7;
++const TCGRF_VALIGN_BOTTOM: u16 = 2 << 7;
++
++/// Word 2016 saves a vertically merged cell and a cell's vertical alignment in a `.doc` with
++/// no `sprmTVertMerge` or `sprmTVertAlign`: only the `TCGRF` of each cell's TC80 has them (a
++/// table made in Word and saved as `.doc` and `.docx`; the `.docx` has `w:vMerge` and
++/// `w:vAlign` on exactly the cells whose TC80 has the bits). A two-row table: the first
++/// column merged over both rows and centred, the second cell of row 1 bottom-aligned.
++#[test]
++fn vertical_merge_and_alignment_kept_only_in_tc80s_are_read() {
++    use craft_wordmodel::props::{VAlign, VMerge};
++    let edges = [0i16, 2880, 5760];
++    let text = "a\u{7}b\u{7}\u{7}c\u{7}d\u{7}\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let ttp = |rgfs: &[u16]| -> Vec<u8> { [grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]), t_def_table_tcgrf(&edges, rgfs)].concat() };
++    let spec = StructSpec {
++        text,
++        header_stories: vec![],
++        sections: vec![(text.chars().count() as u32, Vec::new())],
++        chpx_runs: vec![(0, Vec::new())],
++        papx_entries: vec![
++            (0, 0, in_tbl.clone()),                                                          // "a"
++            (2, 0, in_tbl.clone()),                                                          // "b"
++            (4, 0, ttp(&[TCGRF_VMERGE_RESTART | TCGRF_VALIGN_CENTER, TCGRF_VALIGN_BOTTOM])), // row 1 end
++            (5, 0, in_tbl.clone()),                                                          // "c"
++            (7, 0, in_tbl),                                                                  // "d"
++            (9, 0, ttp(&[TCGRF_VMERGE_CONTINUE | TCGRF_VALIGN_CENTER, 0])),                  // row 2 end
++            (10, 0, Vec::new()),                                                             // "tail"
++        ],
++        plf_lst: Vec::new(),
++        plf_lfo: Vec::new(),
++        note_stories: vec![],
++        endnote_stories: vec![],
++        extra_pairs: Vec::new(),
++        data_stream: Vec::new(),
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.rows.len(), 2);
++    assert!(tbl.rows.iter().all(|r| r.cells.len() == 2), "two cells in each row");
++    let cell = |r: usize, c: usize| &tbl.rows[r].cells[c].props;
++    assert_eq!(cell(0, 0).vmerge, VMerge::Restart, "the merge starts in row 1");
++    assert_eq!(cell(1, 0).vmerge, VMerge::Continue, "row 2 continues it");
++    assert_eq!(cell(0, 1).vmerge, VMerge::None);
++    assert_eq!(cell(1, 1).vmerge, VMerge::None);
++    assert_eq!(cell(0, 0).valign, Some(VAlign::Center));
++    assert_eq!(cell(0, 1).valign, Some(VAlign::Bottom));
++    assert_eq!(cell(1, 1).valign, None, "a top-aligned cell sets nothing");
++}
++
++/// An explicit `sprmTVertMerge` or `sprmTVertAlign` for a cell wins over its TC80, before or
++/// after the `sprmTDefTable` in the grpprl; the cells it does not name keep their TC80's.
++#[test]
++fn an_explicit_vertical_merge_or_alignment_overrides_the_tc80() {
++    use craft_wordmodel::props::{VAlign, VMerge};
++    let def = t_def_table_tcgrf(&[0, 2880, 5760], &[TCGRF_VMERGE_RESTART | TCGRF_VALIGN_CENTER, TCGRF_VMERGE_RESTART | TCGRF_VALIGN_BOTTOM]);
++    // sprmTVertMerge: cb 2, itc 0, flag 1 (continues). sprmTVertAlign: cb 3, itc 0..1, 0 (top).
++    let vert_merge = [0x2Bu8, 0xD6, 2, 0, 1];
++    let vert_align = [0x2Cu8, 0xD6, 3, 0, 1, 0];
++    for papx in [[&vert_merge[..], &vert_align, &def].concat(), [&def[..], &vert_merge, &vert_align].concat()] {
++        let row = crate::table::decode(&papx);
++        assert_eq!(row.vmerge_of(0), Some(VMerge::Continue));
++        assert_eq!(row.valign_of(0), Some(VAlign::Top));
++        assert_eq!(row.vmerge_of(1), Some(VMerge::Restart));
++        assert_eq!(row.valign_of(1), Some(VAlign::Bottom));
++    }
++}
++
++/// TC80s are read only as far as the operand holds whole ones: a cut-off TC80 and the cells
++/// after it get nothing, and a `sprmTDefTable` with edges only (as the Word 6.0/95 translation
++/// writes) keeps every cell as it was.
++#[test]
++fn tc80_flags_are_read_only_from_whole_tc80s() {
++    use craft_wordmodel::props::VAlign;
++    let full = t_def_table_tcgrf(&[0, 1440, 2880, 4320], &[TCGRF_VALIGN_CENTER, TCGRF_VMERGE_RESTART]);
++    // Drop the last byte of the second TC80, and cb with it.
++    let mut cut = full[..full.len() - 1].to_vec();
++    let cb = u16::from_le_bytes([cut[2], cut[3]]) - 1;
++    cut[2..4].copy_from_slice(&cb.to_le_bytes());
++    let row = crate::table::decode(&cut);
++    assert_eq!(row.valign_of(0), Some(VAlign::Center), "the whole first TC80 is read");
++    assert_eq!(row.vmerge_of(1), None, "the cut-off second TC80 is not");
++    assert_eq!(row.overrides(), 1);
++    assert_eq!(crate::table::decode(&t_def_table_tcgrf(&[0, 1440, 2880], &[])).overrides(), 0);
++}
++
+ #[test]
+ fn sections_ending_off_a_paragraph_mark_attach_nowhere() {
+     // Hostile section ends that miss every paragraph mark are skipped; the one that ends a
+@@ -1356,6 +1466,7 @@ fn t_def_table(edges: &[i16]) -> Vec<u8> {
+     v
+ }
+ 
++/// Cell and row-end marks assemble into a 2x2 table whose grid and widths come from the row's edges.
+ #[test]
+ fn table_assembled_from_marks() {
+     // A 2×2 table: "a\x07 b\x07|ttp  c\x07 d\x07|ttp" then a normal paragraph.
+@@ -1397,12 +1508,330 @@ fn table_assembled_from_marks() {
+     assert_eq!(last.text, "tail");
+ }
+ 
++/// A paragraph whose properties don't fit a PAPX holds only `sprmPHugePapx`: the offset of the real
++/// properties in the Data stream, as a byte count and then the sprms.
++#[test]
++fn huge_papx_reads_the_paragraph_properties_from_the_data_stream() {
++    let text = "indented\r";
++    let real = grpprl(&[(0x845E, &720u16.to_le_bytes())]);
++    let mut data = vec![0u8; 8]; // something before them, so the offset isn't zero
++    let at = data.len() as u32;
++    data.extend_from_slice(&(real.len() as u16).to_le_bytes());
++    data.extend_from_slice(&real);
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![(0, 0, grpprl(&[(0x6646, &at.to_le_bytes())]))],
++        data_stream: data,
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let p = doc.body.first().and_then(|b| b.as_para()).expect("paragraph");
++    assert_eq!(p.props.indent_left, Some(36.0), "720 twips from the Data stream");
++}
++
++/// A paragraph document whose one PAPX is `papx`, over a Data stream, read for its first paragraph.
++fn huge_papx_para(papx: Vec<u8>, data: Vec<u8>) -> craft_wordmodel::Paragraph {
++    let text = "para\r";
++    let spec = StructSpec { text, papx_entries: vec![(0, 0, papx)], data_stream: data, ..structured_spec(text, text.chars().count() as u32) };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    doc.body.first().and_then(|b| b.as_para()).expect("paragraph").clone()
++}
++
++/// A `PrcData`: a two-byte byte count and then the grpprl.
++fn prc_data(grpprl: &[u8]) -> Vec<u8> {
++    [(grpprl.len() as u16).to_le_bytes().as_slice(), grpprl].concat()
++}
++
++/// The offset and byte count of a `sprmPHugePapx` are untrusted: one that points past the Data
++/// stream's end leaves the PAPX as it was.
++#[test]
++fn a_huge_papx_that_points_outside_the_data_stream_is_left_alone() {
++    let indent = |data: Vec<u8>, at: u32| huge_papx_para(grpprl(&[(0x6646, &at.to_le_bytes())]), data).props.indent_left;
++    let real = grpprl(&[(0x845E, &720u16.to_le_bytes())]);
++    // The offset is past the end of the stream, or its two count bytes are.
++    assert_eq!(indent(prc_data(&real), 100), None);
++    assert_eq!(indent(prc_data(&real), u32::MAX), None);
++    assert_eq!(indent(vec![0u8], 0), None, "a single byte can't hold the count");
++    // The count runs past the end of the stream.
++    let long_count = [(real.len() as u16 + 50).to_le_bytes().as_slice(), &real].concat();
++    assert_eq!(indent(long_count, 0), None);
++}
++
++/// `sprmPHugePapx` and `sprmPTableProps` may refer to records that begin with each other
++/// ([MS-DOC] §2.6.2): the chain is followed to its end, and a chain that never ends is not read.
++#[test]
++fn a_chain_of_huge_papx_references_is_followed_to_its_end() {
++    let reference = |op: u16, at: usize| grpprl(&[(op, &(at as u32).to_le_bytes())]);
++    let real = grpprl(&[(0x845E, &720u16.to_le_bytes())]);
++    // `links` records, each beginning with a reference to the next, then the real properties.
++    let chain = |links: usize, op: u16| {
++        let mut data = Vec::new();
++        let mut at = 0;
++        for _ in 0..links {
++            let record = prc_data(&reference(op, at + 8)); // a record is two count bytes and a six-byte sprm
++            at += record.len();
++            data.extend_from_slice(&record);
++        }
++        data.extend_from_slice(&prc_data(&real));
++        data
++    };
++    let indent = |links: usize, op: u16| huge_papx_para(reference(0x6646, 0), chain(links, op)).props.indent_left;
++    assert_eq!(indent(1, 0x6646), Some(36.0), "a record that begins with another sprmPHugePapx");
++    assert_eq!(indent(1, 0x646B), Some(36.0), "or with a sprmPTableProps");
++    assert_eq!(indent(7, 0x6646), Some(36.0), "up to the limit");
++    assert_eq!(indent(8, 0x6646), None, "past it the PAPX is left as it was");
++    // A record that refers to itself never ends.
++    assert_eq!(huge_papx_para(reference(0x6646, 0), prc_data(&reference(0x6646, 0))).props.indent_left, None);
++    // A reference that is not the first sprm of its array is ignored: the sprm before it applies.
++    let second = [grpprl(&[(0x845E, &240u16.to_le_bytes())]), reference(0x6646, 0)].concat();
++    assert_eq!(huge_papx_para(second, prc_data(&real)).props.indent_left, Some(12.0));
++}
++
++/// The FKP's own istd is zero when its PAPX is a `sprmPHugePapx`: the paragraph style is the one the
++/// properties it stands for name.
++#[test]
++fn a_huge_papx_names_the_paragraph_style_through_sprm_p_istd() {
++    let real = grpprl(&[(0x4600, &1u16.to_le_bytes())]);
++    let p = huge_papx_para(grpprl(&[(0x6646, &0u32.to_le_bytes())]), prc_data(&real));
++    assert_eq!(p.props.style.as_deref(), Some("Second"));
++    let plain = huge_papx_para(Vec::new(), Vec::new());
++    assert_eq!(plain.props.style.as_deref(), Some("Normal"));
++}
++
++/// Each record read from the Data stream is charged to the document's work budget, so a flood of
++/// marks that each name a large one can't repeat it without bound: past the budget a mark keeps the
++/// PAPX it has, and the document says so.
++#[test]
++fn a_huge_papx_is_charged_to_the_work_budget() {
++    let real = grpprl(&[(0x845E, &720u16.to_le_bytes())]);
++    let data = prc_data(&real);
++    let papx = grpprl(&[(0x6646, &0u32.to_le_bytes())]);
++    let rich = super::Work::new(real.len() as u64 * 2);
++    assert_eq!(super::expand_papx(&data, &papx, &rich), Some(real.as_slice()));
++    assert_eq!(super::expand_papx(&data, &papx, &rich), Some(real.as_slice()));
++    assert!(rich.dropped().is_empty());
++    assert_eq!(super::expand_papx(&data, &papx, &rich), None, "the third read is past the budget");
++    assert_eq!(rich.dropped(), [super::Cost::ParagraphProps]);
++}
++
++/// A table row whose end mark is a huge PAPX (its `sprmTDefTable` is in the Data stream) still ends
++/// the row, with the cell widths its edges give, rather than leaving its cells to the next row.
++#[test]
++fn a_table_row_end_in_a_huge_papx_still_ends_the_row() {
++    let text = "a\u{7}b\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let real = [grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]), t_def_edges(&[0, 2000, 4000])].concat();
++    let mut data = Vec::new();
++    data.extend_from_slice(&(real.len() as u16).to_le_bytes());
++    data.extend_from_slice(&real);
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![(0, 0, in_tbl), (2, 0, grpprl(&[(0x6646, &0u32.to_le_bytes())])), (4, 0, Vec::new())],
++        data_stream: data,
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.rows.len(), 1);
++    assert_eq!(tbl.rows[0].cells.len(), 2);
++    assert_eq!(tbl.grid, vec![100.0, 100.0]);
++}
++
++/// A .doc row has its own cell edges: a cell takes the width between them, and a row of two wide
++/// cells under a row of four narrow ones spans two grid columns per cell instead of landing in
++/// the first two columns.
++#[test]
++fn rows_with_their_own_edges_share_one_grid() {
++    // Row 1: four cells, 1000 twips (50 pt) each. Row 2: two cells, 2000 twips (100 pt) each.
++    let wide = t_def_table(&[0, 1000, 2000, 3000, 4000]);
++    let narrow = t_def_table(&[0, 2000, 4000]);
++    let text = "a\u{7}b\u{7}c\u{7}d\u{7}e\u{7}f\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let ttp = |def: Vec<u8>| -> Vec<u8> { [grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]), def].concat() };
++    let spec = StructSpec {
++        text,
++        header_stories: vec![],
++        sections: vec![(text.chars().count() as u32, Vec::new())],
++        chpx_runs: vec![(0, Vec::new())],
++        papx_entries: vec![
++            (0, 0, in_tbl.clone()),
++            (2, 0, in_tbl.clone()),
++            (4, 0, in_tbl.clone()),
++            (6, 0, ttp(wide)),
++            (8, 0, in_tbl),
++            (10, 0, ttp(narrow)),
++            (12, 0, Vec::new()),
++        ],
++        plf_lst: Vec::new(),
++        plf_lfo: Vec::new(),
++        note_stories: vec![],
++        endnote_stories: vec![],
++        extra_pairs: Vec::new(),
++        data_stream: Vec::new(),
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.grid, vec![50.0; 4]);
++    assert_eq!(tbl.rows.len(), 2);
++    let widths = |r: usize| tbl.rows[r].cells.iter().map(|c| c.props.width).collect::<Vec<_>>();
++    let spans = |r: usize| tbl.rows[r].cells.iter().map(|c| c.props.span).collect::<Vec<_>>();
++    assert_eq!(widths(0), vec![Some(50.0); 4]);
++    assert_eq!(spans(0), vec![1; 4]);
++    assert_eq!(widths(1), vec![Some(100.0); 2]);
++    assert_eq!(spans(1), vec![2; 2]);
++    assert_eq!((tbl.rows[1].props.grid_before, tbl.rows[1].props.grid_after), (0, 0));
++}
++
++/// A merged cell is as wide as the cells it spans. When one of them has only a percentage width the
++/// sum of point widths is unavailable, so the width comes from the row's outer cell edges.
++#[test]
++fn merged_cell_with_a_percentage_neighbour_takes_the_edge_width() {
++    let text = "a\u{7}b\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    // Cells 0..2 merged; cell 1 has only a 50% width. Edges 0, 50 pt, 100 pt.
++    let pct = [1u8, 2, 2, 0xC4, 0x09];
++    let ttp = [grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01]), (0x5624, &[0, 2])]), t_def_edges(&[0, 1000, 2000]), sprm_cb(0xD635, &pct)].concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![(0, 0, in_tbl), (2, 0, ttp), (4, 0, Vec::new())],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    let cells = &tbl.rows[0].cells;
++    assert_eq!(cells.len(), 1, "the two cells are merged");
++    assert_eq!(cells[0].props.span, 2);
++    assert_eq!(cells[0].props.width, Some(100.0), "the merged cell is not left at its first cell's 50 pt");
++}
++
++/// A row's merges name the cells before any of them is merged. A merge drains only the cells after
++/// its first one, so applying them rightmost first keeps the earlier ones' indices valid: with
++/// merges (0, 2) and (3, 5), the second still joins the fourth and fifth cell.
++#[test]
++fn merges_in_one_row_use_the_original_cell_indices() {
++    let text = "a\u{7}b\u{7}c\u{7}d\u{7}e\u{7}f\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    // Six cells of 50, 50, 50, 50, 100 and 25 pt; the fifth has only a 50% width.
++    let pct = [4u8, 5, 2, 0xC4, 0x09];
++    let ttp = [
++        grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01]), (0x5624, &[0, 2]), (0x5624, &[3, 5])]),
++        t_def_edges(&[0, 1000, 2000, 3000, 4000, 6000, 6500]),
++        sprm_cb(0xD635, &pct),
++    ]
++    .concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![
++            (0, 0, in_tbl.clone()),
++            (2, 0, in_tbl.clone()),
++            (4, 0, in_tbl.clone()),
++            (6, 0, in_tbl.clone()),
++            (8, 0, in_tbl),
++            (10, 0, ttp),
++            (12, 0, Vec::new()),
++        ],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    let cells = &tbl.rows[0].cells;
++    assert_eq!(cells.iter().map(|c| c.props.span).collect::<Vec<_>>(), [2, 1, 2, 1]);
++    assert_eq!(cells.iter().map(|c| c.props.width).collect::<Vec<_>>(), [Some(100.0), Some(50.0), Some(150.0), Some(25.0)]);
++}
++
++/// Rows whose edges only partly coincide (a boundary at 100 pt in one and not in the other) share
++/// a grid of every row's boundaries, and each cell spans the columns between its own edges.
++#[test]
++fn rows_with_partly_matching_edges_share_a_union_grid() {
++    let text = "a\u{7}b\u{7}c\u{7}d\u{7}e\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let end_row = grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]);
++    // Row 1: 50, 100 and 50 pt cells. Row 2: two 100 pt cells; its middle boundary isn't row 1's.
++    let three = [end_row.clone(), t_def_edges(&[0, 1000, 3000, 4000])].concat();
++    let two = [end_row, t_def_edges(&[0, 2000, 4000])].concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![(0, 0, in_tbl.clone()), (2, 0, in_tbl.clone()), (4, 0, three), (6, 0, in_tbl), (8, 0, two), (10, 0, Vec::new())],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.grid, vec![50.0, 50.0, 50.0, 50.0]);
++    let spans = |r: usize| tbl.rows[r].cells.iter().map(|c| c.props.span).collect::<Vec<_>>();
++    let widths = |r: usize| tbl.rows[r].cells.iter().map(|c| c.props.width).collect::<Vec<_>>();
++    assert_eq!(spans(0), [1, 2, 1]);
++    assert_eq!(spans(1), [2, 2]);
++    assert_eq!(widths(0), [Some(50.0), Some(100.0), Some(50.0)]);
++    assert_eq!(widths(1), [Some(100.0), Some(100.0)]);
++}
++
++/// A row with no `sprmTDefTable` of its own can't be mapped onto a finer grid, so the grid and every
++/// row's spans stay as they were rather than leaving that row in the first columns of a new grid.
++#[test]
++fn a_row_without_edges_keeps_the_previous_grid() {
++    let text = "a\u{7}b\u{7}c\u{7}d\u{7}e\u{7}f\u{7}g\u{7}h\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let end_row = grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]);
++    let two = [end_row.clone(), t_def_edges(&[0, 2000, 4000])].concat();
++    let four = [end_row.clone(), t_def_edges(&[0, 1000, 2000, 3000, 4000])].concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![
++            (0, 0, in_tbl.clone()),
++            (2, 0, two),
++            (4, 0, in_tbl.clone()),
++            (6, 0, in_tbl.clone()),
++            (8, 0, in_tbl.clone()),
++            (10, 0, four),
++            (12, 0, in_tbl),
++            (14, 0, end_row), // no edges
++            (16, 0, Vec::new()),
++        ],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.rows.len(), 3);
++    assert_eq!(tbl.grid, vec![100.0; 2], "the grid the first row defined");
++    for row in &tbl.rows {
++        assert!(row.cells.iter().all(|c| c.props.span == 1), "no row was remapped");
++        assert_eq!((row.props.grid_before, row.props.grid_after), (0, 0));
++    }
++}
++
++/// Cell edges are untrusted: a row whose edges don't ascend can't be mapped onto a shared grid, so
++/// the grid and every row's spans stay as the first row defined them, and no width is negative.
++#[test]
++fn rows_with_edges_that_do_not_ascend_keep_the_first_grid() {
++    let text = "a\u{7}b\u{7}c\u{7}d\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let end_row = grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]);
++    let first = [end_row.clone(), t_def_edges(&[0, 2000, 4000])].concat();
++    let second = [end_row, t_def_edges(&[0, 3000, 1000])].concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![(0, 0, in_tbl.clone()), (2, 0, first), (4, 0, in_tbl), (6, 0, second), (8, 0, Vec::new())],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    assert_eq!(tbl.rows.len(), 2);
++    assert_eq!(tbl.grid, vec![100.0; 2], "the grid the first row defined");
++    for row in &tbl.rows {
++        assert!(row.cells.iter().all(|c| c.props.span == 1), "no row was remapped");
++        assert_eq!((row.props.grid_before, row.props.grid_after), (0, 0));
++        assert!(row.cells.iter().all(|c| c.props.width.is_none_or(|w| w > 0.0)), "no zero or negative width");
++    }
++}
++
++/// A horizontal merge, table borders, cell shading and a vertical-merge restart are all read from
++/// the row properties.
+ #[test]
+ fn table_merges_borders_shading() {
+     // Two rows: the first "a\x07 b\x07 c\x07" with cells 0-1 horizontally merged; the second
+     // "d\x07 e\x07" with table borders, a shaded first cell and a vertical-merge restart.
+     let def3 = t_def_table(&[0, 1920, 3840, 5760]);
+-    let def2 = t_def_table(&[0, 2880, 5760]);
++    let def2 = t_def_table(&[0, 3840, 5760]); // its boundary 3840 is one of row 1's, so the rows share a grid
+     let borders = {
+         // sprmTTableBorders80: cb = 0x18, then 6 × Brc80 (width 4/8pt, single, ico 1, space 0).
+         let brc = [4u8, 1, 1, 0];
+@@ -3743,3 +4172,52 @@ fn invalid_prop_rmark_flag_is_ignored_and_cell_width_override_keeps_old_edge_wid
+     assert_eq!(tbl.rows[0].cells[0].props.width, Some(90.0));
+     assert_eq!(tbl.rows[0].cells[0].props.fmt_change.as_deref().and_then(|c| c.old.width), Some(72.0));
+ }
++
++/// Word also stores a row as cells inserted and then sized, with no `sprmTDefTable`: its edges
++/// come from those, starting where the row's text does less the gap between cells.
++#[test]
++fn a_row_made_of_inserted_cells_gets_its_edges_from_them() {
++    let insert = |first: u8, count: u8, width: i16| (0x7621u16, [&[first, count][..], &width.to_le_bytes()].concat());
++    let size = |first: u8, lim: u8, width: i16| (0x7623u16, [&[first, lim][..], &width.to_le_bytes()].concat());
++    let edges = |sprms: &[(u16, Vec<u8>)]| {
++        let prls: Vec<(u16, &[u8])> = sprms.iter().map(|(op, operand)| (*op, operand.as_slice())).collect();
++        crate::table::decode(&grpprl(&prls)).edges
++    };
++    let left = (0x9601u16, (-180i16).to_le_bytes().to_vec());
++    let gap = (0x9602u16, 100i16.to_le_bytes().to_vec());
++    let row = [left, insert(0, 3, 360), size(0, 1, 400), size(1, 3, 1000), gap];
++    assert_eq!(edges(&row), [-14.0, 6.0, 56.0, 106.0]);
++
++    let removed = (0x5622u16, vec![1u8, 2]);
++    assert_eq!(edges(&[row.as_slice(), &[removed]].concat()), [-14.0, 6.0, 56.0]);
++    // Cells that aren't there are neither sized nor removed, and the count has a limit.
++    assert_eq!(edges(&[insert(0, 1, 200), size(4, 9, 100), (0x5622, vec![3, 2])]), [0.0, 10.0]);
++    assert_eq!(edges(&[insert(255, 255, 20), insert(0, 255, 20)]).len(), 64);
++}
++
++/// The same row next to one with a `sprmTDefTable`: no extra cell at its end, and one grid.
++#[test]
++fn a_row_of_inserted_cells_shares_the_grid_of_the_others() {
++    let text = "a\u{7}b\u{7}\u{7}c\u{7}d\u{7}\u{7}tail\r";
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let ttp = grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]);
++    let defined = [ttp.clone(), t_def_table(&[0, 1440, 5760])].concat();
++    let inserted = [ttp, grpprl(&[(0x7621, &[0, 2, 0xA0, 0x05]), (0x7623, &[0, 1, 0x40, 0x0B])])].concat();
++    let spec = StructSpec {
++        text,
++        papx_entries: vec![
++            (0, 0, in_tbl.clone()),
++            (2, 0, in_tbl.clone()),
++            (4, 0, defined),
++            (5, 0, in_tbl.clone()),
++            (7, 0, in_tbl),
++            (9, 0, inserted),
++            (10, 0, Vec::new()),
++        ],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let table = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    let spans: Vec<Vec<u32>> = table.rows.iter().map(|r| r.cells.iter().map(|c| c.props.span).collect()).collect();
++    assert_eq!(spans, [[1, 3], [2, 1]]);
++}

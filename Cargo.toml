@@ -64,3 +64,5 @@ craft-odf = { path = "vendor/craft-odf" }
 craft-flow = { path = "vendor/craft-flow" }
 craft-docx = { path = "vendor/craft-docx" }
 craft-wordmodel = { path = "vendor/craft-wordmodel" }
+# Tables of older Word files (.doc).
+craft-doc-binary = { path = "vendor/craft-doc-binary" }

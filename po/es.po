@@ -4637,8 +4637,8 @@ msgstr "Las plantillas no pueden tener contraseña. Quítala antes del documento
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr "Incluye .rtf, .md, .html o .txt en el nombre del archivo"
 
-msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
-msgstr "Solo se admiten archivos DOCX, ODT, TXT, RTF, Markdown y HTML"
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Solo se admiten archivos DOCX, DOC, ODT, TXT, RTF, Markdown y HTML"
 
 msgid "That is not the password of “{name}”. Try again."
 msgstr "Esa no es la contraseña de «{name}». Inténtalo de nuevo."

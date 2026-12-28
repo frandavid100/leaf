@@ -87,6 +87,8 @@ pub(super) fn remember(path: &Path) {
         None,
         if is("odt") {
             "application/vnd.oasis.opendocument.text"
+        } else if is("doc") {
+            "application/msword"
         } else if is("txt") {
             "text/plain"
         } else if is("rtf") {

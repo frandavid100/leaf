@@ -34,7 +34,8 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
   duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
   texto, y proteger con contraseña. La contraseña se aplica al guardar y no se puede
-  recuperar. Leaf también abre esos formatos, como documento nuevo.
+  recuperar. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
+  documento nuevo: se guardan como DOCX u ODT y el original no cambia.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
 - Elementos › Cuadro de texto o forma añade cuadros, flechas, líneas, rectángulos y

@@ -4637,8 +4637,8 @@ msgstr "Templates cannot have a password. Remove it from the document first."
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr "Include .rtf, .md, .html or .txt in the file name"
 
-msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
-msgstr "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 
 msgid "That is not the password of “{name}”. Try again."
 msgstr "That is not the password of “{name}”. Try again."

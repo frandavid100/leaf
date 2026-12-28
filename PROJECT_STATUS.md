@@ -37,6 +37,10 @@ Item 62, a discreet notice: when a DOCX has parts that Leaf neither shows nor ke
 appears in the header, names them and offers to save a copy. It appears in 190 of the 5,000
 documents. ODT files are not checked. Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
 
+Item 51, older Word files: `.doc` opens as a new document, to be saved as DOCX or ODT, and the
+original is never written over. Tables whose rows have different cells are no longer broken
+([patches](patches/README.md)). Test: `tests/other_formats.rs`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

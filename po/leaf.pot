@@ -3030,7 +3030,7 @@ msgid "One"
 msgstr ""
 
 #: src/gnome/file_actions.rs:224 src/lib.rs:63
-msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 msgstr ""
 
 #: src/forms.rs:265

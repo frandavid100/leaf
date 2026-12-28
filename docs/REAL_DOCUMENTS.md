@@ -95,7 +95,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 - **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
   effects 65, table descriptions 63, language and review settings 52, category 27, tracked
   formatting 18, section settings 17, linked pictures 7, equations 7.
-- **DOC.** The text is all there, but of 200 compared with LibreOffice 36 differ in more than one page
-  (or 5%). Tables whose rows have different cells come out broken (1132, 1707, 0782, 3307).
+- **DOC.** Tables whose rows have different cells came out broken; they are fixed. The page count
+  changed in 1,196 of the 5,000. Of 170 compared with LibreOffice (one of every 25; the rest of
+  the 200 were not converted), 130 have the same count (116 before) and 12 differ in more than
+  one page or 5% (24 before); 9 moved away and 32 came closer. Floating tables are not placed
+  (1132), and some text of the header can be missing.
 
 Nothing here was compared with Word itself.

@@ -756,7 +756,7 @@ pub const MESSAGES: &[&str] = &[
     "Odd Page",
     "Offset (pt)",
     "One",
-    "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported",
+    "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported",
     "Only comments can be added to this document.",
     "Only in More Options",
     "Only local files are supported",

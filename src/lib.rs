@@ -33,11 +33,11 @@ pub fn sample_session() -> Session {
 
 /// Utiliza el comando file.open, el mismo que emplea WordCraft.
 /// Files of other formats are opened as new documents: writing over them would lose what
-/// the format cannot keep. `saving::export` writes a copy in these formats.
+/// the format cannot keep. `saving::export` writes a copy in them, except for older Word files.
 pub fn is_imported(path: &Path) -> bool {
     IMPORTED.iter().any(|kind| has_extension(path, kind))
 }
-pub const IMPORTED: [&str; 6] = ["txt", "rtf", "md", "markdown", "html", "htm"];
+pub const IMPORTED: [&str; 7] = ["doc", "txt", "rtf", "md", "markdown", "html", "htm"];
 
 fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension()
@@ -61,7 +61,7 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
     }
     if !can_open(path) {
         return Err(wordcraft_gnome::t!(
-            "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+            "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
         )
         .into());
     }
