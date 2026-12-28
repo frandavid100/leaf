@@ -4265,12 +4265,6 @@ msgstr "Go"
 msgid "No Closed Tabs to Reopen"
 msgstr "No Closed Tabs to Reopen"
 
-msgid "Documents (.docx, .odt, .txt)"
-msgstr "Documents (.docx, .odt, .txt)"
-
-msgid "Only DOCX, ODT and TXT files are supported"
-msgstr "Only DOCX, ODT and TXT files are supported"
-
 msgid "document;word;docx;odt;txt;write;"
 msgstr "document;word;docx;odt;txt;write;"
 
@@ -4636,3 +4630,75 @@ msgstr "Two Pages"
 
 msgid "Whole Page"
 msgstr "Whole Page"
+
+msgid "Templates cannot have a password. Remove it from the document first."
+msgstr "Templates cannot have a password. Remove it from the document first."
+
+msgid "Include .rtf, .md, .html or .txt in the file name"
+msgstr "Include .rtf, .md, .html or .txt in the file name"
+
+msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+
+msgid "That is not the password of “{name}”. Try again."
+msgstr "That is not the password of “{name}”. Try again."
+
+msgid "“{name}” is protected."
+msgstr "“{name}” is protected."
+
+msgid "Password Required"
+msgstr "Password Required"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Protect with a Password"
+msgstr "Protect with a Password"
+
+msgid "Protect with a Password…"
+msgstr "Protect with a Password…"
+
+msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
+msgstr "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
+
+msgid "Repeat Password"
+msgstr "Repeat Password"
+
+msgid "Remove Password"
+msgstr "Remove Password"
+
+msgid "Protect"
+msgstr "Protect"
+
+msgid "Save the document to protect the file"
+msgstr "Save the document to protect the file"
+
+msgid "Save the document to remove the password"
+msgstr "Save the document to remove the password"
+
+msgid "Export to Another Format"
+msgstr "Export to Another Format"
+
+msgid "Export to Another Format…"
+msgstr "Export to Another Format…"
+
+msgid "Rich Text (.rtf)"
+msgstr "Rich Text (.rtf)"
+
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
+
+msgid "Web Page (.html)"
+msgstr "Web Page (.html)"
+
+msgid "Plain Text (.txt)"
+msgstr "Plain Text (.txt)"
+
+msgid "Copy Exported"
+msgstr "Copy Exported"
+
+msgid "The document has a password. Open it and copy its content instead."
+msgstr "The document has a password. Open it and copy its content instead."
+
+msgid "Tools"
+msgstr "Tools"

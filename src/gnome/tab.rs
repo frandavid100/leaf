@@ -833,10 +833,10 @@ pub(super) fn build_tab(
                 let dialog = gtk::FileDialog::new();
                 dialog.set_title(wordcraft_gnome::t!("Open Document"));
                 let filter = gtk::FileFilter::new();
-                filter.set_name(Some(wordcraft_gnome::t!("Documents (.docx, .odt, .txt)")));
-                filter.add_pattern("*.docx");
-                filter.add_pattern("*.odt");
-                filter.add_pattern("*.txt");
+                filter.set_name(Some(wordcraft_gnome::t!("Documents")));
+                for extension in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+                    filter.add_suffix(extension);
+                }
                 let filters = gio::ListStore::new::<gtk::FileFilter>();
                 filters.append(&filter);
                 dialog.set_filters(Some(&filters));

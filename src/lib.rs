@@ -30,41 +30,56 @@ pub fn sample_session() -> Session {
 }
 
 /// Utiliza el comando file.open, el mismo que emplea WordCraft.
-/// Plain text has no formatting to keep, so it is opened as a new document.
-pub fn is_plain_text(path: &Path) -> bool {
+/// Files of other formats are opened as new documents: writing over them would lose what
+/// the format cannot keep. `saving::export` writes a copy in these formats.
+pub fn is_imported(path: &Path) -> bool {
+    IMPORTED.iter().any(|kind| has_extension(path, kind))
+}
+pub const IMPORTED: [&str; 6] = ["txt", "rtf", "md", "markdown", "html", "htm"];
+
+fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
 }
 
 /// Whether Leaf opens files with this extension.
 pub fn can_open(path: &Path) -> bool {
-    is_plain_text(path)
-        || path
-            .extension()
-            .is_some_and(|ext| ["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x)))
+    is_imported(path) || ["docx", "odt"].iter().any(|kind| has_extension(path, kind))
 }
 
 pub fn open_document(path: &Path) -> Result<Session, String> {
+    open_protected(path, None)
+}
+
+/// Open a file that may have a password. Without the right one the error satisfies
+/// `wordcraft_engine::io::needs_password` or `wrong_password`.
+pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, String> {
     if !path.is_file() {
         return Err(wordcraft_gnome::t!("The file does not exist or is not a regular file").into());
     }
     if !can_open(path) {
-        return Err(wordcraft_gnome::t!("Only DOCX, ODT and TXT files are supported").into());
+        return Err(wordcraft_gnome::t!(
+            "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+        )
+        .into());
     }
     let name = path.to_str().ok_or(wordcraft_gnome::t!(
         "The file path cannot be represented as UTF-8"
     ))?;
     let mut session = Session::new(Document::new());
     session
-        .run("file.open", &serde_json::json!({"path": name}))
+        .run(
+            "file.open",
+            &serde_json::json!({"path": name, "password": password}),
+        )
         .map_err(|e| {
             wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
                 &[("e", format!("{}", e))],
             )
         })?;
-    if is_plain_text(path) {
-        // Saving asks for a document file: nothing writes over the text.
+    if is_imported(path) {
+        // Saving asks for a document file: nothing writes over the original.
         session.path = None;
     }
     Ok(session)

@@ -696,12 +696,6 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     );
     menu_item(
         &save,
-        wordcraft_gnome::t!("Save as Template…"),
-        "save-template",
-        None,
-    );
-    menu_item(
-        &save,
         wordcraft_gnome::t!("Export to PDF…"),
         "export-pdf",
         None,
@@ -729,12 +723,6 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     );
     menu_item(
         &properties,
-        wordcraft_gnome::t!("Reduce Picture Size"),
-        "reduce-pictures",
-        None,
-    );
-    menu_item(
-        &properties,
         wordcraft_gnome::t!("Word Count"),
         "word-count",
         Some("<Control><Shift>g"),
@@ -745,12 +733,17 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "go-to-page",
         Some("<Control>g"),
     );
-    menu_item(
-        &properties,
-        wordcraft_gnome::t!("Clean Up Text"),
-        "clean-text",
-        None,
-    );
+    let tools = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Clean Up Text"), "clean-text"),
+        (
+            wordcraft_gnome::t!("Reduce Picture Size"),
+            "reduce-pictures",
+        ),
+    ] {
+        menu_item(&tools, label, action, None);
+    }
+    properties.append_submenu(Some(wordcraft_gnome::t!("Tools")), &tools);
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
     zoom.set_attribute_value("custom", Some(&"zoom-controls".to_variant()));

@@ -48,7 +48,7 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
     } else {
         "docx"
     };
-    let suffix = if source.is_some_and(|path| !crate::is_plain_text(path)) {
+    let suffix = if source.is_some_and(|path| !crate::is_imported(path)) {
         format!(" — {}", crate::t!("Copy"))
     } else {
         String::new()

@@ -132,6 +132,12 @@ pub fn save(session: &Session, path: &Path) -> Result<(), String> {
     {
         return Err(wordcraft_gnome::t!("Include .dotx in the file name").into());
     }
+    if session.password.is_some() {
+        return Err(wordcraft_gnome::t!(
+            "Templates cannot have a password. Remove it from the document first."
+        )
+        .into());
+    }
     // The same limits as a DOCX file.
     if let Some(error) = crate::saving::format_preservation_error(session, Path::new("x.docx")) {
         return Err(error.into());

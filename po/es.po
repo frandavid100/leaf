@@ -4265,12 +4265,6 @@ msgstr "Ir"
 msgid "No Closed Tabs to Reopen"
 msgstr "No hay pestañas cerradas que reabrir"
 
-msgid "Documents (.docx, .odt, .txt)"
-msgstr "Documentos (.docx, .odt, .txt)"
-
-msgid "Only DOCX, ODT and TXT files are supported"
-msgstr "Solo se admiten archivos DOCX, ODT y TXT"
-
 msgid "document;word;docx;odt;txt;write;"
 msgstr "documento;texto;docx;odt;txt;escribir;"
 
@@ -4636,3 +4630,75 @@ msgstr "Dos páginas"
 
 msgid "Whole Page"
 msgstr "Página completa"
+
+msgid "Templates cannot have a password. Remove it from the document first."
+msgstr "Las plantillas no pueden tener contraseña. Quítala antes del documento."
+
+msgid "Include .rtf, .md, .html or .txt in the file name"
+msgstr "Incluye .rtf, .md, .html o .txt en el nombre del archivo"
+
+msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Solo se admiten archivos DOCX, ODT, TXT, RTF, Markdown y HTML"
+
+msgid "That is not the password of “{name}”. Try again."
+msgstr "Esa no es la contraseña de «{name}». Inténtalo de nuevo."
+
+msgid "“{name}” is protected."
+msgstr "«{name}» está protegido."
+
+msgid "Password Required"
+msgstr "Hace falta la contraseña"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Protect with a Password"
+msgstr "Proteger con contraseña"
+
+msgid "Protect with a Password…"
+msgstr "Proteger con contraseña…"
+
+msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
+msgstr "El archivo se cifra la próxima vez que se guarde. Sin la contraseña nadie puede abrirlo, tampoco tú. Leaf no conserva copias de recuperación de los documentos protegidos."
+
+msgid "Repeat Password"
+msgstr "Repite la contraseña"
+
+msgid "Remove Password"
+msgstr "Quitar contraseña"
+
+msgid "Protect"
+msgstr "Proteger"
+
+msgid "Save the document to protect the file"
+msgstr "Guarda el documento para proteger el archivo"
+
+msgid "Save the document to remove the password"
+msgstr "Guarda el documento para quitar la contraseña"
+
+msgid "Export to Another Format"
+msgstr "Exportar a otro formato"
+
+msgid "Export to Another Format…"
+msgstr "Exportar a otro formato…"
+
+msgid "Rich Text (.rtf)"
+msgstr "Texto enriquecido (.rtf)"
+
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
+
+msgid "Web Page (.html)"
+msgstr "Página web (.html)"
+
+msgid "Plain Text (.txt)"
+msgstr "Texto sin formato (.txt)"
+
+msgid "Copy Exported"
+msgstr "Copia exportada"
+
+msgid "The document has a password. Open it and copy its content instead."
+msgstr "El documento tiene contraseña. Ábrelo y copia su contenido."
+
+msgid "Tools"
+msgstr "Herramientas"

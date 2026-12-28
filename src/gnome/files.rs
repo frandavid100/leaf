@@ -155,13 +155,13 @@ pub(super) fn save_document_result(
         && existing
             .as_ref()
             .is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("odt")));
-    let plain_text = existing
+    let imported = existing
         .as_deref()
-        .is_some_and(wordcraft_gnome::is_plain_text);
+        .is_some_and(wordcraft_gnome::is_imported);
     let mut read_only = false;
     if !save_as
         && !incompatible
-        && !plain_text
+        && !imported
         && let Some(path) = existing.as_ref()
     {
         match write_to(ui, path) {
@@ -302,15 +302,23 @@ pub(super) fn open_path(host: &Rc<Workspace>, path: &Path) {
         ui.document_box.grab_focus();
         return;
     }
+    match open_document(path) {
+        Ok(session) => show_opened(host, path, session),
+        Err(error) if wordcraft_engine::io::needs_password(&error) => {
+            passwords::ask(host, path);
+        }
+        Err(error) => {
+            if let Some(ui) = selected_ui(host) {
+                ui.toasts.add_toast(Toast::new(&error));
+            }
+        }
+    }
+}
+
+/// Place a document that has just been read in the selected blank tab or in a new one.
+pub(super) fn show_opened(host: &Rc<Workspace>, path: &Path, session: Session) {
     let (Some(ui), Some(app)) = (selected_ui(host), host_app(host)) else {
         return;
-    };
-    let session = match open_document(path) {
-        Ok(session) => session,
-        Err(error) => {
-            ui.toasts.add_toast(Toast::new(&error));
-            return;
-        }
     };
     let label = path
         .file_name()
@@ -346,7 +354,7 @@ pub(super) fn open_path(host: &Rc<Workspace>, path: &Path) {
 pub(super) fn save_chooser(ui: &Ui, source: Option<&Path>, needs_docx: bool) -> gtk::FileDialog {
     let dialog = gtk::FileDialog::new();
     dialog.set_title(
-        if source.is_some_and(|path| !wordcraft_gnome::is_plain_text(path)) {
+        if source.is_some_and(|path| !wordcraft_gnome::is_imported(path)) {
             wordcraft_gnome::t!("Save a Copy — DOCX or ODT")
         } else {
             wordcraft_gnome::t!("Save Document — DOCX or ODT")

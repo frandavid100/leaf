@@ -99,12 +99,12 @@ fn show_folder(ui: &Rc<Ui>, parent: &ApplicationWindow) {
 
 /// A new unsaved document with the same content, in a tab of its own.
 fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
-    let (Some(app), Some(doc)) = (
+    let (Some(app), Some((doc, password))) = (
         host_app(host),
         ui.current
             .borrow()
             .as_ref()
-            .map(|doc| doc.session.doc.clone()),
+            .map(|doc| (doc.session.doc.clone(), doc.session.password.clone())),
     ) else {
         return;
     };
@@ -115,7 +115,9 @@ fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
         stem.to_string_lossy(),
         wordcraft_gnome::t!("Copy")
     );
-    let session = Session::new(doc);
+    let mut session = Session::new(doc);
+    // A copy of a protected document must not reach the disk in the clear.
+    session.password = password;
     build_tab(
         &app,
         host,
@@ -135,13 +137,65 @@ fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     }
 }
 
+fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+    let name = document_path(ui).unwrap_or_else(|| {
+        let current = ui.current.borrow();
+        let suggested = current
+            .as_ref()
+            .map(|doc| wordcraft_gnome::save_name::suggestion(&doc.session, None, true));
+        suggested.unwrap_or_default().into()
+    });
+    let stem = name.file_stem().unwrap_or_default().to_string_lossy();
+    let dialog = gtk::FileDialog::new();
+    dialog.set_title(wordcraft_gnome::t!("Export to Another Format"));
+    dialog.set_modal(true);
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
+    for (label, extension) in [
+        (wordcraft_gnome::t!("Rich Text (.rtf)"), "rtf"),
+        (wordcraft_gnome::t!("Markdown (.md)"), "md"),
+        (wordcraft_gnome::t!("Web Page (.html)"), "html"),
+        (wordcraft_gnome::t!("Plain Text (.txt)"), "txt"),
+    ] {
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some(label));
+        filter.add_suffix(extension);
+        filters.append(&filter);
+    }
+    dialog.set_filters(Some(&filters));
+    dialog.set_initial_name(Some(&format!("{stem}.rtf")));
+    if let Some(folder) = name.parent().filter(|folder| folder.is_dir()) {
+        dialog.set_initial_folder(Some(&gio::File::for_path(folder)));
+    }
+    let weak = Rc::downgrade(ui);
+    dialog.save(Some(parent), None::<&gio::Cancellable>, move |result| {
+        let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        if let Some(path) = result.ok().and_then(|file| file.path()) {
+            export(&ui, &path);
+        }
+    });
+}
+
+pub(super) fn export(ui: &Rc<Ui>, path: &Path) {
+    let result = match ui.current.borrow().as_ref() {
+        Some(doc) => wordcraft_gnome::saving::export(&doc.session, path),
+        None => return,
+    };
+    let text = match result {
+        Ok(()) => wordcraft_gnome::t!("Copy Exported").to_owned(),
+        Err(error) => error,
+    };
+    ui.toasts.add_toast(Toast::new(&text));
+}
+
 fn choose_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let dialog = gtk::FileDialog::new();
     dialog.set_title(wordcraft_gnome::t!("Insert Document"));
     dialog.set_modal(true);
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(wordcraft_gnome::t!("Documents (.docx, .odt, .txt)")));
-    for pattern in ["docx", "odt", "txt"] {
+    filter.set_name(Some(wordcraft_gnome::t!("Documents")));
+    for pattern in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
         filter.add_suffix(pattern);
     }
     let filters = gio::ListStore::new::<gtk::FileFilter>();
@@ -167,11 +221,20 @@ fn choose_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
 pub(super) fn insert_document(ui: &Rc<Ui>, path: &Path) {
     let done = tools_change(ui, |s| {
         if !wordcraft_gnome::can_open(path) {
-            return Err(wordcraft_gnome::t!("Only DOCX, ODT and TXT files are supported").into());
+            return Err(wordcraft_gnome::t!(
+                "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+            )
+            .into());
         }
         s.run("insert.textFromFile", &serde_json::json!({"path": path}))
             .map(|_| ())
             .map_err(|e| {
+                if wordcraft_engine::io::needs_password(&e.to_string()) {
+                    return wordcraft_gnome::t!(
+                        "The document has a password. Open it and copy its content instead."
+                    )
+                    .into();
+                }
                 wordcraft_gnome::i18n::interpolate(
                     wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
                     &[("e", e.to_string())],
@@ -190,6 +253,15 @@ pub(super) fn menu() -> gio::Menu {
         (wordcraft_gnome::t!("Rename…"), "rename-file"),
         (wordcraft_gnome::t!("Open Containing Folder"), "open-folder"),
         (wordcraft_gnome::t!("Duplicate in a New Tab"), "duplicate"),
+        (wordcraft_gnome::t!("Save as Template…"), "save-template"),
+        (
+            wordcraft_gnome::t!("Export to Another Format…"),
+            "export-format",
+        ),
+        (
+            wordcraft_gnome::t!("Protect with a Password…"),
+            "protect-password",
+        ),
     ] {
         menu_item(&menu, label, action, None);
     }
@@ -210,6 +282,16 @@ pub(super) fn install(host: &Rc<Workspace>) {
     window_action(host, "duplicate", |h| {
         if let Some(ui) = selected_ui(h) {
             duplicate(h, &ui);
+        }
+    });
+    window_action(host, "export-format", |h| {
+        if let Some(ui) = selected_ui(h) {
+            choose_export(&ui, &h.window);
+        }
+    });
+    window_action(host, "protect-password", |h| {
+        if let Some(ui) = selected_ui(h) {
+            passwords::protect(&ui, &h.window);
         }
     });
     window_action(host, "insert-document", |h| {

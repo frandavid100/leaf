@@ -89,6 +89,12 @@ pub(super) fn remember(path: &Path) {
             "application/vnd.oasis.opendocument.text"
         } else if is("txt") {
             "text/plain"
+        } else if is("rtf") {
+            "application/rtf"
+        } else if is("md") || is("markdown") {
+            "text/markdown"
+        } else if is("html") || is("htm") {
+            "text/html"
         } else {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },

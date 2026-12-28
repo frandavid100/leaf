@@ -116,6 +116,7 @@ mod file_actions;
 mod insert_text;
 mod page_background;
 mod page_jump;
+mod passwords;
 mod picture_weight;
 mod recent;
 mod references;
