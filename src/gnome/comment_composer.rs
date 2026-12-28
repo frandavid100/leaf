@@ -28,7 +28,7 @@ impl CommentComposer {
             if parent.is_none()
                 && let Err(e) = model::comment_place(session)
             {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 return None;
             }
             (session.sel.clone(), session.page_hint)

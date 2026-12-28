@@ -565,7 +565,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
             .map(|d| revisions::set_marked(&mut d.session, b.is_active()));
         match result {
             Some(Ok(())) => after_view_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             None => {}
         }
     });
