@@ -265,11 +265,26 @@ pub(super) fn install_keyboard_input(
                             return glib::Propagation::Stop;
                         }
                     }
+                    if control && !shift && !modifiers.contains(gdk::ModifierType::ALT_MASK) {
+                        let change = match key {
+                            gdk::Key::BackSpace => Some(Edit::DeleteWordBack),
+                            gdk::Key::Delete | gdk::Key::KP_Delete => Some(Edit::DeleteWordForward),
+                            _ => None,
+                        };
+                        if let Some(edit) = change {
+                            apply_user_edit(&ui, edit);
+                            return glib::Propagation::Stop;
+                        }
+                        if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter) {
+                            insert_break(&ui, "page");
+                            return glib::Propagation::Stop;
+                        }
+                    }
                     let movement = match key {
                         gdk::Key::Left => Some(if control { "wordLeft" } else { "left" }),
                         gdk::Key::Right => Some(if control { "wordRight" } else { "right" }),
-                        gdk::Key::Up => Some("up"),
-                        gdk::Key::Down => Some("down"),
+                        gdk::Key::Up => Some(if control { "paragraphUp" } else { "up" }),
+                        gdk::Key::Down => Some(if control { "paragraphDown" } else { "down" }),
                         gdk::Key::Home => Some(if control { "docStart" } else { "home" }),
                         gdk::Key::End => Some(if control { "docEnd" } else { "end" }),
                         _ => None,

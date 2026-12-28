@@ -18,6 +18,7 @@
 //! | `alpha43` | Image alt text, crop and decorative flag, picture placement, language search, list templates and start numbers, Redo history, table tool control
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
+//! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
 //! | `issues300` | Shortcuts in non-Latin layouts (#300), toolbar font size (#284), incomplete PDF warning (#293) |
@@ -188,6 +189,8 @@ pub(super) mod alpha43_checks;
 pub(super) mod capture_ready;
 #[path = "cells265.rs"]
 pub(super) mod cells265_checks;
+#[path = "everyday47.rs"]
+pub(super) mod everyday47_checks;
 #[path = "fonts279.rs"]
 pub(super) mod fonts279_checks;
 #[path = "issues300.rs"]

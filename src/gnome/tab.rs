@@ -459,6 +459,7 @@ pub(super) fn build_tab(
         restoring: Cell::new(false),
         autosave_error: RefCell::new(None),
         pending_tab_close: RefCell::new(None),
+        disk_stamp: Cell::new(None),
         save_path: RefCell::new(None),
         source_path: RefCell::new(None),
         spelling: RefCell::new(None),
@@ -802,15 +803,12 @@ pub(super) fn build_tab(
     {
         let ui = ui.clone();
         let parent = window.clone();
-        let app = app.clone();
         let host = host.clone();
         open_button.connect_clicked(glib::clone!(
             #[weak]
             ui,
             #[weak]
             parent,
-            #[weak]
-            app,
             #[weak]
             host,
             move |_| {
@@ -823,10 +821,7 @@ pub(super) fn build_tab(
                 let filters = gio::ListStore::new::<gtk::FileFilter>();
                 filters.append(&filter);
                 dialog.set_filters(Some(&filters));
-                let ui = ui.clone();
-                let app = app.clone();
-                let host = host.clone();
-                dialog.open(
+                dialog.open_multiple(
                     Some(&parent),
                     None::<&gio::Cancellable>,
                     glib::clone!(
@@ -834,50 +829,19 @@ pub(super) fn build_tab(
                         ui,
                         #[weak]
                         host,
-                        #[weak]
-                        app,
                         move |result| {
                             if ui.closed.get() {
                                 return;
                             }
-                            let Ok(file) = result else { return };
-                            let Some(path) = file.path() else {
-                                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                                    "Only local files are supported"
-                                )));
-                                return;
-                            };
-                            match open_document(Path::new(&path)) {
-                                Ok(session) => {
-                                    let label = path
-                                        .file_name()
-                                        .map(|n| n.to_string_lossy().into_owned())
-                                        .unwrap_or_else(|| {
-                                            wordcraft_gnome::t!("Document").to_string()
-                                        });
-                                    if ui
-                                        .current
-                                        .borrow()
-                                        .as_ref()
-                                        .is_none_or(|doc| doc.session.is_untouched_blank())
-                                    {
-                                        opened(&ui, session, &label);
-                                    } else {
-                                        build_tab(
-                                            &app,
-                                            &host,
-                                            false,
-                                            true,
-                                            false,
-                                            false,
-                                            false,
-                                            false,
-                                            false,
-                                            Some((session, label)),
-                                        );
-                                    }
-                                }
-                                Err(err) => ui.toasts.add_toast(Toast::new(&err)),
+                            let Ok(files) = result else { return };
+                            for file in files.iter::<gio::File>().flatten() {
+                                let Some(path) = file.path() else {
+                                    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                                        "Only local files are supported"
+                                    )));
+                                    continue;
+                                };
+                                open_path(&host, &path);
                             }
                         }
                     ),

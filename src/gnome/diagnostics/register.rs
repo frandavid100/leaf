@@ -67,6 +67,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--picture280-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, maintenance45_checks::picture_delete);
     }
+    if requested("--everyday47-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, everyday47_checks::run);
+    }
     if requested("--layout300-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, issues300_checks::run);
     }

@@ -31,11 +31,12 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
     // Deleting/restoring a floating object exposes an unrelated anchor caret.
     // Keep the reading position through that transition, including Undo/Redo.
     let floating_deleted_or_restored = ui.current.borrow().as_ref().is_some_and(|d| {
-        let deletion = d
-            .session
-            .last_command
-            .as_ref()
-            .is_some_and(|(id, _)| matches!(id.as_str(), "text.delete" | "text.backspace"));
+        let deletion = d.session.last_command.as_ref().is_some_and(|(id, _)| {
+            matches!(
+                id.as_str(),
+                "text.delete" | "text.backspace" | "text.deleteWordBack" | "text.deleteWordForward"
+            )
+        });
         if !history && !deletion {
             return false;
         }

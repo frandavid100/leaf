@@ -7,7 +7,7 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 dialog=""
 for attempt in $(seq 1 200); do
-  dialog=$(xdotool search --onlyvisible --name '^Imprimir — ' 2>/dev/null | head -n1 || true)
+  dialog=$(xdotool search --onlyvisible --name '^(Print|Imprimir) — ' 2>/dev/null | head -n1 || true)
   if test -n "$dialog"; then break; fi
   kill -0 "$pid" || { cat print-dialog.log; exit 1; }
   sleep 0.1

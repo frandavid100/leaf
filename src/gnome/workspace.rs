@@ -138,6 +138,7 @@ pub(super) struct Workspace {
     pub(super) docs: RefCell<Vec<(adw::TabPage, Rc<Ui>)>>,
     pub(super) allow_close: Cell<bool>,
     pub(super) close_pending: Cell<bool>,
+    pub(super) shown_title: RefCell<String>,
 }
 
 pub(super) fn close_workspace(host: &Rc<Workspace>) {
@@ -161,6 +162,12 @@ pub(super) fn make_window(
         .default_width(if narrow { 640 } else { 1140 })
         .default_height(if narrow { 600 } else { 840 })
         .build();
+    // Diagnostics expect the standard size.
+    let remember_size = !diagnostics::any_flag(|flag| flag.starts_with("--"));
+    if remember_size && let Some(size) = wordcraft_gnome::preferences::window_size() {
+        window.set_default_size(size.width, size.height);
+        window.set_maximized(size.maximized);
+    }
     let tabs = adw::TabView::new();
     // Preserve the editor's Ctrl+Home/End and Ctrl+PageUp/Down behavior.
     tabs.remove_shortcuts(adw::TabViewShortcuts::CONTROL_HOME | adw::TabViewShortcuts::CONTROL_END);
@@ -176,6 +183,7 @@ pub(super) fn make_window(
         docs: RefCell::new(Vec::new()),
         allow_close: Cell::new(false),
         close_pending: Cell::new(false),
+        shown_title: RefCell::new("Leaf".into()),
     });
     WORKSPACES.with(|v| v.borrow_mut().push(host.clone()));
     lifecycle_track(&host);
@@ -246,6 +254,17 @@ pub(super) fn make_window(
             glib::Propagation::Proceed,
             move |_| {
                 if host2.allow_close.get() {
+                    if remember_size {
+                        // GTK keeps the restored size here while the window is maximized.
+                        let (width, height) = host2.window.default_size();
+                        let _ = wordcraft_gnome::preferences::set_window_size(
+                            wordcraft_gnome::preferences::WindowSize {
+                                width,
+                                height,
+                                maximized: host2.window.is_maximized(),
+                            },
+                        );
+                    }
                     forget_workspace(&host2);
                     glib::Propagation::Proceed
                 } else {
@@ -492,6 +511,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                         let revision = doc.session.rev();
                         match wordcraft_gnome::saving::save(&mut doc.session, &path) {
                             Ok(()) => {
+                                matches_disk(&ui, &path);
                                 ui.save_path.replace(Some(path));
                                 doc.session.finish_recovery();
                                 saved = true;
@@ -525,7 +545,10 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
         if let Some(e) = error {
             if ui.autosave_error.borrow().as_deref() != Some(&e) {
                 ui.toasts
-                    .add_toast(Toast::new(&format!("Autoguardado: {e}")));
+                    .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                        wordcraft_gnome::t!("Could Not Autosave: {e}"),
+                        &[("e", e.clone())],
+                    )));
                 ui.autosave_error.replace(Some(e));
             }
         } else {
@@ -546,5 +569,20 @@ pub(super) fn sync_tab(ui: &Rc<Ui>) {
     ui.title.set_subtitle("");
     if let Some(page) = ui.tab_page.borrow().as_ref() {
         page.set_title(&text);
+    }
+    if let Some(host) = ui.host.upgrade() {
+        sync_window_title(&host);
+    }
+}
+
+/// Name the selected document in the window switcher and for screen readers.
+pub(super) fn sync_window_title(host: &Workspace) {
+    let Some(ui) = selected_ui(host) else { return };
+    let title = format!("{} — Leaf", ui.title.title());
+    // A diagnostic may have named the window for its input driver.
+    let shown = host.window.title().unwrap_or_default();
+    if shown == host.shown_title.borrow().as_str() {
+        host.window.set_title(Some(&title));
+        host.shown_title.replace(title);
     }
 }
