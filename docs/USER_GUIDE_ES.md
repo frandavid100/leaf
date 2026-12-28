@@ -13,8 +13,8 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   Se pueden elegir varios archivos a la vez. Si un archivo ya está abierto, Leaf
   muestra su pestaña. Abrir reciente, en el menú principal, guarda los diez últimos.
 - Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
-  Ctrl+Intro inserta un salto de página. Recuento de palabras, en el menú del
-  documento o con Ctrl+Mayús+G, cuenta el documento y la selección.
+  Ctrl+Intro inserta un salto de página. Recuento de palabras, en Herramientas,
+  dentro del menú del documento, o con Ctrl+Mayús+G, cuenta el documento y la selección.
 - Al volver a abrir un documento, el cursor queda donde estaba al cerrarlo; Vaciar
   documentos recientes también borra esos sitios. Ctrl+Mayús+T reabre la última pestaña
   cerrada. Arrastrar un documento a la ventana lo abre.
@@ -42,14 +42,15 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
 - Con el botón derecho en una tabla se puede ordenar, calcular sumas y medias o convertirla
   en texto. Elementos › Más elementos › Texto a tabla hace lo contrario.
-- Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
+- Herramientas › Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
   entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
 - Elementos › Más elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
 - Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
   páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa.
-- Preferencias permite elegir el tipo de letra y el tamaño de los documentos nuevos.
+- Preferencias › Documentos nuevos permite elegir el idioma, el tipo de letra y el tamaño.
+  El papel es A4 o Carta según la región del equipo.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
   Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
   mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.
@@ -57,7 +58,7 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   alterna minúsculas, mayúsculas e iniciales. Ctrl+Mayús+X tacha; Ctrl+Mayús+P y
   Ctrl+Mayús+B ponen superíndice y subíndice; Ctrl+Mayús+K crea una lista numerada;
   Ctrl+1, Ctrl+5 y Ctrl+2 ponen interlineado sencillo, de 1,5 y doble.
-- Preferencias permite desactivar por separado las correcciones al escribir: comillas
+- Preferencias › Correcciones al escribir permite desactivar cada corrección por separado: comillas
   curvas, mayúsculas, listas, erratas y símbolos, y enlaces.
 - El menú de tres puntos corresponde al documento: Guardar, Guardar como,
   propiedades, PDF, imprimir, zoom y los modos Editar/Sugerir. Elementos está en la barra inferior.
@@ -263,7 +264,7 @@ referencia. Alt+Intro ofrece la misma navegación con teclado. La numeración,
 el formato y los reinicios están en Propiedades del documento o de la sección;
 los controles que no cambias conservan la configuración heredada.
 
-Elementos → Índice de contenidos crea un índice de los títulos. El diálogo
+Elementos → Más elementos → Índice de contenidos crea un índice de los títulos. El diálogo
 permite elegir niveles, números de página y enlaces. Clic derecho sobre el
 índice → Editar índice de contenidos cambia ese mismo índice y conserva las
 opciones importadas que no modificas. Las referencias y el índice se actualizan

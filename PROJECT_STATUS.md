@@ -8,6 +8,23 @@ deleting a word. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA48_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — shorter menus and preferences, after alpha.48
+
+Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
+level down.
+
+- Document menu: word count, go to page and page background are under Tools. Main menu:
+  Reopen Closed Tab is under Open Recent.
+- Elements: contents, equations, bookmarks, fields, symbols and dates are under More
+  Elements. Table context menu: Split or Join, and Sort and Calculate.
+- The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
+- Preferences: one short page. New Documents and Corrections While Typing open their own.
+  Bottom Toolbar lists the tools in use; the others are under Add More Tools.
+- New documents use A4 except in regions where Letter is usual, and the language of the
+  computer with its region. Without a region they keep Letter and en-US.
+
+Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

@@ -70,6 +70,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         until(&ui, "Page Up", |s| s.sel.focus.path.0[0] == 0).await;
 
         let dialog = show_preferences(&window);
+        open_preferences(&dialog, "preferences-corrections");
         for correction in wordcraft_gnome::autocorrect::Correction::ALL {
             let name = format!("preferences-correct-{}", correction.key());
             let switch = find_widget(&dialog, &name)

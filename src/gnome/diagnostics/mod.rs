@@ -57,6 +57,14 @@ pub(super) fn any_flag(test: impl Fn(&str) -> bool) -> bool {
     std::env::args().any(|arg| test(&arg))
 }
 
+/// Open a page inside Preferences as a click on its row does.
+fn open_preferences(dialog: &adw::PreferencesDialog, row: &str) {
+    let row = find_widget(dialog, row)
+        .and_downcast::<adw::ActionRow>()
+        .unwrap();
+    adw::prelude::ActionRowExt::activate(&row);
+}
+
 pub(super) mod startup_commands;
 
 #[path = "dictionaries84.rs"]

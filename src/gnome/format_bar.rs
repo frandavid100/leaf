@@ -134,11 +134,8 @@ impl QuickTools {
 
     fn rebuild_overflow(&self) {
         clear_box(&self.overflow_main);
-        for (index, (group, _, tools)) in self.groups.iter().enumerate() {
-            if index > 0 {
-                self.overflow_main
-                    .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-            }
+        let mut above: Option<(gtk::Separator, bool)> = None;
+        for (group, _, tools) in &self.groups {
             let label = match *group {
                 "text" => wordcraft_gnome::t!("Text"),
                 "paragraph" => wordcraft_gnome::t!("Paragraph"),
@@ -149,12 +146,15 @@ impl QuickTools {
             title.add_css_class("heading");
             title.set_widget_name(&format!("overflow-section-{group}"));
             self.overflow_main.append(&title);
+            // Without tools that did not fit, the section is only its own entry.
+            let mut listed = false;
             let catalog = wordcraft_gnome::toolbar::tools(group);
             for (id, mode) in wordcraft_gnome::preferences::toolbar_placements(group) {
                 let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
                 if mode != Placement::Adaptive || widget.get_visible() {
                     continue;
                 }
+                listed = true;
                 let tool = catalog.iter().find(|t| t.id == id).unwrap();
                 if tool_actions::split_tool(group, &id) {
                     let apply = style_menu_button(tool.label);
@@ -212,7 +212,12 @@ impl QuickTools {
                 });
                 self.overflow_main.append(&button);
             }
+            title.set_visible(listed);
+            if let Some((separator, listed_above)) = above.take() {
+                separator.set_visible(listed || listed_above);
+            }
             let label = match *group {
+                _ if !listed => label,
                 "text" => wordcraft_gnome::t!("More Text Options…"),
                 "paragraph" => wordcraft_gnome::t!("More Paragraph Options…"),
                 _ => wordcraft_gnome::t!("More Elements Options…"),
@@ -228,9 +233,10 @@ impl QuickTools {
                 }
             });
             self.overflow_main.append(&more);
+            let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+            self.overflow_main.append(&separator);
+            above = Some((separator, listed));
         }
-        self.overflow_main
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         let customize = style_menu_button(wordcraft_gnome::t!("Customize Toolbar"));
         customize.set_widget_name("overflow-customize-toolbar");
         let weak = self.ui.clone();
@@ -927,12 +933,8 @@ pub(super) fn install_quick_tools(
                 arrow.set_pixel_size(16);
                 content.append(&arrow);
                 button.set_child(Some(&content));
-                if group == "elements" && matches!(tool.id, "fields" | "breaks") {
-                    let model = elements_menu()
-                        .item_link(2, "section")
-                        .unwrap()
-                        .item_link(if tool.id == "fields" { 1 } else { 2 }, "submenu")
-                        .unwrap();
+                let model = (group == "elements").then(|| elements_submenu(tool.id));
+                if let Some(model) = model.flatten() {
                     button.set_menu_model(Some(&model));
                 } else if let Some(source) =
                     tool_actions::source_widget(ui, tool.id).and_downcast::<gtk::MenuButton>()

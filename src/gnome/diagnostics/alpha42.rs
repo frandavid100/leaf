@@ -187,12 +187,8 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         .collect();
     assert_eq!(
         actions,
-        [
-            "win.document-properties",
-            "win.page-background",
-            "win.word-count",
-            "win.go-to-page"
-        ]
+        ["win.document-properties"],
+        "the other entries are one level down, under Tools"
     );
     eprintln!(
         "ALPHA42_CONTROLS_OK order=true entry-transitions=true search-field=true sidebar-preference=true tab-breakpoints=true document-menu=true"
@@ -344,10 +340,16 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     ui.quick_tools.borrow().as_ref().unwrap().root();
     settle().await;
     for group in ["text", "paragraph", "elements"] {
-        assert!(
+        let listed = wordcraft_gnome::toolbar::tools(group).iter().any(|tool| {
+            let name = format!("overflow-tool-{group}-{}", tool.id);
+            find_widget(&ui.format_toolbar, &name).is_some()
+        });
+        assert_eq!(
             find_widget(&ui.format_toolbar, &format!("overflow-section-{group}"))
                 .unwrap()
-                .is_mapped()
+                .is_mapped(),
+            listed,
+            "a heading only above the tools that did not fit"
         );
         assert!(
             find_widget(&ui.format_toolbar, &format!("overflow-more-{group}"))
@@ -419,7 +421,7 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     elements.header.button.emit_clicked();
     settle().await;
     assert!(
-        find_widget(&ui.format_toolbar, "overflow-section-text")
+        find_widget(&ui.format_toolbar, "overflow-more-text")
             .unwrap()
             .is_mapped()
     );
