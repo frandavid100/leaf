@@ -37,11 +37,11 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
-#: src/gnome/review.rs:399
+#: src/gnome/review.rs:405 src/review.rs:98
 msgid "Accept"
 msgstr ""
 
-#: src/gnome/review.rs:478
+#: src/gnome/review.rs:484
 msgid "Accept Changes"
 msgstr ""
 
@@ -109,7 +109,7 @@ msgstr ""
 msgid "Alignment: {value}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1038 src/gnome/paragraph.rs:1184 src/gnome/review.rs:451 src/gnome/table_borders.rs:259
+#: src/gnome/navigation.rs:1038 src/gnome/paragraph.rs:1184 src/gnome/review.rs:457 src/gnome/table_borders.rs:259
 msgid "All"
 msgstr ""
 
@@ -369,7 +369,7 @@ msgstr ""
 msgid "Block Arrow"
 msgstr ""
 
-#: src/gnome/search.rs:388
+#: src/gnome/search.rs:400
 msgid "Body Text"
 msgstr ""
 
@@ -477,7 +477,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:583 src/gnome/diagnostics/alpha43.rs:727 src/gnome/document_properties_dialog.rs:87 src/gnome/file_actions.rs:23 src/gnome/files.rs:19 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:38 src/gnome/pdf_dialog.rs:214 src/gnome/picture_controls.rs:293 src/gnome/references.rs:114 src/gnome/templates.rs:398
+#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:583 src/gnome/diagnostics/alpha43.rs:727 src/gnome/document_properties_dialog.rs:87 src/gnome/file_actions.rs:23 src/gnome/file_actions.rs:176 src/gnome/files.rs:19 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:38 src/gnome/pdf_dialog.rs:214 src/gnome/picture_controls.rs:293 src/gnome/references.rs:114 src/gnome/templates.rs:398
 msgid "Cancel"
 msgstr ""
 
@@ -509,7 +509,7 @@ msgstr ""
 msgid "Captions are available in the document body."
 msgstr ""
 
-#: src/gnome/diagnostics/workflows36.rs:96 src/gnome/search.rs:379
+#: src/gnome/diagnostics/workflows36.rs:96 src/gnome/search.rs:391
 msgid "Case Sensitive"
 msgstr ""
 
@@ -573,7 +573,7 @@ msgstr ""
 msgid "Change List Level"
 msgstr ""
 
-#: src/gnome/review.rs:453
+#: src/gnome/review.rs:459
 msgid "Changes"
 msgstr ""
 
@@ -637,7 +637,7 @@ msgstr ""
 msgid "Choose a Dictionary Folder"
 msgstr ""
 
-#: src/gnome/files.rs:219 src/gnome/pdf_dialog.rs:114 src/gnome/picture_controls.rs:411 src/gnome/template_save.rs:34
+#: src/gnome/file_actions.rs:228 src/gnome/files.rs:219 src/gnome/pdf_dialog.rs:114 src/gnome/picture_controls.rs:411 src/gnome/template_save.rs:34
 msgid "Choose a Local File"
 msgstr ""
 
@@ -821,7 +821,7 @@ msgstr ""
 msgid "Comment Text"
 msgstr ""
 
-#: src/gnome/annotations.rs:157 src/gnome/review.rs:454
+#: src/gnome/annotations.rs:157 src/gnome/review.rs:460
 msgid "Comments"
 msgstr ""
 
@@ -897,7 +897,7 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: src/gnome/file_actions.rs:186
+#: src/gnome/file_actions.rs:249
 msgid "Copy Exported"
 msgstr ""
 
@@ -917,7 +917,7 @@ msgstr ""
 msgid "Correction Options"
 msgstr ""
 
-#: src/gnome/review.rs:452
+#: src/gnome/review.rs:458
 msgid "Corrections"
 msgstr ""
 
@@ -945,7 +945,7 @@ msgstr ""
 msgid "Could Not Open Document"
 msgstr ""
 
-#: src/gnome/files.rs:250
+#: src/gnome/file_actions.rs:236 src/gnome/files.rs:257
 msgid "Could Not Open Save Dialog: {e}"
 msgstr ""
 
@@ -1233,7 +1233,7 @@ msgstr ""
 msgid "Delete Table"
 msgstr ""
 
-#: src/editing.rs:74
+#: src/editing.rs:83
 msgid "Delete Word"
 msgstr ""
 
@@ -1373,7 +1373,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:67 src/gnome/files.rs:327 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:157
+#: src/gnome/application.rs:67 src/gnome/files.rs:334 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:157
 msgid "Document"
 msgstr ""
 
@@ -1421,11 +1421,11 @@ msgstr ""
 msgid "Document protection prevents changing header/footer settings"
 msgstr ""
 
-#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:197 src/gnome/menus.rs:824 src/gnome/tab.rs:843
+#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:260 src/gnome/menus.rs:824 src/gnome/tab.rs:843
 msgid "Documents"
 msgstr ""
 
-#: src/gnome/files.rs:366
+#: src/gnome/files.rs:373
 msgid "Documents (.docx, .odt)"
 msgstr ""
 
@@ -1493,7 +1493,7 @@ msgstr ""
 msgid "Drop caps cannot be used in a table."
 msgstr ""
 
-#: src/gnome/file_actions.rs:255
+#: src/gnome/file_actions.rs:318
 msgid "Duplicate in a New Tab"
 msgstr ""
 
@@ -1649,7 +1649,7 @@ msgstr ""
 msgid "Enter your name."
 msgstr ""
 
-#: src/gnome/search.rs:387
+#: src/gnome/search.rs:399
 msgid "Entire Document"
 msgstr ""
 
@@ -1681,7 +1681,7 @@ msgstr ""
 msgid "Exactly (pt)"
 msgstr ""
 
-#: src/gnome/search.rs:401
+#: src/gnome/search.rs:413
 msgid "Example: ([0-9]+), replacement: $1. Patterns must select text; empty matches cannot be replaced."
 msgstr ""
 
@@ -1705,11 +1705,11 @@ msgstr ""
 msgid "Export Anyway"
 msgstr ""
 
-#: src/gnome/file_actions.rs:150
+#: src/gnome/file_actions.rs:152 src/gnome/file_actions.rs:206
 msgid "Export to Another Format"
 msgstr ""
 
-#: src/gnome/file_actions.rs:258
+#: src/gnome/file_actions.rs:321
 msgid "Export to Another Format…"
 msgstr ""
 
@@ -1723,6 +1723,10 @@ msgstr ""
 
 #: src/gnome/pdf_dialog.rs:144
 msgid "Exporting PDF…"
+msgstr ""
+
+#: src/gnome/file_actions.rs:177
+msgid "Export…"
 msgstr ""
 
 #: src/gnome/links.rs:109
@@ -1905,7 +1909,7 @@ msgstr ""
 msgid "Form Field"
 msgstr ""
 
-#: src/gnome/format_bar.rs:995 src/gnome/menus.rs:874 src/gnome/review.rs:328
+#: src/gnome/format_bar.rs:995 src/gnome/menus.rs:874 src/gnome/review.rs:329
 msgid "Formatting"
 msgstr ""
 
@@ -1949,7 +1953,7 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: src/gnome/review.rs:374
+#: src/gnome/review.rs:380
 msgid "Go to Change"
 msgstr ""
 
@@ -2005,7 +2009,7 @@ msgstr ""
 msgid "Headers"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:412 src/gnome/header_options.rs:81 src/gnome/search.rs:390
+#: src/gnome/document_properties_dialog.rs:412 src/gnome/header_options.rs:81 src/gnome/search.rs:402
 msgid "Headers and Footers"
 msgstr ""
 
@@ -2217,7 +2221,7 @@ msgstr ""
 msgid "Include .pdf in the file name"
 msgstr ""
 
-#: src/saving.rs:212
+#: src/saving.rs:217 src/saving.rs:239
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr ""
 
@@ -2285,7 +2289,7 @@ msgstr ""
 msgid "Insert Column to the Right"
 msgstr ""
 
-#: src/gnome/file_actions.rs:194
+#: src/gnome/file_actions.rs:257
 msgid "Insert Document"
 msgstr ""
 
@@ -2525,6 +2529,10 @@ msgstr ""
 msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
 msgstr ""
 
+#: src/gnome/file_actions.rs:153
+msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgstr ""
+
 #: src/gnome/word_lists.rs:174
 msgid "Leaf writes the full text when you type the short one and a space."
 msgstr ""
@@ -2661,7 +2669,7 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
-#: src/gnome/review.rs:496
+#: src/gnome/review.rs:502
 msgid "Mark Changes in Text"
 msgstr ""
 
@@ -2669,7 +2677,7 @@ msgstr ""
 msgid "Mark as Decorative"
 msgstr ""
 
-#: src/gnome/file_actions.rs:155
+#: src/gnome/file_actions.rs:143
 msgid "Markdown (.md)"
 msgstr ""
 
@@ -2785,11 +2793,11 @@ msgstr ""
 msgid "Move with Text"
 msgstr ""
 
-#: src/gnome/review.rs:326
+#: src/gnome/review.rs:327
 msgid "Moved From"
 msgstr ""
 
-#: src/gnome/review.rs:327
+#: src/gnome/review.rs:328
 msgid "Moved To"
 msgstr ""
 
@@ -2905,7 +2913,7 @@ msgstr ""
 msgid "No List"
 msgstr ""
 
-#: src/gnome/search.rs:120 src/gnome/search.rs:230
+#: src/gnome/search.rs:131 src/gnome/search.rs:241
 msgid "No Matches"
 msgstr ""
 
@@ -3001,7 +3009,7 @@ msgstr ""
 msgid "Not saved to a file"
 msgstr ""
 
-#: src/gnome/search.rs:389
+#: src/gnome/search.rs:401
 msgid "Notes"
 msgstr ""
 
@@ -3033,7 +3041,7 @@ msgstr ""
 msgid "One"
 msgstr ""
 
-#: src/gnome/file_actions.rs:224 src/lib.rs:63
+#: src/gnome/file_actions.rs:287 src/lib.rs:63
 msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 msgstr ""
 
@@ -3065,7 +3073,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: src/gnome/file_actions.rs:254
+#: src/gnome/file_actions.rs:317
 msgid "Open Containing Folder"
 msgstr ""
 
@@ -3129,7 +3137,7 @@ msgstr ""
 msgid "PDF Exported"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:96 src/gnome/document_properties_dialog.rs:380 src/gnome/search.rs:166
+#: src/gnome/document_properties_dialog.rs:96 src/gnome/document_properties_dialog.rs:380 src/gnome/search.rs:177
 msgid "Page"
 msgstr ""
 
@@ -3193,11 +3201,11 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:428 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/format136.rs:431 src/gnome/diagnostics/register.rs:405 src/gnome/format_bar.rs:144 src/gnome/paragraph.rs:1370 src/gnome/tab.rs:357 src/gnome/tab.rs:686 src/gnome/toolbar_preferences.rs:236
+#: src/gnome/context.rs:135 src/gnome/context.rs:428 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/format136.rs:431 src/gnome/diagnostics/register.rs:408 src/gnome/format_bar.rs:144 src/gnome/paragraph.rs:1370 src/gnome/tab.rs:357 src/gnome/tab.rs:686 src/gnome/toolbar_preferences.rs:236
 msgid "Paragraph"
 msgstr ""
 
-#: src/gnome/review.rs:356
+#: src/gnome/review.rs:362
 msgid "Paragraph Break"
 msgstr ""
 
@@ -3241,7 +3249,7 @@ msgstr ""
 msgid "Paste Plain Text"
 msgstr ""
 
-#: src/gnome/search.rs:346
+#: src/gnome/search.rs:358
 msgid "Paste tabs or line endings directly. Plain-text line endings find both soft breaks and paragraph boundaries."
 msgstr ""
 
@@ -3249,7 +3257,7 @@ msgstr ""
 msgid "Paste without Formatting"
 msgstr ""
 
-#: src/gnome/search.rs:421
+#: src/gnome/search.rs:433
 msgid "Pasted line endings create paragraphs. Text such as ^p and $1 stays literal unless Regular Expressions is enabled."
 msgstr ""
 
@@ -3313,7 +3321,7 @@ msgstr ""
 msgid "Placement of {label}"
 msgstr ""
 
-#: src/gnome/file_actions.rs:157
+#: src/gnome/file_actions.rs:145
 msgid "Plain Text (.txt)"
 msgstr ""
 
@@ -3357,7 +3365,7 @@ msgstr ""
 msgid "Preparing to Print…"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows36.rs:98 src/gnome/search.rs:398
+#: src/gnome/diagnostics/workflows36.rs:98 src/gnome/search.rs:410
 msgid "Preserve Capitalization"
 msgstr ""
 
@@ -3389,7 +3397,7 @@ msgstr ""
 msgid "Protect with a Password"
 msgstr ""
 
-#: src/gnome/file_actions.rs:262
+#: src/gnome/file_actions.rs:325
 msgid "Protect with a Password…"
 msgstr ""
 
@@ -3465,15 +3473,15 @@ msgstr ""
 msgid "Regular"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows36.rs:99 src/gnome/search.rs:395
+#: src/gnome/diagnostics/workflows36.rs:99 src/gnome/search.rs:407
 msgid "Regular Expressions"
 msgstr ""
 
-#: src/gnome/review.rs:400
+#: src/gnome/review.rs:406 src/review.rs:100
 msgid "Reject"
 msgstr ""
 
-#: src/gnome/review.rs:479
+#: src/gnome/review.rs:485
 msgid "Reject Changes"
 msgstr ""
 
@@ -3525,7 +3533,7 @@ msgstr ""
 msgid "Rename Style"
 msgstr ""
 
-#: src/gnome/file_actions.rs:253 src/gnome/styles.rs:410
+#: src/gnome/file_actions.rs:316 src/gnome/styles.rs:410
 msgid "Rename…"
 msgstr ""
 
@@ -3569,11 +3577,11 @@ msgstr ""
 msgid "Repeated word: {word}"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:597 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/menus.rs:868 src/gnome/picture_controls.rs:294 src/gnome/search.rs:380 src/search.rs:524
+#: src/gnome/diagnostics/alpha43.rs:597 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/menus.rs:868 src/gnome/picture_controls.rs:294 src/gnome/search.rs:392 src/search.rs:524
 msgid "Replace"
 msgstr ""
 
-#: src/gnome/search.rs:432 src/gnome/search.rs:435
+#: src/gnome/search.rs:444 src/gnome/search.rs:447
 msgid "Replace All Matches"
 msgstr ""
 
@@ -3585,12 +3593,16 @@ msgstr ""
 msgid "Replace Image…"
 msgstr ""
 
-#: src/gnome/search.rs:173 src/gnome/search.rs:175
+#: src/gnome/search.rs:184 src/gnome/search.rs:186
 msgid "Replace This Match"
 msgstr ""
 
-#: src/gnome/search.rs:418 src/gnome/search.rs:426 src/gnome/word_lists.rs:181
+#: src/gnome/search.rs:430 src/gnome/search.rs:438 src/gnome/word_lists.rs:181
 msgid "Replace With"
+msgstr ""
+
+#: src/gnome/review.rs:326
+msgid "Replacement"
 msgstr ""
 
 #: src/gnome/document_fonts.rs:164
@@ -3661,7 +3673,7 @@ msgstr ""
 msgid "Review"
 msgstr ""
 
-#: src/gnome/review.rs:461
+#: src/gnome/review.rs:467
 msgid "Review Filter"
 msgstr ""
 
@@ -3681,7 +3693,7 @@ msgstr ""
 msgid "Reviewing Pane"
 msgstr ""
 
-#: src/gnome/file_actions.rs:154
+#: src/gnome/file_actions.rs:142
 msgid "Rich Text (.rtf)"
 msgstr ""
 
@@ -3797,7 +3809,7 @@ msgstr ""
 msgid "Save Changes?"
 msgstr ""
 
-#: src/gnome/files.rs:361
+#: src/gnome/files.rs:368
 msgid "Save Document — DOCX or ODT"
 msgstr ""
 
@@ -3817,7 +3829,7 @@ msgstr ""
 msgid "Save Image As…"
 msgstr ""
 
-#: src/gnome/files.rs:359
+#: src/gnome/files.rs:366
 msgid "Save a Copy — DOCX or ODT"
 msgstr ""
 
@@ -3893,7 +3905,7 @@ msgstr ""
 msgid "Save as Template"
 msgstr ""
 
-#: src/gnome/file_actions.rs:256
+#: src/gnome/file_actions.rs:319
 msgid "Save as Template…"
 msgstr ""
 
@@ -3925,7 +3937,7 @@ msgstr ""
 msgid "Search (Ctrl+F)"
 msgstr ""
 
-#: src/gnome/search.rs:342 src/gnome/search.rs:351 src/gnome/tab.rs:31 src/gnome/tab.rs:54
+#: src/gnome/search.rs:354 src/gnome/search.rs:363 src/gnome/tab.rs:31 src/gnome/tab.rs:54
 msgid "Search Document"
 msgstr ""
 
@@ -3933,11 +3945,11 @@ msgstr ""
 msgid "Search Document (Ctrl+F)"
 msgstr ""
 
-#: src/gnome/search.rs:394
+#: src/gnome/search.rs:406
 msgid "Search In"
 msgstr ""
 
-#: src/gnome/search.rs:363 src/gnome/search.rs:366
+#: src/gnome/search.rs:375 src/gnome/search.rs:378
 msgid "Search Options"
 msgstr ""
 
@@ -4109,11 +4121,11 @@ msgstr ""
 msgid "Selected Image"
 msgstr ""
 
-#: src/gnome/columns.rs:246 src/gnome/columns.rs:259 src/gnome/search.rs:391
+#: src/gnome/columns.rs:246 src/gnome/columns.rs:259 src/gnome/search.rs:403
 msgid "Selected Text"
 msgstr ""
 
-#: src/gnome/search.rs:406
+#: src/gnome/search.rs:418
 msgid "Selected Text uses the document selection. Edits outside this search invalidate that range."
 msgstr ""
 
@@ -4413,7 +4425,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:427 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:404 src/gnome/styles.rs:521 src/gnome/tab.rs:353 src/gnome/tab.rs:685
+#: src/gnome/context.rs:132 src/gnome/context.rs:427 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:407 src/gnome/styles.rs:521 src/gnome/tab.rs:353 src/gnome/tab.rs:685
 msgid "Style"
 msgstr ""
 
@@ -4589,7 +4601,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:429 src/gnome/diagnostics/adaptive.rs:69 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/format136.rs:430 src/gnome/diagnostics/register.rs:406 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:143 src/gnome/page_background.rs:48 src/gnome/references.rs:340 src/gnome/tab.rs:309 src/gnome/tab.rs:344 src/gnome/tab.rs:687 src/gnome/toolbar_preferences.rs:235
+#: src/gnome/context.rs:138 src/gnome/context.rs:429 src/gnome/diagnostics/adaptive.rs:69 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/format136.rs:430 src/gnome/diagnostics/register.rs:409 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:143 src/gnome/page_background.rs:48 src/gnome/references.rs:340 src/gnome/tab.rs:309 src/gnome/tab.rs:344 src/gnome/tab.rs:687 src/gnome/toolbar_preferences.rs:235
 msgid "Text"
 msgstr ""
 
@@ -4709,7 +4721,7 @@ msgstr ""
 msgid "The document contains no pages"
 msgstr ""
 
-#: src/gnome/file_actions.rs:233
+#: src/gnome/file_actions.rs:296
 msgid "The document has a password. Open it and copy its content instead."
 msgstr ""
 
@@ -4781,7 +4793,7 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/saving.rs:255
+#: src/saving.rs:280
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -4849,7 +4861,7 @@ msgstr ""
 msgid "The paragraph must start with a letter."
 msgstr ""
 
-#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:159 src/saving.rs:217 src/templates.rs:116 src/templates.rs:147
+#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:159 src/saving.rs:222 src/templates.rs:116 src/templates.rs:147
 msgid "The path is not UTF-8"
 msgstr ""
 
@@ -4981,7 +4993,7 @@ msgstr ""
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
-#: src/review.rs:38 src/review.rs:46
+#: src/review.rs:88 src/review.rs:114
 msgid "This change is out of date. Refresh Review."
 msgstr ""
 
@@ -5109,7 +5121,7 @@ msgstr ""
 msgid "Turn off change tracking before replacing document fonts."
 msgstr ""
 
-#: src/gnome/review.rs:498
+#: src/gnome/review.rs:504
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr ""
 
@@ -5125,7 +5137,7 @@ msgstr ""
 msgid "Type Text"
 msgstr ""
 
-#: src/gnome/search.rs:118 src/gnome/search.rs:443
+#: src/gnome/search.rs:129 src/gnome/search.rs:455
 msgid "Type to Search"
 msgstr ""
 
@@ -5173,7 +5185,7 @@ msgstr ""
 msgid "UnicodeMath: (a+b)/(c+d), x^2, x_1, √(x). Use ordinary Unicode symbols; this is not a LaTeX editor."
 msgstr ""
 
-#: src/gnome/review.rs:337
+#: src/gnome/review.rs:338
 msgid "Unknown Author"
 msgstr ""
 
@@ -5297,7 +5309,7 @@ msgstr ""
 msgid "Wavy"
 msgstr ""
 
-#: src/gnome/file_actions.rs:156
+#: src/gnome/file_actions.rs:144
 msgid "Web Page (.html)"
 msgstr ""
 
@@ -5317,7 +5329,7 @@ msgstr ""
 msgid "Whole Table"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows36.rs:97 src/gnome/search.rs:383
+#: src/gnome/diagnostics/workflows36.rs:97 src/gnome/search.rs:395
 msgid "Whole Words"
 msgstr ""
 
@@ -5365,7 +5377,7 @@ msgstr ""
 msgid "Word documents can't have comments here. Add it in the text."
 msgstr ""
 
-#: src/gnome/file_actions.rs:239 src/lib.rs:79
+#: src/gnome/file_actions.rs:302 src/lib.rs:79
 msgid "WordCraft Could Not Open the File: {e}"
 msgstr ""
 
@@ -5481,7 +5493,7 @@ msgstr ""
 msgid "{current} of {total}"
 msgstr ""
 
-#: src/gnome/review.rs:331
+#: src/gnome/review.rs:332
 msgid "{kind} — {author}"
 msgstr ""
 

@@ -424,6 +424,13 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/everyday47-key-test.sh 2>&1 | tee "everyday47-$language.log"
         done
+    - name: Verify exporting, styled lists, split changes and Shift+F3
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 180s bash tools/retest48-key-test.sh 2>&1 | tee "retest48-$language.log"
+        done
     - name: Verify tab, page, paragraph, case and spacing keys, and correction switches
       if: ${{ matrix.group == 'text' }}
       run: |
@@ -1273,6 +1280,11 @@ jobs:
         LEAF84_GDB: '1'
         LEAF84_GDB_BINARY: ${{ github.workspace }}/debug-native/wordcraft-gnome
       run: bash tools/dictionary84-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/dictionary84-installed
+    - name: Verify exporting, styled lists, changes and Shift+F3 in the installed Flatpak
+      run: |
+        set -o pipefail
+        mkdir -p dist/retest48-installed
+        bash tools/retest48-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/retest48-installed 2>&1 | tee dist/retest48-installed/test.log
     - name: Exercise the installed sandbox and desktop launcher
       run: |
         set -o pipefail

@@ -4885,3 +4885,9 @@ msgstr "Word documents can't have comments here. Add it in the text."
 
 msgid "Update Indexes"
 msgstr "Update Indexes"
+
+msgid "Export…"
+msgstr "Export…"
+
+msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgstr "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
