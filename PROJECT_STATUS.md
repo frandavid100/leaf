@@ -77,6 +77,10 @@ links, bibliographies were rewritten). A second table of contents can be inserte
 right click on any index offers Update Indexes. Engine `29d641c88`, patch
 `patches/craft-libs-0.22-several-indexes.patch`; tests: `tests/engine_changes.rs`, `tests/toc_import.rs`.
 
+Item 59, ink drawn in Word: only 5 of the 5,000 documents have any. It was kept, but drawn without
+the width of the pen, so dots vanished, and saving shrank the picture that other programs show.
+Patch `patches/craft-libs-0.22-ink-size.patch`; test: `tests/word_ink.rs`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

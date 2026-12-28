@@ -93,6 +93,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
   one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
   floating picture can wrap the text of the page before (1201).
+- **Ink.** Only 5 documents have drawings made by hand in Word, 15 in all. Each is kept on saving
+  and drawn at the size of the picture Word keeps of it, pen included; before, dots vanished and a
+  signature was slightly shrunk (3641). Ink without that picture would show an empty box; none of
+  the 5,000 has any.
 - **Colors.** Headings black on black are readable again in 139 documents, and percentage patterns
   are drawn in their gray. Striped and crossed patterns are still drawn as their plain fill.
 - **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only
