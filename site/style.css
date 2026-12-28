@@ -80,9 +80,10 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .get{text-align:center}
 .get h2{font-size:clamp(34px,5vw,60px)}
 .get details{max-width:620px;margin-inline:auto}
-.get .main{margin-block:32px 12px;padding:16px 34px;font-size:19px}
+.get .main{margin-top:4px;padding:16px 34px;font-size:19px}
 .get .box,.code{text-align:left}
 .get summary{margin-top:12px}
+.get p{margin:18px 0 12px;font-size:16px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,5vw,72px);align-items:start}
 .two p{margin-top:16px}
 .main{display:inline-block;margin-top:24px;background:var(--link);color:light-dark(#fff,#1d1d20)}
