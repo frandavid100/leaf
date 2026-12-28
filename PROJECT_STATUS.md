@@ -1,14 +1,5 @@
 # Current state of Leaf
 
-
-<!-- candidate-alpha:start -->
-## Candidate: 0.1.0-alpha.47
-
-Joins tables with rounded widths (#277), keeps linked pictures in DOCX and adds recent
-documents, word count and word shortcuts. Waits for David's test and approval.
-[Scope and limits](docs/ALPHA47_REVIEW.md).
-<!-- candidate-alpha:end -->
-
 ## 28/12/2026 — files, versions, tables and drawings, for the release after alpha.47
 
 Items 31 to 50 of David's list, which completes it.
@@ -59,17 +50,17 @@ instead of leaving the document (F6 still does). Page Up and Page Down move the 
 what the window shows. There are keys for a nonbreaking space, moving paragraphs, changing
 case, strikethrough, subscript, superscript, numbered lists and line spacing. Preferences
 can turn off each kind of correction while typing. Ctrl+Backspace and Ctrl+Delete leave one
-space between the words that remain, which David missed when testing alpha.47. Tests: `tests/typing_keys.rs` and
-`tools/typing48-key-test.sh`.
+space between the words that remain, which David missed when testing alpha.47. Tests:
+`tests/typing_keys.rs`, `tests/everyday_editing.rs` and `tools/typing48-key-test.sh`.
 
-## 28/12/2026 — linked pictures, for the release after alpha.46
+## 28/12/2026 — linked pictures, in alpha.47
 
 Saving a DOCX deleted the pictures that are only linked to another file, also in alpha.45
 and alpha.46. They are now kept, drawn as a grey box, and saved with their link, which is
 never followed. The change is in the vendored craft-docx ([patches](patches/README.md)).
 Tests: `tests/linked_pictures.rs`. Not tried in Word or in the installed Flatpak.
 
-## 28/12/2026 — everyday improvements, for the release after alpha.46
+## 28/12/2026 — everyday improvements, in alpha.47
 
 Ctrl+Backspace and Ctrl+Delete remove a word, Ctrl+Up and Ctrl+Down move by paragraph and
 Ctrl+Enter inserts a page break. Word Count covers the document and the selection. The main
@@ -173,10 +164,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-alpha.46
+## Latest verified release: 0.1.0-alpha.47
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.46). Closed issues: #1, #99, #152, #252, #261, #265, #267, #268, #277, #281, #284, #292, #293, #300.
-Still open: #185, #231, #279, #285.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47). Closed issues: #277.
+Still open: #185.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 

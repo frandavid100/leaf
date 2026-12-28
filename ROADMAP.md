@@ -1,13 +1,6 @@
 # Leaf roadmap
 
 
-<!-- candidate-alpha:start -->
-## Candidate: 0.1.0-alpha.47
-
-Joins tables with rounded widths (#277), keeps linked pictures in DOCX and adds recent
-documents, word count and word shortcuts. Waits for David's test and approval.
-[Scope and limits](docs/ALPHA47_REVIEW.md).
-<!-- candidate-alpha:end -->
 
 ## 27/12/2026 — WordCraft 0.22.0 update
 
@@ -71,10 +64,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows builds are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-alpha.46
+## Latest verified release: 0.1.0-alpha.47
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.46). Closed issues: #1, #99, #152, #252, #261, #265, #267, #268, #277, #281, #284, #292, #293, #300.
-Still open: #185, #231, #279, #285.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47). Closed issues: #277.
+Still open: #185.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
