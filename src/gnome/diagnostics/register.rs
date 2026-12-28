@@ -73,6 +73,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--finding48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, finding48_checks::run);
     }
+    if requested("--insert48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, insert48_checks::run);
+    }
     if requested("--typing48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, typing48_checks::run);
     }

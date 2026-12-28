@@ -141,6 +141,37 @@ pub fn set_window_size(size: WindowSize) -> Result<(), String> {
         }),
     )
 }
+/// The last symbols and emoji inserted, newest first.
+pub fn recent_symbols() -> Vec<String> {
+    let mut symbols: Vec<String> =
+        serde_json::from_value(read()["recent_symbols"].clone()).unwrap_or_default();
+    symbols.truncate(10);
+    symbols
+}
+pub fn add_recent_symbol(symbol: &str) -> Result<(), String> {
+    let mut symbols = recent_symbols();
+    symbols.retain(|other| other != symbol);
+    symbols.insert(0, symbol.to_owned());
+    symbols.truncate(10);
+    update("recent_symbols", serde_json::json!(symbols))
+}
+/// The font of new documents and its size in points, when the person chose one.
+pub fn document_font() -> Option<(String, f32)> {
+    let settings = read();
+    let saved = &settings["document_font"];
+    let name = saved["name"].as_str().filter(|name| !name.is_empty())?;
+    let size = saved["size"]
+        .as_f64()
+        .filter(|v| (1.0..=400.0).contains(v))?;
+    Some((name.to_owned(), size as f32))
+}
+pub fn set_document_font(font: Option<(&str, f32)>) -> Result<(), String> {
+    let value = font.map_or(
+        serde_json::Value::Null,
+        |(name, size)| serde_json::json!({"name": name, "size": size}),
+    );
+    update("document_font", value)
+}
 pub fn check_spelling() -> bool {
     read()["spelling"].as_bool().unwrap_or(true)
 }

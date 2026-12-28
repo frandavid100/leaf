@@ -19,6 +19,40 @@ pub fn selected(s: &Session) -> Option<(Pos, f32, f32)> {
         _ => None,
     }
 }
+/// The selected picture's own file, as it is stored, and its extension.
+pub fn file(s: &Session) -> Result<(std::sync::Arc<Vec<u8>>, &'static str), String> {
+    let object = selected(s).and_then(|(pos, _, _)| s.doc.para_at(&pos)?.object_at(pos.off));
+    let Some(InlineObject::Image { media, .. }) = object else {
+        return Err(wordcraft_gnome::t!("Select an Image").into());
+    };
+    let bytes = s
+        .doc
+        .media
+        .get(media)
+        .filter(|bytes| !bytes.is_empty())
+        .ok_or(wordcraft_gnome::t!("The image is not in the document"))?;
+    let starts = |magic: &[u8]| bytes.starts_with(magic);
+    let extension = if starts(b"\x89PNG") {
+        "png"
+    } else if starts(b"\xff\xd8") {
+        "jpg"
+    } else if starts(b"GIF8") {
+        "gif"
+    } else if starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "webp"
+    } else if starts(b"BM") {
+        "bmp"
+    } else if starts(b"II*\0") || starts(b"MM\0*") {
+        "tif"
+    } else if let Some((_, _, extension)) = wordcraft_render::metafile_size(bytes) {
+        extension
+    } else if bytes.windows(4).take(4096).any(|part| part == b"<svg") {
+        "svg"
+    } else {
+        return Err(wordcraft_gnome::t!("Could Not Read Image").into());
+    };
+    Ok((bytes.clone(), extension))
+}
 pub fn select(s: &mut Session, pos: &Pos) -> Result<(), String> {
     if !matches!(
         s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)),

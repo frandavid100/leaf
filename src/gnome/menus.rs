@@ -177,6 +177,24 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     recent::install(host);
     reopen::install(host);
     document_drop::install(host);
+    window_action(host, "fullscreen", |h| {
+        h.window.set_fullscreened(!h.window.is_fullscreen());
+    });
+    window_action(host, "insert-date", |h| {
+        if let Some(ui) = selected_ui(h) {
+            insert_text::show_dates(&ui, &h.window);
+        }
+    });
+    window_action(host, "insert-symbol", |h| {
+        if let Some(ui) = selected_ui(h) {
+            insert_text::show_symbols(&ui, &h.window);
+        }
+    });
+    window_action(host, "save-template", |h| {
+        if let Some(ui) = selected_ui(h) {
+            template_save::show(&ui, &h.window);
+        }
+    });
     window_action(host, "go-to-page", |h| {
         if let Some(ui) = selected_ui(h) {
             page_jump::show(&ui, &h.window);
@@ -351,6 +369,9 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         ("check-spelling", vec!["F7"]),
         ("word-count", vec!["<Control><Shift>g"]),
         ("go-to-page", vec!["<Control>g"]),
+        ("fullscreen", vec!["F11"]),
+        ("insert-symbol", vec!["<Control>period"]),
+        ("insert-date", vec!["<Alt><Shift>d"]),
         ("find-next", vec!["F3"]),
         ("find-previous", vec!["<Control><Shift>F3"]),
         ("reopen-tab", vec!["<Control><Shift>t"]),
@@ -528,6 +549,18 @@ pub(super) fn elements_menu() -> gio::Menu {
         "insert-footnote",
         Some("<Control><Alt>f"),
     );
+    menu_item(
+        &context,
+        wordcraft_gnome::t!("Symbols and Emoji…"),
+        "insert-symbol",
+        Some("<Control>period"),
+    );
+    menu_item(
+        &context,
+        wordcraft_gnome::t!("Date and Time…"),
+        "insert-date",
+        Some("<Alt><Shift>d"),
+    );
     add.append_section(None, &context);
     let sections = gio::Menu::new();
     let headers = gio::Menu::new();
@@ -585,6 +618,12 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         wordcraft_gnome::t!("Save As…"),
         "save-as",
         Some("<Control><Shift>s"),
+    );
+    menu_item(
+        &save,
+        wordcraft_gnome::t!("Save as Template…"),
+        "save-template",
+        None,
     );
     menu_item(
         &save,
@@ -699,6 +738,7 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                     "<Control><Shift>t",
                 ),
                 (wordcraft_gnome::t!("Print"), "<Control>p"),
+                (wordcraft_gnome::t!("Full Screen"), "F11"),
             ],
         ),
         (

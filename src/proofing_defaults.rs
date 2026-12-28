@@ -116,6 +116,10 @@ pub fn new_document() -> Session {
     let defaults = &mut Arc::make_mut(&mut doc.styles).default_chr;
     defaults.lang = Some(preferred_language());
     defaults.no_proof = Some(!crate::preferences::check_spelling());
+    if let Some((name, size)) = crate::preferences::document_font() {
+        defaults.font = Some(name.as_str().into());
+        defaults.size = Some(size);
+    }
     Session::new(doc)
 }
 pub fn preferred_language() -> String {

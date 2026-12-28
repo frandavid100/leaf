@@ -451,6 +451,21 @@ pub(super) fn show_document_context(
                     }
                 },
             );
+            let p = parent.downgrade();
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Save Image As…"),
+                "picture-save",
+                true,
+                move |u| {
+                    if let Some(p) = p.upgrade() {
+                        save_picture(u, &p);
+                    }
+                },
+            );
             context_item(
                 &specific,
                 &group,

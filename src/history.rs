@@ -393,6 +393,8 @@ pub fn description(label: &str) -> String {
         "Move Paragraph Up" => wordcraft_gnome::t!("Move Paragraph Up"),
         "Move Table by Dragging" => wordcraft_gnome::t!("Move Table by Dragging"),
         "New Comment" => wordcraft_gnome::t!("New Comment"),
+        "Symbol" => wordcraft_gnome::t!("Symbol"),
+        "Date & Time" => wordcraft_gnome::t!("Date and Time"),
         "Nonbreaking Space" => wordcraft_gnome::t!("Nonbreaking Space"),
         "Normal Style" => wordcraft_gnome::t!("Normal Style"),
         "Page Setup" => wordcraft_gnome::t!("Page Setup"),

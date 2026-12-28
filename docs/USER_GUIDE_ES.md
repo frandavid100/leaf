@@ -22,6 +22,12 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   cerrada. Ctrl+G va a una página por su número.
 - Los archivos .txt se abren como documento nuevo: al guardar, Leaf propone un DOCX y
   no cambia el texto original.
+- Elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
+  la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
+  imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
+- Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
+  páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa.
+- Preferencias permite elegir el tipo de letra y el tamaño de los documentos nuevos.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
   Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
   mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.

@@ -744,7 +744,7 @@ fn refresh_recoveries() {
         }
     });
 }
-fn refresh_folders() {
+pub(super) fn refresh_folders() {
     WORKSPACES.with(|hosts| {
         for host in hosts.borrow().iter() {
             for (_, ui) in host.docs.borrow().iter() {

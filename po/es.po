@@ -4273,3 +4273,96 @@ msgstr "Solo se admiten archivos DOCX, ODT y TXT"
 
 msgid "document;word;docx;odt;txt;write;"
 msgstr "documento;texto;docx;odt;txt;escribir;"
+
+msgid "Save Image As…"
+msgstr "Guardar imagen como…"
+
+msgid "Date and Time"
+msgstr "Fecha y hora"
+
+msgid "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
+msgstr "Se inserta como texto que no cambia. Para una fecha que se actualice sola, usa los campos automáticos."
+
+msgid "Punctuation"
+msgstr "Puntuación"
+
+msgid "Currency"
+msgstr "Monedas"
+
+msgid "Mathematics"
+msgstr "Matemáticas"
+
+msgid "Arrows"
+msgstr "Flechas"
+
+msgid "Greek Letters"
+msgstr "Letras griegas"
+
+msgid "Shapes and Marks"
+msgstr "Formas y marcas"
+
+msgid "Symbols and Emoji"
+msgstr "Símbolos y emojis"
+
+msgid "Emoji"
+msgstr "Emojis"
+
+msgid "Recently Used"
+msgstr "Usados hace poco"
+
+msgid "Symbols and Emoji…"
+msgstr "Símbolos y emojis…"
+
+msgid "Date and Time…"
+msgstr "Fecha y hora…"
+
+msgid "Save as Template…"
+msgstr "Guardar como plantilla…"
+
+msgid "Full Screen"
+msgstr "Pantalla completa"
+
+msgid "All Pages"
+msgstr "Todas las páginas"
+
+msgid "Current Page ({page})"
+msgstr "Página actual ({page})"
+
+msgid "Some Pages"
+msgstr "Algunas páginas"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Save Image"
+msgstr "Guardar imagen"
+
+msgid "Image Saved"
+msgstr "Imagen guardada"
+
+msgid "Save as Template"
+msgstr "Guardar como plantilla"
+
+msgid "Templates (.dotx)"
+msgstr "Plantillas (.dotx)"
+
+msgid "Template Saved"
+msgstr "Plantilla guardada"
+
+msgid "New Documents"
+msgstr "Documentos nuevos"
+
+msgid "Use the Original Font"
+msgstr "Usar el tipo de letra original"
+
+msgid "Symbol"
+msgstr "Símbolo"
+
+msgid "Write pages as 1-3,5"
+msgstr "Escribe las páginas así: 1-3,5"
+
+msgid "The image is not in the document"
+msgstr "La imagen no está en el documento"
+
+msgid "Include .dotx in the file name"
+msgstr "Incluye .dotx en el nombre del archivo"

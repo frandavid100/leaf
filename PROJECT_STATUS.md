@@ -9,6 +9,13 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — inserting, saving and printing, for the release after alpha.47
+
+Items 14 to 20 of David's list: today's date as text, symbols and emoji, saving a picture of
+the document, saving as a template, exporting some pages to PDF, full screen, and the font
+of new documents. Tests: `tests/insert_and_export.rs` and `tools/insert48-key-test.sh`. Not
+tried in the installed Flatpak, where the Templates folder may be read-only.
+
 ## 28/12/2026 — opening, finding and moving, for the release after alpha.47
 
 Items 8 to 13 of David's list. A document reopens where it was left, Ctrl+Shift+T reopens a

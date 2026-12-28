@@ -315,6 +315,47 @@ pub(super) fn choose_replacement_size(ui: &Rc<Ui>, path: std::path::PathBuf) {
     });
     dialog.present(Some(&host.window));
 }
+/// Save the selected picture's own file, without the crop or effects of the document.
+pub(super) fn save_picture(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+    let file = match ui.current.borrow().as_ref() {
+        Some(doc) => pictures::file(&doc.session),
+        None => return,
+    };
+    let (bytes, extension) = match file {
+        Ok(file) => file,
+        Err(error) => {
+            ui.toasts.add_toast(Toast::new(&error));
+            return;
+        }
+    };
+    let dialog = gtk::FileDialog::new();
+    dialog.set_modal(true);
+    dialog.set_title(wordcraft_gnome::t!("Save Image"));
+    let name = format!("{}.{extension}", wordcraft_gnome::t!("Image"));
+    dialog.set_initial_name(Some(&name));
+    let weak = Rc::downgrade(ui);
+    dialog.save(Some(parent), None::<&gio::Cancellable>, move |result| {
+        let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let Ok(file) = result else { return };
+        let saved = file.replace_contents(
+            &bytes,
+            None,
+            false,
+            gio::FileCreateFlags::NONE,
+            None::<&gio::Cancellable>,
+        );
+        let text = match saved {
+            Ok(_) => wordcraft_gnome::t!("Image Saved").to_owned(),
+            Err(error) => wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Could Not Save: {e}"),
+                &[("e", error.to_string())],
+            ),
+        };
+        ui.toasts.add_toast(Toast::new(&text));
+    });
+}
 pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: bool) {
     let identity = document_identity(ui);
     let target = ui

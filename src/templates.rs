@@ -124,6 +124,28 @@ pub fn open(path: &Path) -> Result<Session, String> {
     Ok(session)
 }
 
+/// Write a copy of the document as a template. The session keeps its file and its state.
+pub fn save(session: &Session, path: &Path) -> Result<(), String> {
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("dotx"))
+    {
+        return Err(wordcraft_gnome::t!("Include .dotx in the file name").into());
+    }
+    // The same limits as a DOCX file.
+    if let Some(error) = crate::saving::format_preservation_error(session, Path::new("x.docx")) {
+        return Err(error.into());
+    }
+    let path = path
+        .to_str()
+        .ok_or_else(|| wordcraft_gnome::t!("The path is not UTF-8").to_owned())?;
+    let mut copy = Session::new(session.doc.clone());
+    crate::references::refresh_derived(&mut copy)?;
+    copy.run("file.saveTemplate", &serde_json::json!({"path": path}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// A small process cache lives outside the user's template directory.
 /// Keying by size/mtime avoids stale previews after replacing a template file.
 pub fn preview(path: &Path) -> Result<std::sync::Arc<crate::PageImage>, String> {

@@ -421,12 +421,99 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
         }
     });
     page.add(&proofing);
+    page.add(&new_document_font(&dialog));
     page.add(&corrections(&dialog));
     page.add(&templates::preferences(&dialog));
     dialog.add(&page);
     toolbar_preferences::add(&dialog);
     dialog.present(Some(parent));
     dialog
+}
+
+/// The font of new documents. Templates and existing files keep their own.
+fn new_document_font(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+    use wordcraft_gnome::preferences;
+    let group = adw::PreferencesGroup::new();
+    group.set_title(wordcraft_gnome::t!("New Documents"));
+    let row = adw::ActionRow::new();
+    row.set_title(wordcraft_gnome::t!("Font"));
+    let describe = || {
+        let defaults = wordcraft_gnome::proofing_defaults::new_document();
+        let defaults = &defaults.doc.styles.default_chr;
+        let mut font = gtk::pango::FontDescription::new();
+        font.set_family(defaults.font.as_deref().unwrap_or_default());
+        font.set_size((defaults.size.unwrap_or(12.0) * gtk::pango::SCALE as f32) as i32);
+        font
+    };
+    let button = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
+    button.set_widget_name("preferences-document-font");
+    button.set_valign(gtk::Align::Center);
+    button.set_level(gtk::FontLevel::Family);
+    button.set_use_size(false);
+    button.set_font_desc(&describe());
+    accessible_name(&button, wordcraft_gnome::t!("Font"));
+    let size = adw::SpinRow::with_range(6.0, 96.0, 1.0);
+    size.set_widget_name("preferences-document-font-size");
+    size.set_title(wordcraft_gnome::t!("Font Size"));
+    size.set_digits(1);
+    size.set_value(f64::from(describe().size()) / f64::from(gtk::pango::SCALE));
+    let reset = gtk::Button::from_icon_name("edit-undo-symbolic");
+    reset.set_widget_name("preferences-document-font-reset");
+    reset.set_valign(gtk::Align::Center);
+    reset.add_css_class("flat");
+    accessible_name(&reset, wordcraft_gnome::t!("Use the Original Font"));
+    reset.set_sensitive(preferences::document_font().is_some());
+    row.add_suffix(&reset);
+    row.add_suffix(&button);
+    group.add(&row);
+    group.add(&size);
+    // Restoring the original values is not a choice to remember.
+    let restoring = Rc::new(Cell::new(false));
+    let save = {
+        let (button, size, reset) = (button.downgrade(), size.downgrade(), reset.downgrade());
+        let (restoring, dialog) = (restoring.clone(), dialog.downgrade());
+        move || {
+            let (Some(button), Some(size)) = (button.upgrade(), size.upgrade()) else {
+                return;
+            };
+            if restoring.get() {
+                return;
+            }
+            let font = button.font_desc();
+            let Some(family) = font.as_ref().and_then(|font| font.family()) else {
+                return;
+            };
+            match preferences::set_document_font(Some((family.as_str(), size.value() as f32))) {
+                Ok(()) => {
+                    if let Some(reset) = reset.upgrade() {
+                        reset.set_sensitive(true);
+                    }
+                }
+                Err(error) => {
+                    if let Some(dialog) = dialog.upgrade() {
+                        dialog.add_toast(Toast::new(&error));
+                    }
+                }
+            }
+        }
+    };
+    let save_font = save.clone();
+    button.connect_font_desc_notify(move |_| save_font());
+    size.connect_value_notify(move |_| save());
+    let (button, size) = (button.downgrade(), size.downgrade());
+    reset.connect_clicked(move |reset| {
+        let (Some(button), Some(size)) = (button.upgrade(), size.upgrade()) else {
+            return;
+        };
+        if preferences::set_document_font(None).is_ok() {
+            restoring.set(true);
+            button.set_font_desc(&describe());
+            size.set_value(f64::from(describe().size()) / f64::from(gtk::pango::SCALE));
+            restoring.set(false);
+            reset.set_sensitive(false);
+        }
+    });
+    group
 }
 
 /// What Leaf corrects while typing. A change reaches every open document at once.

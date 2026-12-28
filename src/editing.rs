@@ -18,6 +18,10 @@ pub enum Edit {
     /// The previous list level, or less indent.
     BackTab,
     NonBreakingSpace,
+    /// A symbol or emoji, exactly as given: automatic corrections do not touch it.
+    Symbol(String),
+    /// A date already written as text.
+    Date(String),
     MoveParagraphUp,
     MoveParagraphDown,
     Paste(String),
@@ -47,6 +51,12 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::Tab => ("text.tab", json!({})),
         Edit::BackTab => ("text.backTab", json!({})),
         Edit::NonBreakingSpace => ("text.nbsp", json!({})),
+        Edit::Symbol(text) => ("insert.symbol", json!({"char": text})),
+        Edit::Date(text) => {
+            // The engine copies what is between single quotes as it is.
+            let format = format!("'{}'", text.replace('\'', "''"));
+            ("insert.dateTime", json!({"format": format}))
+        }
         Edit::MoveParagraphUp => ("para.moveUp", json!({})),
         Edit::MoveParagraphDown => ("para.moveDown", json!({})),
         Edit::Paste(text) if !text.is_empty() => ("edit.pasteText", json!({"text": text})),

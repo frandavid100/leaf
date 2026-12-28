@@ -20,6 +20,7 @@
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
 //! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
+//! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
@@ -197,6 +198,8 @@ pub(super) mod everyday47_checks;
 pub(super) mod finding48_checks;
 #[path = "fonts279.rs"]
 pub(super) mod fonts279_checks;
+#[path = "insert48.rs"]
+pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
 pub(super) mod issues300_checks;
 #[path = "maintenance45.rs"]
