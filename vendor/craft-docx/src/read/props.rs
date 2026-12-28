@@ -412,7 +412,11 @@ impl PropCtx {
                     // A missing level means level zero. A present but malformed/out-of-range
                     // level invalidates this numbering reference instead of silently becoming
                     // level zero; the latter can turn hostile input into a real list.
-                    if ilvl_node.is_none() || ilvl.is_some() {
+                    // Leaf: list 0 takes the paragraph out of its style's list, and Word writes it with
+                    // level 12 too: the level of no list says nothing.
+                    if num == Some(0) {
+                        p.numbering = Some(NumRef { num: 0, level: ilvl.unwrap_or(0) as u8 });
+                    } else if ilvl_node.is_none() || ilvl.is_some() {
                         let level = ilvl.unwrap_or(0) as u8;
                         match (num, ilvl) {
                             (Some(num), _) => p.numbering = Some(NumRef { num, level }),

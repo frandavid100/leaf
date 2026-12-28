@@ -8,6 +8,16 @@ deleting a word. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA48_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — ten thousand real documents, after alpha.48
+
+Item 61 of the second list. 5,000 DOCX and 5,000 DOC public documents were opened, laid
+out, edited, saved and reopened: no crash, hang or failure to open. Fixed: protected
+documents with fields could not be saved, saving rewrote the index of a document written
+elsewhere and could lose its section break, ODT was refused because of the following
+paragraph style, and paragraphs taken out of their style's list showed a number. How to repeat
+it, the figures and what is still wrong: [real documents](docs/REAL_DOCUMENTS.md). Tests:
+`tests/real_documents.rs`. Not compared with Word itself.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

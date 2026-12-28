@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `badbeb0fe42ae01d7796b604e4726b62712dfde0` of
+- Engine/doc/render: `885b5030a8f144a2e58c054fae0c6d150d1fba3b` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -43,6 +43,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
+| Section break | Own, not proposed upstream yet | Updating a table of contents keeps the section break that one of its paragraphs carried. | `tests/real_documents.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

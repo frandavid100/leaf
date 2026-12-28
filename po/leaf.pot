@@ -441,7 +441,7 @@ msgstr ""
 msgid "Brightness and contrast must be between -100 and 100 percent."
 msgstr ""
 
-#: src/gnome/styles.rs:431
+#: src/gnome/styles.rs:428
 msgid "Built-in styles cannot be deleted"
 msgstr ""
 
@@ -969,7 +969,7 @@ msgstr ""
 msgid "Count By"
 msgstr ""
 
-#: src/gnome/styles.rs:480
+#: src/gnome/styles.rs:477
 msgid "Create Style"
 msgstr ""
 
@@ -1193,7 +1193,7 @@ msgstr ""
 msgid "Delete Shape"
 msgstr ""
 
-#: src/gnome/styles.rs:424
+#: src/gnome/styles.rs:421
 msgid "Delete Style"
 msgstr ""
 
@@ -2177,7 +2177,7 @@ msgstr ""
 msgid "Include .pdf in the file name"
 msgstr ""
 
-#: src/saving.rs:218
+#: src/saving.rs:212
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr ""
 
@@ -2785,11 +2785,11 @@ msgstr ""
 msgid "New Paragraph"
 msgstr ""
 
-#: src/gnome/diagnostics/format136.rs:111 src/gnome/styles.rs:447 src/gnome/styles.rs:454
+#: src/gnome/diagnostics/format136.rs:111 src/gnome/styles.rs:444 src/gnome/styles.rs:451
 msgid "New Style"
 msgstr ""
 
-#: src/gnome/styles.rs:545
+#: src/gnome/styles.rs:542
 msgid "New Style…"
 msgstr ""
 
@@ -3445,7 +3445,7 @@ msgstr ""
 msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
 msgstr ""
 
-#: src/gnome/file_actions.rs:24 src/gnome/styles.rs:478
+#: src/gnome/file_actions.rs:24 src/gnome/styles.rs:475
 msgid "Rename"
 msgstr ""
 
@@ -3453,11 +3453,11 @@ msgstr ""
 msgid "Rename File"
 msgstr ""
 
-#: src/gnome/styles.rs:445 src/gnome/styles.rs:452
+#: src/gnome/styles.rs:442 src/gnome/styles.rs:449
 msgid "Rename Style"
 msgstr ""
 
-#: src/gnome/file_actions.rs:253 src/gnome/styles.rs:413
+#: src/gnome/file_actions.rs:253 src/gnome/styles.rs:410
 msgid "Rename…"
 msgstr ""
 
@@ -3753,31 +3753,31 @@ msgstr ""
 msgid "Save a Copy — DOCX or ODT"
 msgstr ""
 
-#: src/saving.rs:143
+#: src/saving.rs:137
 msgid "Save as DOCX to preserve all table of contents and automatic field options."
 msgstr ""
 
-#: src/saving.rs:48
+#: src/saving.rs:42
 msgid "Save as DOCX to preserve caption associations and hidden caption text."
 msgstr ""
 
-#: src/saving.rs:86
+#: src/saving.rs:80
 msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
 msgstr ""
 
-#: src/saving.rs:30
+#: src/saving.rs:29
 msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
 msgstr ""
 
-#: src/saving.rs:147
+#: src/saving.rs:141
 msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 msgstr ""
 
-#: src/saving.rs:53
+#: src/saving.rs:47
 msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
 msgstr ""
 
-#: src/saving.rs:58
+#: src/saving.rs:52
 msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
 msgstr ""
 
@@ -3785,27 +3785,23 @@ msgstr ""
 msgid "Save as DOCX to preserve the category."
 msgstr ""
 
-#: src/saving.rs:42
+#: src/saving.rs:36
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr ""
 
-#: src/saving.rs:35
-msgid "Save as DOCX to preserve the following paragraph style. The current ODT exporter cannot keep it."
-msgstr ""
-
-#: src/saving.rs:139
+#: src/saving.rs:133
 msgid "Save as DOCX to preserve the original equation structure and formatting."
 msgstr ""
 
-#: src/saving.rs:69
+#: src/saving.rs:63
 msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
 msgstr ""
 
-#: src/saving.rs:91
+#: src/saving.rs:85
 msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
 msgstr ""
 
-#: src/saving.rs:96
+#: src/saving.rs:90
 msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
 msgstr ""
 
@@ -3813,7 +3809,7 @@ msgstr ""
 msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
 msgstr ""
 
-#: src/saving.rs:22
+#: src/saving.rs:21
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr ""
 
@@ -3869,7 +3865,7 @@ msgstr ""
 msgid "Search Options"
 msgstr ""
 
-#: src/gnome/styles.rs:533
+#: src/gnome/styles.rs:530
 msgid "Search Styles"
 msgstr ""
 
@@ -4329,7 +4325,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:409 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:395 src/gnome/styles.rs:524 src/gnome/tab.rs:349 src/gnome/tab.rs:678
+#: src/gnome/context.rs:132 src/gnome/context.rs:409 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:395 src/gnome/styles.rs:521 src/gnome/tab.rs:349 src/gnome/tab.rs:678
 msgid "Style"
 msgstr ""
 
@@ -4337,11 +4333,11 @@ msgstr ""
 msgid "Style Deleted"
 msgstr ""
 
-#: src/gnome/styles.rs:461
+#: src/gnome/styles.rs:458
 msgid "Style Name"
 msgstr ""
 
-#: src/gnome/styles.rs:498
+#: src/gnome/styles.rs:495
 msgid "Style Saved"
 msgstr ""
 
@@ -4601,7 +4597,7 @@ msgstr ""
 msgid "The columns of the two tables are different."
 msgstr ""
 
-#: src/references.rs:340
+#: src/references.rs:356
 msgid "The current engine supports one table of contents per document. Edit the existing table of contents instead."
 msgstr ""
 
@@ -4685,7 +4681,7 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/saving.rs:261
+#: src/saving.rs:255
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -4749,7 +4745,7 @@ msgstr ""
 msgid "The paragraph must start with a letter."
 msgstr ""
 
-#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:165 src/saving.rs:223 src/templates.rs:116 src/templates.rs:147
+#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:159 src/saving.rs:217 src/templates.rs:116 src/templates.rs:147
 msgid "The path is not UTF-8"
 msgstr ""
 
@@ -4805,11 +4801,11 @@ msgstr ""
 msgid "The style no longer exists"
 msgstr ""
 
-#: src/gnome/styles.rs:469
+#: src/gnome/styles.rs:466
 msgid "The style will use the formatting of the current selection."
 msgstr ""
 
-#: src/references.rs:382
+#: src/references.rs:398
 msgid "The table of contents could not be found."
 msgstr ""
 
@@ -5085,7 +5081,7 @@ msgstr ""
 msgid "Update Style to Match Selection"
 msgstr ""
 
-#: src/gnome/styles.rs:407
+#: src/gnome/styles.rs:404
 msgid "Update from Selection"
 msgstr ""
 
@@ -5105,10 +5101,6 @@ msgstr ""
 msgid "Use 1 to 12 columns with spacing between 0 and 105.83 mm."
 msgstr ""
 
-#: src/gnome/styles.rs:381
-msgid "Use DOCX to preserve changes to the following paragraph style."
-msgstr ""
-
 #: src/gnome/templates.rs:790
 msgid "Use System Templates Folder"
 msgstr ""
@@ -5117,7 +5109,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:161
+#: src/saving.rs:155
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -5249,7 +5241,7 @@ msgstr ""
 msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
 msgstr ""
 
-#: src/saving.rs:202
+#: src/saving.rs:196
 msgid "WordCraft did not confirm that the document was saved"
 msgstr ""
 

@@ -1,0 +1,90 @@
+# Leaf with real documents
+
+A manual audit with 10,000 public Word documents. It is not a release requirement. First run:
+28/12/2026, for item 61 of David's second list.
+
+## The documents
+
+[NapierOne](http://napierone.com.s3.eu-north-1.amazonaws.com/index.html), of Edinburgh Napier
+University (Simon R. Davies, Richard Macfarlane, William J. Buchanan), on the AWS Open Data
+program: 5,000 DOCX and 5,000 DOC, 1.4 and 0.8 GB. All of them are used, with no selection.
+They are mostly from British public bodies, 2012 to 2021, and saved by Word: forms and
+reports are frequent, and there are hardly any novels, theses or languages other than English.
+Do not add them to the repository or to a public page.
+
+## How to repeat it
+
+```sh
+cargo build --release --locked --example real_documents
+python3 tools/real_documents.py fetch ~/napierone
+python3 tools/real_documents.py run ~/napierone/docx ~/audit/docx     # 4 minutes, 4 cores
+python3 tools/real_documents.py run ~/napierone/doc ~/audit/doc
+python3 tools/real_documents.py report ~/audit/docx --against ~/audit-before/docx
+```
+
+`run` goes on where it stopped, so use a new folder for each version. It keeps the saved
+copies, 1.4 GB. The report counts documents, not cases, and with `--against` it names the first
+ones that got worse. For each document Leaf opens it, lays it out, types and undoes, saves it as
+DOCX and ODT, and reopens both:
+
+- **problem**, **not saved**: must stay at zero, except the edits that protection refuses and the
+  ODT refusals.
+- **refresh changes**: what saving updates on purpose (indexes, fields).
+- **docx changes**, **odt changes**: what differs after reopening. Many are the same look
+  written otherwise.
+- **xml gone**: elements the source had and the saved copy has none of. Most are aids Word
+  writes for itself. Compare with the earlier run instead of reading it as a list of losses.
+- **pages**: compared only where the page count Word stored agrees with the breaks it recorded.
+
+Drawing is not judged by the report. `run … png` draws the first three pages, to compare with
+LibreOffice by eye. LibreOffice is often the wrong one of the two.
+
+## Results of 28/12/2026
+
+Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
+
+| 5,000 DOCX | Before | After |
+| --- | ---: | ---: |
+| Crashes, hangs, or failures to open or reopen | 0 | 0 |
+| Could not be saved as DOCX (protected, with fields) | 81 | 0 |
+| Index rewritten, or other fields updated, on saving | 245 | 60 |
+| A number on paragraphs taken out of their style's list | 39 | 0 |
+| Refused as ODT | 2,751 | 964 |
+| Same page count as Word (2,232 with a reliable count) | 1,946 | 1,947 |
+
+5,000 DOC: no crash, hang or failure to open.
+
+### What the documents contain
+
+| Feature | Documents | | Feature | Documents |
+| --- | ---: | --- | --- | ---: |
+| Tables | 66.3% | | Columns, unequal columns | 3.3%, 1.2% |
+| Floating objects | 50.8% | | Tracked insertions or deletions | 2.2% |
+| Text boxes | 26.2% | | Charts | 1.5% |
+| Fields to fill in, or protection | 15.6% | | SmartArt | 0.7% |
+| Floating tables | 14.7% | | Several indexes | 0.3% |
+| Footnotes | 8.4% | | Comments (none in notes or headers) | 0.3% |
+| Index | 5.3% | | Equations | 0.2% |
+| Enforced protection | 4.7% | | Ink | 0.1% |
+| Embedded objects | 4.6% | | Macros | 1 document |
+
+### What is still wrong
+
+- **Page breaks.** 87% have Word's page count: 92.5% with only the usual fonts and 78.9% of the
+  877 with others. Taking LibreOffice as arbiter, Leaf is the wrong one in about 4.5% of all.
+  The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Drawings.** Of the first pages of 399 documents, chosen among the complex ones, about ten had
+  a real fault: a text box under a picture and so unseen (2767, 2050), a drawing canvas
+  missing (4858), a group partly drawn (2655, 2657), a star as a rectangle (4025), text around
+  a picture (1201), WordArt cut (4755).
+- **Lost in DOCX without notice.** Picture bullets (45 use them), space between cells (80),
+  shadows and other effects of shapes (about 60), embedded objects that float: the picture stays
+  and the object goes (16), text fitted to its cell (21).
+- **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
+- **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
+  effects 65, table descriptions 63, language and review settings 52, category 27, tracked
+  formatting 18, section settings 17, linked pictures 7, equations 7.
+- **DOC.** The text is all there, but of 200 compared with LibreOffice 36 differ in more than one page
+  (or 5%). Tables whose rows have different cells come out broken (1132, 1707, 0782, 3307).
+
+Nothing here was compared with Word itself.

@@ -114,6 +114,24 @@ dropped and fail with the patch: `missing_pictures::external_missing_and_link_on
 `alt_chunks::a_picture_dropped_inside_a_chunk_is_recorded_against_the_chunk`. The other 619
 of that group pass.
 
+### The style of the following paragraph, in ODT
+
+[craft-libs-0.22-next-style.patch](craft-libs-0.22-next-style.patch) changes only craft-odf.
+Apply it after the ones above. Upstream writes `style:next-style-name="Standard"` for every
+built-in style and nothing for the others, and does not read it, so Leaf refused to save half
+of 5,000 public documents as ODT. The patch writes and reads it. A style that only another
+one names as its next is written and read too, so that no name is left without its style.
+
+### Leaving a style's list with level 12, in DOCX
+
+[craft-libs-0.22-no-list.patch](craft-libs-0.22-no-list.patch) changes only craft-docx, on top
+of the linked pictures patch. `w:numId="0"` takes a paragraph out of its style's list, and Word
+writes it with `w:ilvl="12"`; upstream ignores the pair because no list has that level, and the
+paragraph shows a number it does not have.
+
+With all seven patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+upstream's tests, and craft-docx fails only the four listed under linked pictures.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at
