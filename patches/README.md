@@ -161,7 +161,14 @@ of the ones above, in how four things are read:
 - WordArt from Word 2007 or older gets a size at which its longest line fits, instead of only its
   height, so its text isn't cut.
 
-With all eight patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Patterned shading, in DOCX
+
+[craft-libs-0.22-patterned-shading.patch](craft-libs-0.22-patterned-shading.patch) changes only
+craft-docx, on top of the ones above. It is storytold/craft-libs#1882, by dpkruse: shading with a
+percentage pattern (`pct10`, `solid`) is read as the color it averages to, as Word's PDF shows it;
+upstream takes only its fill, so a gray heading could come out white. It is saved as that color.
+
+With all nine patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

@@ -47,6 +47,10 @@ have them; now in 20, most for other causes. Test: `tests/engine_changes.rs`. St
 tables placed on the page rather than beside a paragraph are not split, and neither `.doc` nor ODT
 places its floating tables.
 
+Text on dark cells and paragraphs: automatic color is now white there, which brings back headings
+nobody could read in 139 of the 5,000 documents, and percentage patterns are drawn in their gray.
+Test: `tests/real_documents.rs`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

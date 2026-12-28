@@ -84,6 +84,8 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
   one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
   floating picture can wrap the text of the page before (1201).
+- **Colors.** Headings black on black are readable again in 139 documents, and percentage patterns
+  are drawn in their gray. Striped and crossed patterns are still drawn as their plain fill.
 - **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only
   and 12 only take comments. Of 518 with fields or protection, 516 were filled in, saved and
   reopened; the other two rightly refuse (1401 is read-only, 4655 only takes comments). In 11 forms
