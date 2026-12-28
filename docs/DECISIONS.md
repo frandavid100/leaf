@@ -1,12 +1,19 @@
 # Current decisions
 
+## 28/12/2026 — alpha.47 candidate, not authorized for publication
+
+David tested the third alpha.46 candidate and asked to go on alone overnight; alpha.46 was
+published. This candidate brings the #277 fix, linked pictures that survive saving and small
+everyday tools. He has not tested it, so publication needs his approval of this candidate.
+[Scope and limits](ALPHA47_REVIEW.md).
+
 ## Published and verified automatically: 0.1.0-alpha.46
 
 The candidate's exact bytes are published after passing every native and
 installation check. Source, tag and thirteen public files are verified before
 closing #1, #99, #152, #252, #261, #265, #267, #268, #277, #281, #284, #292, #293, #300. [Identity and limits](LATEST_RELEASE.md).
 
-## 27/12/2026 — one candidate with everything, not authorized for publication
+## 27/12/2026 — one candidate with everything
 
 Reviewing David's test files, the second alpha.46 candidate turned out to lose formatting
 when saving ODT, so it is not published. David chooses a single new candidate with that fix

@@ -1,6 +1,14 @@
 # Current state of Leaf
 
 
+<!-- candidate-alpha:start -->
+## Candidate: 0.1.0-alpha.47
+
+Joins tables with rounded widths (#277), keeps linked pictures in DOCX and adds recent
+documents, word count and word shortcuts. Waits for David's test and approval.
+[Scope and limits](docs/ALPHA47_REVIEW.md).
+<!-- candidate-alpha:end -->
+
 ## 27/12/2026 — #300, #284 and #293, in the third alpha.46 candidate
 
 Shortcuts work with non-Latin keyboard layouts, the toolbar font size has a single

@@ -1,6 +1,14 @@
 # Leaf roadmap
 
 
+<!-- candidate-alpha:start -->
+## Candidate: 0.1.0-alpha.47
+
+Joins tables with rounded widths (#277), keeps linked pictures in DOCX and adds recent
+documents, word count and word shortcuts. Waits for David's test and approval.
+[Scope and limits](docs/ALPHA47_REVIEW.md).
+<!-- candidate-alpha:end -->
+
 ## 27/12/2026 — WordCraft 0.22.0 update
 
 The engine moves from 0.17.0 to 0.22.0 (#292) with Leaf's ODT preservation ported to its
