@@ -55,18 +55,17 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
 .feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
 .feature.flip .figure{order:-1}
+.feature h2 span{display:block;text-wrap:balance}
 .feature h2{font-size:clamp(34px,4.4vw,54px)}
 .feature p{margin-top:18px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
 
-.groups h3{font-size:24px;letter-spacing:-.01em;line-height:1.2}
-.groups p{margin-top:6px;font-size:19px;color:var(--soft)}
 
 /* Boxed lists, like the ones in GNOME apps */
 /* Each section has its own flat colour: light blue, and the green Leaf uses in app stores */
 .sea{background:light-dark(#cfe2fa,#172c47)}
 .sage{background:light-dark(#d3ebda,#1b3327)}
+.sea{text-align:center}
 .sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
-.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px clamp(28px,6vw,88px);margin-top:clamp(32px,4vw,52px)}
 .box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
 .box li+li{border-top:1px solid var(--line)}
 .box li{padding:14px 18px}
@@ -105,8 +104,8 @@ footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
 footer p+p{margin-top:8px}
 
 @media(max-width:820px){
-  .feature,.feature.flip,.two,.groups{grid-template-columns:minmax(0,1fr)}
-  .feature.flip .figure{order:0}
+  .feature,.feature.flip,.two{grid-template-columns:minmax(0,1fr)}
+  .feature,.feature.flip,.two,  .feature.flip .figure{order:0}
   .end svg{opacity:.55;right:-24%}
 }
 @media(max-width:520px){

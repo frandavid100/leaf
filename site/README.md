@@ -12,6 +12,8 @@ To try it, run `python3 -m http.server` in this folder and open the address it p
 If the document or its photographs change, update the credits in the footer.
 
 **Text:** short sentences that appeal to how writing with Leaf feels, not to reasons.
+They say the four things that decide whether someone tries it: powerful but simple, gets along
+with Word, at home in GNOME, and free of accounts, ads and subscriptions.
 Explanations, feature lists, shortcuts and step-by-step detail belong in the documentation. They
 describe the published version, and must not promise full Word compatibility nor anything
 that is only in a candidate.
