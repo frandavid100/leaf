@@ -156,29 +156,9 @@ pub(in crate::gnome) fn fonts(ui: &Rc<Ui>, window: &ApplicationWindow, app: &App
         opened(&ui, open_document(&path).unwrap(), "Font 279");
         settle().await;
         let before = state(&ui);
-        let alert = window
-            .visible_dialog()
-            .unwrap()
-            .downcast::<adw::AlertDialog>()
-            .expect("automatic missing-font notice");
-        fn response_button(w: &gtk::Widget) -> Option<gtk::Button> {
-            if let Some(b) = w.downcast_ref::<gtk::Button>() {
-                if b.label().as_deref() == Some(wordcraft_gnome::t!("Review Fonts")) {
-                    return Some(b.clone());
-                }
-            }
-            let mut child = w.first_child();
-            while let Some(w) = child {
-                if let Some(b) = response_button(&w) {
-                    return Some(b);
-                }
-                child = w.next_sibling();
-            }
-            None
-        }
-        response_button(alert.upcast_ref())
-            .expect("Review Fonts response")
-            .emit_clicked();
+        let banner = ui.notices.banner();
+        assert!(banner.is_revealed(), "automatic missing-font notice");
+        banner.emit_by_name::<()>("button-clicked", &[]);
         settle().await;
         let dialog = ui.font_install_dialog.borrow().as_ref().unwrap().clone();
         let image_before = {
