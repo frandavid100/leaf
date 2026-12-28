@@ -1,14 +1,18 @@
 name: Leaf — experimental Ubuntu deb
 'on':
-  push:
-    branches: [packaging/ubuntu-deb]
+  pull_request:
+    branches: [main]
     paths: ['packaging/ubuntu/**', '.github/workflows/ubuntu-deb.yml']
   workflow_dispatch:
     inputs:
       source_tag:
         description: Published Linux alpha to repackage without recompiling
         required: true
-        default: v0.1.0-alpha.45
+        default: v0.1.0-alpha.46
+      publish:
+        description: Add the tested deb to that release (only after David approves it)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -20,7 +24,7 @@ jobs:
       - name: Authenticate and download the existing published application tree
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-alpha.45' }}
+          SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-alpha.46' }}
         run: |
           [[ "$SOURCE_TAG" =~ ^v0\.1\.0-alpha\.[0-9]+$ ]]
           mkdir -p deb-input
@@ -69,3 +73,26 @@ jobs:
             ubuntu-deb-validation.log
             ubuntu-dependencies.log
           if-no-files-found: error
+  publish:
+    needs: package
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_TAG: ${{ inputs.source_tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: leaf-ubuntu-26.10-experimental
+          path: tested
+      - name: Add the tested deb and its checksum without replacing any file
+        run: |
+          cd tested/dist/ubuntu
+          name="$(cat ubuntu-package-name.txt)"
+          version="${SOURCE_TAG#v}"
+          [[ "$name" == "leaf_${version/-alpha./.alpha.}-"*_amd64.deb ]]
+          sha256sum --check "$name.sha256"
+          gh release upload "$SOURCE_TAG" "$name" "$name.sha256"
