@@ -55,7 +55,10 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 kbd{font:600 17px/1 "Adwaita Sans",Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-bottom-width:4px;border-radius:10px;padding:13px 15px}
 
 /* Boxed lists, like the ones in GNOME apps */
-.paper{background:var(--paper)}
+/* Each section has its own flat colour: light blue, and the green Leaf uses in app stores */
+.sea{background:light-dark(#cfe2fa,#172c47)}
+.sage{background:light-dark(#d3ebda,#1b3327)}
+.sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
 .groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 28px;margin-top:clamp(32px,4vw,52px)}
 .box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
 .box li+li{border-top:1px solid var(--line)}
