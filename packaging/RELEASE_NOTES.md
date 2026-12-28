@@ -1,23 +1,23 @@
-## Leaf 0.1.0-alpha.47 — Recent documents, word count and word shortcuts
+## Leaf 0.1.0-alpha.48 — Text boxes, shapes, more formats and fifty everyday improvements
 
-- Open Recent, in the main menu, lists the last ten documents used in Leaf and can be cleared. Open accepts several files at once, and opening a file that is already open shows its tab.
-- Word Count, in the document menu or with Ctrl+Shift+G, covers the document and the selection. Ctrl+Backspace and Ctrl+Delete remove one word, Ctrl+Enter inserts a page break, and Ctrl+Up and Ctrl+Down move by paragraph.
-- Join with Next Table now works when the saved widths of cells and columns differ by a rounding error. In alpha.46 it stayed disabled for those tables, although its notes did not say so.
-- Saving a DOCX keeps pictures that are only linked to an outside file, and the page shows where they are. Earlier versions removed them.
-- The window title names the document and Leaf reopens at its last window size. The autosave error and the print dialog title follow the language of the application.
+- Elements adds text boxes, arrows, lines, rectangles and ellipses that move and resize with the mouse. Pictures gain brightness, contrast, a smaller file size and saving to a file. Pages gain a color, a watermark and drop caps.
+- Leaf opens and exports RTF, Markdown, HTML and plain text, and protects documents with a password. The document menu also renames, duplicates, saves as a template, inserts another document and exports only some pages to PDF. Comparing with an earlier version shows the changes to accept or reject.
+- Tables can be sorted, added up and averaged, and text converts to a table and back. All changes can be accepted or rejected at once, footnotes convert to endnotes, and Clean Up Text removes extra spaces and empty paragraphs.
+- Tab types a tab or changes the list level, F4 repeats the last format, and Alt+Shift+Up or Down moves a paragraph. Preferences turns each automatic correction on or off, holds your own replacements and the personal dictionary, and sets the font of new documents. Spanish text uses «» when typing quotes.
+- Documents reopen where they were left, closed tabs can be reopened, and files can be dropped on the window. F3 finds the next match, Ctrl+G goes to a page, F11 is full screen, and the zoom offers the whole page or two pages. Deleting a word with the keyboard no longer leaves two spaces.
 
-Linked pictures are never downloaded, so they appear as a grey box. ODT cannot keep them: Leaf asks to save those documents as DOCX.
+RTF, Markdown, HTML and plain text are copies: documents are still saved as DOCX or ODT. A forgotten password cannot be recovered, and protected documents keep no recovery copies and cannot be compared. F4 does not repeat typing or table changes. Rotated shapes show a frame that is not rotated.
 
-In the Flatpak, a recent document appears only while Leaf still has permission to open it. The new features have not been tried in Microsoft Word.
+In the Flatpak, files opened one by one cannot be renamed, and dropping files or saving templates depends on the permissions given to Leaf. The new features have not been tried in Microsoft Word.
 
-## Leaf 0.1.0-alpha.47 — Documentos recientes, recuento de palabras y atajos por palabra
+## Leaf 0.1.0-alpha.48 — Cuadros de texto, formas, más formatos y cincuenta mejoras cotidianas
 
-- Abrir reciente, en el menú principal, muestra los últimos diez documentos usados en Leaf y se puede vaciar. Abrir admite varios archivos a la vez, y abrir uno que ya está abierto muestra su pestaña.
-- Recuento de palabras, en el menú del documento o con Ctrl+Mayús+G, cuenta el documento y la selección. Ctrl+Retroceso y Ctrl+Supr borran una palabra, Ctrl+Intro inserta un salto de página, y Ctrl+Arriba y Ctrl+Abajo avanzan por párrafos.
-- Unir con la tabla siguiente funciona ahora cuando las anchuras guardadas de celdas y columnas difieren por un redondeo. En alpha.46 seguía desactivado en esas tablas, aunque sus notas no lo decían.
-- Al guardar un DOCX se conservan las imágenes que solo están enlazadas a un archivo externo, y la página muestra dónde están. Las versiones anteriores las eliminaban.
-- El título de la ventana nombra el documento y Leaf se abre con el último tamaño de ventana. El error de autoguardado y el título del diálogo de impresión siguen el idioma de la aplicación.
+- Elementos añade cuadros de texto, flechas, líneas, rectángulos y elipses que se mueven y cambian de tamaño con el ratón. Las imágenes ganan brillo, contraste, la opción de ocupar menos y guardarse en un archivo. Las páginas ganan color, marca de agua y letra capital.
+- Leaf abre y exporta RTF, Markdown, HTML y texto sin formato, y protege documentos con contraseña. El menú del documento también cambia el nombre, duplica, guarda como plantilla, inserta otro documento y exporta a PDF solo algunas páginas. Al comparar con una versión anterior se ven los cambios para aceptarlos o rechazarlos.
+- Las tablas se pueden ordenar, sumar y promediar, y el texto se convierte en tabla y al revés. Se pueden aceptar o rechazar todos los cambios a la vez, convertir notas al pie en notas al final y, con Limpiar texto, quitar espacios de más y párrafos vacíos.
+- Tab escribe un tabulador o cambia el nivel de la lista, F4 repite el último formato y Alt+Mayús+Arriba o Abajo mueve un párrafo. Preferencias activa o desactiva cada corrección automática, guarda tus sustituciones y el diccionario personal, y elige la fuente de los documentos nuevos. El texto en español usa «» al escribir comillas.
+- Los documentos se reabren donde se dejaron, las pestañas cerradas se pueden recuperar y se pueden arrastrar archivos a la ventana. F3 busca el resultado siguiente, Ctrl+G va a una página, F11 pone pantalla completa y el zoom ofrece la página entera o dos páginas. Borrar una palabra con el teclado ya no deja dos espacios.
 
-Las imágenes enlazadas nunca se descargan, así que aparecen como un recuadro gris. ODT no puede conservarlas: Leaf pide guardar esos documentos como DOCX.
+RTF, Markdown, HTML y texto sin formato son copias: los documentos se siguen guardando como DOCX u ODT. Una contraseña olvidada no se puede recuperar, y los documentos protegidos no guardan copias de recuperación ni se pueden comparar. F4 no repite lo escrito ni los cambios en tablas. Las formas giradas muestran un marco sin girar.
 
-En el Flatpak, un documento reciente solo aparece mientras Leaf conserve el permiso para abrirlo. Las funciones nuevas no se han probado en Microsoft Word.
+En el Flatpak, los archivos abiertos uno a uno no se pueden renombrar, y arrastrar archivos o guardar plantillas depende de los permisos que tenga Leaf. Las funciones nuevas no se han probado en Microsoft Word.

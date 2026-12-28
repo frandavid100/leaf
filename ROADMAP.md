@@ -1,6 +1,12 @@
 # Leaf roadmap
 
+<!-- candidate-alpha:start -->
+## Candidate: 0.1.0-alpha.48
 
+Brings the fifty improvements David chose on 28/12 and the fix for the space left when
+deleting a word. Waits for David's test and approval.
+[Scope and limits](docs/ALPHA48_REVIEW.md).
+<!-- candidate-alpha:end -->
 
 ## 27/12/2026 — WordCraft 0.22.0 update
 
