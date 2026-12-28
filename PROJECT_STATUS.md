@@ -18,6 +18,11 @@ paragraph style, and paragraphs taken out of their style's list showed a number.
 it, the figures and what is still wrong: [real documents](docs/REAL_DOCUMENTS.md). Tests:
 `tests/real_documents.rs`. Not compared with Word itself.
 
+Item 60, Word's usual fonts: a font that is missing and has no twin with its measures, such as
+Verdana, Tahoma, Gill Sans MT or Century Gothic, is drawn with a substitute scaled to its
+average width and line height, measured from public PDF files. Pages break as in Word in 33
+more of the 1,542 documents that record it. Test: `tests/word_fonts.rs`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

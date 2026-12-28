@@ -206,8 +206,9 @@ def measure(out):
         for name, key in FEATURES.items():
             if before["counts"].get(key) or before["counts"].get(f"settings/{key}"):
                 m[f"has: {name}"].add(f)
-        # Word leaves the breaks it drew: only then is its page count known to be up to date.
-        if before["pages"] and before["pages"] == before["breaks"] + 1 and "pages" in r:
+        # Word leaves the breaks it drew: only then is its page count known to be up to date. A
+        # count of one without breaks is usually a document saved before Word counted its pages.
+        if before["breaks"] and before["pages"] == before["breaks"] + 1 and "pages" in r:
             m["pages: Word's count known"].add(f)
             if r["pages"] == before["pages"]:
                 m["pages: same as Word"].add(f)

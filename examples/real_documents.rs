@@ -201,6 +201,18 @@ fn run(input: &Path, out: &Path, extras: &[String], report: &mut Map<String, Val
     let before = shape(&session.doc);
     report.insert("objects".into(), json!(before.0.objects));
     report.insert("part_objects".into(), json!(before.1.objects));
+    // How much text asks for each font, body and other parts together.
+    let mut fonts: BTreeMap<String, usize> = BTreeMap::new();
+    for (text, look) in [&before.0, &before.1]
+        .iter()
+        .flat_map(|s| s.runs.iter().flatten())
+    {
+        if let Some(font) = look.get("font").and_then(Value::as_str) {
+            let letters = text.chars().filter(|c| c.is_alphanumeric()).count();
+            *fonts.entry(font.into()).or_default() += letters;
+        }
+    }
+    report.insert("fonts".into(), json!(fonts));
     report.insert(
         "text".into(),
         json!(

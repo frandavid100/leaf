@@ -50,7 +50,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | Index rewritten, or other fields updated, on saving | 245 | 60 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
 | Refused as ODT | 2,751 | 964 |
-| Same page count as Word (2,232 with a reliable count) | 1,946 | 1,947 |
+| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,427 |
 
 5,000 DOC: no crash, hang or failure to open.
 
@@ -70,8 +70,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 
 ### What is still wrong
 
-- **Page breaks.** 87% have Word's page count: 92.5% with only the usual fonts and 78.9% of the
-  877 with others. Taking LibreOffice as arbiter, Leaf is the wrong one in about 4.5% of all.
+- **Page breaks.** 92.5% of the documents where Word recorded its breaks have its page count.
+  Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
+  Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
+  141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
 - **Drawings.** Of the first pages of 399 documents, chosen among the complex ones, about ten had
   a real fault: a text box under a picture and so unseen (2767, 2050), a drawing canvas
