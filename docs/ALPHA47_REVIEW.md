@@ -31,6 +31,8 @@ package, not in the application.
   server answered 503 once; on the repeat, the print check expected the dialog title in
   Spanish, which now follows the language of the application. The font check now tries a
   failed download up to three times.
+- [Run 52238785381](https://github.com/frandavid100/leaf/actions/runs/52238785381): stopped
+  before building, because the translation template still had the previous source lines.
 
 ## Pending
 

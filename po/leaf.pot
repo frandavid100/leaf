@@ -2625,7 +2625,7 @@ msgstr ""
 msgid "Open Document"
 msgstr ""
 
-#: src/gnome/diagnostics/maintenance45.rs:204 src/gnome/font_install.rs:153 src/gnome/font_install.rs:238
+#: src/gnome/diagnostics/maintenance45.rs:205 src/gnome/diagnostics/maintenance45.rs:212 src/gnome/font_install.rs:153 src/gnome/font_install.rs:238
 msgid "Open Font File"
 msgstr ""
 
