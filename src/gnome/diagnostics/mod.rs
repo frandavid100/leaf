@@ -28,6 +28,7 @@
 //! | `drawings48` | Text boxes and shapes with the pointer |
 //! | `forms53` | Filling in a protected form and lifting its protection |
 //! | `losses62` | The notice of what a file has and Leaf does not keep |
+//! | `review67` | Reading without the marks of changes, and resolving one alone |
 //! | `versions48` | Passwords and the comparison of two versions |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
@@ -240,6 +241,8 @@ pub(super) mod issues300_checks;
 pub(super) mod losses62_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
+#[path = "review67.rs"]
+pub(super) mod review67_checks;
 #[path = "toolbar41.rs"]
 pub(super) mod toolbar41_checks;
 #[path = "typing48.rs"]

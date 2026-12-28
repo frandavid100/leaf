@@ -133,6 +133,7 @@ fn render_page_pixels(
     };
     let mut options = wordcraft_render::RenderOptions::default();
     options.display.marks = session.view.marks;
+    options.display.markup = session.view.show_markup;
     options.dark = dark;
     let layout = session.layout();
     let count = layout.pages.len();

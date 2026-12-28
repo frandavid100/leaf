@@ -50,7 +50,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | Index rewritten, or other fields updated, on saving | 245 | 60 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
 | Refused as ODT | 2,751 | 964 |
-| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,427 |
+| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,432 |
 
 5,000 DOC: no crash, hang or failure to open.
 
@@ -70,17 +70,22 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 
 ### What is still wrong
 
-- **Page breaks.** 92.5% of the documents where Word recorded its breaks have its page count.
+- **Page breaks.** 92.9% of the documents where Word recorded its breaks have its page count.
   Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Floating tables.** 734 documents have them. In 53, Leaf drew text over other text where
+  LibreOffice did not; now in 20, most for other causes (chart labels, footers, framed paragraphs).
+  Word splits some tables placed on the page (3133, 1481, 1369); Leaf does not.
 - **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
   boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
   drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file
   asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
   one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
   floating picture can wrap the text of the page before (1201).
+- **Colors.** Headings black on black are readable again in 139 documents, and percentage patterns
+  are drawn in their gray. Striped and crossed patterns are still drawn as their plain fill.
 - **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only
   and 12 only take comments. Of 518 with fields or protection, 516 were filled in, saved and
   reopened; the other two rightly refuse (1401 is read-only, 4655 only takes comments). In 11 forms
@@ -91,6 +96,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   text fitted to its cell (22), embedded files whose picture stays (21), picture bullets that a
   paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
+- **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
+  rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
+  Accepting or rejecting all of them leaves none in 115; two are protected forms, which rightly
+  refuse, and 2822 keeps the ones inside its equations.
 - **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
 - **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
   effects 65, table descriptions 63, language and review settings 52, category 27, tracked

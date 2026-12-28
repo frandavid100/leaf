@@ -1,7 +1,16 @@
 //! The engine changes Leaf carries on its WordCraft branch (docs/DECISIONS.md), through the
 //! application's own document paths. An engine upgrade must keep these passing.
 use serde_json::json;
-use wordcraft_doc::{Document, PartKind, Path, Pos, StoryRef};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+use wordcraft_doc::{
+    Block, Document, Paragraph, PartKind, Path, Pos, StoryRef, Table,
+    para::Anchor,
+    para_block,
+    props::{HeightRule, TableFloat},
+};
 use wordcraft_engine::{Session, cmd::page, layout::Placed};
 use wordcraft_gnome::{
     document_properties::{self, ColumnKind, ColumnScope, ColumnSetup, PageSetup},
@@ -265,4 +274,72 @@ fn note_and_footer(s: &mut Session) -> (f32, f32) {
         .collect();
     assert_eq!(found.len(), 1, "the note is on one page");
     found[0]
+}
+
+/// `lines` short paragraphs with floating tables after them, saved as DOCX and opened again. Each
+/// table has its rows, 40 points high, and its distance below the paragraph that follows it.
+fn floating_tables(lines: usize, tables: &[(usize, f32)]) -> Session {
+    let text = |words: String| para_block(Paragraph::with_text(&words, Default::default()));
+    let mut doc = Document::new();
+    doc.body = (0..lines).map(|i| text(format!("Línea {i}"))).collect();
+    for (rows, y) in tables {
+        let mut table = Table::new(*rows, 1, 468.0);
+        for row in &mut table.rows {
+            row.props.height = Some(40.0);
+            row.props.height_rule = HeightRule::Exact;
+        }
+        table.props.float = Some(TableFloat {
+            h_rel: Anchor::Margin,
+            v_rel: Anchor::Paragraph,
+            y: *y,
+            overlap: true,
+            ..Default::default()
+        });
+        doc.body.push(Arc::new(Block::Table(table)));
+        doc.body.push(text("Después de la tabla".into()));
+    }
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let id = (std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+    let path = std::env::temp_dir().join(format!("leaf-floating-{}-{}.docx", id.0, id.1));
+    saving::save(&mut Session::new(doc), &path).unwrap();
+    let session = wordcraft_gnome::open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    session
+}
+
+/// The page, top and bottom of each row of the table at `block`.
+fn table_rows(s: &mut Session, block: u32) -> Vec<(usize, f32, f32)> {
+    let mut rows = Vec::new();
+    for (page, laid) in s.layout().pages.iter().enumerate() {
+        rows.extend(laid.items.iter().filter_map(|item| match item {
+            Placed::Cell { table, rect, .. } if table.0 == [block] => {
+                Some((page, rect.y, rect.bottom()))
+            }
+            _ => None,
+        }));
+    }
+    rows
+}
+
+#[test]
+fn a_long_floating_table_runs_on_unless_it_is_placed_above_its_paragraph() {
+    let mut pages = |y: f32| -> Vec<usize> {
+        let mut s = floating_tables(20, &[(10, y)]);
+        table_rows(&mut s, 20).iter().map(|row| row.0).collect()
+    };
+    let below = pages(0.0);
+    assert!(below.contains(&0) && below.contains(&1), "{below:?}");
+    let above = pages(-5.0);
+    assert!(
+        above.len() == 10 && above.iter().all(|p| *p == 1),
+        "{above:?}"
+    );
+}
+
+#[test]
+fn floating_tables_one_after_another_do_not_cover_each_other() {
+    let mut s = floating_tables(2, &[(3, 0.0), (3, 0.0)]);
+    let (first, second) = (table_rows(&mut s, 2), table_rows(&mut s, 4));
+    assert_eq!((first.len(), second.len()), (3, 3));
+    assert!(second[0].1 >= first[2].2 - 0.1, "{first:?} {second:?}");
 }

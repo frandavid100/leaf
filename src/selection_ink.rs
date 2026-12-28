@@ -49,7 +49,8 @@ pub fn render(s: &mut Session, page: usize, scale: f32, ink: Rgb) -> Option<crat
     let layout = s.layout();
     let p = layout.pages.get(page)?;
     let scale = raster_scale(p.w, p.h, scale);
-    let opts = wordcraft_render::RenderOptions::default();
+    let mut opts = wordcraft_render::RenderOptions::default();
+    opts.display.markup = s.view.show_markup;
     let mut items = page_display(&s.doc, p, &opts.display);
     text_only(&mut items, ink);
     let mut bounds = p.body;

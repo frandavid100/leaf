@@ -1,10 +1,12 @@
 Leaf is built with a modified WordCraft 0.22.0.
 
 Source: https://github.com/frandavid100/wordcraft, branch leaf/0.22.0,
-commit 3d721d5466efedbbee2d9e1101e3321bb08ca3ce.
+commit 08f329c3ac4dc8200156a402f6284699d484fb34.
 Upstream: https://github.com/storytold/wordcraft at
 e059dd7ec2d5477a367195d7789ad085a39a8368 (WordCraft 0.22.0).
 
 The changes are the commits between those two revisions. They keep WordCraft's
 license (MIT OR Apache-2.0). Authors besides Leaf's: PanSHIgg (columns of
-different widths), dpkruse (older form fields) and Josias Eli Rodriguez (geometry of picture outlines).
+different widths), dpkruse (older form fields), Mr-Moonsilver (one
+tracked change at a time), Josias Eli Rodriguez (geometry of picture
+outlines), and Thân Minh Nghĩa, Ratko Rudic and Shotaro Hirao (floating tables).

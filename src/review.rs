@@ -39,30 +39,40 @@ pub fn select(s: &mut Session, change: &Change) -> Result<(), String> {
     }
     crate::selection::select_range(s, &change.start, &change.end)
 }
+/// Accept or reject this change alone. Text and formatting changes can share
+/// their range, so the engine is told which one it is, not what is selected.
 pub fn resolve(s: &mut Session, change: &Change, accept: bool) -> Result<(), String> {
-    if !matches!(
-        change.kind.as_str(),
-        "insert" | "delete" | "format" | "moveFrom" | "moveTo"
-    ) {
-        return Err(crate::t!("This type of change cannot be resolved here.").into());
-    }
+    let Some(index) = changes(s)?.iter().position(|c| c == change) else {
+        return Err(crate::t!("This change is out of date. Refresh Review.").into());
+    };
     let original = s.edit_snapshot();
-    let result = select(s, change).and_then(|_| {
-        s.run(
+    let result = s
+        .run(
             if accept {
                 "review.accept"
             } else {
                 "review.reject"
             },
-            &json!({}),
+            &json!({ "change": index }),
         )
         .map(|_| ())
-        .map_err(|e| e.to_string())
-    });
+        .map_err(|e| e.to_string());
     if result.is_err() {
         s.restore(original);
     }
     result
+}
+
+/// Whether the page marks the tracked changes, or shows the text as it would be with all of
+/// them accepted. Only the view changes, never the document.
+pub fn marked(s: &Session) -> bool {
+    s.view.show_markup
+}
+pub fn set_marked(s: &mut Session, marked: bool) -> Result<(), String> {
+    let value = if marked { "allMarkup" } else { "noMarkup" };
+    s.run("review.markup", &json!({ "value": value }))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// Accept or reject every tracked change of the document, in one undo step.

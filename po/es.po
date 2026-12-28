@@ -2629,9 +2629,6 @@ msgstr "Idioma del texto: {language}"
 msgid "This change is out of date. Refresh Review."
 msgstr "Este cambio está desactualizado. Actualiza Revisión."
 
-msgid "This type of change cannot be resolved here."
-msgstr "Este tipo de cambio no se puede resolver aquí."
-
 msgid "Tracked Change"
 msgstr "Cambio sugerido"
 
@@ -4706,6 +4703,9 @@ msgstr "Leaf no puede usar un diccionario con este idioma o nombre de archivo."
 msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
 msgstr "Leaf solo abre archivos de este equipo o de una carpeta que Archivos mantenga disponible"
 
+msgid "Mark Changes in Text"
+msgstr "Marcar los cambios en el texto"
+
 msgid "More Elements…"
 msgstr "Más elementos…"
 
@@ -4895,6 +4895,9 @@ msgstr "No se ha podido dibujar la página"
 msgid "Try a different search"
 msgstr "Prueba con otra búsqueda"
 
+msgid "Turn off to read the text as it would be with every change accepted"
+msgstr "Desactívalo para leer el texto como quedaría con todos los cambios aceptados"
+
 msgid "Unsaved Changes"
 msgstr "Cambios sin guardar"
 
@@ -4909,6 +4912,9 @@ msgstr "Ancho de la columna {n}"
 
 msgid "Word Document (.docx)"
 msgstr "Documento de Word (.docx)"
+
+msgid "Word documents can't have comments here. Add it in the text."
+msgstr "Los documentos de Word no admiten comentarios aquí. Añádelo en el texto."
 
 msgid "Your changes are kept as suggestions"
 msgstr "Tus cambios quedan como sugerencias"

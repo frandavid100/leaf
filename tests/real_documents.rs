@@ -2,8 +2,11 @@
 use serde_json::json;
 use std::io::Write;
 use std::path::PathBuf;
-use wordcraft_doc::{Document, Pos, StoryRef, para::InlineObject};
-use wordcraft_engine::Session;
+use wordcraft_doc::{Document, Pos, StoryRef, para::InlineObject, props::Rgb};
+use wordcraft_engine::{
+    Session,
+    layout::display::{Draw, page_display},
+};
 use wordcraft_gnome::{open_document, references, saving, selection};
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -377,4 +380,47 @@ fn older_wordart_is_sized_for_all_its_text_to_show() {
         .collect();
     assert_eq!(lines, [1]);
     std::fs::remove_file(path).unwrap();
+}
+
+/// Text of automatic color is white on a dark cell or paragraph, and a pattern is as dark as the
+/// share of its color that it covers.
+#[test]
+fn automatic_text_is_read_on_dark_shading_and_patterns() {
+    let shading =
+        |val: &str, fill: &str| format!(r#"<w:shd w:val="{val}" w:color="auto" w:fill="{fill}"/>"#);
+    let cell = |shading: String, text: &str| {
+        format!(
+            r#"<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/>{shading}</w:tcPr><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>"#
+        )
+    };
+    let body = format!(
+        r#"<w:tbl><w:tblPr><w:tblW w:w="8000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr>{}{}</w:tr><w:tr>{}{}</w:tr></w:tbl><w:p><w:pPr>{}</w:pPr><w:r><w:t>Paragraph</w:t></w:r></w:p>"#,
+        cell(shading("clear", "000000"), "Black"),
+        cell(shading("clear", "DDDDDD"), "Light"),
+        cell(shading("pct80", "FFFFFF"), "Dense"),
+        cell(shading("pct10", "auto"), "Sparse"),
+        shading("clear", "003366"),
+    );
+    let path = docx("dark.docx", &body, "", "");
+    let mut s = open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    let layout = s.layout();
+    let mut colors = std::collections::HashMap::new();
+    for draw in page_display(&s.doc, &layout.pages[0], &Default::default()) {
+        if let Draw::Glyphs { text, color, .. } = draw {
+            colors.insert(text.trim().to_owned(), color);
+        }
+    }
+    for (text, color) in [
+        ("Black", Rgb::WHITE),
+        ("Light", Rgb::BLACK),
+        ("Dense", Rgb::WHITE),
+        ("Sparse", Rgb::BLACK),
+        ("Paragraph", Rgb::WHITE),
+    ] {
+        assert_eq!(colors.get(text), Some(&color), "{text}");
+    }
+    let table = s.doc.body[0].as_table().unwrap();
+    let sparse = table.rows[1].cells[1].props.shading.unwrap();
+    assert!(sparse != Rgb::WHITE && sparse.luma() > 200.0, "{sparse:?}");
 }

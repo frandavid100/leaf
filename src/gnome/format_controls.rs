@@ -32,12 +32,7 @@ pub(super) fn format_execute(
     if changed {
         after_content_change(ui);
     } else if command == "view.marks" {
-        let dirty = ui.dirty.get();
-        let subtitle = ui.title.subtitle().to_string();
-        after_history_change(ui);
-        ui.dirty.set(dirty);
-        ui.title.set_subtitle(&subtitle);
-        sync_tab(ui);
+        after_view_change(ui);
     } else {
         if command.starts_with("format.") || command.starts_with("para.") {
             remember_repeat(ui);
@@ -45,6 +40,15 @@ pub(super) fn format_execute(
         refresh_selection(ui);
     }
     Ok(())
+}
+/// Draw the pages again after a change of what they show, not of the document.
+pub(super) fn after_view_change(ui: &Rc<Ui>) {
+    let dirty = ui.dirty.get();
+    let subtitle = ui.title.subtitle().to_string();
+    after_history_change(ui);
+    ui.dirty.set(dirty);
+    ui.title.set_subtitle(&subtitle);
+    sync_tab(ui);
 }
 /// A modal formatting panel belongs to one document and one selected tab.
 /// A hidden/closed dialog or a replaced document cannot apply a late control edit.
