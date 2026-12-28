@@ -45,11 +45,18 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .button.quiet{background:#0003;color:#fff}.button.quiet:hover{background:#0005}
 .hero .shot{width:min(1074px,100%);margin-inline:auto}
 
+/* What Leaf believes in */
+.idea{padding-top:clamp(64px,9vw,120px)}
+.idea>*{max-width:760px;margin-inline:auto}
+.idea p{margin-top:20px;font-size:clamp(18px,1.9vw,21px);line-height:1.6;color:var(--soft)}
+.idea p:last-child{text-wrap:balance;color:var(--ink);font-weight:650}
+
 /* Features */
+.features{padding-top:clamp(28px,4vw,56px)}
 .feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
 .feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
 .feature.flip .figure{order:-1}
-.feature p{margin-top:16px;font-size:19px;color:var(--soft)}
+.feature p{margin-top:14px;font-size:18px;color:var(--soft)}
 
 .groups h3{font-size:24px;letter-spacing:-.01em;line-height:1.2}
 .groups p{margin-top:10px;color:var(--soft)}
@@ -59,7 +66,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .sea{background:light-dark(#cfe2fa,#172c47)}
 .sage{background:light-dark(#d3ebda,#1b3327)}
 .sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
-.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(28px,5vw,64px);margin-top:clamp(32px,4vw,52px)}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px clamp(28px,6vw,88px);margin-top:clamp(32px,4vw,52px)}
 .box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
 .box li+li{border-top:1px solid var(--line)}
 .box li{padding:14px 18px}
