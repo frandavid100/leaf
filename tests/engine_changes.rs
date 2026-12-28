@@ -125,7 +125,7 @@ fn a_refused_join_explains_why_and_changes_nothing() {
     caret(&mut s, &[1]);
     refused(
         &mut s,
-        "Place the caret in the first table, without selecting cells.",
+        "Place the cursor in the first table, without selecting cells.",
     );
     s.run("text.insert", &json!({"text":"In between"})).unwrap();
     caret(&mut s, &[0, 0, 0, 0]);

@@ -29,7 +29,7 @@ pub(super) struct ParagraphPopover {
 impl ParagraphPopover {
     pub(super) fn sync_selection(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let Some(pop) = self.popover.upgrade().filter(|p| p.is_visible()) else {
+        let Some(pop) = self.popover.upgrade().filter(format_dock::shown) else {
             return;
         };
         let mut state = paragraph_options::selection_state(&ui);
@@ -45,12 +45,7 @@ impl ParagraphPopover {
         if *self.displayed.borrow() == state {
             return;
         }
-        if ui
-            .host
-            .upgrade()
-            .and_then(|h| gtk::prelude::GtkWindowExt::focus(&h.window))
-            .is_some_and(|w| w.is_ancestor(&pop))
-        {
+        if format_dock::has_focus(&ui, &pop) {
             return;
         }
         self.displayed.replace(state);

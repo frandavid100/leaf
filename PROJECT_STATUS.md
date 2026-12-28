@@ -9,6 +9,16 @@ deleting a word. Waits for David's test and approval.
 <!-- candidate-alpha:end -->
 
 
+## 28/12/2026 — 45 improvements towards GNOME's design, after alpha.48
+
+Items 101 to 145, chosen by David. One Leaf process for all its windows, tabs that become
+windows, an Open button with recent documents, clear save failures, notices over the document
+instead of dialogs, format panels pinned beside the page, a toolbar that follows the selection,
+Page Setup apart from Document Properties, one unit of measure, three named sidebar views,
+native shortcuts window and news in About. [Decisions](docs/DECISIONS.md),
+[guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test`, `tests/toolbar_preferences.rs`; the
+earlier interface checks were adapted. Not tried in the installed Flatpak nor in GNOME 51.
+
 ## 28/12/2026 — ten thousand real documents, after alpha.48
 
 Item 61 of the second list. 5,000 DOCX and 5,000 DOC public documents were opened, laid

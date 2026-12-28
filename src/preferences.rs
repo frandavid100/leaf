@@ -23,7 +23,7 @@ pub fn set_dictionary_folder(folder: Option<&std::path::Path>) -> Result<(), Str
         Some(p) => serde_json::Value::String(
             p.to_str()
                 .ok_or(wordcraft_gnome::t!(
-                    "The folder path cannot be represented as UTF-8."
+                    "The folder name has characters that Leaf cannot use. Choose another folder."
                 ))?
                 .to_owned(),
         ),
@@ -329,7 +329,9 @@ pub fn template_folder() -> Option<PathBuf> {
 pub fn set_template_folder(path: &std::path::Path) -> Result<(), String> {
     update(
         "template_folder",
-        serde_json::json!(path.to_str().ok_or("The path is not UTF-8")?),
+        serde_json::json!(path.to_str().ok_or(
+            "The file name has characters that Leaf cannot use. Rename the file and try again."
+        )?),
     )
 }
 pub fn reset_template_folder() -> Result<(), String> {
@@ -351,7 +353,7 @@ pub fn set_toolbar(group: &str, order: &[(String, bool)]) -> Result<(), String> 
                 (
                     id.clone(),
                     if *on {
-                        crate::toolbar::Placement::Adaptive
+                        crate::toolbar::Placement::Toolbar
                     } else {
                         crate::toolbar::Placement::More
                     },

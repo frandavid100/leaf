@@ -1,6 +1,7 @@
 //! Native clipboard ownership, format negotiation and cancellation for one tab.
+use super::widgets::toast;
 use super::{Ui, caret_ensure_visible, document_identity, tools_change};
-use adw::{Toast, prelude::*};
+use adw::prelude::*;
 use gtk::glib::value::ToValue;
 use gtk::{gdk, glib};
 use std::{
@@ -73,7 +74,7 @@ pub(super) fn context_copy(ui: &Rc<Ui>) -> bool {
     let (value, fragment) = match result {
         Ok(v) => v,
         Err(e) => {
-            ui.toasts.add_toast(Toast::new(&e.to_string()));
+            ui.toasts.add_toast(toast(&e.to_string()));
             return false;
         }
     };
@@ -93,7 +94,7 @@ pub(super) fn context_copy(ui: &Rc<Ui>) -> bool {
     }
     let provider = gdk::ContentProvider::new_union(&providers);
     if let Err(e) = ui.document_box.clipboard().set_content(Some(&provider)) {
-        ui.toasts.add_toast(Toast::new(&e.to_string()));
+        ui.toasts.add_toast(toast(&e.to_string()));
         return false;
     }
     FORMAT_CLIPBOARD.with(|c| c.replace(appearance.map(|f| (provider.clone(), f))));
@@ -161,7 +162,7 @@ pub(super) fn context_paste(ui: &Rc<Ui>) {
                     || texture.height() > 16384
                     || i64::from(texture.width()) * i64::from(texture.height()) > 64_000_000
                 {
-                    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                    ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                         "The clipboard image is too large."
                     )));
                     return;
@@ -180,7 +181,7 @@ pub(super) fn context_paste(ui: &Rc<Ui>) {
                 });
             }
             Ok(None) => {}
-            Err(error) => ui.toasts.add_toast(Toast::new(&error.to_string())),
+            Err(error) => ui.toasts.add_toast(toast(&error.to_string())),
         }
         ui.document_box.grab_focus();
         caret_ensure_visible(&ui);
@@ -272,7 +273,7 @@ pub(super) fn paste_plain(ui: &Rc<Ui>) {
                         .map_err(|e| e.to_string())
                 });
             }
-            Err(e) => ui.toasts.add_toast(Toast::new(&e.to_string())),
+            Err(e) => ui.toasts.add_toast(toast(&e.to_string())),
             _ => {}
         }
         ui.document_box.grab_focus();

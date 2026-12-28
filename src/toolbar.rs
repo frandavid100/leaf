@@ -171,8 +171,8 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 crate::t!("Underline"),
                 true,
             ),
-            ("size", "font-select-symbolic", crate::t!("Font Size"), true),
-            ("ink", "font-select-symbolic", crate::t!("Text Color"), true),
+            ("size", "font-size-symbolic", crate::t!("Font Size"), true),
+            ("ink", "text-color-symbolic", crate::t!("Text Color"), true),
             (
                 "strike",
                 "format-text-strikethrough-symbolic",
@@ -688,7 +688,7 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             (
                 "image-replace",
-                "insert-image-symbolic",
+                "view-refresh-symbolic",
                 crate::t!("Replace Image…"),
                 false,
             ),
@@ -776,25 +776,24 @@ pub fn tools(group: &str) -> Vec<Tool> {
 pub fn yields_space(group: &str, id: &str) -> bool {
     group == "text" && matches!(id, "size" | "ink")
 }
+/// A tool is in the toolbar or it is not. Those that do not fit wait in its last menu.
 /// Placement is presentation state and never changes document content.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placement {
-    Pinned,
-    Adaptive,
+    Toolbar,
     More,
 }
 impl Placement {
     pub fn key(self) -> &'static str {
         match self {
-            Self::Pinned => "pinned",
-            Self::Adaptive => "adaptive",
+            // The name that saved settings have always used.
+            Self::Toolbar => "adaptive",
             Self::More => "more",
         }
     }
     pub fn parse(value: &str) -> Option<Self> {
         match value {
-            "pinned" => Some(Self::Pinned),
-            "adaptive" => Some(Self::Adaptive),
+            "pinned" | "adaptive" => Some(Self::Toolbar),
             "more" => Some(Self::More),
             _ => None,
         }
@@ -812,7 +811,7 @@ pub fn placements(group: &str, saved: &serde_json::Value) -> Vec<(String, Placem
                 .or_else(|| {
                     item["visible"].as_bool().map(|on| {
                         if on {
-                            Placement::Adaptive
+                            Placement::Toolbar
                         } else {
                             Placement::More
                         }
@@ -830,7 +829,7 @@ pub fn placements(group: &str, saved: &serde_json::Value) -> Vec<(String, Placem
             result.push((
                 tool.id.into(),
                 if tool.default_visible {
-                    Placement::Adaptive
+                    Placement::Toolbar
                 } else {
                     Placement::More
                 },
@@ -844,5 +843,54 @@ pub fn normalize(group: &str, saved: &serde_json::Value) -> Vec<(String, bool)> 
     placements(group, saved)
         .into_iter()
         .map(|(id, mode)| (id, mode != Placement::More))
+        .collect()
+}
+/// What the selection is about, when it has tools of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Subject {
+    #[default]
+    Text,
+    Table,
+    Picture,
+}
+/// The tools to show for a subject: the saved ones and, beside them, those the subject
+/// needs. A picture has no use for the text tools.
+pub fn for_subject(
+    group: &str,
+    saved: Vec<(String, Placement)>,
+    subject: Subject,
+) -> Vec<(String, Placement)> {
+    let own: &[&str] = match subject {
+        Subject::Text => return saved,
+        Subject::Table => &[
+            "table-add",
+            "table-delete",
+            "table-merge",
+            "table-properties",
+        ],
+        Subject::Picture => &[
+            "image-size",
+            "image-wrap",
+            "image-position",
+            "image-crop",
+            "image-alt",
+            "image-replace",
+        ],
+    };
+    if group != "elements" {
+        return saved
+            .into_iter()
+            .map(|(id, mode)| {
+                let useless = subject == Subject::Picture && id != "alignment";
+                (id, if useless { Placement::More } else { mode })
+            })
+            .collect();
+    }
+    let rest = saved
+        .into_iter()
+        .filter(|(id, _)| !own.contains(&id.as_str()));
+    own.iter()
+        .map(|id| (id.to_string(), Placement::Toolbar))
+        .chain(rest)
         .collect()
 }

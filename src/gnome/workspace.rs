@@ -146,17 +146,8 @@ pub(super) fn close_workspace(host: &Rc<Workspace>) {
     close_group::request(host);
 }
 
-pub(super) fn make_window(
-    app: &Application,
-    sample: bool,
-    sidebar: bool,
-    narrow: bool,
-    dark: bool,
-    select_demo: bool,
-    edit_demo: bool,
-    format_demo: bool,
-    initial: Option<(Session, String)>,
-) -> ApplicationWindow {
+/// A window without tabs, for a tab that comes from another one.
+pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
     let window = ApplicationWindow::builder()
         .application(app)
         .title("Leaf")
@@ -200,6 +191,7 @@ pub(super) fn make_window(
         });
     }
     setup_main_actions(&host, app);
+    windows::install(&host, app);
     {
         let host2 = host.clone();
         host.tabs.connect_close_page(glib::clone!(
@@ -238,12 +230,15 @@ pub(super) fn make_window(
             #[weak]
             host2,
             move |view, page, _| {
-                host2.docs.borrow_mut().retain(|(p, _)| p != page);
-                if view.n_pages() == 0 {
-                    host2.allow_close.set(true);
-                    host2.window.close();
-                }
+                windows::detached(&host2, page);
+                close_without_tabs(&host2, view);
             }
+        ));
+        // A dragged tab may still come back: wait until it is dropped somewhere.
+        host.tabs.connect_is_transferring_page_notify(glib::clone!(
+            #[weak]
+            host2,
+            move |view| close_without_tabs(&host2, view)
         ));
     }
     {
@@ -275,6 +270,27 @@ pub(super) fn make_window(
             }
         ));
     }
+    host
+}
+
+fn close_without_tabs(host: &Rc<Workspace>, view: &adw::TabView) {
+    if view.n_pages() == 0 && !view.is_transferring_page() && !host.allow_close.replace(true) {
+        host.window.close();
+    }
+}
+
+pub(super) fn make_window(
+    app: &Application,
+    sample: bool,
+    sidebar: bool,
+    narrow: bool,
+    dark: bool,
+    select_demo: bool,
+    edit_demo: bool,
+    format_demo: bool,
+    initial: Option<(Session, String)>,
+) -> ApplicationWindow {
+    let host = empty_window(app, narrow);
     build_tab(
         app,
         &host,
@@ -305,7 +321,7 @@ pub(super) fn make_window(
         });
     }
     lifecycle_start(&host, app);
-    window
+    host.window.clone()
 }
 
 pub(super) fn blank_tab(app: &Application, host: &Rc<Workspace>) {
@@ -352,7 +368,7 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
         entry.remove_css_class("error");
         if let Err(e) = wordcraft_gnome::preferences::set_user_name(&entry.text()) {
             if let Some(d) = weak.upgrade() {
-                d.add_toast(Toast::new(&e));
+                d.add_toast(toast(&e));
             }
             return;
         }
@@ -370,28 +386,20 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
         });
     });
     let group = adw::PreferencesGroup::new();
-    let row = adw::ComboRow::new();
-    row.set_title(wordcraft_gnome::t!("Autosave"));
+    let row = adw::SwitchRow::new();
+    row.set_title(wordcraft_gnome::t!("Save Automatically"));
     row.set_widget_name("preferences-autosave");
-    row.set_model(Some(&gtk::StringList::new(&[
-        wordcraft_gnome::t!("Disabled"),
-        wordcraft_gnome::t!("Recovery File"),
-        wordcraft_gnome::t!("Document File"),
-    ])));
-    let explain = |mode: u32| match mode {
-        0 => wordcraft_gnome::t!("Nothing is kept until you save"),
-        1 => wordcraft_gnome::t!("A separate copy every 10 seconds"),
-        _ => wordcraft_gnome::t!("Your document is saved every 30 seconds"),
-    };
-    row.set_selected(wordcraft_gnome::preferences::autosave_mode());
-    row.set_subtitle(explain(row.selected()));
+    row.set_subtitle(wordcraft_gnome::t!(
+        "Leaf always keeps a copy to recover your work after a problem"
+    ));
+    row.set_active(wordcraft_gnome::preferences::autosave_mode() == 2);
     let weak = dialog.downgrade();
-    row.connect_selected_notify(move |row| {
-        row.set_subtitle(explain(row.selected()));
-        if let Err(e) = wordcraft_gnome::preferences::set_autosave_mode(row.selected())
+    row.connect_active_notify(move |row| {
+        let mode = if row.is_active() { 2 } else { 1 };
+        if let Err(e) = wordcraft_gnome::preferences::set_autosave_mode(mode)
             && let Some(dialog) = weak.upgrade()
         {
-            dialog.add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+            dialog.add_toast(toast(&wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("Could Not Save Preferences: {e}"),
                 &[("e", e)],
             )));
@@ -422,7 +430,7 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
     live.connect_active_notify(move |toggle| {
         if let Err(e) = set_live_proofing(toggle.is_active()) {
             if let Some(dialog) = weak.upgrade() {
-                dialog.add_toast(Toast::new(&e));
+                dialog.add_toast(toast(&e));
             }
         }
     });
@@ -443,17 +451,27 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
 
 fn new_document_language() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
-    let language = adw::EntryRow::new();
-    language.set_title(wordcraft_gnome::t!("Language"));
-    language.set_widget_name("preferences-document-language");
-    language.set_text(&wordcraft_gnome::proofing_defaults::preferred_language());
-    language.connect_changed(
-        move |entry| match wordcraft_gnome::preferences::set_default_language(&entry.text()) {
-            Ok(()) => entry.remove_css_class("error"),
-            Err(_) => entry.add_css_class("error"),
-        },
-    );
-    group.add(&language);
+    let language = Rc::new(dialogs::LanguageRow::new(
+        "preferences-document-language",
+        &wordcraft_gnome::proofing_defaults::preferred_language(),
+    ));
+    let choice = Rc::downgrade(&language);
+    language.row.connect_selected_notify(move |row| {
+        let saved = choice.upgrade().and_then(|language| {
+            wordcraft_gnome::preferences::set_default_language(language.tag()?).err()
+        });
+        if saved.is_some() {
+            row.add_css_class("error");
+        } else {
+            row.remove_css_class("error");
+        }
+    });
+    let row = language.row.clone();
+    // The row owns the tags behind its names.
+    row.connect_destroy(move |_| {
+        let _ = &language;
+    });
+    group.add(&row);
     group
 }
 
@@ -517,7 +535,7 @@ fn new_document_font(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
                 }
                 Err(error) => {
                     if let Some(dialog) = dialog.upgrade() {
-                        dialog.add_toast(Toast::new(&error));
+                        dialog.add_toast(toast(&error));
                     }
                 }
             }
@@ -563,7 +581,7 @@ fn corrections(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
             let on = switch.is_active();
             if let Err(e) = autocorrect::set_enabled(correction, on) {
                 if let Some(dialog) = weak.upgrade() {
-                    dialog.add_toast(Toast::new(&e));
+                    dialog.add_toast(toast(&e));
                 }
                 return;
             }
@@ -610,7 +628,11 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             return glib::ControlFlow::Break;
         }
         show_unsaved_changes(&ui);
-        let mode = wordcraft_gnome::preferences::autosave_mode();
+        let mode = match wordcraft_gnome::preferences::autosave_mode() {
+            // Earlier versions could turn recovery copies off. Only diagnostics still do.
+            0 if !diagnostics::any_flag(|flag| flag.starts_with("--")) => 1,
+            mode => mode,
+        };
         let mut reloaded = false;
         let mut saved = false;
         let mut saved_derived = false;
@@ -697,17 +719,20 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             ui.dirty.set(false);
             sync_tab(&ui);
         }
-        if let Some(e) = error {
-            if ui.autosave_error.borrow().as_deref() != Some(&e) {
-                ui.toasts
-                    .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
-                        wordcraft_gnome::t!("Could Not Autosave: {e}"),
+        if ui.autosave_error.borrow().as_deref() != error.as_deref() {
+            match &error {
+                Some(e) => ui.notices.show(
+                    notices::Kind::NotSaved,
+                    wordcraft_gnome::i18n::interpolate(
+                        wordcraft_gnome::t!("Your changes are not being saved: {e}"),
                         &[("e", e.clone())],
-                    )));
-                ui.autosave_error.replace(Some(e));
+                    ),
+                    wordcraft_gnome::t!("Save a Copy…"),
+                    notices::save_elsewhere,
+                ),
+                None => ui.notices.hide(notices::Kind::NotSaved),
             }
-        } else {
-            ui.autosave_error.replace(None);
+            ui.autosave_error.replace(error);
         }
         glib::ControlFlow::Continue
     });
@@ -715,15 +740,25 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
 }
 
 pub(super) fn sync_tab(ui: &Rc<Ui>) {
-    let text = format!(
-        "{}{}",
-        if ui.dirty.get() { "● " } else { "" },
-        ui.document_name.borrow().as_str()
-    );
-    ui.title.set_title(&text);
-    ui.title.set_subtitle("");
+    let name = ui.document_name.borrow().clone();
+    let path = document_path(ui);
+    if ui.folder.borrow().0 != path {
+        let label = path.as_deref().map(windows::folder_label);
+        ui.folder.replace((path, label.unwrap_or_default()));
+    }
+    let folder = ui.folder.borrow().1.clone();
+    ui.title.set_title(&name);
+    ui.title.set_subtitle(&folder);
+    ui.modified.set_visible(ui.dirty.get());
     if let Some(page) = ui.tab_page.borrow().as_ref() {
-        page.set_title(&text);
+        page.set_title(&name);
+        page.set_tooltip(&match folder.is_empty() {
+            true => glib::markup_escape_text(&name).to_string(),
+            false => glib::markup_escape_text(&format!("{folder}/{name}")).to_string(),
+        });
+        let unsaved = gio::ThemedIcon::new("unsaved-symbolic");
+        page.set_indicator_icon(ui.dirty.get().then_some(&unsaved));
+        page.set_indicator_tooltip(wordcraft_gnome::t!("Unsaved Changes"));
     }
     if let Some(host) = ui.host.upgrade() {
         sync_window_title(&host);
@@ -733,7 +768,8 @@ pub(super) fn sync_tab(ui: &Rc<Ui>) {
 /// Name the selected document in the window switcher and for screen readers.
 pub(super) fn sync_window_title(host: &Workspace) {
     let Some(ui) = selected_ui(host) else { return };
-    let title = format!("{} — Leaf", ui.title.title());
+    let mark = if ui.dirty.get() { "● " } else { "" };
+    let title = format!("{mark}{} — Leaf", ui.title.title());
     // A diagnostic may have named the window for its input driver.
     let shown = host.window.title().unwrap_or_default();
     if shown == host.shown_title.borrow().as_str() {

@@ -74,7 +74,7 @@ pub(in crate::gnome) fn context_ui_test(
                 !ui.document_box.has_focus(),
                 "context menu must receive keyboard focus"
             );
-            assert_eq!(pop.menu_model().unwrap().n_items(), 2);
+            assert_eq!(pop.menu_model().unwrap().n_items(), 3);
             let row = context_model_row(&pop, wordcraft_gnome::t!("Copy")).unwrap();
             let r = row.compute_bounds(&pop).unwrap();
             let surface = pop.surface().unwrap().downcast::<gdk::Popup>().unwrap();
@@ -224,8 +224,7 @@ pub(in crate::gnome) fn context_ui_test(
                     wordcraft_gnome::t!("Select"),
                     wordcraft_gnome::t!("Insert"),
                     wordcraft_gnome::t!("Delete"),
-                    wordcraft_gnome::t!("Split or Join"),
-                    wordcraft_gnome::t!("Sort and Calculate"),
+                    wordcraft_gnome::t!("Insert in the Cell"),
                 ] {
                     assert!(has_submenu(&table.menu_model().unwrap(), label));
                 }

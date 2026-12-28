@@ -18,7 +18,7 @@ pub fn join_unavailable(session: &Session) -> Option<&'static str> {
     } else if has(&["tracked"]) {
         wordcraft_gnome::t!("Accept or reject the tracked changes first.")
     } else if has(&["cursor", "caret", "selection must", "equation"]) {
-        wordcraft_gnome::t!("Place the caret in the first table, without selecting cells.")
+        wordcraft_gnome::t!("Place the cursor in the first table, without selecting cells.")
     } else if has(&["following table", "consecutive table", "separator"]) {
         wordcraft_gnome::t!("There is no table right after this one.")
     } else if has(&["different column grids"]) {
@@ -271,7 +271,7 @@ pub fn clear_contents(session: &mut Session) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     if session.cell_range().is_none() {
-        return Err(wordcraft_gnome::t!("Place the caret in a table.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a table.").into());
     }
     session
         .run("text.delete", &json!({}))

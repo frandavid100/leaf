@@ -113,12 +113,19 @@ impl SearchPanel {
                 hits.iter().flat_map(|h| h.rects.clone()).collect();
         }
         self.status.set_visible(hits.is_empty());
-        self.status
-            .set_text(error.as_deref().unwrap_or(if self.query.text().is_empty() {
-                wordcraft_gnome::t!("Type to Search")
-            } else {
-                wordcraft_gnome::t!("No Matches")
-            }));
+        match error {
+            Some(error) => self.status.set_text(&error),
+            None if self.query.text().is_empty() => set_empty(
+                &self.status,
+                wordcraft_gnome::t!("Search the Document"),
+                wordcraft_gnome::t!("Every place where the text appears is listed here"),
+            ),
+            None => set_empty(
+                &self.status,
+                wordcraft_gnome::t!("No Results Found"),
+                wordcraft_gnome::t!("Try a different search"),
+            ),
+        }
         self.replace_all.set_sensitive(!hits.is_empty());
         for (index, hit) in hits.iter().enumerate() {
             perf_count("search_rows", 1);
@@ -227,8 +234,8 @@ impl SearchPanel {
             }
             Ok(None) => ui
                 .toasts
-                .add_toast(Toast::new(wordcraft_gnome::t!("No Matches"))),
-            Err(error) => ui.toasts.add_toast(Toast::new(&error)),
+                .add_toast(toast(wordcraft_gnome::t!("No Matches"))),
+            Err(error) => ui.toasts.add_toast(toast(&error)),
         }
     }
     pub(super) fn activate(&self, index: usize) {
@@ -256,7 +263,7 @@ impl SearchPanel {
             })
         };
         if let Some(Err(e)) = result {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return false;
         }
         refresh_selection(ui);
@@ -287,7 +294,7 @@ impl SearchPanel {
         };
         match result {
             Some(Ok(n)) if n > 0 => after_content_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             _ => {}
         }
         self.refresh();
@@ -320,7 +327,7 @@ impl SearchPanel {
         };
         match result {
             Some(Ok(_)) => after_content_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             None => {}
         }
         self.refresh();
@@ -440,9 +447,7 @@ pub(super) fn install_search_panel(
     let actions_width = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
     actions_width.add_widget(&options);
     actions_width.add_widget(&replace_all);
-    let status = gtk::Label::new(Some(wordcraft_gnome::t!("Type to Search")));
-    status.add_css_class("dim-label");
-    status.set_wrap(true);
+    let status = empty_state();
     root.append(&status);
     let list = gtk::ListBox::new();
     list.set_activate_on_single_click(true);

@@ -42,47 +42,43 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
             t.sm.popup();
             let sp = t.sm.popover().unwrap();
             let rev = ui.current.borrow().as_ref().unwrap().session.rev();
-            let surface = sp.surface();
-            let hides = Rc::new(Cell::new(0));
-            let n = hides.clone();
-            sp.connect_hide(move |_| n.set(n.get() + 1));
+            // The pin takes the panel out of its popup and puts it beside the page.
             popover_pin(&sp).set_active(true);
+            assert!(!sp.is_visible() && format_dock::shown(&sp));
             popover_pin(&sp).set_active(false);
+            assert!(!format_dock::shown(&sp) && sp.child().is_some());
+            t.sm.popup();
             popover_pin(&sp).set_active(true);
-            assert_eq!(hides.get(), 0, "pinning must never hide the popup");
-            assert_eq!(surface, sp.surface());
-            assert!(!sp.is_autohide());
+            assert!(!sp.is_visible() && format_dock::shown(&sp));
             assert_eq!(rev, ui.current.borrow().as_ref().unwrap().session.rev());
             style_click(&t.s, "style-apply-Heading1");
         }
         1 => {
             let sp = t.sm.popover().unwrap();
             assert!(
-                sp.is_mapped(),
+                format_dock::shown(&sp),
                 "pinned style must stay drawn after apply and focus"
             );
             format_bar::open_group(ui, "paragraph", None);
             let pp = format_bar::group_pop(ui, "paragraph");
-            assert!(!sp.is_visible());
+            assert!(!format_dock::shown(&sp) && format_dock::shown(&pp));
             assert!(
                 popover_pin(&pp).is_active(),
                 "pin must carry to replacement panel"
             );
             t.sm.popup();
-            assert!(!pp.is_visible());
+            assert!(!format_dock::shown(&pp));
             assert!(popover_pin(&sp).is_active());
             style_click(&t.s, "style-manage-Heading1");
+            assert_eq!(t.s.stack.visible_child_name().as_deref(), Some("detail"));
             popover_pin(&sp).set_active(false);
-            assert_eq!(
-                t.s.stack.visible_child_name().as_deref(),
-                Some("detail"),
-                "unpin must preserve subpage"
-            );
+            assert!(!format_dock::shown(&sp), "unpin must close the panel");
+            t.sm.popup();
         }
         2 => {
             assert!(
                 t.sm.popover().unwrap().is_mapped(),
-                "unpin must remap the popup"
+                "the next panel must float again"
             );
             t.s.main();
             style_click(&t.s, "style-apply-Normal");
@@ -95,10 +91,11 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
         }
         3 => {
             let pp = format_bar::group_pop(ui, "paragraph");
-            assert!(pp.is_mapped(), "pinned paragraph must stay drawn");
+            assert!(format_dock::shown(&pp), "pinned paragraph must stay drawn");
             t.p.page("spacing");
-            popover_pin(&pp).set_active(false);
             assert_eq!(t.p.stack.visible_child_name().as_deref(), Some("detail"));
+            popover_pin(&pp).set_active(false);
+            format_bar::open_group(ui, "paragraph", None);
             t.p.execute("para.align", serde_json::json!({"value":"left"}));
             assert!(!pp.is_visible());
             format_bar::open_group(ui, "text", None);
@@ -107,10 +104,11 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
         }
         4 => {
             assert!(
-                t.tp.is_mapped(),
+                format_dock::shown(&t.tp),
                 "pinned text must stay drawn after toggling bold"
             );
             popover_pin(&t.tp).set_active(false);
+            format_bar::open_group(ui, "text", None);
             ui.size_input.set_value(18.0);
             assert!(t.tp.is_visible(), "editing a value keeps its popover open");
             assert_eq!(
@@ -124,7 +122,7 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
             t.tb.popup();
             let table = t.tb.popover().unwrap();
             popover_pin(&table).set_active(true);
-            let submenu = find_widget(&table.child().unwrap(), "table-add")
+            let submenu = find_widget(&format_dock::body(&table).unwrap(), "table-add")
                 .unwrap()
                 .downcast::<gtk::MenuButton>()
                 .unwrap();
@@ -140,8 +138,8 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
         }
         5 => {
             let table = t.tb.popover().unwrap();
-            assert!(table.is_mapped(), "pinned table must stay drawn");
-            let submenu = find_widget(&table.child().unwrap(), "table-delete")
+            assert!(format_dock::shown(&table), "pinned table must stay drawn");
+            let submenu = find_widget(&format_dock::body(&table).unwrap(), "table-delete")
                 .unwrap()
                 .downcast::<gtk::MenuButton>()
                 .unwrap();
@@ -155,7 +153,7 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
             .unwrap()
             .emit_clicked();
             assert!(
-                !find_widget(&table.child().unwrap(), "table-context")
+                !find_widget(&format_dock::body(&table).unwrap(), "table-context")
                     .unwrap()
                     .is_sensitive()
             );
@@ -163,7 +161,7 @@ pub(in crate::gnome) fn pin_test_step(t: Rc<PinTest>, step: u8) {
         _ => {
             let table = t.tb.popover().unwrap();
             assert!(
-                table.is_mapped(),
+                format_dock::shown(&table),
                 "deleting table must not hide pinned popup"
             );
             popover_pin(&table).set_active(false);

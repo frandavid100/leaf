@@ -83,6 +83,9 @@ pub(super) fn refresh_main_actions(host: &Workspace) {
             })
             .unwrap_or(false);
         action.set_state(&(if reviewing { "reviewing" } else { "editing" }).to_variant());
+        if let Some(ui) = &ui {
+            ui.suggesting.set_visible(reviewing);
+        }
     }
 }
 pub(super) fn window_action(
@@ -153,7 +156,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
                     }
                 });
             }
-            Err(e) => ui.toasts.add_toast(Toast::new(&e.to_string())),
+            Err(e) => ui.toasts.add_toast(toast(&e.to_string())),
         }
         refresh_main_actions(&host);
     });
@@ -277,6 +280,17 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
             }
         });
     }
+    window_action(host, "quit", |_| windows::quit());
+    window_action(host, "deselect", |h| {
+        if let Some(ui) = selected_ui(h) {
+            selected_command(&ui, "deselect", false);
+        }
+    });
+    window_action(host, "elements-home", |h| {
+        if let Some(ui) = selected_ui(h) {
+            format_bar::open_group(&ui, "elements", None);
+        }
+    });
     window_action(host, "insert-picture", |h| {
         if let Some(ui) = selected_ui(h) {
             choose_picture(&ui, &h.window, false);
@@ -322,6 +336,11 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
             show_columns(&ui, &h.window);
         }
     });
+    window_action(host, "page-setup", |h| {
+        if let Some(ui) = selected_ui(h) {
+            show_page_setup(&ui, &h.window);
+        }
+    });
     window_action(host, "document-properties", |h| {
         if let Some(ui) = selected_ui(h) {
             show_document_properties(&ui, &h.window);
@@ -343,37 +362,13 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     window_action(host, "shortcuts", |h| show_keyboard_shortcuts(&h.window));
     window_action(host, "help", |h| show_editor_help(&h.window));
     window_action(host, "about", |h| {
-        let w = adw::AboutDialog::new();
-        w.set_application_name("Leaf");
-        w.set_application_icon(APP_ID);
-        w.set_version(APP_VERSION);
-        w.set_developer_name(wordcraft_gnome::t!("Leaf Project"));
-        w.set_license_type(gtk::License::Gpl30);
-        let language_licenses = wordcraft_engine::proof::packs::licence_texts()
-            .into_iter()
-            .map(|(title, text)| format!("{title}\n\n{text}"))
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        w.add_legal_section(
-            wordcraft_gnome::t!("Language Data"),
-            None,
-            gtk::License::Custom,
-            Some(&glib::markup_escape_text(&language_licenses)),
-        );
-        w.set_website("https://github.com/frandavid100/leaf");
-        w.set_issue_url("https://github.com/frandavid100/leaf/issues");
-        w.set_comments(wordcraft_gnome::t!(
-            "Document editor for GNOME powered by WordCraft."
-        ));
-        w.add_link(
-            wordcraft_gnome::t!("Help Translate Leaf"),
-            "https://github.com/frandavid100/leaf/blob/main/docs/TRANSLATING.md",
-        );
-        w.present(Some(&h.window));
+        about::show(&h.window);
     });
     for (name, keys) in [
         ("new-tab", vec!["<Control>n", "<Control>t"]),
         ("new-window", vec!["<Control><Shift>n"]),
+        ("quit", vec!["<Control>q"]),
+        ("deselect", vec!["<Control><Shift>a"]),
         ("tab-overview", vec!["<Control><Shift>o"]),
         ("open", vec!["<Control>o"]),
         ("preferences", vec!["<Control>comma"]),
@@ -401,6 +396,38 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
             sync_window_title(&h);
         }
     });
+}
+/// Editing and suggesting look alike on the page, so the header says when changes are tracked.
+pub(super) fn suggesting_button() -> gtk::MenuButton {
+    let button = gtk::MenuButton::new();
+    button.set_widget_name("suggesting");
+    button.set_menu_model(Some(&mode_menu()));
+    button.set_tooltip_text(Some(wordcraft_gnome::t!(
+        "Your changes are kept as suggestions"
+    )));
+    button.set_visible(false);
+    fit_suggesting_button(&button, 900);
+    button
+}
+pub(super) fn fit_suggesting_button(button: &gtk::MenuButton, width: i32) {
+    if width >= 640 {
+        button.set_label(wordcraft_gnome::t!("Suggesting"));
+    } else {
+        button.set_icon_name("document-edit-symbolic");
+    }
+    accessible_name(button, wordcraft_gnome::t!("Suggesting"));
+}
+fn mode_menu() -> gio::Menu {
+    let modes = gio::Menu::new();
+    for (label, mode) in [
+        (wordcraft_gnome::t!("Edit"), "editing"),
+        (wordcraft_gnome::t!("Suggest"), "reviewing"),
+    ] {
+        let item = gio::MenuItem::new(Some(label), None);
+        item.set_action_and_target_value(Some("win.editing-mode"), Some(&mode.to_variant()));
+        modes.append_item(&item);
+    }
+    modes
 }
 pub(super) fn menu_item(menu: &gio::Menu, label: &str, action: &str, accel: Option<&str>) {
     let item = gio::MenuItem::new(Some(label), Some(&format!("win.{action}")));
@@ -433,12 +460,19 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
     );
     menu_item(
         &files,
-        wordcraft_gnome::t!("Open…"),
-        "open",
-        Some("<Control>o"),
+        wordcraft_gnome::t!("Reopen Closed Tab"),
+        "reopen-tab",
+        Some("<Control><Shift>t"),
     );
-    files.append_submenu(Some(wordcraft_gnome::t!("Open Recent")), &recent::menu());
     root.append_section(None, &files);
+    let recent = gio::Menu::new();
+    menu_item(
+        &recent,
+        wordcraft_gnome::t!("Clear Recent Documents"),
+        "clear-recent",
+        None,
+    );
+    root.append_section(None, &recent);
     let help = gio::Menu::new();
     menu_item(
         &help,
@@ -490,8 +524,8 @@ pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
         .and_then(Path::extension)
         .is_some_and(|ext| ext.eq_ignore_ascii_case("odt"));
     if odt && matches!(kind, "column" | "continuous" | "evenPage" | "oddPage") {
-        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-            "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
+        ui.toasts.add_toast(toast(wordcraft_gnome::t!(
+            "ODT files cannot keep this kind of break. Save the document as DOCX to use it."
         )));
         return;
     }
@@ -513,7 +547,7 @@ pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
             after_content_change(ui);
             caret_ensure_visible(ui);
         }
-        Err(error) => ui.toasts.add_toast(Toast::new(&error.to_string())),
+        Err(error) => ui.toasts.add_toast(toast(&error.to_string())),
     }
 }
 
@@ -529,17 +563,20 @@ fn clean_text(ui: &Rc<Ui>) {
         }
         Ok(done) => {
             after_content_change(ui);
-            wordcraft_gnome::i18n::interpolate(
+            let text = wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("Removed: {spaces} spaces, {paragraphs} empty paragraphs"),
                 &[
                     ("spaces", done.spaces.to_string()),
                     ("paragraphs", done.paragraphs.to_string()),
                 ],
-            )
+            );
+            offer_undo(ui, &text);
+            ui.document_box.grab_focus();
+            return;
         }
         Err(error) => error,
     };
-    ui.toasts.add_toast(Toast::new(&text));
+    ui.toasts.add_toast(toast(&text));
     ui.document_box.grab_focus();
 }
 
@@ -605,12 +642,15 @@ fn more_elements() -> gio::Menu {
     ] {
         menu_item(&content, label, action, accel);
     }
-    content.append_submenu(
-        Some(wordcraft_gnome::t!("Automatic Fields")),
-        &fields_menu(),
-    );
     more.append_section(None, &content);
     let text = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Text to Table"), "text-to-table"),
+        (wordcraft_gnome::t!("Another Document…"), "insert-document"),
+    ] {
+        menu_item(&text, label, action, None);
+    }
+    more.append_section(None, &text);
     let caps = gio::Menu::new();
     for (label, action) in [
         (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
@@ -619,39 +659,13 @@ fn more_elements() -> gio::Menu {
     ] {
         menu_item(&caps, label, action, None);
     }
-    text.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
-    menu_item(
-        &text,
-        wordcraft_gnome::t!("Text to Table"),
-        "text-to-table",
-        None,
-    );
-    menu_item(
-        &text,
-        wordcraft_gnome::t!("Another Document…"),
-        "insert-document",
-        None,
-    );
-    let notes = gio::Menu::new();
-    for (label, action) in [
-        (
-            wordcraft_gnome::t!("Footnotes to Endnotes"),
-            "notes-to-endnotes",
-        ),
-        (
-            wordcraft_gnome::t!("Endnotes to Footnotes"),
-            "notes-to-footnotes",
-        ),
-    ] {
-        menu_item(&notes, label, action, None);
-    }
-    text.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
-    more.append_section(None, &text);
+    more.append_section(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
     more
 }
 
 /// The everyday elements are in sight and the rest under "More Elements". A new entry goes
-/// there: GTK does not open a popover that is taller than the space it has.
+/// there: GTK does not open a popover that is taller than the space it has. A submenu holds
+/// no other submenu.
 pub(super) fn elements_menu() -> gio::Menu {
     let add = gio::Menu::new();
     let content = gio::Menu::new();
@@ -682,26 +696,68 @@ pub(super) fn elements_menu() -> gio::Menu {
     add.append_section(None, &context);
     let sections = gio::Menu::new();
     let headers = gio::Menu::new();
+    let places = gio::Menu::new();
     for (label, action) in [
         (wordcraft_gnome::t!("Header"), "insert-header"),
         (wordcraft_gnome::t!("Footer"), "insert-footer"),
     ] {
-        menu_item(&headers, label, action, None);
+        menu_item(&places, label, action, None);
     }
+    headers.append_section(None, &places);
+    headers.append_section(
+        Some(wordcraft_gnome::t!("Automatic Fields")),
+        &fields_menu(),
+    );
     sections.append_submenu(Some(wordcraft_gnome::t!("Header and Footer")), &headers);
     sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks_menu());
     sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more_elements());
     add.append_section(None, &sections);
     add
 }
-pub(super) fn append_insert_menu(root: &gio::Menu) {
-    root.append_submenu(Some(wordcraft_gnome::t!("Elements")), &elements_menu());
+/// What the context menu offers to insert; the last entry opens the whole Elements panel.
+pub(super) fn insert_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    let common = gio::Menu::new();
+    for (label, action, accel) in [
+        (wordcraft_gnome::t!("Table"), "elements-table", None),
+        (wordcraft_gnome::t!("Image"), "elements-image", None),
+        (
+            wordcraft_gnome::t!("Link…"),
+            "insert-link",
+            Some("<Control>k"),
+        ),
+        (
+            wordcraft_gnome::t!("Comment…"),
+            "insert-comment",
+            Some("<Control><Alt>m"),
+        ),
+        (
+            wordcraft_gnome::t!("Footnote"),
+            "insert-footnote",
+            Some("<Control><Alt>f"),
+        ),
+        (
+            wordcraft_gnome::t!("Page Break"),
+            "break-page",
+            Some("<Control>Return"),
+        ),
+    ] {
+        menu_item(&common, label, action, accel);
+    }
+    menu.append_section(None, &common);
+    let rest = gio::Menu::new();
+    menu_item(
+        &rest,
+        wordcraft_gnome::t!("More Elements…"),
+        "elements-home",
+        None,
+    );
+    menu.append_section(None, &rest);
+    menu
 }
 
 pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     let root = gio::Menu::new();
-    let controls = ui.history_controls.borrow().as_ref().unwrap().clone();
-    root.append_section(None, &controls.document_model);
     let save = gio::Menu::new();
     menu_item(
         &save,
@@ -730,6 +786,12 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     save.append_submenu(Some(wordcraft_gnome::t!("File")), &file_actions::menu());
     root.append_section(None, &save);
     let properties = gio::Menu::new();
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Page Setup…"),
+        "page-setup",
+        None,
+    );
     menu_item(
         &properties,
         wordcraft_gnome::t!("Document Properties"),
@@ -765,14 +827,25 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
             "compare",
         ),
         (wordcraft_gnome::t!("Clean Up Text"), "clean-text"),
-        (
-            wordcraft_gnome::t!("Reduce Picture Size"),
-            "reduce-pictures",
-        ),
+        (wordcraft_gnome::t!("Reduce Image Size"), "reduce-pictures"),
     ] {
         menu_item(&changes, label, action, None);
     }
     tools.append_section(None, &changes);
+    let notes = gio::Menu::new();
+    for (label, action) in [
+        (
+            wordcraft_gnome::t!("Convert Footnotes to Endnotes"),
+            "notes-to-endnotes",
+        ),
+        (
+            wordcraft_gnome::t!("Convert Endnotes to Footnotes"),
+            "notes-to-footnotes",
+        ),
+    ] {
+        menu_item(&notes, label, action, None);
+    }
+    tools.append_section(None, &notes);
     properties.append_submenu(Some(wordcraft_gnome::t!("Tools")), &tools);
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
@@ -780,37 +853,14 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     let zoom_section = gio::Menu::new();
     zoom_section.append_item(&zoom);
     root.prepend_section(None, &zoom_section);
-    let modes = gio::Menu::new();
-    for (label, mode) in [
-        (wordcraft_gnome::t!("Edit"), "editing"),
-        (wordcraft_gnome::t!("Suggest"), "reviewing"),
-    ] {
-        let item = gio::MenuItem::new(Some(label), None);
-        item.set_action_and_target_value(Some("win.editing-mode"), Some(&mode.to_variant()));
-        modes.append_item(&item);
-    }
-    root.append_section(None, &modes);
+    root.append_section(None, &mode_menu());
     button.set_menu_model(Some(&root));
     if let Some(pop) = button
         .popover()
         .and_then(|p| p.downcast::<gtk::PopoverMenu>().ok())
     {
-        pop.insert_action_group("history", Some(&controls.actions));
         ui.document_menu
             .replace(Some(pop.clone().upcast::<gtk::Popover>().downgrade()));
-        let weak = Rc::downgrade(ui);
-        pop.connect_show(move |_| {
-            if let Some(ui) = weak.upgrade() {
-                ui.document_menu_open.set(true);
-                refresh_history_controls(&ui);
-            }
-        });
-        let weak = Rc::downgrade(ui);
-        pop.connect_closed(move |_| {
-            if let Some(ui) = weak.upgrade() {
-                ui.document_menu_open.set(false);
-            }
-        });
     }
 }
 pub(super) fn show_editor_help(parent: &ApplicationWindow) {
@@ -822,7 +872,7 @@ pub(super) fn show_editor_help(parent: &ApplicationWindow) {
     let toolbar = ToolbarView::new();
     toolbar.add_top_bar(&HeaderBar::new());
     let text = wordcraft_gnome::t!(
-        "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Pending recovery documents appear above the blank page in each new tab or window."
+        "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected; its last button has the rest. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
     );
     let l = gtk::Label::new(Some(text));
     l.set_wrap(true);
@@ -855,6 +905,7 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                     "<Control><Shift>t",
                 ),
                 (wordcraft_gnome::t!("Print"), "<Control>p"),
+                (wordcraft_gnome::t!("Quit"), "<Control>q"),
                 (wordcraft_gnome::t!("Full Screen"), "F11"),
             ],
         ),
@@ -864,6 +915,8 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Undo"), "<Control>z"),
                 (wordcraft_gnome::t!("Redo"), "<Control><Shift>z"),
                 (wordcraft_gnome::t!("Repeat"), "F4"),
+                (wordcraft_gnome::t!("Select All"), "<Control>a"),
+                (wordcraft_gnome::t!("Deselect"), "<Control><Shift>a"),
                 (
                     wordcraft_gnome::t!("Paste without Formatting"),
                     "<Control><Shift>v",
@@ -947,28 +1000,15 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Fit Width"), "<Control>0"),
                 (wordcraft_gnome::t!("Preferences"), "<Control>comma"),
                 (wordcraft_gnome::t!("Switch Pane"), "F6"),
-                (wordcraft_gnome::t!("Focus ruler"), "<Control><Alt>r"),
+                (wordcraft_gnome::t!("Focus Ruler"), "<Control><Alt>r"),
                 (wordcraft_gnome::t!("Main Menu"), "F10"),
+                (
+                    wordcraft_gnome::t!("Keyboard Shortcuts"),
+                    "<Control>question",
+                ),
                 (wordcraft_gnome::t!("Help"), "F1"),
             ],
         ),
     ];
-    let dialog = adw::PreferencesDialog::new();
-    dialog.set_title(wordcraft_gnome::t!("Keyboard Shortcuts"));
-    dialog.set_content_width(640);
-    dialog.set_content_height(600);
-    let page = adw::PreferencesPage::new();
-    for (title, shortcuts) in groups {
-        let group = adw::PreferencesGroup::new();
-        group.set_title(title);
-        for (title, key) in shortcuts {
-            let row = adw::ActionRow::new();
-            row.set_title(title);
-            row.add_suffix(&gtk::ShortcutLabel::new(key));
-            group.add(&row);
-        }
-        page.add(&group);
-    }
-    dialog.add(&page);
-    dialog.present(Some(parent));
+    about::present_shortcuts(parent, &groups);
 }

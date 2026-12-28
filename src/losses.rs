@@ -28,10 +28,10 @@ impl Part {
         match self {
             Self::CellSpacing => t!("Space between table cells"),
             Self::FittedText => t!("Text stretched to fit its cell"),
-            Self::PictureBullets => t!("Bullets that are pictures"),
+            Self::PictureBullets => t!("Bullets that are images"),
             Self::Effects => t!("Shadows, 3D and other effects"),
             Self::Patterns => t!("Shapes filled with a pattern"),
-            Self::PictureColors => t!("Color changes in pictures"),
+            Self::PictureColors => t!("Color changes in images"),
             Self::EmbeddedFiles => t!("Files embedded in the document"),
         }
     }

@@ -72,7 +72,7 @@ for stage in $(seq 0 10);do
       xdotool key ctrl+s
       chooser=
       for _ in $(seq 1 500);do
-        chooser=$(xdotool search --onlyvisible --name '^(Save Document|Guardar documento) — DOCX or ODT$|^Guardar documento — DOCX u ODT$' 2>/dev/null | head -n1 || true)
+        chooser=$(xdotool search --onlyvisible --name '^(Save Document|Guardar documento)$' 2>/dev/null | head -n1 || true)
         [[ -z $chooser ]] || break
         kill -0 "$pid" 2>/dev/null || { cat "$log";exit 1; }
         sleep .02

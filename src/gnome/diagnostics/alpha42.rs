@@ -165,7 +165,7 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         .unwrap()
         .menu_model()
         .unwrap();
-    let save = model.item_link(2, "section").unwrap();
+    let save = model.item_link(1, "section").unwrap();
     // Submenus have no action.
     let actions: Vec<_> = (0..save.n_items())
         .filter_map(|i| {
@@ -177,7 +177,7 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         actions,
         ["win.save", "win.save-as", "win.export-pdf", "win.print"]
     );
-    let properties = model.item_link(3, "section").unwrap();
+    let properties = model.item_link(2, "section").unwrap();
     let actions: Vec<_> = (0..properties.n_items())
         .filter_map(|i| {
             properties
@@ -187,7 +187,7 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         .collect();
     assert_eq!(
         actions,
-        ["win.document-properties"],
+        ["win.page-setup", "win.document-properties"],
         "the other entries are one level down, under Tools"
     );
     eprintln!(
@@ -241,6 +241,16 @@ pub(in crate::gnome) async fn closing(
     assert!(response(dialog.upcast_ref(), wordcraft_gnome::t!("Save")));
     eprintln!("ALPHA42_CLOSE_STAGE save-response");
     settle().await;
+    // The save says why it failed; the window stays until that is answered.
+    let failure = window
+        .visible_dialog()
+        .expect("the reason of the failed save")
+        .downcast::<adw::AlertDialog>()
+        .unwrap();
+    assert!(host.close_pending.get());
+    dialog_presented_async(&failure).await;
+    failure.close();
+    dialog_closed_async(&failure).await;
     assert!(!host.close_pending.get() && ui.dirty.get() && blank.dirty.get());
     let saved = root.join("saved.docx");
     ui.save_path.replace(Some(saved.clone()));
@@ -294,11 +304,11 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
                         ]
                         .contains(&id.as_str())
                     {
-                        Placement::Pinned
+                        Placement::Toolbar
                     } else if *group == "text" {
                         Placement::More
                     } else {
-                        Placement::Adaptive
+                        Placement::Toolbar
                     },
                 )
             })
@@ -325,41 +335,39 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
             .measure(gtk::Orientation::Horizontal, -1)
     );
     assert!(fixed.x() >= 0. && fixed.x() + fixed.width() <= window.width() as f32);
-    assert!(scroll.hadjustment().upper() > scroll.hadjustment().page_size());
-    let last = find_widget(&ui.format_toolbar, "format-quick-language-options").unwrap();
-    assert!(last.is_mapped());
-    last.grab_focus();
-    settle().await;
-    let target = last.compute_bounds(&scroll).unwrap();
     assert!(
-        target.x() >= -1. && target.x() + target.width() <= scroll.width() as f32 + 1.,
-        "keyboard focus reveals pinned tool"
+        scroll.hadjustment().upper() <= scroll.hadjustment().page_size() + 1.,
+        "what does not fit goes to the menu instead of scrolling"
     );
-    let after = menu.compute_bounds(window).unwrap();
-    assert!((after.x() - fixed.x()).abs() < 1. && menu.is_mapped());
+    assert!(
+        !find_widget(&ui.format_toolbar, "format-quick-language-options")
+            .unwrap()
+            .is_mapped()
+    );
+    assert!(menu.is_mapped());
     ui.quick_tools.borrow().as_ref().unwrap().root();
     settle().await;
     for group in ["text", "paragraph", "elements"] {
         let listed = wordcraft_gnome::toolbar::tools(group).iter().any(|tool| {
             let name = format!("overflow-tool-{group}-{}", tool.id);
-            find_widget(&ui.format_toolbar, &name).is_some()
+            find_widget(window, &name).is_some()
         });
         assert_eq!(
-            find_widget(&ui.format_toolbar, &format!("overflow-section-{group}"))
+            find_widget(window, &format!("overflow-section-{group}"))
                 .unwrap()
                 .is_mapped(),
             listed,
             "a heading only above the tools that did not fit"
         );
         assert!(
-            find_widget(&ui.format_toolbar, &format!("overflow-more-{group}"))
+            find_widget(window, &format!("overflow-more-{group}"))
                 .unwrap()
                 .is_mapped()
         );
     }
-    assert!(find_widget(&ui.format_toolbar, "overflow-tool-text-language").is_none());
-    assert!(find_widget(&ui.format_toolbar, "overflow-tool-elements-image").is_some());
-    let root = find_widget(&ui.format_toolbar, "overflow-section-text")
+    assert!(find_widget(window, "overflow-tool-text-language").is_some());
+    assert!(find_widget(window, "overflow-tool-elements-image").is_some());
+    let root = find_widget(window, "overflow-section-text")
         .unwrap()
         .parent()
         .unwrap();
@@ -396,12 +404,12 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     settle().await;
     for group in ["text", "paragraph", "elements"] {
         assert!(
-            find_widget(&ui.format_toolbar, &format!("overflow-more-{group}"))
+            find_widget(window, &format!("overflow-more-{group}"))
                 .unwrap()
                 .is_mapped()
         );
     }
-    find_widget(&ui.format_toolbar, "overflow-more-elements")
+    find_widget(window, "overflow-more-elements")
         .unwrap()
         .downcast::<gtk::Button>()
         .unwrap()
@@ -421,7 +429,7 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
     elements.header.button.emit_clicked();
     settle().await;
     assert!(
-        find_widget(&ui.format_toolbar, "overflow-more-text")
+        find_widget(window, "overflow-more-text")
             .unwrap()
             .is_mapped()
     );
@@ -431,7 +439,7 @@ async fn shared_overflow(ui: &Rc<Ui>, window: &ApplicationWindow) {
         settle().await;
         ui.quick_tools.borrow().as_ref().unwrap().root();
         settle().await;
-        let customize = find_widget(&ui.format_toolbar, "overflow-customize-toolbar")
+        let customize = find_widget(window, "overflow-customize-toolbar")
             .unwrap()
             .downcast::<gtk::Button>()
             .unwrap();

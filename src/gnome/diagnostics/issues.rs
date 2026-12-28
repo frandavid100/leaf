@@ -71,7 +71,8 @@ pub(in crate::gnome) fn issue_sweep_ui_test(
     refresh_selection(ui);
     let original = ui.current.borrow().as_ref().unwrap().session.doc.clone();
     let context = show_document_context(ui, window, 140, 160, DocumentContext::Text);
-    context_activate_row(&context, wordcraft_gnome::t!("Link"));
+    context_activate_row(&context, wordcraft_gnome::t!("Insert"));
+    context_activate_row(&context, wordcraft_gnome::t!("Link…"));
     assert!(
         ui.link_dialog.borrow().is_some(),
         "context row opens link editor"

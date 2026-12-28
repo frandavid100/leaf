@@ -138,8 +138,8 @@ impl PicturePopover {
                 "Captions are available in the document body."
             )));
         if let Some((_, w, h)) = &target {
-            self.width.set_value(*w as f64 / (72. / 2.54));
-            self.height.set_value(*h as f64 / (72. / 2.54));
+            self.width.set_value(*w as f64 / units::points());
+            self.height.set_value(*h as f64 / units::points());
         } else {
             self.width.set_text("");
             self.height.set_text("");
@@ -181,7 +181,7 @@ impl PicturePopover {
                     _ => None,
                 }
             }) {
-                self.spacing.set_value(float.dist as f64 / (72. / 2.54));
+                self.spacing.set_value(float.dist as f64 / units::points());
                 if let Some(placement) = self.placement.get() {
                     placement.sync(Some(&float));
                 }
@@ -307,7 +307,7 @@ pub(super) fn choose_replacement_size(ui: &Rc<Ui>, path: std::path::PathBuf) {
                 .and_then(|d| pictures::selected(&d.session))
                 == target;
         if !unchanged {
-            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+            ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                 "The document has changed; choose the image again"
             )));
             return;
@@ -328,7 +328,7 @@ pub(super) fn save_picture(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let (bytes, extension) = match file {
         Ok(file) => file,
         Err(error) => {
-            ui.toasts.add_toast(Toast::new(&error));
+            ui.toasts.add_toast(toast(&error));
             return;
         }
     };
@@ -357,7 +357,7 @@ pub(super) fn save_picture(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                 &[("e", error.to_string())],
             ),
         };
-        ui.toasts.add_toast(Toast::new(&text));
+        ui.toasts.add_toast(toast(&text));
     });
 }
 pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: bool) {
@@ -401,14 +401,14 @@ pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: b
             move |result| match result {
                 Ok(file) => {
                     if ui.closed.get() || document_identity(&ui) != identity {
-                        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                        ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                             "The document has changed; choose the image again"
                         )));
                         return;
                     }
                     let Some(path) = file.path() else {
                         ui.toasts
-                            .add_toast(Toast::new(wordcraft_gnome::t!("Choose a Local File")));
+                            .add_toast(toast(wordcraft_gnome::t!("Choose a Local File")));
                         return;
                     };
                     if !replace {
@@ -440,7 +440,7 @@ pub(super) fn choose_picture(ui: &Rc<Ui>, parent: &ApplicationWindow, replace: b
                 Err(e)
                     if e.matches(gtk::DialogError::Cancelled)
                         || e.matches(gtk::DialogError::Dismissed) => {}
-                Err(e) => ui.toasts.add_toast(Toast::new(&e.to_string())),
+                Err(e) => ui.toasts.add_toast(toast(&e.to_string())),
             }
         ),
     );
@@ -662,15 +662,15 @@ pub(super) fn install_picture_controls(
     decorative.set_widget_name("picture-decorative");
     context.append(&decorative);
     context.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-    let width = mm_input(3.0, 1.0 / (72. / 2.54), 4000.0 / (72. / 2.54));
+    let width = units::input(3.0, 1.0 / units::points(), 4000.0 / units::points());
     width.set_widget_name("picture-width");
     width.set_digits(3);
-    let height = mm_input(1.5, 1.0 / (72. / 2.54), 4000.0 / (72. / 2.54));
+    let height = units::input(1.5, 1.0 / units::points(), 4000.0 / units::points());
     height.set_widget_name("picture-height");
     height.set_digits(3);
     for (label, n) in [
-        (wordcraft_gnome::t!("Width (cm)"), &width),
-        (wordcraft_gnome::t!("Height (cm)"), &height),
+        (&units::label(wordcraft_gnome::t!("Width")), &width),
+        (&units::label(wordcraft_gnome::t!("Height")), &height),
     ] {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         let l = gtk::Label::new(Some(label));
@@ -687,10 +687,12 @@ pub(super) fn install_picture_controls(
     apply.set_widget_name("picture-apply");
 
     context.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-    let spacing = mm_input(0.2, 0.0, 144.0 / (72. / 2.54));
+    let spacing = units::input(0.2, 0.0, 144.0 / units::points());
     spacing.set_digits(3);
     let spacing_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let label = gtk::Label::new(Some(wordcraft_gnome::t!("Space Around Image (cm)")));
+    let label = gtk::Label::new(Some(&units::label(wordcraft_gnome::t!(
+        "Space Around Image"
+    ))));
     label.set_hexpand(true);
     label.set_xalign(0.0);
     spacing_row.append(&label);
@@ -898,7 +900,7 @@ pub(super) fn install_picture_controls(
         apply_spacing.connect_clicked(move |_| {
             if let Some(p) = weak.upgrade() {
                 p.spacing.update();
-                let distance = p.spacing.value() as f32 * (72. / 2.54) as f32;
+                let distance = p.spacing.value() as f32 * units::points() as f32;
                 p.execute(move |s| pictures::arrange(s, &serde_json::json!({"distance":distance})));
             }
         });
@@ -952,7 +954,7 @@ pub(super) fn install_picture_controls(
             p.number_edit(move |session| {
                 let mut args = serde_json::json!({"lockAspect":lock});
                 args[if is_width { "width" } else { "height" }] =
-                    serde_json::json!(value * (72. / 2.54));
+                    serde_json::json!(value * units::points());
                 session
                     .run("picture.size", &args)
                     .map(|_| ())
@@ -967,7 +969,7 @@ pub(super) fn install_picture_controls(
             p.number_edit(move |session| {
                 pictures::arrange(
                     session,
-                    &serde_json::json!({"distance":value * (72. / 2.54)}),
+                    &serde_json::json!({"distance":value * units::points()}),
                 )
             })
         });
@@ -993,8 +995,8 @@ pub(super) fn install_picture_controls(
                     s.width.update();
                     s.height.update();
                     let (w, h, lock, by_width) = (
-                        s.width.value() as f32 * (72. / 2.54) as f32,
-                        s.height.value() as f32 * (72. / 2.54) as f32,
+                        s.width.value() as f32 * units::points() as f32,
+                        s.height.value() as f32 * units::points() as f32,
                         s.lock.is_active(),
                         s.width_changed.get(),
                     );

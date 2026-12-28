@@ -1,5 +1,23 @@
 # Current decisions
 
+## 28/12/2026 — GNOME's design (items 101 to 145)
+
+David approved the 45 proposals, including the five that change designs he had asked for:
+
+- Undo and Redo are only in the header, not in the document menu (126).
+- With a table or a picture selected, the toolbar shows its tools. The saved toolbar does not
+  change (127).
+- A tool is in the toolbar or in the menu. The third choice, always visible, is gone: what does
+  not fit goes to the menu, and nothing scrolls (130).
+- A pinned panel goes beside the page instead of floating over it (132).
+- Pages, Structure and Review are three named buttons. The sidebar keeps its fixed width of 240,
+  so a long translation is shortened (140).
+
+Rules that follow: a problem that needs an answer is a dialog, a lasting state is a notice over
+the document and a finished action is a message only if it offers something to do. Deleting
+offers Undo instead of asking. Dialogs apply changes at once unless they need several values
+together. The recovery copy is always on.
+
 ## 28/12/2026 — everyday entries in sight, the rest one level down
 
 David approved items 92 and 93 of his second list: shorter menus and fewer preferences, for

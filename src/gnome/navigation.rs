@@ -1,26 +1,61 @@
 use super::*;
 
-/// Each representation owns its controls. Sharing state, rather than
-/// reparenting the open dropdown, preserves GTK's popup grab and focus.
-fn navigation_choice(ui: &Ui) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    row.set_margin_start(6);
-    row.set_margin_end(6);
-    row.set_margin_top(6);
-    row.set_margin_bottom(6);
-    let choice = gtk::DropDown::new(ui.representation.model(), None::<gtk::Expression>);
-    choice.set_widget_name("navigation-representation-choice");
-    choice.set_hexpand(true);
-    choice.add_css_class("flat");
-    choice.add_css_class("sidebar-choice");
-    accessible_name(&choice, wordcraft_gnome::t!("Navigation"));
-    ui.representation
-        .bind_property("selected", &choice, "selected")
-        .bidirectional()
-        .sync_create()
-        .build();
-    row.append(&choice);
-    row
+/// The three views of the sidebar, always in sight and by their names.
+pub(super) struct SidebarViews {
+    pub(super) root: gtk::Box,
+    pages: gtk::ToggleButton,
+    structure: gtk::ToggleButton,
+}
+impl SidebarViews {
+    /// Review keeps its own button; the other two are views of the same page.
+    pub(super) fn new(review: &gtk::ToggleButton) -> Self {
+        let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        root.set_widget_name("sidebar-views");
+        root.add_css_class("linked");
+        // Each name takes what it needs: three equal buttons ask for more than the
+        // fixed width of the sidebar. A longer translation is shortened instead.
+        let fit = |button: &gtk::ToggleButton, label: &str| {
+            button.set_hexpand(true);
+            button.set_can_shrink(true);
+            button.set_tooltip_text(Some(label));
+        };
+        let view = |name: &str, label: &str| {
+            let button = gtk::ToggleButton::with_label(label);
+            button.set_widget_name(name);
+            fit(&button, label);
+            root.append(&button);
+            button
+        };
+        let pages = view("sidebar-view-pages", wordcraft_gnome::t!("Pages"));
+        let structure = view("sidebar-view-structure", wordcraft_gnome::t!("Structure"));
+        review.set_label(wordcraft_gnome::t!("Review"));
+        fit(review, wordcraft_gnome::t!("Review"));
+        root.append(review);
+        Self {
+            root,
+            pages,
+            structure,
+        }
+    }
+    fn connect(&self, ui: &Rc<Ui>) {
+        for (button, page) in [(&self.pages, 0), (&self.structure, 1)] {
+            let weak = Rc::downgrade(ui);
+            button.connect_clicked(move |_| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.representation.set_selected(page);
+                    ui.navigation_button.emit_clicked();
+                    ui.sidebar_views.sync(&ui);
+                }
+            });
+        }
+        self.sync(ui);
+    }
+    fn sync(&self, ui: &Ui) {
+        let shown = ui.navigation_pages.visible_child_name();
+        for (button, page) in [(&self.pages, "thumbnails"), (&self.structure, "outline")] {
+            button.set_active(shown.as_deref() == Some(page));
+        }
+    }
 }
 
 // Shared native Navigation and Review sidebar.
@@ -532,9 +567,11 @@ impl OutlinePanel {
         }
         self.elements.replace(elements);
         if filter > 0 {
-            self.status.set_text(wordcraft_gnome::t!(
-                "No elements of this type in the document."
-            ));
+            set_empty(
+                &self.status,
+                wordcraft_gnome::t!("Nothing to Show"),
+                wordcraft_gnome::t!("The document has no elements of this type."),
+            );
             self.status.set_visible(if filter < 3 {
                 matches.is_empty()
             } else {
@@ -973,7 +1010,7 @@ impl OutlinePanel {
             })
         };
         if let Some(Err(e)) = result {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return;
         }
         if ui.sidebar.is_collapsed() {
@@ -1027,13 +1064,12 @@ pub(super) fn install_outline(
     titles: &gtk::ToggleButton,
 ) -> Rc<OutlinePanel> {
     let box_ = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    box_.append(&navigation_choice(ui));
-    let status = gtk::Label::new(Some(wordcraft_gnome::t!("No Headings in This Document")));
-    status.set_wrap(true);
-    status.set_margin_start(12);
-    status.set_margin_end(12);
-    status.set_margin_top(18);
-    status.add_css_class("dim-label");
+    let status = empty_state();
+    set_empty(
+        &status,
+        wordcraft_gnome::t!("No Headings"),
+        wordcraft_gnome::t!("Give a paragraph a heading style and it appears here."),
+    );
     let filter = gtk::DropDown::from_strings(&[
         wordcraft_gnome::t!("All"),
         wordcraft_gnome::t!("Headings"),
@@ -1193,22 +1229,19 @@ pub(super) fn install_navigation_switching(ui: &Rc<Ui>) {
                 Some("thumbnails") => {
                     ui.last_navigation.set("thumbnails");
                     ui.representation.set_selected(0);
-                    ui.navigation_selector.set_visible(true);
                     ui.navigation_button.set_active(true);
                 }
                 Some("outline") => {
                     ui.last_navigation.set("outline");
                     ui.representation.set_selected(1);
-                    ui.navigation_selector.set_visible(true);
                     ui.navigation_button.set_active(true);
-                }
-                Some("review") => {
-                    ui.navigation_selector.set_visible(false);
                 }
                 _ => {}
             }
+            ui.sidebar_views.sync(&ui);
             refresh_sidebar_title(&ui);
         });
+    ui.sidebar_views.connect(ui);
     let weak = Rc::downgrade(ui);
     ui.navigation_button.connect_toggled(move |b| {
         if b.is_active() {

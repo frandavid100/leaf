@@ -30,7 +30,7 @@ pub fn convert_notes(s: &mut Session, to_endnotes: bool) -> Result<(), String> {
 pub fn insert_footnote(s: &mut Session) -> Result<(), String> {
     if s.sel.focus.story != StoryRef::Body {
         return Err(wordcraft_gnome::t!(
-            "Place the caret in the document body to insert a footnote."
+            "Place the cursor in the document body to insert a footnote."
         )
         .into());
     }
@@ -96,14 +96,14 @@ pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
 
 pub fn return_to_reference(s: &mut Session) -> Result<(), String> {
     let StoryRef::Part(id) = s.sel.focus.story else {
-        return Err(wordcraft_gnome::t!("Place the caret in a footnote first.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a footnote first.").into());
     };
     if s.doc
         .parts
         .get(&id)
         .is_none_or(|p| p.kind != PartKind::Footnote)
     {
-        return Err(wordcraft_gnome::t!("Place the caret in a footnote first.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a footnote first.").into());
     }
     let (mut pos, _) = footnote_refs(s)
         .into_iter()
@@ -353,7 +353,10 @@ pub fn toc_at(s: &Session, pos: &Pos) -> bool {
 /// independently of the caret. Never turn an explicit Create operation into Edit.
 pub fn insert_toc(s: &mut Session, args: &serde_json::Value) -> Result<(), String> {
     if toc_field(s).is_some() {
-        return Err(crate::t!("The current engine supports one table of contents per document. Edit the existing table of contents instead.").into());
+        return Err(crate::t!(
+            "A document can have one table of contents. Edit the one that it already has instead."
+        )
+        .into());
     }
     s.run("references.toc", args)
         .map(|_| ())

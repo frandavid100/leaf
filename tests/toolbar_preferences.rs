@@ -32,7 +32,7 @@ fn reordered_disabled_controls_survive_normalization_and_unknown_ids_do_not_dupl
 }
 
 #[test]
-fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
+fn older_placements_migrate_and_keep_order_without_duplicates() {
     use wordcraft_gnome::toolbar::{Placement::*, placements};
     let saved = json!([
         {"id":"table","placement":"pinned"},
@@ -46,9 +46,9 @@ fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
     assert_eq!(
         &modes[..4],
         &[
-            ("table".into(), Pinned),
+            ("table".into(), Toolbar),
             ("image".into(), More),
-            ("toc".into(), Adaptive),
+            ("toc".into(), Toolbar),
             ("equation".into(), More)
         ]
     );
@@ -86,4 +86,44 @@ fn size_and_color_are_shown_by_default_and_saved_toolbars_keep_their_choice() {
     ]);
     assert_eq!(shown(saved), ["bold", "italic", "underline"]);
     assert!(yields_space("text", "size") && !yields_space("text", "bold"));
+}
+
+#[test]
+fn the_toolbar_brings_the_tools_of_the_selected_object() {
+    use wordcraft_gnome::toolbar::{Placement::*, Subject, for_subject, placements};
+    let saved = |group| placements(group, &json!(null));
+    let shown = |group, subject| {
+        for_subject(group, saved(group), subject)
+            .into_iter()
+            .filter(|(_, mode)| *mode != More)
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    for group in ["text", "paragraph", "elements"] {
+        assert_eq!(
+            for_subject(group, saved(group), Subject::Text),
+            saved(group)
+        );
+        for subject in [Subject::Table, Subject::Picture] {
+            // Nothing disappears: what is not shown stays in the menu of the group.
+            let mut all: Vec<_> = saved(group).into_iter().map(|(id, _)| id).collect();
+            let mut now: Vec<_> = for_subject(group, saved(group), subject)
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect();
+            all.sort();
+            now.sort();
+            assert_eq!(now, all);
+        }
+    }
+    assert_eq!(shown("text", Subject::Table), shown("text", Subject::Text));
+    assert!(shown("text", Subject::Picture).is_empty());
+    assert_eq!(
+        shown("elements", Subject::Table)[..2],
+        ["table-add", "table-delete"]
+    );
+    assert_eq!(
+        shown("elements", Subject::Picture)[..2],
+        ["image-size", "image-wrap"]
+    );
 }

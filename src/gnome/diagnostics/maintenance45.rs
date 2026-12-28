@@ -386,9 +386,9 @@ pub(in crate::gnome) fn catalog(ui: &Rc<Ui>, window: &ApplicationWindow, app: &A
             let mut order = toolbar::tools(group)
                 .into_iter()
                 .rev()
-                .map(|t| (t.id.to_string(), Placement::Pinned))
+                .map(|t| (t.id.to_string(), Placement::Toolbar))
                 .collect::<Vec<_>>();
-            for mode in [Placement::More, Placement::Adaptive, Placement::Pinned] {
+            for mode in [Placement::More, Placement::Toolbar, Placement::Toolbar] {
                 for (_, p) in &mut order {
                     *p = mode;
                 }
@@ -403,7 +403,7 @@ pub(in crate::gnome) fn catalog(ui: &Rc<Ui>, window: &ApplicationWindow, app: &A
                     .into_iter()
                     .map(|(key, _)| {
                         let mode = if name == group && key == id {
-                            Placement::Pinned
+                            Placement::Toolbar
                         } else {
                             Placement::More
                         };

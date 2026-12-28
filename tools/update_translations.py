@@ -17,8 +17,10 @@ meta=ROOT/'data/io.github.frandavid100.leaf.metainfo.xml'
 desktop_source=pathlib.Path(str(desktop)+'.in').read_text(encoding="utf-8")
 meta_root=ET.parse(str(meta)+'.in').getroot()
 metadata_messages=[]
+# The name of the application is not translated; those of its actions are.
+def translatable(line):return line.startswith(('GenericName=','Comment=','Keywords=','Name=')) and line!='Name=Leaf'
 for line in desktop_source.splitlines():
- if line.startswith(('GenericName=','Comment=','Keywords=')):metadata_messages.append(line.split('=',1)[1])
+ if translatable(line):metadata_messages.append(line.split('=',1)[1])
 for node in text_nodes(meta_root):
  metadata_messages.append(node.text or '')
 for msg in metadata_messages:refs.setdefault(msg,[]).append('data/*.in')
@@ -50,7 +52,7 @@ for path in sorted((ROOT/'po').glob('*.po')):
 desktop_out=[]
 for line in desktop_source.splitlines():
  desktop_out.append(line)
- if line.startswith(('GenericName=','Comment=','Keywords=')):
+ if translatable(line):
   key,value=line.split('=',1)
   for lang,cat in catalogs.items():
    if lang!='en' and cat.gettext(value)!=value:desktop_out.append(f'{key}[{lang}]={cat.gettext(value)}')

@@ -73,8 +73,8 @@ async fn incomplete_pdf(ui: &Rc<Ui>, window: &ApplicationWindow) {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) {
-    let (ui, window, app) = (ui.clone(), window.clone(), app.clone());
+pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {
+    let (ui, window) = (ui.clone(), window.clone());
     glib::spawn_future_local(async move {
         opened(
             &ui,
@@ -94,7 +94,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appli
         until("Ctrl+B", || selection_character(&ui)["bold"] == json!(true)).await;
         eprintln!("LAYOUT300_READY help");
         until("Ctrl+?", || {
-            window.visible_dialog().is_some() || app.windows().len() > 1
+            window.visible_dialog().is_some() || workflows37_checks::shortcuts_window().is_some()
         })
         .await;
         eprintln!("LAYOUT300_UI_OK");

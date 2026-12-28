@@ -1,13 +1,15 @@
 //! Native toolbar placement derived from persistent application preferences.
 //! Existing panels and Session commands own every action in either location.
 use super::*;
-use wordcraft_gnome::toolbar::Placement;
+use wordcraft_gnome::toolbar::{Placement, Subject};
 
 pub(super) struct QuickTools {
     style_name: gtk::Label,
     alignment: gtk::Button,
     ui: std::rc::Weak<Ui>,
     width: Cell<i32>,
+    subject: Cell<Subject>,
+    separators: Vec<gtk::Separator>,
     opening: Cell<bool>,
     groups: Vec<(&'static str, gtk::Box, Vec<(String, gtk::Widget)>)>,
     toggles: Vec<(gtk::Button, gtk::Label, &'static str)>,
@@ -83,7 +85,7 @@ fn shortcut(
             serde_json::json!({"value": !active})
         };
         if let Err(error) = format_execute(&ui, command, args) {
-            ui.toasts.add_toast(Toast::new(&error));
+            ui.toasts.add_toast(toast(&error));
         }
         ui.document_box.grab_focus();
         caret_ensure_visible(&ui);
@@ -98,37 +100,64 @@ impl QuickTools {
         }
     }
 
+    /// The saved tools and those of what is selected.
+    fn placements(&self, group: &str) -> Vec<(String, Placement)> {
+        wordcraft_gnome::toolbar::for_subject(
+            group,
+            wordcraft_gnome::preferences::toolbar_placements(group),
+            self.subject.get(),
+        )
+    }
+
+    /// Follow the selection: a picture or a table brings its own tools.
+    pub(super) fn follow(&self, ui: &Rc<Ui>) {
+        let subject = ui.current.borrow().as_ref().map_or(Subject::Text, |d| {
+            if picture_properties_target(&d.session).is_some() {
+                Subject::Picture
+            } else if wordcraft_gnome::tables::in_table(&d.session) {
+                Subject::Table
+            } else {
+                Subject::Text
+            }
+        });
+        if self.subject.replace(subject) != subject {
+            self.layout();
+        }
+    }
+
     pub(super) fn layout(&self) {
         let mut measured = Vec::new();
-        let mut pinned = 0;
         for (group, _, tools) in &self.groups {
-            for (id, mode) in wordcraft_gnome::preferences::toolbar_placements(group) {
+            for (id, mode) in self.placements(group) {
                 let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
                 widget.set_visible(true);
                 let cost = widget.measure(gtk::Orientation::Horizontal, -1).1.max(34) + 6;
-                if mode == Placement::Pinned {
-                    pinned += cost;
-                }
                 measured.push((*group, id, mode, cost));
             }
         }
         // Style, fixed overflow, group separators and normal native spacing.
-        let mut available = (self.width.get() - 270 - pinned).max(0);
+        let mut available = (self.width.get() - 270).max(0);
         let mut fits = vec![false; measured.len()];
         for yielding in [false, true] {
             for (fits, (group, id, mode, cost)) in fits.iter_mut().zip(&measured) {
                 if wordcraft_gnome::toolbar::yields_space(group, id) != yielding {
                     continue;
                 }
-                *fits = *mode == Placement::Pinned
-                    || (*mode == Placement::Adaptive && *cost <= available);
-                if *fits && *mode == Placement::Adaptive {
+                *fits = *mode == Placement::Toolbar && *cost <= available;
+                if *fits {
                     available -= cost;
                 }
             }
         }
-        for (group, container, tools) in &self.groups {
+        for ((group, container, tools), separator) in self.groups.iter().zip(&self.separators) {
             let mut previous: Option<gtk::Widget> = None;
+            // A group with nothing to show takes its line with it.
+            separator.set_visible(
+                measured
+                    .iter()
+                    .zip(&fits)
+                    .any(|((key, _, _, _), visible)| key == group && *visible),
+            );
             for ((_, id, _, _), visible) in measured
                 .iter()
                 .zip(&fits)
@@ -161,9 +190,9 @@ impl QuickTools {
             // Without tools that did not fit, the section is only its own entry.
             let mut listed = false;
             let catalog = wordcraft_gnome::toolbar::tools(group);
-            for (id, mode) in wordcraft_gnome::preferences::toolbar_placements(group) {
+            for (id, mode) in self.placements(group) {
                 let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
-                if mode != Placement::Adaptive || widget.get_visible() {
+                if mode != Placement::Toolbar || widget.get_visible() {
                     continue;
                 }
                 listed = true;
@@ -400,7 +429,11 @@ impl QuickTools {
                     .borrow()
                     .as_ref()
                     .map(|t| t.stack.clone().upcast::<gtk::Widget>()),
-                _ => ui.elements.borrow().as_ref().and_then(|p| p.pop.child()),
+                _ => ui
+                    .elements
+                    .borrow()
+                    .as_ref()
+                    .and_then(|p| format_dock::body(&p.pop)),
             };
             if let Some(root) = root {
                 for (id, _widget) in tools {
@@ -414,6 +447,7 @@ impl QuickTools {
     }
 
     pub(super) fn sync(&self, ui: &Rc<Ui>, character: &serde_json::Value) {
+        self.follow(ui);
         let current = ui.current.borrow();
         let style = current
             .as_ref()
@@ -515,7 +549,7 @@ impl QuickTools {
                         widget.set_tooltip_text(Some(if id.starts_with("image-") {
                             wordcraft_gnome::t!("Select an image in the document to edit it.")
                         } else {
-                            wordcraft_gnome::t!("Place the caret in a table.")
+                            wordcraft_gnome::t!("Place the cursor in a table.")
                         }));
                     }
                 }
@@ -738,12 +772,15 @@ pub(super) fn install_quick_tools(
     let paragraph_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let text_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let elements_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let mut separators = Vec::new();
     for (group, name) in [
         (&text_group, "text"),
         (&paragraph_group, "paragraph"),
         (&elements_group, "elements"),
     ] {
-        formats.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        let separator = gtk::Separator::new(gtk::Orientation::Vertical);
+        formats.append(&separator);
+        separators.push(separator);
         group.set_widget_name(&format!("format-{name}-group"));
         formats.append(group);
     }
@@ -1073,6 +1110,8 @@ pub(super) fn install_quick_tools(
         alignment: alignment.unwrap(),
         ui: Rc::downgrade(ui),
         width: Cell::new(0),
+        subject: Cell::default(),
+        separators,
         opening: Cell::new(false),
         groups,
         toggles,

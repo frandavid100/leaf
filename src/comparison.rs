@@ -1,40 +1,8 @@
 //! Compare a document with an earlier version of it.
+use crate::private_folder::PrivateFolder;
 use serde_json::json;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
 use wordcraft_engine::Session;
-
-static NEXT: AtomicU64 = AtomicU64::new(0);
-
-/// A folder only this user can read, removed with what it holds.
-struct Private(PathBuf);
-impl Private {
-    fn new() -> Result<Self, String> {
-        loop {
-            let path = std::env::temp_dir().join(format!(
-                "leaf-compare-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-            let mut builder = std::fs::DirBuilder::new();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::DirBuilderExt;
-                builder.mode(0o700);
-            }
-            match builder.create(&path) {
-                Ok(()) => return Ok(Self(path)),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.to_string()),
-            }
-        }
-    }
-}
-impl Drop for Private {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 /// A new document with what changed from the file at `earlier` to `current`, as changes that can
 /// be accepted or rejected, and how many there are. Neither of the two is modified.
@@ -54,8 +22,8 @@ pub fn compare(earlier: &Path, current: &Session) -> Result<(Session, u64), Stri
             error
         }
     })?;
-    let folder = Private::new()?;
-    let revised = folder.0.join("revised.docx");
+    let folder = PrivateFolder::new()?;
+    let revised = folder.path().join("revised.docx");
     Session::new(current.doc.clone())
         .run("file.save", &json!({"path": revised, "copy": true}))
         .map_err(|e| e.to_string())?;

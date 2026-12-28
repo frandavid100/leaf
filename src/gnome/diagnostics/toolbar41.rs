@@ -16,6 +16,23 @@ fn state(ui: &Ui) -> (wordcraft_doc::Document, usize) {
     let s = &current.as_ref().unwrap().session;
     (s.doc.clone(), s.undo_depth())
 }
+/// Press the button of a tool in Preferences until the toolbar has it, or does not.
+async fn place(dialog: &impl IsA<gtk::Widget>, group: &str, id: &str, present: bool) {
+    use wordcraft_gnome::{preferences::toolbar_placements, toolbar::Placement};
+    for _ in 0..2 {
+        let placement = toolbar_placements(group)
+            .into_iter()
+            .find(|(key, _)| key == id)
+            .unwrap()
+            .1;
+        if (placement != Placement::More) == present {
+            return;
+        }
+        click(dialog, &format!("toolbar-placement-{group}-{id}"));
+        settle().await;
+    }
+    panic!("{group}/{id} did not change");
+}
 pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) {
     let (ui, window, app) = (ui.clone(), window.clone(), app.clone());
     glib::spawn_future_local(async move {
@@ -250,20 +267,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             click(&dialog, &name);
             assert_eq!(wordcraft_gnome::preferences::toolbar(group)[0].0, id);
         }
-        let switch = find_widget(&dialog, "toolbar-placement-elements-image")
-            .unwrap()
-            .downcast::<gtk::DropDown>()
-            .unwrap();
-        switch.set_selected(0);
-        assert_eq!(
-            wordcraft_gnome::preferences::toolbar_placements("elements")
-                .iter()
-                .find(|(id, _)| id == "image")
-                .unwrap()
-                .1,
-            wordcraft_gnome::toolbar::Placement::Pinned
-        );
-        switch.set_selected(2);
+        place(&dialog, "elements", "image", false).await;
         assert!(
             !find_widget(&ui.format_toolbar, "format-quick-image")
                 .unwrap()
@@ -274,7 +278,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                 .unwrap()
                 .get_visible()
         );
-        switch.set_selected(1);
+        place(&dialog, "elements", "image", true).await;
         assert!(
             find_widget(&ui.format_toolbar, "format-quick-image")
                 .unwrap()
@@ -287,11 +291,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             table.compute_bounds(&ui.format_toolbar).unwrap().x()
                 < image.compute_bounds(&ui.format_toolbar).unwrap().x()
         );
-        let ink_switch = find_widget(&dialog, "toolbar-placement-text-ink")
-            .unwrap()
-            .downcast::<gtk::DropDown>()
-            .unwrap();
-        ink_switch.set_selected(1);
+        place(&dialog, "text", "ink", true).await;
         dialog.close();
         settle().await;
         let color_before = state(&ui);
@@ -311,7 +311,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert!(!table.is_mapped());
         assert!(
-            find_widget(&ui.format_toolbar, "overflow-tool-elements-table")
+            find_widget(&window, "overflow-tool-elements-table")
                 .unwrap()
                 .get_visible()
         );
@@ -321,21 +321,21 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         // A tool in overflow opens directly from the common root.
         ui.quick_tools.borrow().as_ref().unwrap().root();
         settle().await;
-        click(&ui.format_toolbar, "overflow-tool-paragraph-alignment");
+        click(&window, "overflow-tool-paragraph-alignment");
         // Direct tool entry keeps its local root; More Options retains Back.
         assert!(!paragraph.header.arrow.is_visible());
-        paragraph.popover.upgrade().unwrap().popdown();
+        format_dock::dismiss(&paragraph.popover.upgrade().unwrap());
         format_bar::open_group(&ui, "paragraph", None);
         settle().await;
         assert!(paragraph.header.arrow.is_visible());
         paragraph.header.button.emit_clicked();
         settle().await;
         assert!(
-            find_widget(&ui.format_toolbar, "overflow-more-text")
+            find_widget(&window, "overflow-more-text")
                 .unwrap()
                 .is_mapped()
         );
-        paragraph.popover.upgrade().unwrap().popdown();
+        format_dock::dismiss(&paragraph.popover.upgrade().unwrap());
         window.set_default_size(1280, 850);
         settle().await;
         assert!(table.is_mapped() && image.is_mapped());
@@ -509,7 +509,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         // Leave all three placements represented for the separate cold launch.
         let mut modes = wordcraft_gnome::preferences::toolbar_placements("elements");
         modes.iter_mut().find(|(id, _)| id == "table").unwrap().1 =
-            wordcraft_gnome::toolbar::Placement::Pinned;
+            wordcraft_gnome::toolbar::Placement::Toolbar;
         wordcraft_gnome::preferences::set_toolbar_placements("elements", &modes).unwrap();
         // Keep a real application window alive while the tested last workspace
         // closes, so GTK versions cannot end the loop before final assertions.
@@ -557,11 +557,11 @@ pub(in crate::gnome) fn reopen(ui: &Rc<Ui>, app: &Application) {
     let modes = wordcraft_gnome::preferences::toolbar_placements("elements");
     assert_eq!(
         modes.iter().find(|(id, _)| id == "table").unwrap().1,
-        wordcraft_gnome::toolbar::Placement::Pinned
+        wordcraft_gnome::toolbar::Placement::Toolbar
     );
     assert_eq!(
         modes.iter().find(|(id, _)| id == "image").unwrap().1,
-        wordcraft_gnome::toolbar::Placement::Adaptive
+        wordcraft_gnome::toolbar::Placement::Toolbar
     );
     assert_eq!(
         modes.iter().find(|(id, _)| id == "toc").unwrap().1,

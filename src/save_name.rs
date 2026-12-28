@@ -56,6 +56,36 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
     format!("{name}{suffix}.{ext}")
 }
 
+/// The document portal gives a sandboxed application one file on its own, without its folder.
+pub fn in_document_portal(path: &Path) -> bool {
+    path.starts_with("/run/flatpak/doc")
+        || (path.starts_with("/run/user")
+            && path
+                .components()
+                .nth(4)
+                .is_some_and(|c| c.as_os_str() == "doc"))
+}
+
+/// The file to write when the save dialog returned `chosen`. `offered` is the extension the
+/// suggested name had and `format` the one of the format picked from the list. Picking another
+/// format wins over the suggested name, and typing a known extension wins over the list.
+pub fn target(chosen: &Path, offered: &str, format: &str) -> std::path::PathBuf {
+    let typed = chosen
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .filter(|e| e == "docx" || e == "odt");
+    match typed.as_deref() {
+        Some(typed) if format == offered || typed == format => chosen.to_path_buf(),
+        Some(_) => chosen.with_extension(format),
+        // "Report v1.2" has no extension: it only looks as if it had one.
+        None => {
+            let mut name = chosen.file_name().unwrap_or_default().to_os_string();
+            name.push(format!(".{format}"));
+            chosen.with_file_name(name)
+        }
+    }
+}
+
 /// Give a file another name in the same folder. The extension stays, because it says what
 /// the file contains, and an existing file is never replaced.
 pub fn rename(path: &Path, name: &str) -> Result<std::path::PathBuf, String> {
@@ -71,14 +101,8 @@ pub fn rename(path: &Path, name: &str) -> Result<std::path::PathBuf, String> {
     if name.is_empty() || name.starts_with('.') || name.contains(['/', '\0']) {
         return Err(crate::t!("This name cannot be used for a file.").into());
     }
-    // The document portal shows one file on its own; renaming it there can lose it.
-    if path.starts_with("/run/flatpak/doc")
-        || (path.starts_with("/run/user")
-            && path
-                .components()
-                .nth(4)
-                .is_some_and(|c| c.as_os_str() == "doc"))
-    {
+    // Renaming it there can lose it.
+    if in_document_portal(path) {
         return Err(crate::t!(
             "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
         )
@@ -156,5 +180,19 @@ mod tests {
             suggestion(&s, None, false),
             format!("{}.docx", crate::t!("Document"))
         );
+    }
+
+    #[test]
+    fn the_chosen_format_and_a_typed_extension_decide_the_file() {
+        let to = |chosen: &str, offered, format| {
+            target(Path::new(chosen), offered, format)
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(to("/a/Report.docx", "docx", "docx"), "/a/Report.docx");
+        assert_eq!(to("/a/Report.docx", "docx", "odt"), "/a/Report.odt");
+        assert_eq!(to("/a/Report.odt", "docx", "docx"), "/a/Report.odt");
+        assert_eq!(to("/a/Report", "docx", "odt"), "/a/Report.odt");
+        assert_eq!(to("/a/Report v1.2", "docx", "docx"), "/a/Report v1.2.docx");
     }
 }

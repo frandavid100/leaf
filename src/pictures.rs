@@ -70,9 +70,9 @@ pub fn select(s: &mut Session, pos: &Pos) -> Result<(), String> {
     )
 }
 pub fn insert(s: &mut Session, path: &Path) -> Result<(), String> {
-    let p = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let p = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     insert_args(s, &json!({"path":p}))
 }
 /// Clipboard data follows the same validated engine path as an image file.
@@ -122,9 +122,9 @@ pub fn replacement_changes_shape(s: &Session, pixels: (u32, u32)) -> bool {
 /// Replace the selected image, keeping its place, wrapping, caption and description.
 /// `fit` is one of [`FITS`].
 pub fn replace(s: &mut Session, path: &Path, fit: &str) -> Result<(), String> {
-    let path = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     let (_, w, h) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
     register(s, "leaf.pictureFit", "Replace Image", fit_command);
     crate::operations::atomic(s, wordcraft_gnome::t!("Replace Image"), |s| {
@@ -579,11 +579,18 @@ pub fn drop_at(
     } else {
         json!({"page":page,"x":x,"y":y})
     };
-    let result=crate::captions::image_bounds(s,&args).and_then(|_|{
-        if !inline{
-            let (pos,_)=crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
-            if s.layout().object(&pos,page).is_none_or(|hit|hit.page!=page){
-                return Err(wordcraft_gnome::t!("WordCraft cannot anchor this image on the destination page. Its original position has been kept.").into())
+    let result = crate::captions::image_bounds(s, &args).and_then(|_| {
+        if !inline {
+            let (pos, _) =
+                crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+            if s.layout()
+                .object(&pos, page)
+                .is_none_or(|hit| hit.page != page)
+            {
+                return Err(wordcraft_gnome::t!(
+                    "The image cannot be placed on that page. It stays where it was."
+                )
+                .into());
             }
         }
         Ok(())
@@ -670,7 +677,7 @@ pub fn exchange_files(
     s: &mut Session,
     files: Vec<(String, Vec<u8>, &'static str)>,
 ) -> Result<(), String> {
-    crate::operations::atomic(s, crate::t!("Reduce Picture Size"), |s| {
+    crate::operations::atomic(s, crate::t!("Reduce Image Size"), |s| {
         for (old, bytes, extension) in files {
             let new = s.doc.add_media(bytes, extension);
             for (story, path, index) in images(s) {

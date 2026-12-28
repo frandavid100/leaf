@@ -512,7 +512,7 @@ fn start_derived_worker(ui: &Rc<Ui>, identity: Option<(u64, u64)>) {
             Ok(Some(probe)) => probe,
             Ok(None) => return glib::ControlFlow::Break,
             Err(e) => {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 return glib::ControlFlow::Break;
             }
         };

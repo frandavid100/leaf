@@ -1,22 +1,6 @@
 use super::*;
 use serde_json::json;
 
-fn editable_child(root: &gtk::Widget) -> Option<gtk::Widget> {
-    if let Some(entry) = root.downcast_ref::<gtk::Entry>() {
-        let value = entry.text();
-        if value.trim_start_matches('#').len() == 6 {
-            return Some(root.clone());
-        }
-    }
-    let mut child = root.first_child();
-    while let Some(w) = child {
-        child = w.next_sibling();
-        if let Some(found) = editable_child(&w) {
-            return Some(found);
-        }
-    }
-    None
-}
 fn scroll_to_control(widget: &gtk::Widget) {
     let mut parent = widget.parent();
     while let Some(w) = parent {
@@ -68,8 +52,9 @@ pub(in crate::gnome) fn format136_ui_test(
     style: &Rc<StylePopover>,
 ) {
     let compact = std::env::var("GDK_SCALE").as_deref() == Ok("2");
+    // Low, but wide enough for the panels to float: a narrower window docks them.
     window.set_default_size(
-        if compact { 480 } else { 1250 },
+        if compact { 700 } else { 1250 },
         if compact { 540 } else { 950 },
     );
     if compact {
@@ -191,7 +176,8 @@ pub(in crate::gnome) fn format136_ui_test(
                     u.current.borrow().as_ref().unwrap().session.sel.clone(),
                 ));
                 page_wait.set(0);
-                header.pin.set_active(index.get() % 2 == 1);
+                // Pinned panels are beside the page: --gnome145-ui-test checks them.
+                header.pin.set_active(false);
                 match family {
                     0 => {
                         tools.home();
@@ -338,28 +324,20 @@ pub(in crate::gnome) fn format136_ui_test(
                 }
             }
             4 => {
-                let picker = find_widget(
-                    &pop,
-                    match row {
-                        "text-ink" => "text-ink-chooser",
-                        "text-highlight" => "text-highlight-chooser",
-                        _ => "paragraph-shading-chooser",
-                    },
-                )
-                .unwrap();
-                if let Some(entry) = editable_child(&picker) {
-                    scroll_to_control(&entry);
-                    if text_pointer_target(
-                        &format!("FORMAT136_READY {} hex", ticket.get()),
-                        &pop,
-                        &entry,
-                    ) {
-                        phase.set(5);
-                    }
+                // "Custom" opens the colour dialog that the rest of Leaf uses.
+                #[allow(deprecated)]
+                let dialog = gtk::Window::list_toplevels()
+                    .into_iter()
+                    .filter(|window| window.is_mapped())
+                    .find_map(|window| window.downcast::<gtk::ColorChooserDialog>().ok());
+                #[allow(deprecated)]
+                if let Some(dialog) = dialog {
+                    dialog.set_rgba(&gdk::RGBA::parse("#234567").unwrap());
+                    dialog.response(gtk::ResponseType::Ok);
+                    phase.set(5);
                 }
             }
-            5 if ack.exists() => {
-                ticket.set(ticket.get() + 1);
+            5 => {
                 let state = selection_character(&u);
                 if row == "text-ink" {
                     assert_eq!(state["color"], json!({"Rgb":[35,69,103]}));
@@ -381,7 +359,9 @@ pub(in crate::gnome) fn format136_ui_test(
                     u.current.borrow().as_ref().unwrap().session.doc,
                     *original.borrow().as_ref().unwrap()
                 );
-                phase.set(7);
+                // The panel closed when the dialog opened: there is nothing to go back from.
+                index.set(index.get() + 1);
+                phase.set(0);
             }
             6 => {
                 let footer = find_widget(&pop, "install-dictionaries").unwrap();

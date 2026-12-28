@@ -2,7 +2,7 @@
 use super::*;
 
 fn no_file(ui: &Ui) {
-    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+    ui.toasts.add_toast(toast(wordcraft_gnome::t!(
         "Save the document first: it has no file yet."
     )));
 }
@@ -51,7 +51,7 @@ fn rename(ui: &Rc<Ui>, path: &Path, name: &str) {
         Ok(target) if target == path => return,
         Ok(target) => target,
         Err(error) => {
-            ui.toasts.add_toast(Toast::new(&error));
+            ui.toasts.add_toast(toast(&error));
             return;
         }
     };
@@ -78,7 +78,7 @@ fn rename(ui: &Rc<Ui>, path: &Path, name: &str) {
     );
     sync_tab(ui);
     ui.toasts
-        .add_toast(Toast::new(wordcraft_gnome::t!("File Renamed")));
+        .add_toast(toast(wordcraft_gnome::t!("File Renamed")));
 }
 
 fn show_folder(ui: &Rc<Ui>, parent: &ApplicationWindow) {
@@ -90,15 +90,14 @@ fn show_folder(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let weak = Rc::downgrade(ui);
     launcher.open_containing_folder(Some(parent), None::<&gio::Cancellable>, move |result| {
         if let (Err(_), Some(ui)) = (result, weak.upgrade()) {
-            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                "The folder could not be opened"
-            )));
+            ui.toasts
+                .add_toast(toast(wordcraft_gnome::t!("The folder could not be opened")));
         }
     });
 }
 
 /// A new unsaved document with the same content, in a tab of its own.
-fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
+pub(super) fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     let (Some(app), Some((doc, password))) = (
         host_app(host),
         ui.current
@@ -186,7 +185,7 @@ pub(super) fn export(ui: &Rc<Ui>, path: &Path) {
         Ok(()) => wordcraft_gnome::t!("Copy Exported").to_owned(),
         Err(error) => error,
     };
-    ui.toasts.add_toast(Toast::new(&text));
+    ui.toasts.add_toast(toast(&text));
 }
 
 fn choose_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
@@ -236,7 +235,9 @@ pub(super) fn insert_document(ui: &Rc<Ui>, path: &Path) {
                     .into();
                 }
                 wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
+                    wordcraft_gnome::t!(
+                        "The file is damaged or has content that Leaf cannot read. Details: {e}"
+                    ),
                     &[("e", e.to_string())],
                 )
             })

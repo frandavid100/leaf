@@ -3,6 +3,13 @@ use super::*;
 
 thread_local! { static STARTED: Cell<bool> = const { Cell::new(false) }; }
 
+/// The window of shortcuts that GTK has where libadwaita has no dialog for them.
+pub(super) fn shortcuts_window() -> Option<gtk::Window> {
+    gtk::Window::list_toplevels()
+        .into_iter()
+        .find(|window| window.type_().name() == "GtkShortcutsWindow" && window.is_visible())
+        .and_downcast()
+}
 async fn settle() {
     glib::timeout_future(std::time::Duration::from_millis(400)).await;
 }
@@ -131,7 +138,11 @@ fn fixed_modes(ui: &Ui, window: &ApplicationWindow) -> f32 {
         (bar.y() + bar.height() - sidebar.y() - sidebar.height()).abs() < 1.1,
         "mode tabs must stay flush with the sidebar bottom: {bar:?} in {sidebar:?}"
     );
-    for name in ["sidebar-navigation", "sidebar-review"] {
+    for name in [
+        "sidebar-view-pages",
+        "sidebar-view-structure",
+        "sidebar-review",
+    ] {
         let button = find_widget(&ui.sidebar_selector, name).unwrap();
         assert!(button.is_mapped() && button.is_sensitive());
         let r = button.compute_bounds(window).unwrap();
@@ -252,15 +263,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         };
         let main_scroll = ui.scroll.vadjustment().value();
         let pages = ui.thumbnails_scroll.vadjustment();
-        let (choice_y, modes_y) = (
-            offset(&ui.navigation_selector, &window),
-            offset(&ui.sidebar_selector, &window),
-        );
+        let modes_y = offset(&ui.sidebar_selector, &window);
         pages.set_value(80.);
         settle().await;
-        let delta = pages.value();
-        assert!(delta > 30.);
-        assert!((offset(&ui.navigation_selector, &window) - choice_y + delta as f32).abs() < 1.1);
+        assert!(pages.value() > 30.);
         assert!((fixed_modes(&ui, &window) - modes_y).abs() < 1.1);
         pages.set_value((pages.upper() - pages.page_size()).max(0.));
         refresh_thumbnails(&ui);
@@ -310,8 +316,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             .unwrap()
             .downcast::<gtk::ScrolledWindow>()
             .unwrap();
-        let choice = find_widget(&outline, "navigation-representation-choice").unwrap();
-        assert!(find_widget(&outline, "sidebar-navigation").is_none());
+        let choice = find_widget(&outline, "navigation-filter").unwrap();
         let (choice_y, modes_y) = (offset(&choice, &window), fixed_modes(&ui, &window));
         let a = outline.vadjustment();
         a.set_value(210.);
@@ -376,6 +381,18 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         ] {
             window.lookup_action(action).unwrap().activate(None);
             settle().await;
+            if let Some(shortcuts) = shortcuts_window() {
+                // Before libadwaita 1.8, GNOME shows the shortcuts in their own window.
+                assert_eq!(action, "shortcuts");
+                assert_eq!(
+                    shortcuts.transient_for().as_ref(),
+                    Some(window.upcast_ref())
+                );
+                shortcuts.close();
+                settle().await;
+                unchanged(&ui, &before);
+                continue;
+            }
             let dialog = window
                 .visible_dialog()
                 .unwrap_or_else(|| panic!("missing integrated {action} dialog"));
@@ -523,10 +540,9 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         input(4, None, &window).await;
         settle().await;
         unchanged(&ui, &before);
-        let chooser = save_chooser(&ui, None, false);
         assert_eq!(
-            chooser.initial_name().as_deref(),
-            Some("First save 37.docx")
+            SaveRequest::new(&ui, None, false).name,
+            "First save 37.docx"
         );
         input(5, None, &window).await;
         settle().await;
@@ -559,7 +575,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             assert!((fixed_modes(&ui, &window) - bar_y).abs() < 1.1);
         }
         let review_button = find_widget(&ui.sidebar_selector, "sidebar-review").unwrap();
-        let navigation_button = find_widget(&ui.sidebar_selector, "sidebar-navigation").unwrap();
+        let navigation_button = find_widget(&ui.sidebar_selector, "sidebar-view-pages").unwrap();
         input(6, Some(&review_button), &window).await;
         settle().await;
         assert_eq!(

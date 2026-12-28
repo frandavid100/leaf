@@ -31,7 +31,7 @@ impl CloseGroup {
     fn changed(&self) {
         self.cancel();
         if let Some(ui) = self.docs.iter().find(|ui| !ui.closed.get()) {
-            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+            ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                 "The document has changed; open this dialog again."
             )));
         }

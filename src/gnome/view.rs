@@ -167,7 +167,7 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
         }
     }
     for e in errors {
-        ui.toasts.add_toast(Toast::new(&e));
+        ui.toasts.add_toast(toast(&e));
     }
     update_status(ui);
 }
@@ -575,6 +575,15 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
     image_drop::cancel(ui);
     cancel_clipboard_read(ui);
     ui.losses.document(session.document_id());
+    if ui
+        .current
+        .borrow()
+        .as_ref()
+        .map(|doc| doc.session.document_id())
+        != Some(session.document_id())
+    {
+        ui.notices.clear();
+    }
     let _perf = perf_scope("leaf.opened");
     *ui.table_pointer.borrow_mut() = TablePointer::default();
     ui.picture_drag.borrow_mut().take();
@@ -592,7 +601,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
             std::sync::Arc::new(|| {}),
         ) {
             ui.toasts
-                .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                .add_toast(toast(&wordcraft_gnome::i18n::interpolate(
                     wordcraft_gnome::t!("Recovery: {e}"),
                     &[("e", format!("{}", e))],
                 )));
@@ -604,9 +613,8 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
     };
     let sizes: Vec<(f32, f32)> = layout.pages.iter().map(|p| (p.w, p.h)).collect();
     if sizes.is_empty() {
-        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-            "The document contains no pages"
-        )));
+        ui.toasts
+            .add_toast(toast(wordcraft_gnome::t!("The document contains no pages")));
         return;
     }
     let sections: Vec<_> = layout.pages.iter().map(|page| page.section).collect();

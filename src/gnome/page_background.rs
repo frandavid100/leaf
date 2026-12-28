@@ -48,6 +48,8 @@ fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     text.set_title(wordcraft_gnome::t!("Text"));
     text.set_widget_name("page-background-watermark");
     text.set_text(&old.watermark);
+    // The text of every page changes when it is finished, not with each letter.
+    text.set_show_apply_button(true);
     group.add(&text);
     let diagonal = adw::SwitchRow::new();
     diagonal.set_title(wordcraft_gnome::t!("Diagonal"));
@@ -55,6 +57,7 @@ fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let common = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     common.set_margin_top(12);
     common.set_halign(gtk::Align::Center);
+    let mut words = Vec::new();
     for word in [
         wordcraft_gnome::t!("Draft"),
         wordcraft_gnome::t!("Confidential"),
@@ -62,44 +65,48 @@ fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     ] {
         let button = gtk::Button::with_label(word);
         button.add_css_class("pill");
-        let text = text.downgrade();
-        button.connect_clicked(move |_| {
-            if let Some(text) = text.upgrade() {
-                text.set_text(&word.to_uppercase());
-            }
-        });
         common.append(&button);
+        words.push((word, button));
     }
     group.add(&diagonal);
     group.add(&common);
 
-    let group = panel_group(&page, "");
-    let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
-    apply.set_widget_name("page-background-apply");
-    apply.add_css_class("suggested-action");
-    group.add(&apply);
-    let valid = panel_target(ui, &dialog);
-    let (weak, weak_dialog) = (Rc::downgrade(ui), dialog.downgrade());
-    apply.connect_clicked(move |_| {
-        let (Some(ui), Some(dialog)) = (weak.upgrade(), weak_dialog.upgrade()) else {
-            return;
-        };
-        if !valid() {
-            return;
-        }
-        let new = Background {
-            color: colored.is_active().then(|| {
-                rgba_hex(&color.rgba())
-                    .trim_start_matches('#')
-                    .to_uppercase()
-            }),
-            watermark: text.text().into(),
-            diagonal: diagonal.is_active(),
-        };
-        dialog.close();
-        tools_change(&ui, |s| page_background::apply(s, &new).map(|_| ()));
-        ui.document_box.grab_focus();
-    });
+    let change = {
+        let (colored, color) = (colored.clone(), color.clone());
+        let (text, diagonal) = (text.clone(), diagonal.clone());
+        dialogs::live(ui, &dialog, move |ui| {
+            let new = Background {
+                color: colored.is_active().then(|| {
+                    rgba_hex(&color.rgba())
+                        .trim_start_matches('#')
+                        .to_uppercase()
+                }),
+                watermark: text.text().into(),
+                diagonal: diagonal.is_active(),
+            };
+            tools_change(ui, |s| page_background::apply(s, &new).map(|_| ()));
+        })
+    };
+    let request = change.clone();
+    colored.connect_active_notify(move |_| request());
+    let request = change.clone();
+    color.connect_rgba_notify(move |_| request());
+    let request = change.clone();
+    text.connect_apply(move |_| request());
+    let request = change.clone();
+    diagonal.connect_active_notify(move |_| request());
+    for (word, button) in words {
+        let (text, request) = (text.downgrade(), change.clone());
+        button.connect_clicked(move |_| {
+            if let Some(text) = text.upgrade() {
+                // Without this the row would go on offering to apply its text.
+                text.set_show_apply_button(false);
+                text.set_text(&word.to_uppercase());
+                text.set_show_apply_button(true);
+                request();
+            }
+        });
+    }
     dialog.present(Some(parent));
 }
 

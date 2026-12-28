@@ -54,7 +54,11 @@ fn background(window: &ApplicationWindow, widget: &gtk::Widget) -> [u8; 4] {
         .unwrap()
 }
 async fn selected_modes(ui: &Rc<Ui>, window: &ApplicationWindow) {
-    let navigation = &ui.navigation_button;
+    let navigation = find_widget(window, "sidebar-view-pages")
+        .unwrap()
+        .downcast::<gtk::ToggleButton>()
+        .unwrap();
+    let navigation = &navigation;
     let review = find_widget(window, "sidebar-review")
         .unwrap()
         .downcast::<gtk::ToggleButton>()

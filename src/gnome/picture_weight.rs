@@ -56,12 +56,23 @@ fn reduce(ui: &Rc<Ui>) {
     };
     let identity = document_identity(ui).map(|(id, _)| id);
     let weak = Rc::downgrade(ui);
+    let Some(host) = ui.host.upgrade() else {
+        return;
+    };
+    let task = progress::Task::start(&host, wordcraft_gnome::t!("Reducing pictures…"));
+    let (cancelled, progress) = (task.cancelled(), task.progress());
     // Large photographs take a while, and the window must keep responding.
     glib::spawn_future_local(async move {
         let done = gio::spawn_blocking(move || {
+            use std::sync::atomic::Ordering;
             let mut saved = 0;
             let mut files = Vec::new();
-            for (key, bytes, scale) in work {
+            let total = work.len();
+            for (index, (key, bytes, scale)) in work.into_iter().enumerate() {
+                if cancelled.load(Ordering::Acquire) {
+                    break;
+                }
+                progress.store((index * 1000 / total) as u32, Ordering::Release);
                 if let Some((new, extension)) = smaller(&bytes, scale) {
                     saved += bytes.len() - new.len();
                     files.push((key, new, extension));
@@ -69,9 +80,11 @@ fn reduce(ui: &Rc<Ui>) {
             }
             (saved, files)
         });
-        let Ok((saved, files)) = done.await else {
+        let done = done.await;
+        if task.finish() {
             return;
-        };
+        }
+        let Ok((saved, files)) = done else { return };
         if let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get())
             && document_identity(&ui).map(|(id, _)| id) == identity
         {
@@ -83,19 +96,21 @@ fn reduce(ui: &Rc<Ui>) {
 fn finish(ui: &Rc<Ui>, saved: usize, files: Vec<(String, Vec<u8>, &'static str)>) {
     let count = files.len();
     let text = if count == 0 {
-        wordcraft_gnome::t!("The pictures already have the size they need").to_owned()
+        wordcraft_gnome::t!("The images already have the size they need").to_owned()
     } else if tools_change(ui, |s| pictures::exchange_files(s, files)) {
-        wordcraft_gnome::i18n::interpolate(
-            wordcraft_gnome::t!("Pictures reduced: {count}. Space saved: {size}"),
+        let text = wordcraft_gnome::i18n::interpolate(
+            wordcraft_gnome::t!("Images reduced: {count}. Space saved: {size}"),
             &[
                 ("count", count.to_string()),
                 ("size", glib::format_size(saved as u64).to_string()),
             ],
-        )
+        );
+        offer_undo(ui, &text);
+        return;
     } else {
         return;
     };
-    ui.toasts.add_toast(Toast::new(&text));
+    ui.toasts.add_toast(toast(&text));
 }
 
 pub(super) fn install(host: &Rc<Workspace>) {

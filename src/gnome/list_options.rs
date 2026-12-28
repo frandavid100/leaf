@@ -403,10 +403,15 @@ pub(super) fn customize(ui: &Rc<Ui>) {
             .filter(|n| n.num != 0)
             .map(|n| n.num)
     };
-    let w = preferences_dialog(wordcraft_gnome::t!("Customize List"));
-    w.set_search_enabled(false);
-    w.set_widget_name("list-custom-dialog");
-    let p = panel_page(&w, wordcraft_gnome::t!("List"));
+    let dialogs::ActionDialog {
+        dialog: w,
+        page: p,
+        apply,
+    } = dialogs::action(
+        wordcraft_gnome::t!("Customize List"),
+        "list-custom",
+        wordcraft_gnome::t!("Apply"),
+    );
     let g = panel_group(&p, wordcraft_gnome::t!("List Definition"));
     g.set_description(Some(wordcraft_gnome::t!(
         "Edits affect every list sharing this definition. Heading links are preserved."
@@ -517,9 +522,6 @@ pub(super) fn customize(ui: &Rc<Ui>) {
             syncing.set(false);
         });
     }
-    let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
-    apply.set_widget_name("list-custom-apply");
-    g.add(&apply);
     let guard = panel_target(ui, &w);
     let weak = Rc::downgrade(ui);
     let dialog = w.downgrade();

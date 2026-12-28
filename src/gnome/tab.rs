@@ -40,7 +40,17 @@ pub(super) fn build_tab(
     side_header.pack_end(&app_menu);
     let header = HeaderBar::new();
     let title = WindowTitle::new("Leaf", "");
-    header.set_title_widget(Some(&title));
+    let modified = gtk::Label::new(Some("•"));
+    modified.set_widget_name("unsaved-changes");
+    modified.add_css_class("title");
+    modified.set_tooltip_text(Some(wordcraft_gnome::t!("Unsaved Changes")));
+    accessible_name(&modified, wordcraft_gnome::t!("Unsaved Changes"));
+    modified.set_visible(false);
+    let title_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    title_box.set_halign(gtk::Align::Center);
+    title_box.append(&modified);
+    title_box.append(&title);
+    header.set_title_widget(Some(&title_box));
 
     let sidebar_button = gtk::ToggleButton::new();
     sidebar_button.set_icon_name("sidebar-show-symbolic");
@@ -53,6 +63,8 @@ pub(super) fn build_tab(
     let compact_search = gtk::Button::from_icon_name("edit-find-symbolic");
     accessible_name(&compact_search, wordcraft_gnome::t!("Search Document"));
     compact_search.set_tooltip_text(Some(wordcraft_gnome::t!("Search (Ctrl+F)")));
+    let open_menu = open_menu::OpenMenu::new();
+    header.pack_start(&open_menu.button);
     header.pack_start(&compact_search);
     let zoom_out = gtk::Button::with_label("−");
     zoom_out.set_tooltip_text(Some(wordcraft_gnome::t!("Zoom Out (Ctrl+-)")));
@@ -76,6 +88,8 @@ pub(super) fn build_tab(
     header.pack_end(&menu_button);
     let losses = losses::Losses::new();
     header.pack_end(losses.button());
+    let suggesting = menus::suggesting_button();
+    header.pack_end(&suggesting);
     let top_history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     // History keeps its natural width on ordinary windows, but must not make
     // the whole split view wider than a narrow document viewport.
@@ -160,12 +174,6 @@ pub(super) fn build_tab(
     let navigation = ToolbarView::new();
     navigation.set_content(Some(&navigation_pages));
     navigation.set_bottom_bar_style(adw::ToolbarStyle::Flat);
-    let selector = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    selector.add_css_class("sidebar-selector");
-    selector.set_margin_start(6);
-    selector.set_margin_end(6);
-    selector.set_margin_top(5);
-    selector.set_margin_bottom(5);
     let pages_toggle = gtk::ToggleButton::with_label(wordcraft_gnome::t!("Pages"));
     accessible_name(&pages_toggle, wordcraft_gnome::t!("Pages"));
     // Pages is the internal, labeled Navigation representation selector.
@@ -182,31 +190,12 @@ pub(super) fn build_tab(
     titles_toggle.set_group(Some(&pages_toggle));
     let navigation_toggle = gtk::ToggleButton::new();
     navigation_toggle.set_widget_name("sidebar-navigation");
-    navigation_toggle.set_icon_name("compass-symbolic");
-    navigation_toggle.set_hexpand(true);
-    navigation_toggle.add_css_class("flat");
-    navigation_toggle.set_tooltip_text(Some(wordcraft_gnome::t!("Navigation")));
-    accessible_name(&navigation_toggle, wordcraft_gnome::t!("Navigation"));
     navigation_toggle.set_active(true);
-    let navigation_selector = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-
-    navigation_selector.set_widget_name("navigation-representation");
-    navigation_selector.set_margin_start(6);
-    navigation_selector.set_margin_end(6);
-    navigation_selector.set_margin_top(6);
-    navigation_selector.set_margin_bottom(6);
-    // The old toggle state remains private to the existing outline controller;
-    // only this native dropdown is presented, including keyboard/a11y access.
+    // The state behind the views of the sidebar; SidebarViews presents it.
     let representation = gtk::DropDown::from_strings(&[
         wordcraft_gnome::t!("Pages"),
         wordcraft_gnome::t!("Structure"),
     ]);
-    representation.set_widget_name("navigation-representation-choice");
-    representation.set_hexpand(true);
-    accessible_name(&representation, wordcraft_gnome::t!("Navigation"));
-    navigation_selector.append(&representation);
-    representation.add_css_class("sidebar-choice");
-    representation.add_css_class("flat");
     let pages = pages_toggle.clone();
     let titles = titles_toggle.clone();
     representation.connect_selected_notify(move |d| {
@@ -218,19 +207,18 @@ pub(super) fn build_tab(
     });
     let annotations_toggle = gtk::ToggleButton::new();
     accessible_name(&annotations_toggle, wordcraft_gnome::t!("Review"));
-    annotations_toggle.set_icon_name("document-edit-symbolic");
     annotations_toggle.set_tooltip_text(Some(wordcraft_gnome::t!("Review")));
-    annotations_toggle.set_hexpand(true);
-    annotations_toggle.add_css_class("flat");
     annotations_toggle.set_widget_name("sidebar-review");
     annotations_toggle.set_group(Some(&navigation_toggle));
     pages_toggle.set_active(true);
-    selector.append(&navigation_toggle);
-    selector.append(&annotations_toggle);
+    let sidebar_views = SidebarViews::new(&annotations_toggle);
+    sidebar_views.root.set_margin_start(8);
+    sidebar_views.root.set_margin_end(8);
+    sidebar_views.root.set_margin_top(5);
+    sidebar_views.root.set_margin_bottom(5);
     let selector_bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
     selector_bar.add_css_class("toolbar");
-    selector_bar.append(&selector);
-    thumbnail_column.prepend(&navigation_selector);
+    selector_bar.append(&sidebar_views.root);
     // Mode tabs belong to the sidebar, not to any representation's scroll.
     // Keep the same controls reachable in Pages, Structure, Review and Search.
     sidebar_toolbar.set_bottom_bar_style(adw::ToolbarStyle::Flat);
@@ -253,7 +241,9 @@ pub(super) fn build_tab(
     let editor = gtk::Box::new(gtk::Orientation::Vertical, 0);
     canvas_overlay.set_vexpand(true);
     let restriction = forms::banner();
+    let notices = notices::Notices::new();
     editor.append(&restriction);
+    editor.append(notices.banner());
     editor.append(&canvas_overlay);
     stack.add_named(&editor, Some("pages"));
     stack.set_visible_child_name("empty");
@@ -392,7 +382,11 @@ pub(super) fn build_tab(
         }
     });
     document_toolbar.add_bottom_bar(&format_toolbar);
-    document_toolbar.set_content(Some(&toasts));
+    document_toolbar.set_content(Some(&format_dock::FormatDock::install(
+        &format_group,
+        &toasts,
+        &document_box,
+    )));
 
     let sidebar = adw::OverlaySplitView::new();
     sidebar.set_sidebar(Some(&sidebar_toolbar));
@@ -489,7 +483,6 @@ pub(super) fn build_tab(
         ruler: RefCell::new(None),
         history_controls: RefCell::new(None),
         repeat_action: RefCell::new(wordcraft_gnome::history::RepeatHistory::default()),
-        document_menu_open: Cell::new(false),
         document_menu: RefCell::new(None),
         undo_button: undo_button.clone(),
         redo_button: redo_button.clone(),
@@ -512,7 +505,7 @@ pub(super) fn build_tab(
         sidebar_pages,
         navigation_pages,
         navigation_button: navigation_toggle.clone(),
-        navigation_selector,
+        sidebar_views,
         representation,
         last_navigation: Cell::new("thumbnails"),
         navigation_restore_generation: Cell::new(0),
@@ -530,6 +523,9 @@ pub(super) fn build_tab(
         font_install_dialog: RefCell::new(None),
         host: Rc::downgrade(host),
         open_button: open_button.clone(),
+        open_menu,
+        suggesting,
+        undo_offer: RefCell::default(),
         search: RefCell::new(None),
         paragraph: RefCell::new(None),
         picture: RefCell::new(None),
@@ -550,6 +546,10 @@ pub(super) fn build_tab(
         zoom_in,
         stack,
         title,
+        folder: RefCell::default(),
+        modified,
+        bars: document_toolbar,
+        notices,
         toasts,
     });
     for stack in [&ui.sidebar_pages, &ui.navigation_pages] {
@@ -574,6 +574,9 @@ pub(super) fn build_tab(
     ui.ruler.replace(Some(install_ruler(&ui, &canvas_overlay)));
     word_count::install(&ui, &canvas_overlay);
     forms::install(&ui, &restriction);
+    notices::install(&ui);
+    open_menu::install(&ui);
+    windows::install_fullscreen(&ui, &window, &document_bars);
     install_document_menu(&menu_button, &ui);
 
     {
@@ -779,7 +782,7 @@ pub(super) fn build_tab(
                         _ => "format.underline",
                     };
                     if let Err(e) = format_execute(&ui, command, serde_json::json!({"value":on})) {
-                        ui.toasts.add_toast(Toast::new(&e));
+                        ui.toasts.add_toast(toast(&e));
                     }
                 }
             }
@@ -860,15 +863,8 @@ pub(super) fn build_tab(
                                 return;
                             }
                             let Ok(files) = result else { return };
-                            for file in files.iter::<gio::File>().flatten() {
-                                let Some(path) = file.path() else {
-                                    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                                        "Only local files are supported"
-                                    )));
-                                    continue;
-                                };
-                                open_path(&host, &path);
-                            }
+                            let files: Vec<_> = files.iter::<gio::File>().flatten().collect();
+                            open_files(&host, &files);
                         }
                     ),
                 );

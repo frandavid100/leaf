@@ -73,7 +73,8 @@ while kill -0 "$pid" 2>/dev/null; do
     context)
       xdotool mousemove --window "$window" "$ax" "$ay" click 3
       sleep 0.25
-      xdotool key Home Return ;;
+      # Cut, Copy, Select All and Link; Paste is not available.
+      xdotool key Down Down Down Down Return ;;
     cancel) xdotool mousemove --window "$window" "$ax" "$ay" click 1 ;;
     insert)
       xdotool mousemove --window "$window" "$ax" "$ay" click 1

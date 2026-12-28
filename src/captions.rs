@@ -676,7 +676,7 @@ pub fn cues(s: &mut Session) -> Vec<Cue> {
 }
 pub fn set_visible(s: &mut Session, show: bool) -> Result<(), String> {
     let owner = target(s).ok_or_else(|| {
-        wordcraft_gnome::t!("Select an image or place the caret in a table to insert a caption.")
+        wordcraft_gnome::t!("Select an image or place the cursor in a table to insert a caption.")
             .to_string()
     })?;
     if let Some(c) = for_target(&s.doc, &owner) {

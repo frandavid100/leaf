@@ -86,11 +86,12 @@ pub(super) fn source_widget(ui: &Rc<Ui>, id: &str) -> Option<gtk::Widget> {
                 ui.elements
                     .borrow()
                     .as_ref()
-                    .and_then(|p| find_widget(&p.pop, name))
+                    .and_then(|p| find_widget(&format_dock::body(&p.pop)?, name))
             });
     }
     let pop = ui.table_popover.borrow().clone()?;
-    find_widget(&pop, name).or_else(|| {
+    let body = format_dock::body(&pop);
+    body.and_then(|body| find_widget(&body, name)).or_else(|| {
         ui.elements
             .borrow()
             .as_ref()
@@ -217,7 +218,7 @@ pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
             state[key].as_bool().unwrap_or(false)
         };
         if let Err(e) = format_execute(ui, command, json!({"value":!on})) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
         }
         return;
     }
@@ -258,7 +259,7 @@ pub(super) fn activate(ui: &Rc<Ui>, group: &str, id: &str) {
         }
     } else if group == "paragraph" && id == "reset" {
         if let Err(e) = format_execute(ui, "para.reset", json!({})) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
         }
     } else if group == "elements" {
         if let Some(host) = ui.host.upgrade() {
@@ -422,7 +423,7 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
         button.connect_clicked(move |_| {
             if let Some(ui) = weak.upgrade() {
                 if let Err(e) = format_execute(&ui, command, json!({})) {
-                    ui.toasts.add_toast(Toast::new(&e));
+                    ui.toasts.add_toast(toast(&e));
                 }
             }
         });
@@ -444,7 +445,7 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
     choose.connect_activate(move |_, value| {
         if let (Some(ui), Some(value)) = (weak.upgrade(), value.and_then(|v| v.get::<f64>())) {
             if let Err(e) = format_execute(&ui, "format.set", json!({"props":{"size":value}})) {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
             }
         }
     });

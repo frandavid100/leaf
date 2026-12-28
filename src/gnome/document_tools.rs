@@ -1,15 +1,6 @@
 use super::*;
 
 // Native document tools; engine adapters own all mutations.
-pub(super) const PT_PER_MM: f64 = 72.0 / 25.4;
-pub(super) fn mm_input(value: f64, min: f64, max: f64) -> gtk::SpinButton {
-    let n = gtk::SpinButton::with_range(min, max, 1.0);
-    n.set_digits(2);
-    n.set_value(value);
-    n.set_width_chars(7);
-    n.set_valign(gtk::Align::Center);
-    n
-}
 pub(super) fn document_identity(ui: &Ui) -> Option<(u64, u64)> {
     ui.current
         .borrow()

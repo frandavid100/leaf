@@ -46,10 +46,15 @@ pub(super) fn show_sort(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         None => None,
     };
     let Some(target) = target else { return };
-    let dialog = preferences_dialog(wordcraft_gnome::t!("Sort Table"));
-    dialog.set_search_enabled(false);
-    dialog.set_widget_name("sort-table");
-    let page = panel_page(&dialog, wordcraft_gnome::t!("Sort Table"));
+    let dialogs::ActionDialog {
+        dialog,
+        page,
+        apply,
+    } = dialogs::action(
+        wordcraft_gnome::t!("Sort Table"),
+        "sort-table",
+        wordcraft_gnome::t!("Sort"),
+    );
     let group = panel_group(&page, "");
     let names: Vec<String> = target
         .columns
@@ -85,11 +90,6 @@ pub(super) fn show_sort(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     header.set_title(wordcraft_gnome::t!("Keep the First Row on Top"));
     header.set_active(target.header);
     group.add(&header);
-    let apply = gtk::Button::with_label(wordcraft_gnome::t!("Sort"));
-    apply.set_widget_name("sort-table-apply");
-    apply.add_css_class("suggested-action");
-    apply.set_margin_top(18);
-    group.add(&apply);
     let valid = panel_target(ui, &dialog);
     let (weak, weak_dialog) = (Rc::downgrade(ui), dialog.downgrade());
     apply.connect_clicked(move |_| {

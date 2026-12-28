@@ -204,7 +204,8 @@ I recieve text.",
                 apply_user_edit(&u, Edit::Insert(" qqqhiddenreviewzz".into()));
                 assert!(spell.checked.get().is_none());
                 visited.set(0);
-                let r = u.representation.compute_bounds(&w).unwrap();
+                let view = find_widget(&w, "sidebar-view-structure").unwrap();
+                let r = view.compute_bounds(&w).unwrap();
                 let (tx, ty) = w.surface_transform();
                 let scale = w.scale_factor() as f64;
                 eprintln!(

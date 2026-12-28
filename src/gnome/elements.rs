@@ -75,7 +75,7 @@ impl ElementsPanel {
     pub(super) fn show(self: &Rc<Self>, page: &str) {
         if let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) {
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                if self.pop.is_visible()
+                if format_dock::shown(&self.pop)
                     && self.pop.parent().as_ref() == Some(tools.overflow.upcast_ref())
                     && self.header.entry_page.borrow().is_none()
                 {
@@ -147,6 +147,9 @@ impl ElementsPanel {
                 picture.refresh();
             }
             if self.body_for(&origin).is_none() {
+                if format_dock::docked(&origin) {
+                    format_dock::dismiss(&origin);
+                }
                 let Some(body) = origin.child() else { return };
                 let Some(header) = ui
                     .format_group
@@ -206,7 +209,7 @@ impl ElementsPanel {
         });
     }
     pub(super) fn sync(self: &Rc<Self>) {
-        if self.pop.is_visible() && self.active.borrow().starts_with("image-") {
+        if format_dock::shown(&self.pop) && self.active.borrow().starts_with("image-") {
             if let Some(ui) = self.ui.upgrade() {
                 if let Some(p) = ui.picture.borrow().as_ref() {
                     p.refresh();
@@ -216,7 +219,7 @@ impl ElementsPanel {
                 }
             }
         }
-        if !self.pop.is_visible() || self.active.borrow().as_str() != "toc" {
+        if !format_dock::shown(&self.pop) || self.active.borrow().as_str() != "toc" {
             return;
         }
         let Some(ui) = self.ui.upgrade().filter(|u| !u.closed.get()) else {
@@ -232,12 +235,7 @@ impl ElementsPanel {
         if *self.displayed.borrow() == state {
             return;
         }
-        let editing = ui
-            .host
-            .upgrade()
-            .and_then(|h| gtk::prelude::GtkWindowExt::focus(&h.window))
-            .is_some_and(|w| w.is_ancestor(&self.pop));
-        if editing {
+        if format_dock::has_focus(&ui, &self.pop) {
             if let Some(apply) = find_widget(&self.toc, "elements-toc-apply") {
                 apply.set_sensitive(false);
             }
@@ -283,7 +281,7 @@ impl ElementsPanel {
         properties.set_sensitive(targeted);
         self.toc
             .set_tooltip_text((!targeted).then_some(wordcraft_gnome::t!(
-                "Place the caret in a table of contents."
+                "Place the cursor in a table of contents."
             )));
         let options = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let scroll = gtk::ScrolledWindow::new();
@@ -326,7 +324,7 @@ impl ElementsPanel {
             if document_identity(&ui) != identity
                 || ui.current.borrow().as_ref().map(|d| d.session.sel.clone()) != selection
             {
-                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                     "The document has changed; open this dialog again."
                 )));
                 return;
@@ -344,7 +342,7 @@ impl ElementsPanel {
                         panel.toc_page(&ui);
                     }
                 }
-                Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+                Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
                 None => {}
             }
         });
@@ -408,8 +406,8 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     });
     s.home();
     let weak = Rc::downgrade(&s);
-    s.pop.connect_closed(move |_| {
-        if let Some(s) = weak.upgrade() {
+    s.pop.connect_closed(move |pop| {
+        if let Some(s) = weak.upgrade().filter(|_| !format_dock::docked(pop)) {
             if !s.ui.upgrade().is_some_and(|ui| ui.format_reflowing.get()) {
                 s.restore();
                 s.home();
@@ -424,6 +422,16 @@ fn elements_home(root: &gtk::Box, model: &gio::MenuModel) {
         if let Some(section) = model.item_link(n, "section") {
             if root.first_child().is_some() {
                 root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            }
+            if let Some(title) = model
+                .item_attribute_value(n, "label", None)
+                .and_then(|v| v.str().map(str::to_owned))
+            {
+                let label = gtk::Label::new(Some(&title));
+                label.set_xalign(0.);
+                label.set_margin_start(7);
+                label.add_css_class("dim-label");
+                root.append(&label);
             }
             elements_home(root, &section);
             continue;

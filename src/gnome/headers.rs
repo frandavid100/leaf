@@ -14,7 +14,7 @@ pub(super) fn header_change(ui: &Rc<Ui>, f: impl FnOnce(&mut Session) -> Result<
     match result {
         Ok(true) => after_content_change(ui),
         Ok(false) => refresh_selection(ui),
-        Err(e) => ui.toasts.add_toast(Toast::new(&e)),
+        Err(e) => ui.toasts.add_toast(toast(&e)),
     }
     ui.document_box.grab_focus();
     caret_ensure_visible(ui);
@@ -57,7 +57,7 @@ pub(super) fn leave_header_outside_at(ui: &Rc<Ui>, x: f64, y: f64) -> Option<boo
         match header_footer::close(&mut d.session) {
             Ok(changed) => (in_page, changed),
             Err(e) => {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 return None;
             }
         }

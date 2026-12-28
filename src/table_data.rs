@@ -78,7 +78,7 @@ pub enum Calculation {
 /// Write a calculation in the caret's cell. It covers the numbers above it, or those to
 /// its left when there are none above, and replaces an earlier calculation in the cell.
 pub fn calculate(s: &mut Session, calculation: Calculation) -> Result<(), String> {
-    let (path, row, column, table) = current(s).ok_or(crate::t!("Place the caret in a table."))?;
+    let (path, row, column, table) = current(s).ok_or(crate::t!("Place the cursor in a table."))?;
     let cell = &table.rows[row].cells[column];
     let earlier = match cell.blocks.as_slice() {
         [block] => block.as_para().is_some_and(|p| {

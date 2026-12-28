@@ -91,7 +91,7 @@ fn command(ui: &Rc<Ui>, cmd: &str, args: serde_json::Value, edit: bool) -> bool 
             true
         }
         Some(Err(e)) => {
-            ui.toasts.add_toast(Toast::new(&e.to_string()));
+            ui.toasts.add_toast(toast(&e.to_string()));
             false
         }
         None => false,

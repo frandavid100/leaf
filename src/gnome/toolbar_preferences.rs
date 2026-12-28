@@ -26,7 +26,7 @@ fn save(dialog: &adw::PreferencesDialog, group: &str, order: &[(String, Placemen
             true
         }
         Err(e) => {
-            dialog.add_toast(Toast::new(&e));
+            dialog.add_toast(toast(&e));
             false
         }
     }
@@ -145,7 +145,7 @@ fn install_row_drag(
     });
     handle.add_controller(drag);
 }
-/// A row with the tool, its icon and the choice of where it appears.
+/// A row with the tool, its icon and the button that adds it to the toolbar or removes it.
 fn tool_row(
     dialog: &adw::PreferencesDialog,
     list: &gtk::ListBox,
@@ -159,70 +159,56 @@ fn tool_row(
     row.set_widget_name(&format!("toolbar-preference-{group}-{}", tool.id));
     row.set_focusable(true);
     row.add_prefix(&gtk::Image::from_icon_name(tool.icon));
-    let placement = gtk::DropDown::from_strings(&[
-        wordcraft_gnome::t!("Always in Toolbar"),
-        wordcraft_gnome::t!("In Toolbar When Space Allows"),
-        wordcraft_gnome::t!("Only in More Options"),
-    ]);
-    placement.set_widget_name(&format!("toolbar-placement-{group}-{}", tool.id));
-    placement.set_valign(gtk::Align::Center);
-    if let Some(label) = format_bar::first_label(placement.upcast_ref()) {
-        label.set_max_width_chars(12);
-        label.set_width_chars(12);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    let present = mode != Placement::More;
+    let (icon, label) = if present {
+        (
+            "list-remove-symbolic",
+            wordcraft_gnome::t!("Remove from the Toolbar"),
+        )
+    } else {
+        (
+            "list-add-symbolic",
+            wordcraft_gnome::t!("Add to the Toolbar"),
+        )
+    };
+    let choice = gtk::Button::from_icon_name(icon);
+    choice.set_widget_name(&format!("toolbar-placement-{group}-{}", tool.id));
+    choice.add_css_class("flat");
+    choice.set_valign(gtk::Align::Center);
+    choice.set_tooltip_text(Some(label));
+    accessible_name(&choice, &format!("{label}: {}", tool.label));
+    if !present {
+        row.set_activatable_widget(Some(&choice));
     }
-    placement.set_selected(match mode {
-        Placement::Pinned => 0,
-        Placement::Adaptive => 1,
-        Placement::More => 2,
-    });
-    accessible_name(
-        &placement,
-        &wordcraft_gnome::i18n::interpolate(
-            wordcraft_gnome::t!("Placement of {label}"),
-            &[("label", tool.label.into())],
-        ),
-    );
-    row.add_suffix(&placement);
+    row.add_suffix(&choice);
     let (weak, list, id) = (dialog.downgrade(), list.downgrade(), tool.id);
-    let old = placement.selected();
-    placement.connect_selected_notify(move |choice| {
+    choice.connect_clicked(move |_| {
         let Some(dialog) = weak.upgrade() else { return };
         let mut order = wordcraft_gnome::preferences::toolbar_placements(group);
         let Some(index) = order.iter().position(|(key, _)| key == id) else {
             return;
         };
-        let before = order[index].1;
-        let mode = match choice.selected() {
-            0 => Placement::Pinned,
-            1 => Placement::Adaptive,
-            _ => Placement::More,
-        };
-        if before == Placement::More && mode != Placement::More {
+        if present {
+            order[index].1 = Placement::More;
+        } else {
             // A tool that enters the toolbar goes after those already there.
             let item = order.remove(index);
             let end = shown(&order).last().map_or(0, |last| last + 1);
-            order.insert(end, (item.0, mode));
-        } else {
-            order[index].1 = mode;
+            order.insert(end, (item.0, Placement::Toolbar));
         }
         if !save(&dialog, group, &order) {
-            if choice.selected() != old {
-                choice.set_selected(old);
-            }
-        } else if (before == Placement::More) != (mode == Placement::More) {
-            // The row changes place once GTK has finished with its drop-down.
-            let (weak, list) = (weak.clone(), list.clone());
-            glib::idle_add_local_once(move || {
-                if let (Some(dialog), Some(list)) = (weak.upgrade(), list.upgrade()) {
-                    populate(&dialog, &list, group);
-                    let name = format!("toolbar-placement-{group}-{id}");
-                    if let Some(choice) = find_widget(&list, &name) {
-                        choice.grab_focus();
-                    }
-                }
-            });
+            return;
         }
+        // The row changes place once GTK has finished with the click.
+        let (weak, list) = (weak.clone(), list.clone());
+        glib::idle_add_local_once(move || {
+            if let (Some(dialog), Some(list)) = (weak.upgrade(), list.upgrade()) {
+                populate(&dialog, &list, group);
+                if let Some(row) = find_widget(&list, &format!("toolbar-preference-{group}-{id}")) {
+                    row.grab_focus();
+                }
+            }
+        });
     });
     row
 }

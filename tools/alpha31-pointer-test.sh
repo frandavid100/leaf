@@ -18,10 +18,9 @@ read -r _ x y < <(grep '^ALPHA31_NAV_READY ' "$log")
 window=$(xdotool search --onlyvisible --name '^Leaf Alpha31 Regression$' | head -n1)
 xdotool windowfocus --sync "$window"
 xdotool mousemove --window "$window" "$x" "$y" click 1
-xdotool key End Return
 sleep 0.15
 scrot "${log%.log}-structure.png"
-xdotool key space Home Return
+xdotool key shift+Tab space
 sleep 0.15
 scrot "${log%.log}-pages.png"
 touch "$LEAF29_ACK_DIR/alpha31-navigation"

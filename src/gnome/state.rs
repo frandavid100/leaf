@@ -69,7 +69,7 @@ pub(super) struct Ui {
     pub(super) sidebar_pages: gtk::Stack,
     pub(super) navigation_pages: gtk::Stack,
     pub(super) navigation_button: gtk::ToggleButton,
-    pub(super) navigation_selector: gtk::Box,
+    pub(super) sidebar_views: SidebarViews,
     pub(super) representation: gtk::DropDown,
     pub(super) _header_heights: gtk::SizeGroup,
     pub(super) last_navigation: Cell<&'static str>,
@@ -88,6 +88,11 @@ pub(super) struct Ui {
     pub(super) font_install_dialog: RefCell<Option<adw::Dialog>>,
     pub(super) host: std::rc::Weak<Workspace>,
     pub(super) open_button: gtk::Button,
+    pub(super) open_menu: open_menu::OpenMenu,
+    /// Shown in the header while new edits are tracked.
+    pub(super) suggesting: gtk::MenuButton,
+    /// The notice that offers to undo, and the document it can undo.
+    pub(super) undo_offer: RefCell<Option<(Option<(u64, u64)>, Toast)>>,
     pub(super) search: RefCell<Option<Rc<SearchPanel>>>,
     pub(super) paragraph: RefCell<Option<Rc<ParagraphPopover>>>,
     pub(super) picture: RefCell<Option<Rc<PicturePopover>>>,
@@ -113,6 +118,12 @@ pub(super) struct Ui {
     pub(super) zoom_in: gtk::Button,
     pub(super) stack: gtk::Stack,
     pub(super) title: WindowTitle,
+    /// The path of the document and the name of its folder, to look it up only once.
+    pub(super) folder: RefCell<(Option<PathBuf>, String)>,
+    /// The dot beside the title while there are unsaved changes.
+    pub(super) modified: gtk::Label,
+    pub(super) bars: ToolbarView,
+    pub(super) notices: notices::Notices,
     pub(super) toasts: ToastOverlay,
     pub(super) selection_data: Rc<RefCell<SelectionGeometry>>,
     pub(super) selection_zoom: Rc<Cell<f32>>,
@@ -166,7 +177,6 @@ pub(super) struct Ui {
     pub(super) ruler: RefCell<Option<Rc<Ruler>>>,
     pub(super) history_controls: RefCell<Option<Rc<HistoryControls>>>,
     pub(super) repeat_action: RefCell<wordcraft_gnome::history::RepeatHistory>,
-    pub(super) document_menu_open: Cell<bool>,
     pub(super) document_menu: RefCell<Option<glib::WeakRef<gtk::Popover>>>,
     pub(super) undo_button: gtk::Button,
     pub(super) redo_button: gtk::Button,

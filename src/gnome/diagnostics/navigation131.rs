@@ -91,7 +91,7 @@ pub(in crate::gnome) fn navigation131_test(ui: &Rc<Ui>, finish: impl FnOnce() + 
                     );
                     u.review.borrow().as_ref().unwrap().show(None);
                     assert_eq!(u.sidebar_title.text(), wordcraft_gnome::t!("Review"));
-                    assert!(!u.navigation_selector.is_visible());
+                    assert_eq!(active_view(&u), "sidebar-review");
                 }
                 4 => {
                     u.navigation_button.set_active(true);
@@ -100,9 +100,8 @@ pub(in crate::gnome) fn navigation131_test(ui: &Rc<Ui>, finish: impl FnOnce() + 
                         Some("thumbnails")
                     );
                     assert_eq!(u.sidebar_title.text(), wordcraft_gnome::t!("Navigation"));
-                    assert!(u.navigation_selector.is_visible());
-                    assert!(u.representation.is_mapped());
-                    assert_eq!(u.representation.model().unwrap().n_items(), 2);
+                    assert_eq!(active_view(&u), "sidebar-view-pages");
+                    assert!(u.sidebar_views.root.is_mapped());
                     u.representation.set_selected(1);
                 }
                 5 => {
@@ -113,12 +112,11 @@ pub(in crate::gnome) fn navigation131_test(ui: &Rc<Ui>, finish: impl FnOnce() + 
                         outline.vadjustment().value(),
                         structure.get()
                     );
-                    let row = u.sidebar_selector.first_child().unwrap();
+                    assert_eq!(active_view(&u), "sidebar-view-structure");
+                    let row = &u.sidebar_views.root;
                     let first = row.first_child().unwrap();
-                    let last = row.last_child().unwrap();
-                    assert_eq!(first.widget_name(), "sidebar-navigation");
-                    assert_eq!(last.widget_name(), "sidebar-review");
-                    assert_eq!(first.next_sibling(), Some(last));
+                    assert_eq!(first.widget_name(), "sidebar-view-pages");
+                    assert_eq!(row.last_child().unwrap().widget_name(), "sidebar-review");
                     assert!(
                         (u.scroll.hadjustment().value() - main.0).abs() < 1.
                             && (u.scroll.vadjustment().value() - main.1).abs() < 1.,
@@ -260,4 +258,22 @@ pub(in crate::gnome) fn navigation131_test(ui: &Rc<Ui>, finish: impl FnOnce() + 
             glib::ControlFlow::Continue
         },
     );
+}
+
+/// The one view of the sidebar whose button is pressed.
+fn active_view(ui: &Ui) -> String {
+    let mut active = Vec::new();
+    let mut child = ui.sidebar_views.root.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if widget
+            .downcast_ref::<gtk::ToggleButton>()
+            .unwrap()
+            .is_active()
+        {
+            active.push(widget.widget_name().to_string());
+        }
+    }
+    assert_eq!(active.len(), 1, "{active:?}");
+    active.remove(0)
 }

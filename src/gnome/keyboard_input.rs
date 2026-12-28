@@ -488,7 +488,8 @@ pub(super) fn install_keyboard_input(
                         return glib::Propagation::Stop;
                     }
                     if key == gdk::Key::a || key == gdk::Key::A {
-                        selected_command(&ui, "select-all", false);
+                        let action = if shift { "deselect" } else { "select-all" };
+                        selected_command(&ui, action, false);
                         return glib::Propagation::Stop;
                     }
                 }

@@ -401,7 +401,7 @@ pub fn description(label: &str) -> String {
         "Nonbreaking Space" => wordcraft_gnome::t!("Nonbreaking Space"),
         "Normal Style" => wordcraft_gnome::t!("Normal Style"),
         "Page Setup" => wordcraft_gnome::t!("Page Setup"),
-        "Pictures" => wordcraft_gnome::t!("Pictures"),
+        "Images" => wordcraft_gnome::t!("Images"),
         "Properties" => wordcraft_gnome::t!("Properties"),
         "Repeat Header Rows" => wordcraft_gnome::t!("Repeat Header Rows"),
         "Resize Table by Dragging" => wordcraft_gnome::t!("Resize Table by Dragging"),

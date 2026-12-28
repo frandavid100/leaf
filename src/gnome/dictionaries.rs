@@ -71,7 +71,7 @@ pub(super) fn import_dictionary_files(ui: &Rc<Ui>, parent: &impl IsA<gtk::Window
                 return;
             }
             Err(e) => {
-                ui.toasts.add_toast(Toast::new(&e.to_string()));
+                ui.toasts.add_toast(toast(&e.to_string()));
                 return;
             }
         };
@@ -82,9 +82,9 @@ pub(super) fn import_dictionary_files(ui: &Rc<Ui>, parent: &impl IsA<gtk::Window
             Ok(()) => {
                 resources_changed(&ui);
                 ui.toasts
-                    .add_toast(Toast::new(wordcraft_gnome::t!("Dictionary installed.")));
+                    .add_toast(toast(wordcraft_gnome::t!("Dictionary installed.")));
             }
-            Err(e) => ui.toasts.add_toast(Toast::new(&e)),
+            Err(e) => ui.toasts.add_toast(toast(&e)),
         }
     });
 }
@@ -265,7 +265,7 @@ pub(super) fn show_dictionary_tools(ui: &Rc<Ui>) -> Option<Rc<DictionaryTools>> 
         button.connect_clicked(move |_| {
             if let Err(e) = app.launch(&[], None::<&gio::AppLaunchContext>) {
                 if let Some(ui) = weak.upgrade().filter(|u| !u.closed.get()) {
-                    ui.toasts.add_toast(Toast::new(&e.to_string()));
+                    ui.toasts.add_toast(toast(&e.to_string()));
                 }
             }
         });

@@ -19,14 +19,9 @@ fn body(ui: &Ui) -> String {
     doc.plain_text(wordcraft_doc::StoryRef::Body)
 }
 fn recent_labels() -> Vec<String> {
-    let list = recent::menu().item_link(0, "section").unwrap();
-    (0..list.n_items())
-        .map(|i| {
-            list.item_attribute_value(i, "label", None)
-                .unwrap()
-                .get::<String>()
-                .unwrap()
-        })
+    recent::files()
+        .iter()
+        .map(|(_, path)| path.file_name().unwrap().to_string_lossy().into_owned())
         .collect()
 }
 
@@ -60,6 +55,7 @@ async fn files(host: &Rc<Workspace>, folder: &Path) {
     assert_eq!(host.window.title().unwrap(), "● first_draft.docx — Leaf");
     assert!(save_to(&original, &first));
     open_path(host, &first);
+    settle().await;
     assert_eq!(host.tabs.n_pages(), 2, "saving keeps the tab recognized");
 
     // Another program's version is not hidden behind the older tab.
@@ -73,7 +69,7 @@ async fn files(host: &Rc<Workspace>, folder: &Path) {
     until("the recent documents", || recent_labels().len() == 2).await;
     let labels = recent_labels();
     assert!(
-        labels.contains(&"first__draft.docx".to_owned()),
+        labels.contains(&"first_draft.docx".to_owned()),
         "{labels:?}"
     );
     std::fs::remove_file(&second).unwrap();
@@ -83,10 +79,7 @@ async fn files(host: &Rc<Workspace>, folder: &Path) {
     })
     .await;
     recent::clear();
-    until("the cleared list", || {
-        recent_labels() == [wordcraft_gnome::t!("No Recent Documents")]
-    })
-    .await;
+    until("the cleared list", || recent_labels().is_empty()).await;
 }
 
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Application) {

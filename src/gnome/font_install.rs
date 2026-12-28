@@ -62,43 +62,26 @@ pub(super) fn opened(ui: &Rc<Ui>) {
         if missing.is_empty() {
             return;
         }
-        let dialog = adw::AlertDialog::new(
-            Some(wordcraft_gnome::t!("Some Fonts Are Unavailable")),
-            Some(wordcraft_gnome::t!(
-                "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved."
-            )),
+        let names: Vec<_> = missing.iter().map(|font| font.font.as_str()).collect();
+        let text = match names.as_slice() {
+            [one] => wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("The font {name} is not installed. A similar one is shown."),
+                &[("name", (*one).to_owned())],
+            ),
+            many => wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("{count} fonts are not installed. Similar ones are shown."),
+                &[("count", many.len().to_string())],
+            ),
+        };
+        ui.notices.show(
+            notices::Kind::Fonts,
+            text,
+            wordcraft_gnome::t!("Review Fonts…"),
+            |ui| {
+                ui.notices.hide(notices::Kind::Fonts);
+                show(ui);
+            },
         );
-        dialog.add_response("continue", wordcraft_gnome::t!("Continue with Substitutes"));
-        dialog.add_response("fonts", wordcraft_gnome::t!("Review Fonts"));
-        dialog.set_default_response(Some("fonts"));
-        dialog.set_close_response("continue");
-        let list = gtk::Label::new(Some(
-            &missing
-                .iter()
-                .map(|f| format!("{} → {}", f.font, f.shown_as.join(", ")))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        ));
-        list.set_wrap(true);
-        list.set_xalign(0.);
-        let scroll = gtk::ScrolledWindow::builder()
-            .child(&list)
-            .max_content_height(220)
-            .propagate_natural_height(true)
-            .build();
-        dialog.set_extra_child(Some(&scroll));
-        let weak = Rc::downgrade(&ui);
-        dialog.connect_response(None, move |_, response| {
-            if response == "fonts" {
-                if let Some(ui) = weak
-                    .upgrade()
-                    .filter(|u| !u.closed.get() && current_id(u) == Some(id))
-                {
-                    show(&ui);
-                }
-            }
-        });
-        dialog.present(Some(&ui.document_box));
     });
 }
 
@@ -303,6 +286,9 @@ fn refresh(ui: &Rc<Ui>, status: &gtk::Label, group: &adw::PreferencesGroup, rows
         ui.dirty.set(dirty);
         sync_tab(&ui);
         restore_reading_anchor(&ui, anchor);
+        if report(&ui).is_empty() {
+            ui.notices.hide(notices::Kind::Fonts);
+        }
         if let Some(controls) = ui.text_controls.borrow().as_ref() {
             controls.invalidate_font_catalog();
         }
