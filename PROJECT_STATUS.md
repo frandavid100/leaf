@@ -9,6 +9,26 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — files, versions, tables and drawings, for the release after alpha.47
+
+Items 31 to 50 of David's list, which completes it.
+
+- Files: passwords (kept when saving, no recovery copies), renaming, opening the folder,
+  duplicating, inserting another document, and opening or exporting RTF, Markdown, HTML and
+  plain text. Those four are copies: saving stays in DOCX and ODT.
+- Comparing with an earlier version opens the result in its own tab as changes to accept or
+  reject. Documents with a password are refused, because the engine reads from a plain file.
+- Tables: sorting, sums and averages, text to table and back.
+- Pictures and pages: brightness, contrast, lighter pictures, drop caps, watermark, page
+  color, whole page, two pages, a permanent word counter, and remembered zoom and sidebar.
+- Text boxes and shapes: inserted from Elements, moved and resized like pictures, and
+  changed from their context menu. A text box is grabbed by its border. Rotated shapes show
+  an unrotated frame, and lines lean the other way with Flip Vertically.
+
+Tests: `tests/files_and_table_data.rs`, `page_design.rs`, `other_formats.rs` and
+`drawings.rs`; `tools/files48-key-test.sh`, `design48`, `versions48` and `drawings48`. Not
+tried in the installed Flatpak, where renaming is refused for files given one by one.
+
 ## 28/12/2026 — writing and correcting, for the release after alpha.47
 
 Items 21 to 30 of David's list: F4 repeats, Heading 4 to 6 and dash keys, «» in Spanish
