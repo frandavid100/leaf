@@ -469,7 +469,7 @@ msgstr ""
 msgid "Bullets"
 msgstr ""
 
-#: src/losses.rs:31
+#: src/losses.rs:39
 msgid "Bullets that are pictures"
 msgstr ""
 
@@ -637,7 +637,7 @@ msgstr ""
 msgid "Choose a Dictionary Folder"
 msgstr ""
 
-#: src/gnome/files.rs:219 src/gnome/pdf_dialog.rs:114 src/gnome/picture_controls.rs:411 src/gnome/template_save.rs:34
+#: src/gnome/files.rs:209 src/gnome/pdf_dialog.rs:114 src/gnome/picture_controls.rs:411 src/gnome/template_save.rs:34
 msgid "Choose a Local File"
 msgstr ""
 
@@ -761,7 +761,7 @@ msgstr ""
 msgid "Color and Effects"
 msgstr ""
 
-#: src/losses.rs:34
+#: src/losses.rs:42
 msgid "Color changes in pictures"
 msgstr ""
 
@@ -925,7 +925,7 @@ msgstr ""
 msgid "Corrections While Typing"
 msgstr ""
 
-#: src/gnome/workspace.rs:680
+#: src/gnome/workspace.rs:685
 msgid "Could Not Autosave: {e}"
 msgstr ""
 
@@ -945,7 +945,7 @@ msgstr ""
 msgid "Could Not Open Document"
 msgstr ""
 
-#: src/gnome/files.rs:250
+#: src/gnome/files.rs:240
 msgid "Could Not Open Save Dialog: {e}"
 msgstr ""
 
@@ -1373,7 +1373,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:67 src/gnome/files.rs:327 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:157
+#: src/gnome/application.rs:67 src/gnome/files.rs:317 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:157
 msgid "Document"
 msgstr ""
 
@@ -1425,7 +1425,7 @@ msgstr ""
 msgid "Documents"
 msgstr ""
 
-#: src/gnome/files.rs:366
+#: src/gnome/files.rs:356
 msgid "Documents (.docx, .odt)"
 msgstr ""
 
@@ -1741,6 +1741,10 @@ msgstr ""
 msgid "Field"
 msgstr ""
 
+#: src/losses.rs:46
+msgid "Fields that update by themselves"
+msgstr ""
+
 #: src/gnome/links.rs:112 src/gnome/references.rs:334
 msgid "Figure"
 msgstr ""
@@ -1757,7 +1761,7 @@ msgstr ""
 msgid "File Renamed"
 msgstr ""
 
-#: src/losses.rs:35
+#: src/losses.rs:43
 msgid "Files embedded in the document"
 msgstr ""
 
@@ -1903,6 +1907,10 @@ msgstr ""
 
 #: src/gnome/forms.rs:168
 msgid "Form Field"
+msgstr ""
+
+#: src/losses.rs:45
+msgid "Form fields"
 msgstr ""
 
 #: src/gnome/format_bar.rs:995 src/gnome/menus.rs:874 src/gnome/review.rs:328
@@ -2205,7 +2213,7 @@ msgstr ""
 msgid "In the Margin"
 msgstr ""
 
-#: src/gnome/files.rs:226
+#: src/gnome/files.rs:216
 msgid "Include .docx or .odt in the file name"
 msgstr ""
 
@@ -2217,7 +2225,7 @@ msgstr ""
 msgid "Include .pdf in the file name"
 msgstr ""
 
-#: src/saving.rs:212
+#: src/saving.rs:83
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr ""
 
@@ -2251,6 +2259,10 @@ msgstr ""
 
 #: src/gnome/header_options.rs:127
 msgid "Independent copies keep the current content. Linking uses the previous section; existing separate content remains available through Undo."
+msgstr ""
+
+#: src/losses.rs:47
+msgid "Indexes"
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:378
@@ -2509,12 +2521,20 @@ msgstr ""
 msgid "Leaf can't check this kind of password."
 msgstr ""
 
-#: src/gnome/losses.rs:36
+#: src/gnome/losses.rs:105
 msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+msgstr ""
+
+#: src/gnome/losses.rs:101
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
 msgstr ""
 
 #: data/*.in
 msgid "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve."
+msgstr ""
+
+#: src/gnome/losses.rs:112
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
 msgstr ""
 
 #: src/save_name.rs:82
@@ -3177,6 +3197,10 @@ msgstr ""
 msgid "Page numbers update automatically. Existing header and footer content is kept."
 msgstr ""
 
+#: src/losses.rs:49
+msgid "Page setup of some sections"
+msgstr ""
+
 #: src/gnome/tab.rs:24 src/gnome/tab.rs:169 src/gnome/tab.rs:170 src/gnome/tab.rs:172 src/gnome/tab.rs:201 src/gnome/view.rs:41 src/gnome/word_count.rs:69
 msgid "Pages"
 msgstr ""
@@ -3267,6 +3291,10 @@ msgstr ""
 
 #: src/history.rs:404
 msgid "Pictures"
+msgstr ""
+
+#: src/losses.rs:44
+msgid "Pictures linked to other files"
 msgstr ""
 
 #: src/gnome/picture_weight.rs:89
@@ -3393,6 +3421,10 @@ msgstr ""
 msgid "Protect with a Password…"
 msgstr ""
 
+#: src/losses.rs:48
+msgid "Protected, hidden or linked sections"
+msgstr ""
+
 #: src/gnome/insert_text.rs:73
 msgid "Punctuation"
 msgstr ""
@@ -3413,7 +3445,7 @@ msgstr ""
 msgid "Recently Used"
 msgstr ""
 
-#: src/gnome/templates.rs:526 src/gnome/templates.rs:653 src/gnome/workspace.rs:663
+#: src/gnome/templates.rs:526 src/gnome/templates.rs:653 src/gnome/workspace.rs:665
 msgid "Recovered Document"
 msgstr ""
 
@@ -3797,7 +3829,7 @@ msgstr ""
 msgid "Save Changes?"
 msgstr ""
 
-#: src/gnome/files.rs:361
+#: src/gnome/files.rs:351
 msgid "Save Document — DOCX or ODT"
 msgstr ""
 
@@ -3817,75 +3849,27 @@ msgstr ""
 msgid "Save Image As…"
 msgstr ""
 
-#: src/gnome/files.rs:359
+#: src/gnome/files.rs:349
 msgid "Save a Copy — DOCX or ODT"
 msgstr ""
 
-#: src/gnome/losses.rs:41
+#: src/gnome/losses.rs:63
 msgid "Save a Copy…"
 msgstr ""
 
-#: src/gnome/losses.rs:40
+#: src/gnome/losses.rs:61
 msgid "Save a copy to keep the original as it is."
-msgstr ""
-
-#: src/saving.rs:137
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr ""
-
-#: src/saving.rs:42
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr ""
-
-#: src/saving.rs:80
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr ""
-
-#: src/saving.rs:29
-msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
-msgstr ""
-
-#: src/saving.rs:141
-msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
-msgstr ""
-
-#: src/saving.rs:47
-msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
-msgstr ""
-
-#: src/saving.rs:52
-msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:334
 msgid "Save as DOCX to preserve the category."
 msgstr ""
 
-#: src/saving.rs:36
-msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
-msgstr ""
-
-#: src/saving.rs:133
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr ""
-
-#: src/saving.rs:63
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr ""
-
-#: src/saving.rs:85
-msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
-msgstr ""
-
-#: src/saving.rs:90
-msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
-msgstr ""
-
 #: src/gnome/menus.rs:499
 msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
 msgstr ""
 
-#: src/saving.rs:21
+#: src/saving.rs:14
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr ""
 
@@ -4061,7 +4045,7 @@ msgstr ""
 msgid "Select an image in the document to edit it."
 msgstr ""
 
-#: src/captions.rs:679
+#: src/captions.rs:673
 msgid "Select an image or place the caret in a table to insert a caption."
 msgstr ""
 
@@ -4141,7 +4125,7 @@ msgstr ""
 msgid "Shadow"
 msgstr ""
 
-#: src/losses.rs:32
+#: src/losses.rs:40
 msgid "Shadows, 3D and other effects"
 msgstr ""
 
@@ -4157,7 +4141,7 @@ msgstr ""
 msgid "Shapes and Marks"
 msgstr ""
 
-#: src/losses.rs:33
+#: src/losses.rs:41
 msgid "Shapes filled with a pattern"
 msgstr ""
 
@@ -4199,6 +4183,10 @@ msgstr ""
 
 #: src/gnome/tab.rs:47 src/gnome/tab.rs:50
 msgid "Show or Hide Sidebar (F9)"
+msgstr ""
+
+#: src/gnome/losses.rs:92
+msgid "Shown Only in Leaf"
 msgstr ""
 
 #: src/gnome/paragraph.rs:1039 src/gnome/paragraph_options.rs:416 src/gnome/paragraph_options.rs:1003 src/gnome/table_borders.rs:320 src/gnome/text_palette.rs:432 src/gnome/text_palette.rs:496
@@ -4289,7 +4277,7 @@ msgstr ""
 msgid "Space Around Image (cm)"
 msgstr ""
 
-#: src/losses.rs:29
+#: src/losses.rs:37
 msgid "Space between table cells"
 msgstr ""
 
@@ -4653,7 +4641,7 @@ msgstr ""
 msgid "Text of the Field"
 msgstr ""
 
-#: src/losses.rs:30
+#: src/losses.rs:38
 msgid "Text stretched to fit its cell"
 msgstr ""
 
@@ -4737,7 +4725,7 @@ msgstr ""
 msgid "The document has changed; open the image tools again."
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/elements.rs:306 src/gnome/elements.rs:329 src/gnome/files.rs:209 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:170 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:108 src/gnome/tables.rs:245 src/history.rs:173 src/history.rs:306
+#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/elements.rs:306 src/gnome/elements.rs:329 src/gnome/files.rs:199 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:170 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:108 src/gnome/tables.rs:245 src/history.rs:173 src/history.rs:306
 msgid "The document has changed; open this dialog again."
 msgstr ""
 
@@ -4785,7 +4773,7 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/saving.rs:255
+#: src/saving.rs:126
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -4853,7 +4841,7 @@ msgstr ""
 msgid "The paragraph must start with a letter."
 msgstr ""
 
-#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:159 src/saving.rs:217 src/templates.rs:116 src/templates.rs:147
+#: src/pdf_export.rs:91 src/pictures.rs:75 src/pictures.rs:127 src/saving.rs:30 src/saving.rs:88 src/templates.rs:116 src/templates.rs:147
 msgid "The path is not UTF-8"
 msgstr ""
 
@@ -5001,7 +4989,7 @@ msgstr ""
 msgid "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved."
 msgstr ""
 
-#: src/gnome/files.rs:176
+#: src/gnome/files.rs:166
 msgid "This file is read-only. Save a copy to keep your changes."
 msgstr ""
 
@@ -5091,6 +5079,10 @@ msgstr ""
 
 #: src/gnome/review.rs:18
 msgid "Tracked Change"
+msgstr ""
+
+#: src/losses.rs:50
+msgid "Tracked moves and formatting changes"
 msgstr ""
 
 #: src/gnome/ruler.rs:414
@@ -5193,7 +5185,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/losses.rs:17 src/gnome/losses.rs:18 src/gnome/losses.rs:35
+#: src/gnome/losses.rs:94
 msgid "Unsupported Parts"
 msgstr ""
 
@@ -5237,7 +5229,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:155
+#: src/saving.rs:26
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -5369,7 +5361,7 @@ msgstr ""
 msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
 msgstr ""
 
-#: src/saving.rs:196
+#: src/saving.rs:67
 msgid "WordCraft did not confirm that the document was saved"
 msgstr ""
 

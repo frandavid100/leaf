@@ -210,19 +210,3 @@ pub fn effective_choice(s: &Session) -> String {
         "mixed".into()
     }
 }
-
-/// The pinned ODT exporter resolves runs and drops false/absent proofing overrides.
-/// Such a save would destroy future inheritance; DOCX preserves the native props.
-pub fn odt_loses_inheritance(s: &Session) -> bool {
-    if s.doc.styles.default_chr.no_proof == Some(true) {
-        return true;
-    }
-    s.doc.shown_stories().into_iter().any(|story| {
-        s.doc.para_paths(story).into_iter().any(|path| {
-            s.doc.para(story, &path).is_some_and(|p| {
-                p.run_ranges()
-                    .any(|(r, c)| !r.is_empty() && c.no_proof == Some(false))
-            })
-        })
-    })
-}

@@ -45,30 +45,19 @@ fn kind_styles(doc: &Document, on_outline: &std::collections::BTreeSet<String>) 
                 craft_wordmodel::props::CharProps { font: Some(model::MONO_FONT.into()), size: Some(10.0), ..Default::default() },
             ),
         };
-        let mut para = spacing_props(&model::Spacing {
-            before: pp.space_before,
-            after: pp.space_after,
-            line: pp.line_spacing,
-            // Zero indents are the defaults; stating them would override the indents of the
-            // heading numbering in LibreOffice (its number then sits against the text).
-            left: pp.indent_left.filter(|v| *v != 0.0),
-            right: pp.indent_right.filter(|v| *v != 0.0),
-            first: pp.indent_first.filter(|v| *v != 0.0),
-            ..Default::default()
-        });
-        para.push_str(align_attr(pp.align));
-        if pp.keep_next == Some(true) {
-            para.push_str(" fo:keep-with-next=\"always\"");
+        // Zero indents are the defaults; stating them would override the indents of the
+        // heading numbering in LibreOffice (its number then sits against the text).
+        let mut pp = pp;
+        for indent in [&mut pp.indent_left, &mut pp.indent_right, &mut pp.indent_first] {
+            *indent = indent.filter(|v| *v != 0.0);
         }
-        if let Some(c) = pp.contextual_spacing {
-            para.push_str(&format!(" style:contextual-spacing=\"{c}\""));
-        }
+        let (para, tabs) = style_props(doc, &pp);
         let outline = outline.map(|n| outline_attrs(doc, n, &pp, on_outline.contains(&id))).unwrap_or_default();
         // Leaf: the paragraph Enter starts after this one (§19.511). A style that names none is
         // followed by itself.
         let next = doc.styles.get(&id).map_or_else(|| "Standard".into(), |st| odf_parent(doc, Some(st.next.as_deref().unwrap_or(&id))));
         s.push_str(&format!(
-            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"{next}\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}/><style:text-properties{}/></style:style>",
+            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"{next}\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
             props_text(&cp)
         ));
     }
@@ -119,8 +108,8 @@ fn odf_parent(doc: &Document, id: Option<&str>) -> String {
         Some("Title") => "Title".into(),
         Some("Quote") => "Quotations".into(),
         Some(id) if id == model::CODE_STYLE => "Preformatted_20_Text".into(),
-        Some(id) => match id.strip_prefix("Heading").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=9).contains(n)) {
-            Some(n) => format!("Heading_20_{}", n.min(6)),
+        Some(id) => match id.strip_prefix("Heading").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=6).contains(n)) {
+            Some(n) => format!("Heading_20_{n}"),
             None if model::is_custom_style(doc, id) => super::writer::odf_name(id),
             None => "Standard".into(),
         },
@@ -154,54 +143,146 @@ fn custom_styles(doc: &Document, named: &std::collections::BTreeSet<String>, on_
             todo.push(n.to_string());
         }
         let next = next.map(|n| format!(" style:next-style-name=\"{}\"", odf_parent(doc, Some(n)))).unwrap_or_default();
-        let pp = &st.para;
-        let mut attrs = spacing_props(&model::Spacing {
-            before: pp.space_before,
-            after: pp.space_after,
-            line: pp.line_spacing,
-            left: pp.indent_left,
-            right: pp.indent_right,
-            first: pp.indent_first,
-            ..Default::default()
-        });
-        attrs.push_str(align_attr(pp.align));
-        if pp.keep_next == Some(true) {
-            attrs.push_str(" fo:keep-with-next=\"always\"");
-        }
-        if let Some(c) = pp.contextual_spacing {
-            attrs.push_str(&format!(" style:contextual-spacing=\"{c}\""));
-        }
-        if pp.bidi == Some(true) {
-            attrs.push_str(" style:writing-mode=\"rl-tb\"");
-        }
-        // At the width each side is drawn at, as the paragraph's own borders already are by the
-        // time the flow model holds them: ODF has no border that is drawn and takes no room
-        // (storytold/wordcraft#5065).
-        attrs.push_str(&super::writer::border_attrs(pp.borders.map(|b| b.as_drawn())));
-        if let Some(bg) = pp.shading {
-            attrs.push_str(&format!(" fo:background-color=\"#{}\"", bg.hex().to_ascii_lowercase()));
-        }
-        let tabs = pp
-            .tabs
-            .as_deref()
-            .map(|tabs| {
-                // From the style's indent where the document measures them so (as they are read).
-                let indent = if model::tabs_from_indent(doc) { pp.indent_left.unwrap_or(0.0) } else { 0.0 };
-                let tabs: Vec<_> =
-                    tabs.iter().map(|t| craft_wordmodel::props::TabStop { pos: (t.pos - indent).clamp(-1584.0, 1584.0), ..*t }).collect();
-                super::writer::tab_stops(&tabs)
-            })
-            .unwrap_or_default();
+        let (own, chr) = over_standard(doc, st);
+        let pp = &own;
+        let (attrs, tabs) = style_props(doc, pp);
         let parent = odf_parent(doc, st.based_on.as_deref());
         let outline = pp.outline_level.filter(|l| *l < 9).map(|l| outline_attrs(doc, l + 1, pp, on_outline.contains(&id))).unwrap_or_default();
         s.push_str(&format!(
             "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{next}{outline}><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
             super::writer::odf_name(&id),
             x(&super::writer::generated_style(&id).map_or_else(|| st.name.clone(), |(_, d)| d)),
-            props_text(&with_complex_size(doc, &id, &st.chr))
+            props_text(&with_complex_size(doc, &id, &chr))
         ));
     }
     s
+}
+
+/// The `style:paragraph-properties` attributes and children of a style with properties `pp`.
+fn style_props(doc: &Document, pp: &craft_wordmodel::props::ParaProps) -> (String, String) {
+    let shown = |auto: Option<bool>, own: Option<f32>| if auto == Some(true) { Some(craft_wordmodel::resolve::AUTO_SPACING) } else { own };
+    let mut attrs = spacing_props(&model::Spacing {
+        before: shown(pp.space_before_auto, pp.space_before),
+        after: shown(pp.space_after_auto, pp.space_after),
+        line: pp.line_spacing,
+        left: pp.indent_left,
+        right: pp.indent_right,
+        first: pp.indent_first,
+        ..Default::default()
+    });
+    attrs.push_str(align_attr(pp.align));
+    for (name, on) in [("fo:keep-with-next", pp.keep_next), ("fo:keep-together", pp.keep_lines)] {
+        if let Some(on) = on {
+            attrs.push_str(&format!(" {name}=\"{}\"", if on { "always" } else { "auto" }));
+        }
+    }
+    if let Some(on) = pp.widow_control {
+        let lines = if on { 2 } else { 0 };
+        attrs.push_str(&format!(" fo:widows=\"{lines}\" fo:orphans=\"{lines}\""));
+    }
+    if pp.page_break_before == Some(true) {
+        attrs.push_str(" fo:break-before=\"page\"");
+    }
+    if let Some(c) = pp.contextual_spacing {
+        attrs.push_str(&format!(" style:contextual-spacing=\"{c}\""));
+    }
+    if pp.bidi == Some(true) {
+        attrs.push_str(" style:writing-mode=\"rl-tb\"");
+    }
+    // At the width each side is drawn at, as the paragraph's own borders already are by the
+    // time the flow model holds them: ODF has no border that is drawn and takes no room
+    // (storytold/wordcraft#5065).
+    attrs.push_str(&super::writer::border_attrs(pp.borders.map(|b| b.as_drawn())));
+    if let Some(bg) = pp.shading {
+        attrs.push_str(&format!(" fo:background-color=\"#{}\"", bg.hex().to_ascii_lowercase()));
+    }
+    let tabs = pp.tabs.as_deref().map(|tabs| {
+        // From the style's indent where the document measures them so (as they are read).
+        let indent = if model::tabs_from_indent(doc) { pp.indent_left.unwrap_or(0.0) } else { 0.0 };
+        let tabs: Vec<_> =
+            tabs.iter().map(|t| craft_wordmodel::props::TabStop { pos: (t.pos - indent).clamp(-1584.0, 1584.0), ..*t }).collect();
+        super::writer::tab_stops(&tabs)
+    });
+    (attrs, tabs.unwrap_or_default())
+}
+
+/// Style `st`'s own properties as its ODF style states them. Every ODF style descends from
+/// Standard, which is Normal: one that isn't based on Normal says what that would change in it.
+fn over_standard(doc: &Document, st: &craft_wordmodel::styles::Style) -> (craft_wordmodel::props::ParaProps, craft_wordmodel::props::CharProps) {
+    let (mut para, mut chr) = (st.para.clone(), st.chr.clone());
+    let Some(normal) = doc.styles.get("Normal").filter(|_| st.based_on.is_none()) else { return (para, chr) };
+    let shown = doc.styles.resolve_para(&craft_wordmodel::props::ParaProps { style: Some(st.id.clone()), ..Default::default() });
+    let text = doc.styles.resolve_char(Some(&st.id), &Default::default());
+    let (np, nc) = (&normal.para, &normal.chr);
+    if np.space_before.is_some() || np.space_before_auto.is_some() {
+        para.space_before = Some(shown.space_before);
+    }
+    if np.space_after.is_some() || np.space_after_auto.is_some() {
+        para.space_after = Some(shown.space_after);
+    }
+    if np.line_spacing.is_some() {
+        para.line_spacing = Some(shown.line_spacing);
+    }
+    for (own, all, to) in [
+        (np.indent_left, shown.indent_left, &mut para.indent_left),
+        (np.indent_right, shown.indent_right, &mut para.indent_right),
+        (np.indent_first, shown.indent_first, &mut para.indent_first),
+    ] {
+        if own.is_some() {
+            *to = Some(all);
+        }
+    }
+    if np.align.is_some() {
+        para.align = Some(shown.align);
+    }
+    if nc.font.is_some() {
+        chr.font = Some(text.font.to_string());
+    }
+    if nc.size.is_some() {
+        chr.size = Some(text.size);
+    }
+    if nc.bold == Some(true) && chr.bold.is_none() {
+        chr.bold = Some(false);
+    }
+    if nc.italic == Some(true) && chr.italic.is_none() {
+        chr.italic = Some(false);
+    }
+    (para, chr)
+}
+
+/// What the Standard style states of Normal: all but what the default style already has (font,
+/// size, language, spacing, indents and widow control).
+fn standard_style(doc: &Document) -> String {
+    let empty = "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>".to_string();
+    let Some(normal) = doc.styles.get("Normal") else { return empty };
+    let para = craft_wordmodel::props::ParaProps {
+        align: normal.para.align,
+        keep_next: normal.para.keep_next,
+        keep_lines: normal.para.keep_lines,
+        contextual_spacing: normal.para.contextual_spacing,
+        borders: normal.para.borders,
+        shading: normal.para.shading,
+        bidi: normal.para.bidi,
+        tabs: normal.para.tabs.clone(),
+        ..Default::default()
+    };
+    let chr = craft_wordmodel::props::CharProps {
+        bold: normal.chr.bold,
+        italic: normal.chr.italic,
+        underline: normal.chr.underline,
+        color: normal.chr.color,
+        caps: normal.chr.caps,
+        small_caps: normal.chr.small_caps,
+        spacing: normal.chr.spacing,
+        ..Default::default()
+    };
+    let ((attrs, tabs), text) = (style_props(doc, &para), props_text(&chr));
+    if attrs.is_empty() && tabs.is_empty() && text.is_empty() {
+        return empty;
+    }
+    format!(
+        "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{text}/></style:style>"
+    )
 }
 
 /// Paragraph style `id`'s own text formatting `chr`, with the complex-script size it takes when it
@@ -322,7 +403,9 @@ fn page_parts(doc: &Document, sec: &SectionProps, w: &mut Writer) -> PageParts {
         for (id, el, on) in
             [(set.default, name.to_string(), true), (set.even, format!("{name}-left"), even), (set.first, format!("{name}-first"), sec.title_page)]
         {
-            if !on && id.is_none() {
+            // Leaf: a header that isn't in use can't be written: LibreOffice leaves the first or
+            // the even pages without theirs when there is one, even marked as not displayed.
+            if !on {
                 continue;
             }
             let mut body = String::new();
@@ -343,8 +426,7 @@ fn page_parts(doc: &Document, sec: &SectionProps, w: &mut Writer) -> PageParts {
             {
                 body = with_watermark(&body, &w.watermark(wm, (sec.page_w, sec.page_h), area));
             }
-            let display = if on { "" } else { " style:display=\"false\"" };
-            out.xml.push_str(&format!("<style:{el}{display}>{body}</style:{el}>"));
+            out.xml.push_str(&format!("<style:{el}>{body}</style:{el}>"));
         }
         if name == "header" {
             out.header = wanted;
@@ -390,7 +472,7 @@ fn styles_xml(
     // WordCraft's page layouts take another prefix next to the file's own (see `super::kept`).
     let pm = if doc.kept.of("odt").is_some() { "wcpm" } else { "pm" };
     // The document defaults: Normal's font, spacing and indents, pair kerning and tab interval.
-    let body_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| craft_wordmodel::styles::BODY_FONT.to_string());
+    let body_font = doc.styles.resolve_char(None, &Default::default()).font;
     let normal = doc.styles.resolve_para(&Default::default());
     let defaults = &model::Spacing {
         before: Some(normal.space_before),
@@ -432,7 +514,7 @@ fn styles_xml(
         }),
         scripts = super::writer::script_attrs(&doc.styles.default_chr)
     ));
-    s.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
+    s.push_str(&standard_style(doc));
     let mut on_outline = std::collections::BTreeSet::new();
     styles_numbered_by_own_level(&doc.body, 0, &mut on_outline);
     s.push_str(&kind_styles(doc, &on_outline));
@@ -467,23 +549,35 @@ fn styles_xml(
         // the band keeps below it.
         let gap = |g: f32, h: f32| if g.is_finite() { g.clamp(0.0, h) } else { 0.0 };
         // Spacing kept below a taller header says so, as the standard leaves the default open.
-        let keeps = |g: f32| if g.is_finite() && g > 0.0 { " style:dynamic-spacing=\"false\"" } else { "" };
+        let kept = |g: f32| g.is_finite() && g > 0.0;
+        // Leaf: with none kept, all the room but a millimetre is spacing its content may take
+        // (§20.264), as LibreOffice writes Word's pages: so a footer's text stands at the foot of
+        // its band and not at its top.
+        let band = |g: f32, h: f32, side: &str| {
+            const LEAST: f32 = 72.0 / 25.4;
+            if kept(g) {
+                let gap = gap(g, h);
+                return format!("fo:min-height=\"{}\" {side}=\"{}\" style:dynamic-spacing=\"false\"", pt((h - gap).max(0.0)), pt(gap));
+            }
+            let free = h - LEAST;
+            if free > 0.0 {
+                format!("fo:min-height=\"{}\" {side}=\"{}\" style:dynamic-spacing=\"true\"", pt(h), pt(free))
+            } else {
+                format!("fo:min-height=\"{}\" {side}=\"0pt\"", pt(h.max(0.0)))
+            }
+        };
         let header = if pp.header {
             format!(
-                "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"{}\"{}/></style:header-style>",
-                pt((header_h - gap(sec.header_gap, header_h)).max(0.0)),
-                pt(gap(sec.header_gap, header_h)),
-                keeps(sec.header_gap)
+                "<style:header-style><style:header-footer-properties {}/></style:header-style>",
+                band(sec.header_gap, header_h, "fo:margin-bottom")
             )
         } else {
             String::new()
         };
         let footer = if pp.footer {
             format!(
-                "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"{}\"{}/></style:footer-style>",
-                pt((footer_h - gap(sec.footer_gap, footer_h)).max(0.0)),
-                pt(gap(sec.footer_gap, footer_h)),
-                keeps(sec.footer_gap)
+                "<style:footer-style><style:header-footer-properties {}/></style:footer-style>",
+                band(sec.footer_gap, footer_h, "fo:margin-top")
             )
         } else {
             String::new()
@@ -1239,6 +1333,7 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
     let mut pages: Vec<(String, SectionProps)> = Vec::new();
     // The columns of the page in force: a continuous section with others is a `text:section`.
     let mut page_cols = Columns::default();
+    let mut page_margins = [0.0f32; 2];
     for (k, (sec, range)) in sections.iter().enumerate() {
         let new_page = k == 0 || sec.start != SectionStart::Continuous;
         if new_page {
@@ -1251,8 +1346,17 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
                 None if k == 0 => "Standard".to_string(),
                 None => format!("{}Page{}", w.prefix, pages.len() + 1),
             };
-            pages.push((name.clone(), sec.clone()));
-            page_cols = sec.columns.clone();
+            // Leaf: a page whose continuous sections have other columns has one of its own, and
+            // each of them its columns: those of the page would hold them all.
+            // (Not in one kept from an ODF file, whose paragraphs name its own pages.)
+            let same_page = sections.get(k + 1..).unwrap_or(&[]).iter().take_while(|(s, _)| s.start == SectionStart::Continuous);
+            let mut page = sec.clone();
+            if kept.is_none() && sec.columns.count > 1 && same_page.into_iter().any(|(s, _)| s.columns != sec.columns) {
+                page.columns = Columns::default();
+            }
+            page_cols = page.columns.clone();
+            page_margins = [sec.margin_left, sec.margin_right];
+            pages.push((name.clone(), page));
             // The first section needs its paragraph to name the page only to restart numbering
             // (or when it is the file's own other than Standard).
             if k > 0 || sec.page_num_start.is_some() || own.as_deref().is_some_and(|m| m != "Standard") {
@@ -1262,15 +1366,22 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
         // A continuous section whose columns differ from the page's is a `text:section` (§5.4)
         // with them (one column included). A restart of page numbering isn't written for it: ODF
         // applies `style:page-number` only together with a master page.
-        let wrapped = k > 0
-            && sec.start == SectionStart::Continuous
-            && (sec.columns.count != page_cols.count || (sec.columns.count > 1 && sec.columns != page_cols));
+        // Leaf: one with other margins than its page's too, moved in from them (§20.198).
+        let moved = [sec.margin_left - page_margins[0], sec.margin_right - page_margins[1]];
+        let moves = !new_page && moved.iter().any(|v| v.is_finite() && v.abs() > 0.5);
+        let wrapped = moves
+            || (sec.columns.count != page_cols.count || (sec.columns.count > 1 && sec.columns != page_cols));
         // A list cut at the boundary goes on numbering in the new section.
         let list_at = |b: Option<&FBlock>| matches!(b, Some(FBlock::Para(p)) if p.list.is_some());
         w.continue_list = k > 0 && list_at(flow.blocks.get(range.start)) && list_at(range.start.checked_sub(1).and_then(|i| flow.blocks.get(i)));
         if wrapped {
             w.close_ins(&mut body);
             let n = format!("{}{}", w.prefix, w.section_styles.len() + 1);
+            let margins = if moves {
+                format!(" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(moved[0].clamp(-1584.0, 1584.0)), pt(moved[1].clamp(-1584.0, 1584.0)))
+            } else {
+                String::new()
+            };
             // Whether its columns end balanced, said so every reader does the same: as WordCraft
             // lays it out (balanced when text follows on the page, or when the section says).
             let next_continuous = sections.get(k + 1).is_some_and(|(s, _)| s.start == SectionStart::Continuous);
@@ -1279,7 +1390,7 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
                 None => next_continuous,
             };
             w.section_styles.push(format!(
-                "<style:style style:name=\"Sect{n}\" style:family=\"section\"><style:section-properties text:dont-balance-text-columns=\"{}\">{}</style:section-properties></style:style>",
+                "<style:style style:name=\"Sect{n}\" style:family=\"section\"><style:section-properties text:dont-balance-text-columns=\"{}\"{margins}>{}</style:section-properties></style:style>",
                 !balanced,
                 columns_xml(&sec.columns)
             ));

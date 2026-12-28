@@ -253,7 +253,7 @@ fn saving_field_roundtrip(
 }
 
 #[test]
-fn metadata_fields_only_in_a_header_refresh_and_retain_the_odt_loss_guard() {
+fn metadata_fields_only_in_a_header_refresh_and_come_back_from_odt() {
     use wordcraft_gnome::header_footer::{self as hf, Region};
     let mut s = Session::new(Document::from_text("No fields in the body"));
     hf::enter(&mut s, 0, Region::Header).unwrap();
@@ -263,8 +263,7 @@ fn metadata_fields_only_in_a_header_refresh_and_retain_the_odt_loss_guard() {
         .unwrap();
     assert!(references::refresh_derived(&mut s).unwrap());
     assert_eq!(fields(&s, "AUTHOR"), ["Header-only author"]);
-    assert!(
-        wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("lossy.odt"))
-            .is_some()
-    );
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &s.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, s.doc);
 }

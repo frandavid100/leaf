@@ -82,14 +82,16 @@ recuperación se abre como documento nuevo con cambios por guardar. El botón de
 carpeta de plantillas abre su ubicación en el gestor de archivos, incluso si está
 vacía. Cancelar o fallar una operación conserva los cambios.
 
-Para conservar ecuaciones editables, notas al pie, índice automático e imágenes
-flotantes con ajuste del texto, usa DOCX. Leaf rechaza guardar esas estructuras
-en ODT mientras el exportador actual las pierda o aplane. La recuperación usa
-un formato que las conserve. Los cambios de formato sugeridos, movimientos y comentarios también requieren DOCX; las propuestas ordinarias de inserción/eliminación conservan su estructura en DOCX y ODT.
+Puedes guardar cualquier documento en ODT sin perder nada al volver a abrirlo en Leaf:
+lo que ese formato no sabe expresar, como algunos campos o efectos, va en una copia dentro del
+archivo. Otras aplicaciones no muestran esa parte, y si guardan el archivo desaparece.
+Cuando ocurre, un botón en la cabecera dice qué partes solo se ven en Leaf. Para
+compartir un documento así, usa DOCX. Si el ODT viene de otra aplicación y tiene partes
+que Leaf no muestra por completo, el mismo botón avisa antes de que las cambies.
 
 Si una imagen de un DOCX solo está enlazada a otro archivo, Leaf muestra un recuadro
 gris en su lugar: nunca abre ni descarga ese archivo. Al guardar como DOCX conserva
-el enlace. ODT no puede mantenerlo, así que Leaf rechaza guardar en ese formato.
+el enlace; en ODT solo lo conserva Leaf.
 
 ## Edición e interfaz
 
@@ -130,8 +132,7 @@ Párrafo reúne alineación, listas, sangría, interlineado, bordes/sombreado y 
 Texto conserva fuente y tamaño editables, opciones y vistas previas. Negrita, cursiva y otros interruptores usan casillas nativas: un estado mixto se activa para toda la selección al pulsarlo. Las flechas abren opciones internas con vuelta atrás; los botones de reaplicar usan el último ajuste aplicado de esa propiedad. Leer otra selección o cancelar no cambia ese recuerdo. Idioma muestra «Predeterminado» junto al idioma efectivo heredado. Los valores válidos de formato se aplican directamente. Los controles principales de los paneles
 fijados siguen la selección y muestran valores mixtos. El editor de columnas se
 sincroniza al cambiar de sección. Texto también contiene formato e idioma. Las opciones avanzadas están
-un nivel dentro de sus paneles. Columnas admite el alcance que ofrece su editor;
-las anchuras desiguales tienen limitaciones de conservación en ODT.
+un nivel dentro de sus paneles. Columnas admite el alcance que ofrece su editor.
 También hay [fallos visuales comunicados](TEST_RESULTS.md) con anchuras desiguales
 y separadores al aplicar columnas a texto seleccionado. La conservación de sus
 propiedades en DOCX no garantiza que esa disposición se dibuje correctamente.
@@ -149,10 +150,7 @@ eliminar. La eliminación pide confirmación e incluye las respuestas. Deshacer 
 rehacer conservan el historial. Ctrl+Mayús+F5 añade marcador; Ctrl+Alt+M añade
 comentario; Ctrl+Intro envía el comentario y Escape cancela el diálogo.
 
-**Guarda los comentarios en DOCX.** El exportador actual de WordCraft no los
-conserva en ODT: Leaf bloquea ese guardado y propone DOCX. Si el autoguardado directo
-apuntaba a ODT, mantiene una copia de recuperación. Los marcadores ODT conservan
-nombre y posición, pero no el intervalo seleccionado. [Alcance](BOOKMARKS_COMMENTS.md).
+Los comentarios y los marcadores se guardan tanto en DOCX como en ODT. [Alcance](BOOKMARKS_COMMENTS.md).
 
 ## Ortografía y gramática
 
@@ -221,8 +219,8 @@ actual y conserva su alineación; el diálogo permite añadir el total de págin
 Ancho y alto del papel solo se editan cuando se elige tamaño Personalizado.
 Propiedades del documento incluye **Información** para editar título, asunto, autor,
 palabras clave y categoría. Aplicar confirma todos los cambios; Cancelar los descarta.
-El autor del documento no cambia la identidad usada en nuevos comentarios. La
-categoría requiere DOCX: si se rellena, Leaf propone ese formato para conservarla.
+El autor del documento no cambia la identidad usada en nuevos comentarios. En un
+ODT, la categoría solo la ve Leaf.
 Las otras pestañas reúnen papel, orientación, márgenes y opciones por sección:
 variantes, distancias, vínculos y numeración. [Uso y límites de encabezados](HEADERS_FOOTERS.md)
 y [opciones de página/idioma](PAGE_OPTIONS_PROOFING.md).
@@ -279,7 +277,7 @@ La etiqueta y numeración aparecen directamente debajo; escribe allí la descrip
 Desactivar la casilla oculta la leyenda y conserva su texto para recuperarlo al
 reactivarla. Puedes deshacer estos cambios. Al pasar el ratón por el objeto o su
 leyenda, o situar el cursor en esta, un fondo tenue indica su relación. Esta ayuda
-visual no aparece en el PDF. Las leyendas numeradas requieren DOCX y objetos en
+visual no aparece en el PDF. Las leyendas numeradas requieren objetos en
 el cuerpo del documento; las leyendas importadas sin una asociación reconocible
 siguen siendo texto editable.
 Elementos → Enlace permite elegir una URL o un título, marcador, figura o tabla
@@ -298,8 +296,8 @@ tiene otras proporciones, Leaf te pregunta qué hacer con el tamaño; ninguna op
 Borde de la imagen permite elegir línea continua, discontinua, punteada o doble,
 su grosor y su color; Sin borde la quita. El borde no se vuelve transparente con la imagen.
 Transparencia va de 0 (opaca) a 100 % (invisible). Ninguno de los dos modifica el
-archivo de la imagen: puedes cambiarlos o quitarlos al volver a abrir el DOCX. ODT no
-los conserva y Leaf te pide guardar en DOCX.
+archivo de la imagen: puedes cambiarlos o quitarlos al volver a abrir el DOCX. ODT
+los conserva solo para Leaf.
 Los ocho tiradores cambian su tamaño; las esquinas conservan las proporciones y
 los bordes cambian una dimensión. La vista previa muestra el contenido y puede
 pasar entre páginas o desplazar el documento. Esc cancela; cada gesto se deshace
@@ -312,8 +310,7 @@ edita una ecuación existente. No interpreta comandos LaTeX. Las ecuaciones
 importadas demasiado complejas para este editor conservan su estructura sin
 permitir una edición que la pierda.
 
-Estas estructuras requieren DOCX. Leaf bloquea el guardado ODT que perdería notas,
-campos automáticos, ecuaciones o imágenes flotantes. Ajustar al ancho adapta cada
+En ODT, otras aplicaciones pueden no mostrar algunas de estas estructuras. Ajustar al ancho adapta cada
 sección a su papel; un porcentaje explícito mantiene la misma escala entre
 secciones. Páginas muestra la miniatura activa con su posición física y el total;
 redibujar el documento no interrumpe una consulta manual de otras miniaturas.

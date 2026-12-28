@@ -590,6 +590,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
         let mut reloaded = false;
         let mut saved = false;
         let mut saved_derived = false;
+        let mut saved_in = None;
         let mut error = None;
         {
             let mut state = ui.current.borrow_mut();
@@ -643,7 +644,8 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                         match wordcraft_gnome::saving::save(&mut doc.session, &path) {
                             Ok(()) => {
                                 matches_disk(&ui, &path);
-                                ui.save_path.replace(Some(path));
+                                ui.save_path.replace(Some(path.clone()));
+                                saved_in = Some(path);
                                 doc.session.finish_recovery();
                                 saved = true;
                                 saved_derived = doc.session.rev() != revision;
@@ -664,6 +666,9 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             sync_tab(&ui);
             ui.source_path.replace(None);
             ui.save_path.replace(None);
+        }
+        if let Some(path) = saved_in {
+            losses::saved(&ui, &path);
         }
         if saved {
             if saved_derived {

@@ -72,12 +72,55 @@ pub(in crate::text) struct OpenGroup {
     pub(in crate::text) members: Vec<model::Member>,
 }
 
+/// Leaf: a picture's original size in points, which LibreOffice measures its crop in: its pixels
+/// at the density it states (PNG's `pHYs`, JPEG's JFIF header), else at 96 per inch; a metafile's
+/// own size.
+pub(in crate::text) fn original_size(data: &[u8]) -> Option<(f32, f32)> {
+    let Some((pw, ph)) = model::image_px(data) else {
+        return metafile_size(data).filter(|(w, h)| *w > 0.0 && *h > 0.0);
+    };
+    if pw == 0 || ph == 0 {
+        return None;
+    }
+    let (dx, dy) = density(data).filter(|(x, y)| *x >= 1.0 && *y >= 1.0).unwrap_or((96.0, 96.0));
+    Some((pw as f32 * 72.0 / dx, ph as f32 * 72.0 / dy))
+}
+
+/// The pixels per inch, across and down, picture `data` states.
+fn density(data: &[u8]) -> Option<(f32, f32)> {
+    let be32 = |at: usize| Some(u32::from_be_bytes(data.get(at..at.checked_add(4)?)?.try_into().ok()?));
+    let be16 = |at: usize| Some(u16::from_be_bytes(data.get(at..at.checked_add(2)?)?.try_into().ok()?));
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let mut at = 8usize;
+        loop {
+            let (len, kind) = (be32(at)? as usize, data.get(at + 4..at + 8)?);
+            match kind {
+                // Pixels per metre.
+                b"pHYs" if data.get(at + 16) == Some(&1) => {
+                    return Some((be32(at + 8)? as f32 * 0.0254, be32(at + 12)? as f32 * 0.0254));
+                }
+                b"IDAT" | b"IEND" | b"pHYs" => return None,
+                _ => at = at.checked_add(len)?.checked_add(12)?,
+            }
+        }
+    }
+    // The JFIF header, which starts a JPEG file that has one.
+    if data.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && data.get(6..11) == Some(b"JFIF\0") {
+        let (x, y) = (f32::from(be16(14)?), f32::from(be16(16)?));
+        return match data.get(13)? {
+            1 => Some((x, y)),
+            2 => Some((x * 2.54, y * 2.54)),
+            _ => None,
+        };
+    }
+    None
+}
+
 /// A picture's crop as fractions of its size (left, top, right, bottom) from its `fo:clip`
-/// (top, right, bottom, left, in lengths of its original size: its pixels at 96 per inch). No crop
+/// (top, right, bottom, left, in lengths of its original size). No crop
 /// when the picture's size can't be read or the crop would leave nothing.
 pub(in crate::text) fn crop_fractions([t, r, b, l]: [f32; 4], data: &[u8]) -> [f32; 4] {
-    let Some((pw, ph)) = model::image_px(data).filter(|(w, h)| *w > 0 && *h > 0) else { return [0.0; 4] };
-    let (w, h) = (pw as f32 * 0.75, ph as f32 * 0.75);
+    let Some((w, h)) = original_size(data) else { return [0.0; 4] };
     let c = [l / w, t / h, r / w, b / h].map(|v| if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 });
     if c[0] + c[2] < 0.99 && c[1] + c[3] < 0.99 { c } else { [0.0; 4] }
 }

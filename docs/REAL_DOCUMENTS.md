@@ -27,8 +27,7 @@ copies, 1.4 GB. The report counts documents, not cases, and with `--against` it 
 ones that got worse. For each document Leaf opens it, lays it out, types and undoes, saves it as
 DOCX and ODT, and reopens both:
 
-- **problem**, **not saved**: must stay at zero, except the edits that protection refuses and the
-  ODT refusals.
+- **problem**, **not saved**: must stay at zero, except the edits that protection refuses.
 - **refresh changes**: what saving updates on purpose (indexes, fields).
 - **docx changes**, **odt changes**: what differs after reopening. Many are the same look
   written otherwise.
@@ -49,7 +48,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | Could not be saved as DOCX (protected, with fields) | 81 | 0 |
 | Index rewritten, or other fields updated, on saving | 245 | 60 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
-| Refused as ODT | 2,751 | 964 |
+| Refused as ODT | 2,751 | 0 |
 | Same page count as Word (1,542 with a reliable count) | 1,394 | 1,432 |
 
 5,000 DOC: no crash, hang or failure to open.
@@ -100,10 +99,18 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
   Accepting or rejecting all of them leaves none in 115; two are protected forms, which rightly
   refuse, and 2822 keeps the ones inside its equations.
-- **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
-- **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
-  effects 65, table descriptions 63, language and review settings 52, category 27, tracked
-  formatting 18, section settings 17, linked pictures 7, equations 7.
+- **ODT.** Nothing is refused or lost in Leaf: a copy of the document goes in the file. The 5,000
+  were saved and reopened without a failure, and saving the reopened one again wrote the same
+  document. 4,758 came back identical; in the other 242, only settings that Leaf removes on
+  purpose for privacy (author names, application data) or joined pieces of text with the same look
+  differ. Half were saved in 22 ms or less, 99% in 285 ms; the slowest took 1.5 s. All of them take
+  2,160 MB, and 1,758 MB without the copy (1,516 MB as DOCX).
+- **ODT in other applications.** Of 60 documents saved as ODT, compared with the DOCX as LibreOffice
+  shows both, 54 have the same page count, and the median likeness of their pages went from 0.60 to
+  0.86 (1 is identical). Some fields, page settings and effects have no form in OpenDocument: only
+  Leaf shows them, and it says so after saving.
+- **ODT made in LibreOffice.** In 141 converted ones, Leaf warned of form fields in 19, fields in
+  6, sections in 5 and effects in 3.
 - **DOC.** Tables whose rows have different cells came out broken; they are fixed. The page count
   changed in 1,196 of the 5,000. Of 170 compared with LibreOffice (one of every 25; the rest of
   the 200 were not converted), 130 have the same count (116 before) and 12 differ in more than

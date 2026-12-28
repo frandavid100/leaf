@@ -405,6 +405,104 @@ pub(in crate::text) fn form_xml(c: &ContentControl, text: &str, id: &str, n: usi
     Some(size(out))
 }
 
+/// Leaf: whether `c` goes out as a content control of the text (LibreOffice's
+/// `loext:content-control`) rather than a form's control, which a control read from one still is.
+pub(in crate::text) fn in_text(c: &ContentControl) -> bool {
+    c.form_size.is_none() && c.radio_state().is_none() && c.form_xml.is_empty()
+        && !matches!(c.kind, ControlKind::CheckBox { checked_char: RADIO_ON, .. })
+}
+
+/// Leaf: content control `c` around `inner`, the markup of its text. An application that doesn't
+/// know the element shows that text (ODF 1.3 §3.17).
+pub(in crate::text) fn content_control(c: &ContentControl, inner: &str) -> String {
+    let mut a = String::new();
+    let mut items = String::new();
+    let mut set = |k: &str, v: &str| a.push_str(&format!(" loext:{k}=\"{}\"", x(v)));
+    if c.showing_placeholder {
+        set("showing-place-holder", "true");
+    }
+    match &c.kind {
+        ControlKind::CheckBox { checked, checked_char, unchecked_char, .. } => {
+            set("checkbox", "true");
+            set("checked", if *checked { "true" } else { "false" });
+            set("checked-state", &checked_char.to_string());
+            set("unchecked-state", &unchecked_char.to_string());
+        }
+        ControlKind::Date { full_date, format, lid, .. } => {
+            set("date", "true");
+            set("date-format", format);
+            set("date-rfc-language-tag", lid);
+            set("current-date", full_date);
+        }
+        ControlKind::DropDown { .. } => set("dropdown", "true"),
+        ControlKind::ComboBox { .. } => set("combobox", "true"),
+        ControlKind::Text { .. } => set("plain-text", "true"),
+        _ => {}
+    }
+    for (k, v) in [("alias", &c.title), ("tag", &c.tag)] {
+        if !v.is_empty() {
+            set(k, v);
+        }
+    }
+    if let Some(lock) = c.lock.ooxml() {
+        set("lock", lock);
+    }
+    for i in c.kind.items().into_iter().flatten() {
+        let value = if i.value.is_empty() { String::new() } else { format!(" loext:value=\"{}\"", x(&i.value)) };
+        items.push_str(&format!("<loext:list-item loext:display-text=\"{}\"{value}/>", x(&i.display)));
+    }
+    format!("<loext:content-control{a}>{items}{inner}</loext:content-control>")
+}
+
+/// Leaf: the control a `loext:content-control` with attributes `a` is, for the kinds that hold
+/// plain text; its list items come after.
+pub(in crate::text) fn read_content_control(a: &Attrs) -> Option<ContentControl> {
+    let text = |k: &str| get(a, k).unwrap_or_default().chars().take(MAX_VALUE).collect::<String>();
+    let on = |k: &str| get(a, k).is_some_and(|v| v.trim() == "true");
+    let kind = if on("loext:checkbox") {
+        let state = |k: &str, or: char| get(a, k).and_then(|v| v.chars().next()).unwrap_or(or);
+        ControlKind::CheckBox {
+            checked: on("loext:checked"),
+            checked_char: state("loext:checked-state", craft_wordmodel::control::CHECKED),
+            checked_font: String::new(),
+            unchecked_char: state("loext:unchecked-state", craft_wordmodel::control::UNCHECKED),
+            unchecked_font: String::new(),
+        }
+    } else if on("loext:date") {
+        ControlKind::Date {
+            full_date: text("loext:current-date"),
+            format: text("loext:date-format"),
+            lid: text("loext:date-rfc-language-tag"),
+            calendar: String::new(),
+            store_as: String::new(),
+        }
+    } else if on("loext:dropdown") {
+        ControlKind::DropDown { items: Vec::new(), last_value: String::new() }
+    } else if on("loext:combobox") {
+        ControlKind::ComboBox { items: Vec::new(), last_value: String::new() }
+    } else if on("loext:plain-text") {
+        ControlKind::Text { multi_line: false }
+    } else {
+        return None;
+    };
+    let mut c = ContentControl::new(kind);
+    c.showing_placeholder = on("loext:showing-place-holder");
+    c.title = text("loext:alias");
+    c.tag = text("loext:tag");
+    c.lock = craft_wordmodel::control::ControlLock::from_ooxml(&text("loext:lock"));
+    Some(c)
+}
+
+/// Leaf: a list entry (`loext:list-item`) of control `c`.
+pub(in crate::text) fn read_list_item(c: &mut ContentControl, a: &Attrs) {
+    if let ControlKind::DropDown { items, .. } | ControlKind::ComboBox { items, .. } = &mut c.kind
+        && items.len() < MAX_ITEMS
+    {
+        let text = |k: &str| get(a, k).unwrap_or_default().chars().take(MAX_VALUE).collect::<String>();
+        items.push(ListItem { display: text("loext:display-text"), value: text("loext:value") });
+    }
+}
+
 /// The `office:forms` holding the controls `xml` (empty when there are none).
 pub(in crate::text) fn forms_xml(xml: &[String], hidden: &[String], radio_forms: &HashMap<String, u32>) -> String {
     if xml.is_empty() && hidden.is_empty() {

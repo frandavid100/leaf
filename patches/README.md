@@ -47,9 +47,10 @@ Everything else is in craft-odf. The delta preserves:
 The kept-link patch also makes the three places in upstream's tests that clear `kept`, to
 test writing from the model, drop the ticket too.
 
-One upstream test is changed on purpose: with Different Odd & Even Pages off, upstream
-removes the left pages' header from the file; Leaf keeps it hidden
-(`style:display="false"`) so that turning the option on again recovers it.
+With Different Odd & Even Pages off, this patch keeps the left pages' header hidden
+(`style:display="false"`), and changes one upstream test for it. The
+[Word documents patch](#word-documents-in-odt) goes back to upstream's behavior: LibreOffice then
+left the left pages without any header. Leaf recovers it from its copy of the document.
 
 The snapshots are not workspace members. To run upstream's own tests, apply the patch in
 a craft-libs checkout (`crates/odf`, `crates/flow`) and run
@@ -122,7 +123,7 @@ link back. The link is never followed.
 The model has no field for it, so the picture's media key is `linked:` and the target, with
 no entry in `Document::media`. The engine needs no change: it draws the grey box of a missing
 picture and copies the key as it is. An outside VML picture is saved as DrawingML, like any
-other. `src/pictures.rs` knows the prefix, to refuse saving as ODT, which would lose the link.
+other. `src/pictures.rs` knows the prefix. An ODT has the link only in Leaf's copy of the document.
 A picture with both a copy and a link keeps the copy only, as before.
 
 A strict export still reports these pictures, as undecodable instead of link only or external
@@ -168,7 +169,27 @@ craft-docx, on top of the ones above. It is storytold/craft-libs#1882, by dpkrus
 percentage pattern (`pct10`, `solid`) is read as the color it averages to, as Word's PDF shows it;
 upstream takes only its fill, so a gray heading could come out white. It is saved as that color.
 
-With all nine patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Word documents in ODT
+
+[craft-libs-0.22-word-odt.patch](craft-libs-0.22-word-odt.patch) changes craft-flow and craft-odf.
+**Apply it last.** It writes in OpenDocument's own terms what Word documents have, so that other
+applications show it. What the format has no form for isn't here: the engine writes it in a copy
+of the document inside the file ("Copy inside an ODT" in
+[UPDATING_WORDCRAFT](../UPDATING_WORDCRAFT.md#engine-changes-carried-by-leaf)).
+
+- Lists: bullets of symbol fonts as the character they show, the label's own look, and what follows
+  it.
+- Column breaks inside a paragraph, page breaks at its end, and continuous sections with their own
+  columns and margins.
+- Floating tables, in a frame of the next paragraph; the place of a table's left edge, the borders
+  that neighboring cells share and the end of rows shorter than their table.
+- Content controls, and the check boxes of older forms.
+- The document's default look in the Standard style, headings 7 to 9, automatic spacing, and
+  pictures cropped at their own density.
+
+Its tests are in `tests_more/word_documents.rs`. Nothing of it has been proposed upstream yet.
+
+With all ten patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0
