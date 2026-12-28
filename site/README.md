@@ -11,8 +11,8 @@ To try it, run `python3 -m http.server` in this folder and open the address it p
 `width` and `height` in both pages, and check the phone crops at the end of `style.css`.
 If the document or its photographs change, update the credits in the footer.
 
-**Text:** the pages talk about general advantages and the ideas behind Leaf, in everyday
-words. Feature lists, shortcuts and step-by-step detail belong in the documentation. They
+**Text:** short sentences that appeal to how writing with Leaf feels, not to reasons.
+Explanations, feature lists, shortcuts and step-by-step detail belong in the documentation. They
 describe the published version, and must not promise full Word compatibility nor anything
 that is only in a candidate.
 

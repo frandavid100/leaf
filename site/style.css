@@ -45,21 +45,21 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .button.quiet{background:#0003;color:#fff}.button.quiet:hover{background:#0005}
 .hero .shot{width:min(1074px,100%);margin-inline:auto}
 
-/* What Leaf believes in */
-.idea{padding-top:clamp(64px,9vw,120px)}
-.idea>*{max-width:760px;margin-inline:auto}
-.idea p{margin-top:20px;font-size:clamp(18px,1.9vw,21px);line-height:1.6;color:var(--soft)}
-.idea p:last-child{text-wrap:balance;color:var(--ink);font-weight:650}
+/* Short statements in large type */
+.idea{padding-block:clamp(88px,13vw,190px) clamp(48px,7vw,100px);text-align:center}
+.idea h2,.sea h2{font-size:clamp(40px,7.4vw,88px);letter-spacing:-.035em;line-height:1.02}
+.idea p,.big{margin-top:24px;font-size:clamp(20px,2.4vw,28px);line-height:1.4;color:var(--soft);text-wrap:balance}
 
 /* Features */
 .features{padding-top:clamp(28px,4vw,56px)}
 .feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
 .feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
 .feature.flip .figure{order:-1}
-.feature p{margin-top:14px;font-size:18px;color:var(--soft)}
+.feature h2{font-size:clamp(34px,4.4vw,54px)}
+.feature p{margin-top:18px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
 
 .groups h3{font-size:24px;letter-spacing:-.01em;line-height:1.2}
-.groups p{margin-top:10px;color:var(--soft)}
+.groups p{margin-top:6px;font-size:19px;color:var(--soft)}
 
 /* Boxed lists, like the ones in GNOME apps */
 /* Each section has its own flat colour: light blue, and the green Leaf uses in app stores */
@@ -78,6 +78,12 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .box small{display:block;font-size:15px;color:var(--soft);line-height:1.45}
 
 /* Installation */
+.get{text-align:center}
+.get h2{font-size:clamp(34px,5vw,60px)}
+.get details{max-width:620px;margin-inline:auto}
+.get .main{margin-block:32px 12px;padding:16px 34px;font-size:19px}
+.get .box,.code{text-align:left}
+.get summary{margin-top:12px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,5vw,72px);align-items:start}
 .two p{margin-top:16px}
 .main{display:inline-block;margin-top:24px;background:var(--link);color:light-dark(#fff,#1d1d20)}
