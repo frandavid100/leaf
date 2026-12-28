@@ -9,7 +9,7 @@ testing the alpha. For the experimental Windows installer and portable ZIP, see
 
 ## Experimental Ubuntu deb
 
-For Ubuntu 26.10 amd64, an optional native deb package is available with alpha.45.
+For Ubuntu 26.10 amd64, an optional native deb package is available with alpha.46.
 See [Ubuntu installation and validation](UBUNTU.md).
 
 ## Experimental AppImage
