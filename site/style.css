@@ -45,33 +45,28 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .button.quiet{background:#0003;color:#fff}.button.quiet:hover{background:#0005}
 .hero .shot{width:min(1074px,100%);margin-inline:auto}
 
-/* Short statements in large type */
-.idea{padding-block:clamp(88px,12vw,170px);text-align:center}
-.idea h2,.sea h2,.word h2{font-size:clamp(40px,7.4vw,88px);letter-spacing:-.035em;line-height:1.02}
-.idea p,.big{margin-top:24px;font-size:clamp(20px,2.4vw,28px);line-height:1.4;color:var(--soft);text-wrap:balance}
-
-/* Word has the boldest band, with the window rising from its edge */
-.word{background:var(--field);color:#fff;text-align:center;overflow:hidden;padding-top:clamp(72px,10vw,140px)}
-.word h2 span{display:block}
-.word .big{color:#fff;max-width:29em;margin-inline:auto}
-.word .shot{margin:clamp(32px,5vw,64px) auto -13%}
-
-/* Features */
-.features{padding-bottom:0}
-.feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
-.feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
+/* The five advantages share one shape: title, text and picture */
+.feature{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,10fr);gap:clamp(28px,5vw,64px);align-items:center;padding-block:clamp(56px,7vw,96px)}
+.feature.flip{grid-template-columns:minmax(0,10fr) minmax(0,9fr)}
 .feature.flip .figure{order:-1}
+.feature h2{font-size:clamp(34px,3.7vw,46px);letter-spacing:-.03em;line-height:1.04}
 .feature h2 span{display:block;text-wrap:balance}
-.feature h2{font-size:clamp(34px,4.4vw,54px)}
-.feature p{margin-top:18px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
+.feature p{margin-top:20px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
+.word{background:var(--field);color:#fff}
+.word .feature p{color:#fff}
 
+/* The closing sections share another: title, text and buttons */
+.close{position:relative;isolation:isolate;text-align:center;padding:clamp(72px,9vw,128px) 20px}
+.close>*{margin-inline:auto}
+.close h2{font-size:clamp(34px,5vw,60px);max-width:18em}
+.close p{margin-top:18px;max-width:33em;font-size:clamp(18px,1.7vw,21px);line-height:1.5;color:var(--soft);text-wrap:balance}
+.close .buttons{margin-top:30px}
 
-/* Boxed lists, like the ones in GNOME apps */
-/* Each section has its own flat colour: light blue, and the green Leaf uses in app stores */
+/* Flat colours: light blue, and the green Leaf uses in app stores */
 .sea{background:light-dark(#cfe2fa,#172c47)}
 .sage{background:light-dark(#d3ebda,#1b3327)}
-.sea{text-align:center}
 .sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
+/* Boxed lists, like the ones in GNOME apps */
 .box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
 .box li+li{border-top:1px solid var(--line)}
 .box li{padding:14px 18px}
@@ -83,41 +78,31 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .box small{display:block;font-size:15px;color:var(--soft);line-height:1.45}
 
 /* Installation */
-.get{text-align:center}
-.get h2{font-size:clamp(34px,5vw,60px)}
-.get details{max-width:620px;margin-inline:auto}
-.get .main{margin-top:4px;padding:16px 34px;font-size:19px}
-.get .box,.code{text-align:left}
-.get summary{margin-top:12px}
-.get .soft{margin:18px 0 12px;font-size:16px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,5vw,72px);align-items:start}
-.two p{margin-top:16px}
-.main{display:inline-block;margin-top:24px;background:var(--link);color:light-dark(#fff,#1d1d20)}
+.main{background:var(--link);color:light-dark(#fff,#1d1d20)}
 .main:hover{background:light-dark(#1c71d8,#c4dcf8)}
-summary{display:inline-block;margin-top:24px;padding-block:8px;font-weight:600;color:var(--link);cursor:pointer}
+.get{color:#fff}
+.get .sky{inset:0}
+.get p{color:#fff}
+.get .note{font-size:16px}
+.get details{max-width:620px}
+.get .box,.code{text-align:left;color:var(--ink)}
+summary{display:inline-block;margin-top:14px;padding-block:8px;font-weight:600;cursor:pointer}
 summary:hover{text-decoration:underline;text-underline-offset:4px}
 .code{margin-top:8px;background:var(--paper);border-radius:14px;padding:16px 18px 18px}
 .code pre{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.6 "Adwaita Mono",ui-monospace,monospace}
 .code button{font:600 15px/1 inherit;font-family:inherit;min-height:40px;padding:0 18px;border:0;border-radius:99px;background:light-dark(#0000001a,#ffffff1f);color:var(--ink);cursor:pointer}
 .code button:hover{background:light-dark(#0000002b,#ffffff33)}
 
-/* Alpha notice and closing */
-.end{position:relative;background:var(--field);color:#fff;overflow:hidden;isolation:isolate}
-.end svg{position:absolute;z-index:-1;right:-3%;bottom:-12%;width:clamp(260px,42vw,620px);overflow:visible}
-.end .wrap>*{max-width:620px}
-.end p{margin-top:16px}
-.end .buttons{justify-content:flex-start}
-footer{border-top:1px solid var(--line);padding-block:36px 48px;font-size:15px;color:var(--soft)}
+footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
 footer p+p{margin-top:8px}
 
 @media(max-width:820px){
-  .feature,.feature.flip,.two{grid-template-columns:minmax(0,1fr)}
-  .feature,.feature.flip,.two,  .feature.flip .figure{order:0}
-  .end svg{opacity:.55;right:-24%}
+  .feature,.feature.flip{grid-template-columns:minmax(0,1fr)}
+  .feature.flip .figure{order:0}
 }
 @media(max-width:520px){
   /* A phone shows the part of each screenshot that the text talks about */
-  .figure{overflow:hidden;border-radius:14px;aspect-ratio:10/9;box-shadow:0 0 0 1px var(--line)}
+  .figure:not(.art){overflow:hidden;border-radius:14px;aspect-ratio:10/9;box-shadow:0 0 0 1px var(--line)}
   .figure .shot{max-width:none;width:185%;margin:-4.3% 0 0 -4.3%}
   .figure.format .shot{margin:-49% 0 0 -72%}
   .sky .a{width:300px;right:-26%;bottom:-12%}
