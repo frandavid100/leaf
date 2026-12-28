@@ -50,13 +50,18 @@ async fn incomplete_pdf(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let doc = wordcraft_doc::Document::from_text("Unassigned \u{40000}");
     for accept in [false, true] {
         pdf_dialog::run_export(ui, doc.clone(), None, pdf.clone(), None, true);
-        until("the PDF warning", || window.visible_dialog().is_some()).await;
+        // A slow export shows its progress first.
+        until("the PDF warning", || {
+            window
+                .visible_dialog()
+                .is_some_and(|dialog| dialog.widget_name() == "pdf-incomplete-dialog")
+        })
+        .await;
         assert!(!pdf.exists(), "the warning comes before writing");
         let dialog = window
             .visible_dialog()
             .and_downcast::<adw::AlertDialog>()
             .unwrap();
-        assert_eq!(dialog.widget_name(), "pdf-incomplete-dialog");
         assert!(dialog.body().contains('1') && !dialog.body().contains('\n'));
         settle().await;
         if accept {
