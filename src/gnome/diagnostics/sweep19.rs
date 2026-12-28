@@ -312,14 +312,24 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
             }
             7 => followup_emit(stage, "backspace", &[]),
             10 => {
-                followup_emit(
-                    stage,
-                    "return",
-                    &[
-                        followup_caret(&t, Pos::body(0, 22)),
-                        followup_point(&t.menu, &t.window),
-                    ],
-                );
+                // The page moves when the docked panel closes, so the caret's
+                // place is only known after the driver has closed it.
+                let next = t.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
+                    if format_dock::shown(&format_bar::group_pop(&next.ui, "text")) {
+                        return glib::ControlFlow::Continue;
+                    }
+                    let next = next.clone();
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(300),
+                        move || {
+                            let (x, y) = followup_caret(&next, Pos::body(0, 22));
+                            eprintln!("ISSUE19_CARET {x} {y}");
+                        },
+                    );
+                    glib::ControlFlow::Break
+                });
+                followup_emit(stage, "return", &[followup_point(&t.menu, &t.window)]);
             }
             11 => {
                 format_bar::open_group(&t.ui, "text", None);
