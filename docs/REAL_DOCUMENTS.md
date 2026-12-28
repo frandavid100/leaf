@@ -99,6 +99,6 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   changed in 1,196 of the 5,000. Of 170 compared with LibreOffice (one of every 25; the rest of
   the 200 were not converted), 130 have the same count (116 before) and 12 differ in more than
   one page or 5% (24 before); 9 moved away and 32 came closer. Floating tables are not placed
-  (1132), and some text of the header can be missing.
+  (1132), and some header cells lose their shading.
 
 Nothing here was compared with Word itself.
