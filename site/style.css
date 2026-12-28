@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Adwaita Sans
 img{display:block;max-width:100%;height:auto}
 h1,h2,h3,p,ul{margin:0}
 p{text-wrap:pretty}
-.intro p,.keys p{text-wrap:balance}
+.intro p{text-wrap:balance}
 h1,h2{font-weight:800;line-height:1.08;letter-spacing:-.022em;text-wrap:balance}
 h2{font-size:clamp(30px,4.2vw,46px)}
 h3{font-size:19px;font-weight:700}
@@ -49,20 +49,17 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(28px,4vw,52px)}
 .feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
 .feature.flip .figure{order:-1}
-.feature p{margin-top:16px;color:var(--soft)}
-.keys{padding-top:clamp(40px,6vw,80px);text-align:center}
-.keys p{max-width:38em;margin:16px auto 0;color:var(--soft)}
-.keys ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:36px}
-.keys li{color:var(--soft)}
-.keys span{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
-kbd{font:600 17px/1 "Adwaita Sans",Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-bottom-width:4px;border-radius:10px;padding:13px 15px}
+.feature p{margin-top:16px;font-size:19px;color:var(--soft)}
+
+.groups h3{font-size:24px;letter-spacing:-.01em;line-height:1.2}
+.groups p{margin-top:10px;color:var(--soft)}
 
 /* Boxed lists, like the ones in GNOME apps */
 /* Each section has its own flat colour: light blue, and the green Leaf uses in app stores */
 .sea{background:light-dark(#cfe2fa,#172c47)}
 .sage{background:light-dark(#d3ebda,#1b3327)}
 .sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
-.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 28px;margin-top:clamp(32px,4vw,52px)}
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(28px,5vw,64px);margin-top:clamp(32px,4vw,52px)}
 .box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
 .box li+li{border-top:1px solid var(--line)}
 .box li{padding:14px 18px}
@@ -104,6 +101,5 @@ footer p+p{margin-top:8px}
   .figure{overflow:hidden;border-radius:14px;aspect-ratio:10/9;box-shadow:0 0 0 1px var(--line)}
   .figure .shot{max-width:none;width:185%;margin:-4.3% 0 0 -4.3%}
   .figure.format .shot{margin:-49% 0 0 -72%}
-  .keys ul{grid-template-columns:minmax(0,1fr)}
   .sky .a{width:300px;right:-26%;bottom:-12%}
   nav .far{display:none}.hero .shot{max-width:none;width:calc(100% + 24px);margin-inline:-12px}}

@@ -11,8 +11,9 @@ To try it, run `python3 -m http.server` in this folder and open the address it p
 `width` and `height` in both pages, and check the phone crops at the end of `style.css`.
 If the document or its photographs change, update the credits in the footer.
 
-**Text:** the pages sell what Leaf does for people, in everyday words, and leave the technical
-details to the documentation. They describe the published version. They must not promise full Word
+**Text:** the pages stay with general advantages, in everyday words: no feature lists,
+shortcuts or
+step-by-step detail, which belong in the documentation. They describe the published version. They must not promise full Word
 compatibility, nor features that are only in a candidate.
 
 **Publishing:** `.github/workflows/website.yml` publishes this folder on GitHub Pages when
