@@ -6,6 +6,8 @@ import json
 import pathlib
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -92,6 +94,17 @@ def current_version():
     return package[1]
 
 
+def open_url(request, waits=(2, 5, 15, 30)):
+    """Open a URL, asking again while the server is only busy. Other errors are final."""
+    for wait in (*waits, None):
+        try:
+            return urllib.request.urlopen(request, timeout=30)
+        except urllib.error.HTTPError as error:
+            if wait is None or error.code not in (429, 500, 502, 503, 504):
+                raise
+        time.sleep(wait)
+
+
 def check_screenshots(root, online=False):
     images = root.findall('screenshots/screenshot/image')
     if not images:
@@ -102,7 +115,7 @@ def check_screenshots(root, online=False):
             raise ValueError('Screenshot must use an immutable commit or release tag: ' + url)
         if online:
             request = urllib.request.Request(url, method='HEAD')
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with open_url(request) as response:
                 if response.status != 200 or not response.headers.get('Content-Type', '').startswith('image/'):
                     raise ValueError('Unavailable screenshot: ' + url)
 
