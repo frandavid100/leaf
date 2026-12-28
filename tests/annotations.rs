@@ -1,3 +1,4 @@
+use serde_json::json;
 use wordcraft_doc::{Document, Pos, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_gnome::{
@@ -170,4 +171,43 @@ fn odt_bookmark_ranges_and_comments_survive_a_normal_leaf_save() {
     assert_eq!(comments.len(), 1);
     assert_eq!(comments[0].text, "Must not disappear");
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_comment_goes_where_word_keeps_it() {
+    // Word ignores comments inside notes, text boxes, headers and footers.
+    for (command, args) in [
+        ("references.footnote", json!({"text": "A source"})),
+        ("references.endnote", json!({"text": "A source"})),
+        ("insert.textBox", json!({"text": "A source"})),
+        ("insert.header", json!({"text": "A source"})),
+        ("insert.footer", json!({"text": "A source"})),
+    ] {
+        let mut s = Session::new(Document::from_text("Some words"));
+        s.run(command, &args).unwrap();
+        let part = StoryRef::Part(*s.doc.parts.keys().last().unwrap());
+        assert!(s.doc.plain_text(part).contains("A source"), "{command}");
+        let end = s.doc.end_of(part);
+        selection::set_caret(&mut s, &end, false).unwrap();
+        let before = s.doc.clone();
+        let added = a::add_comment(&mut s, "Is it right?");
+        assert_eq!(s.sel.focus, end, "{command}: the caret stays");
+        if matches!(command, "insert.header" | "insert.footer") {
+            assert!(added.is_err());
+            assert_eq!(s.doc, before);
+            continue;
+        }
+        added.unwrap();
+        let path = std::env::temp_dir().join(format!("leaf68-{}.docx", std::process::id()));
+        saving::save(&mut s, &path).unwrap();
+        let copy = wordcraft_gnome::open_document(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let comments = a::comments(&copy);
+        assert_eq!(comments.len(), 1, "{command}");
+        assert_eq!(comments[0].text, "Is it right?");
+        let anchor = comments[0].anchor.as_ref().unwrap();
+        assert_eq!(anchor.story, StoryRef::Body, "{command}");
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.doc, before, "{command}: one step to undo");
+    }
 }

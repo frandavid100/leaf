@@ -4912,3 +4912,6 @@ msgstr "Mark Changes in Text"
 
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr "Turn off to read the text as it would be with every change accepted"
+
+msgid "Word documents can't have comments here. Add it in the text."
+msgstr "Word documents can't have comments here. Add it in the text."

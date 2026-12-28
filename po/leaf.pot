@@ -53,7 +53,7 @@ msgstr ""
 msgid "Actual Size (100%)"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:74 src/gnome/comment_composer.rs:67 src/gnome/word_lists.rs:185
+#: src/gnome/annotation_dialog.rs:74 src/gnome/comment_composer.rs:73 src/gnome/word_lists.rs:185
 msgid "Add"
 msgstr ""
 
@@ -61,7 +61,7 @@ msgstr ""
 msgid "Add Bookmark"
 msgstr ""
 
-#: src/gnome/comment_composer.rs:39
+#: src/gnome/comment_composer.rs:45
 msgid "Add Comment"
 msgstr ""
 
@@ -477,7 +477,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:65 src/gnome/diagnostics/alpha43.rs:583 src/gnome/diagnostics/alpha43.rs:727 src/gnome/document_properties_dialog.rs:87 src/gnome/file_actions.rs:23 src/gnome/files.rs:19 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:38 src/gnome/pdf_dialog.rs:214 src/gnome/picture_controls.rs:293 src/gnome/references.rs:111 src/gnome/templates.rs:398
+#: src/gnome/annotation_dialog.rs:70 src/gnome/annotations.rs:673 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:583 src/gnome/diagnostics/alpha43.rs:727 src/gnome/document_properties_dialog.rs:87 src/gnome/file_actions.rs:23 src/gnome/files.rs:19 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:38 src/gnome/pdf_dialog.rs:214 src/gnome/picture_controls.rs:293 src/gnome/references.rs:111 src/gnome/templates.rs:398
 msgid "Cancel"
 msgstr ""
 
@@ -817,7 +817,7 @@ msgstr ""
 msgid "Comment Options"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:98 src/gnome/comment_composer.rs:48
+#: src/gnome/annotation_dialog.rs:98 src/gnome/comment_composer.rs:54
 msgid "Comment Text"
 msgstr ""
 
@@ -3637,7 +3637,7 @@ msgstr ""
 msgid "Reply"
 msgstr ""
 
-#: src/gnome/comment_composer.rs:37
+#: src/gnome/comment_composer.rs:43
 msgid "Reply to Comment"
 msgstr ""
 
@@ -4737,7 +4737,7 @@ msgstr ""
 msgid "The document has changed; start the ruler gesture again."
 msgstr ""
 
-#: src/gnome/annotations.rs:649 src/gnome/comment_composer.rs:108
+#: src/gnome/annotations.rs:649 src/gnome/comment_composer.rs:114
 msgid "The document has changed; try again."
 msgstr ""
 
@@ -5351,6 +5351,10 @@ msgstr ""
 
 #: src/gnome/menus.rs:732 src/gnome/menus.rs:870 src/gnome/word_count.rs:50 src/gnome/word_count.rs:159
 msgid "Word Count"
+msgstr ""
+
+#: src/annotations.rs:236
+msgid "Word documents can't have comments here. Add it in the text."
 msgstr ""
 
 #: src/gnome/file_actions.rs:239 src/lib.rs:79

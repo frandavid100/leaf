@@ -1337,6 +1337,7 @@ pub const MESSAGES: &[&str] = &[
     "Width of Column {n} (mm)",
     "Widths",
     "Word Count",
+    "Word documents can't have comments here. Add it in the text.",
     "WordCraft Could Not Open the File: {e}",
     "WordCraft cannot anchor this image on the destination page. Its original position has been kept.",
     "WordCraft did not confirm that the document was saved",
