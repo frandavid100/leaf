@@ -59,6 +59,8 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 **Ubuntu 26.10 (amd64):** an [experimental native deb package](docs/UBUNTU.md) is also available. It uses Ubuntu’s libraries and does not require Flatpak or Snap. Updates are installed manually.
 
+**Other x86_64 distributions:** an [experimental AppImage](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.46-appimage.1) needs glibc 2.39 or newer. It has no sandbox and is updated manually. [Instructions](docs/INSTALLING.md#experimental-appimage).
+
 **Windows:** an [experimental installer and portable ZIP](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.44-windows.1) are available. Windows releases are occasional and unsigned. [Installation and limitations](docs/WINDOWS.md).
 
 **Leaf is in alpha. Use copies of important documents.** Complex document compatibility is still being tested, and some advanced features require DOCX. Leaf blocks ODT saves that would lose supported document structures. [Current capabilities and limitations](PROJECT_STATUS.md).

@@ -7,6 +7,14 @@ published. This candidate brings the #277 fix, linked pictures that survive savi
 everyday tools. He has not tested it, so publication needs his approval of this candidate.
 [Scope and limits](ALPHA47_REVIEW.md).
 
+## 28/12/2026 — experimental AppImage of alpha.46 published
+
+[`v0.1.0-alpha.46-appimage.1`](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.46-appimage.1) is built from `47795ee`, which only adds documentation
+to the published alpha.46 source, and closes #285. David chooses not to test it himself:
+it exists because a user asked for it, who can open an issue if it fails. The public files
+were downloaded, their checksum verified, and the AppImage opened a DOCX on Ubuntu 24.04
+under Xvfb. No other distribution and no real desktop has been tested.
+
 ## Published and verified automatically: 0.1.0-alpha.46
 
 The candidate's exact bytes are published after passing every native and
