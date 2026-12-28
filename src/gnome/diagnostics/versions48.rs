@@ -47,7 +47,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         let earlier = folder.join("earlier.docx");
         let secret = folder.join("secret.docx");
         assert!(save_to(&ui, &earlier));
-        file_actions::export(&ui, &folder.join("copy.html"));
+        file_actions::export(&ui, &folder.join("copy.html"), "html");
         assert!(folder.join("copy.html").is_file());
         assert_eq!(document_path(&ui), Some(earlier.clone()));
 

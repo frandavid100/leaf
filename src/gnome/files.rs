@@ -229,6 +229,13 @@ pub(super) fn save_document_result(
                             done(false);
                             return;
                         }
+                        // Leaf writes these formats as copies, so the document stays unsaved.
+                        if let Some(format) = wordcraft_gnome::saving::exported_format(&path) {
+                            file_actions::export(&ui, &path, format);
+                            cancel_tab_close(&ui);
+                            done(false);
+                            return;
+                        }
                         if save_to(&ui, &path) {
                             done(true);
                         } else {

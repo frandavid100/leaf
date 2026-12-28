@@ -182,6 +182,19 @@ pub(super) fn install_keyboard_input(
                 {
                     return glib::Propagation::Stop;
                 }
+                if key == gdk::Key::F3
+                    && shift
+                    && !control
+                    && !modifiers.contains(gdk::ModifierType::ALT_MASK)
+                {
+                    // In the text it changes the case, but never of the match just found.
+                    let search = ui.search.borrow().clone();
+                    let searching = !ui.document_box.has_focus();
+                    if let Some(search) = search.filter(|search| searching || search.at_match()) {
+                        search.step(false);
+                        return glib::Propagation::Stop;
+                    }
+                }
                 if ui.document_box.has_focus() {
                     restart_caret(&ui);
                     if modifiers.contains(gdk::ModifierType::ALT_MASK) && key == gdk::Key::equal {
