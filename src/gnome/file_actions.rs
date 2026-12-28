@@ -137,7 +137,63 @@ fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     }
 }
 
-fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+fn export_name(format: &str) -> &'static str {
+    match format {
+        "rtf" => wordcraft_gnome::t!("Rich Text (.rtf)"),
+        "md" => wordcraft_gnome::t!("Markdown (.md)"),
+        "html" => wordcraft_gnome::t!("Web Page (.html)"),
+        _ => wordcraft_gnome::t!("Plain Text (.txt)"),
+    }
+}
+
+/// Ask for the format first: a file chooser does not say which of its filters was chosen.
+fn choose_format(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+    let dialog = adw::AlertDialog::new(
+        Some(wordcraft_gnome::t!("Export to Another Format")),
+        Some(wordcraft_gnome::t!(
+            "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+        )),
+    );
+    dialog.set_widget_name("export-format");
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk::SelectionMode::None);
+    let mut choices: Vec<(&'static str, gtk::CheckButton)> = Vec::new();
+    for format in wordcraft_gnome::saving::EXPORTED {
+        let check = gtk::CheckButton::new();
+        check.set_widget_name(&format!("export-format-{format}"));
+        check.set_valign(gtk::Align::Center);
+        check.set_group(choices.first().map(|(_, first)| first));
+        let row = adw::ActionRow::builder().title(export_name(format)).build();
+        row.add_prefix(&check);
+        row.set_activatable_widget(Some(&check));
+        accessible_name(&check, export_name(format));
+        list.append(&row);
+        choices.push((format, check));
+    }
+    choices[0].1.set_active(true);
+    dialog.set_extra_child(Some(&list));
+    dialog.add_response("cancel", wordcraft_gnome::t!("Cancel"));
+    dialog.add_response("export", wordcraft_gnome::t!("Export…"));
+    dialog.set_response_appearance("export", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("export"));
+    dialog.set_close_response("cancel");
+    let weak = Rc::downgrade(ui);
+    let window = parent.clone();
+    dialog.connect_response(None, move |_, response| {
+        let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        ui.document_box.grab_focus();
+        let chosen = choices.iter().find(|(_, check)| check.is_active());
+        if let Some((format, _)) = chosen.filter(|_| response == "export") {
+            choose_export(&ui, &window, format);
+        }
+    });
+    dialog.present(Some(parent));
+}
+
+fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow, format: &'static str) {
     let name = document_path(ui).unwrap_or_else(|| {
         let current = ui.current.borrow();
         let suggested = current
@@ -149,20 +205,13 @@ fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let dialog = gtk::FileDialog::new();
     dialog.set_title(wordcraft_gnome::t!("Export to Another Format"));
     dialog.set_modal(true);
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some(export_name(format)));
+    filter.add_suffix(format);
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    for (label, extension) in [
-        (wordcraft_gnome::t!("Rich Text (.rtf)"), "rtf"),
-        (wordcraft_gnome::t!("Markdown (.md)"), "md"),
-        (wordcraft_gnome::t!("Web Page (.html)"), "html"),
-        (wordcraft_gnome::t!("Plain Text (.txt)"), "txt"),
-    ] {
-        let filter = gtk::FileFilter::new();
-        filter.set_name(Some(label));
-        filter.add_suffix(extension);
-        filters.append(&filter);
-    }
+    filters.append(&filter);
     dialog.set_filters(Some(&filters));
-    dialog.set_initial_name(Some(&format!("{stem}.rtf")));
+    dialog.set_initial_name(Some(&format!("{stem}.{format}")));
     if let Some(folder) = name.parent().filter(|folder| folder.is_dir()) {
         dialog.set_initial_folder(Some(&gio::File::for_path(folder)));
     }
@@ -171,15 +220,29 @@ fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) else {
             return;
         };
-        if let Some(path) = result.ok().and_then(|file| file.path()) {
-            export(&ui, &path);
+        match result {
+            Ok(file) => match file.path() {
+                Some(path) => export(&ui, &path, format),
+                None => ui
+                    .toasts
+                    .add_toast(Toast::new(wordcraft_gnome::t!("Choose a Local File"))),
+            },
+            Err(error)
+                if error.matches(gtk::DialogError::Dismissed)
+                    || error.matches(gtk::DialogError::Cancelled) => {}
+            Err(error) => ui
+                .toasts
+                .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("Could Not Open Save Dialog: {e}"),
+                    &[("e", error.to_string())],
+                ))),
         }
     });
 }
 
-pub(super) fn export(ui: &Rc<Ui>, path: &Path) {
+pub(super) fn export(ui: &Rc<Ui>, path: &Path, format: &str) {
     let result = match ui.current.borrow().as_ref() {
-        Some(doc) => wordcraft_gnome::saving::export(&doc.session, path),
+        Some(doc) => wordcraft_gnome::saving::export_as(&doc.session, path, format),
         None => return,
     };
     let text = match result {
@@ -286,7 +349,7 @@ pub(super) fn install(host: &Rc<Workspace>) {
     });
     window_action(host, "export-format", |h| {
         if let Some(ui) = selected_ui(h) {
-            choose_export(&ui, &h.window);
+            choose_format(&ui, &h.window);
         }
     });
     window_action(host, "protect-password", |h| {

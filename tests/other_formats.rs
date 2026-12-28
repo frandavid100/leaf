@@ -67,7 +67,15 @@ fn other_formats_are_exported_as_copies_and_opened_as_new_documents() {
         }
     }
     assert!(saving::export(&s, &folder.join("copy.docx")).is_err());
+    assert!(saving::export_as(&s, &folder.join("copy.docx"), "rtf").is_err());
     assert!(!folder.join("copy.docx").exists());
+    // The format chosen first is used when the name says none, and that name stays.
+    let unnamed = folder.join("copy v1.2");
+    saving::export_as(&s, &unnamed, "rtf").unwrap();
+    assert!(std::fs::read(&unnamed).unwrap().starts_with(b"{\\rtf"));
+    let other = folder.join("other.MD");
+    saving::export_as(&s, &other, "rtf").unwrap();
+    assert!(std::fs::read(&other).unwrap().starts_with(b"# Title"));
     assert!(!can_open(&folder.join("a.exe")));
     std::fs::remove_dir_all(folder).unwrap();
 }

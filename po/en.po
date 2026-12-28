@@ -4789,3 +4789,9 @@ msgstr "Text Box or Shape"
 
 msgid "Delete Word"
 msgstr "Delete Word"
+
+msgid "Export…"
+msgstr "Export…"
+
+msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgstr "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."

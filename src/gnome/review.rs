@@ -317,6 +317,7 @@ fn revision_card(
     let kind = match change.kind.as_str() {
         "insert" => wordcraft_gnome::t!("Insertion"),
         "delete" => wordcraft_gnome::t!("Deletion"),
+        "replace" => wordcraft_gnome::t!("Replacement"),
         "moveFrom" => wordcraft_gnome::t!("Moved From"),
         "moveTo" => wordcraft_gnome::t!("Moved To"),
         _ => wordcraft_gnome::t!("Formatting"),
@@ -346,7 +347,14 @@ fn revision_card(
     let go = gtk::Button::new();
     go.add_css_class("flat");
     go.set_widget_name(&format!("review-change-go-{n}"));
-    let text = if change.text.is_empty() {
+    let replacement = change
+        .replacement()
+        .map(|(old, new)| format!("{} → {}", old.trim_end(), new.trim_end()));
+    let text = if let Some(replacement) = &replacement {
+        replacement
+    } else if change.text == "\n" {
+        wordcraft_gnome::t!("Paragraph Break")
+    } else if change.text.is_empty() {
         if change.description.is_empty() {
             kind
         } else {

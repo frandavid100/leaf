@@ -141,3 +141,32 @@ fn formatting_proposals_survive_docx_and_odt_refuses_silent_loss() {
     assert!(review::changes(&mut s).unwrap().is_empty());
     std::fs::remove_file(path).unwrap();
 }
+
+/// The document keeps one change per second of typing and another for the text typed over.
+#[test]
+fn one_edit_is_one_change() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/word-edits.docx"
+    );
+    let open = || open_document(path.as_ref()).unwrap();
+    for (accept, expected) in [
+        (true, "Cambia todo en esta frase."),
+        (false, "Cambia algo en esta frase."),
+    ] {
+        let mut s = open();
+        let changes = review::changes(&mut s).unwrap();
+        let replaced: Vec<_> = changes.iter().filter_map(|c| c.replacement()).collect();
+        assert_eq!(replaced, [("algo".to_owned(), "todo".to_owned())]);
+        assert_eq!(changes.len(), 1, "{changes:?}");
+        let change = &changes[0];
+        review::resolve(&mut s, change, accept).unwrap();
+        assert!(s.doc.plain_text(StoryRef::Body).contains(expected));
+        assert!(review::changes(&mut s).unwrap().is_empty());
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(review::changes(&mut s).unwrap(), changes, "one undo step");
+        review::resolve_all(&mut s, accept).unwrap();
+        assert!(review::changes(&mut s).unwrap().is_empty());
+        assert!(s.doc.plain_text(StoryRef::Body).contains(expected));
+    }
+}

@@ -19,7 +19,8 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   documentos recientes también borra esos sitios. Ctrl+Mayús+T reabre la última pestaña
   cerrada. Arrastrar un documento a la ventana lo abre.
 - F3 y Ctrl+Mayús+F3 van al resultado siguiente y anterior, también con la búsqueda
-  cerrada. Ctrl+G va a una página por su número.
+  cerrada. Justo después de ir a un resultado, Mayús+F3 también vuelve al anterior.
+  Ctrl+G va a una página por su número.
 - Los archivos .txt se abren como documento nuevo: al guardar, Leaf propone un DOCX y
   no cambia el texto original.
 - F4 repite el último formato, símbolo o fecha. Ctrl+Alt+1 a Ctrl+Alt+6 ponen Título 1 a
@@ -28,13 +29,16 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   Se desactiva en Preferencias. Allí están también tus propias sustituciones, como «tb»
   por «también», y el diccionario personal, donde se borran las palabras añadidas por error.
 - Limpiar texto, en Herramientas del menú del documento, quita espacios de más y párrafos vacíos de lo
-  seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios.
+  seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios, y
+  muestra lo que se escribe sobre otro texto como una sola sustitución.
 - Elementos › Más elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
   Propiedades del documento puede dividir palabras al final de la línea.
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
   duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
   texto, y proteger con contraseña. La contraseña se aplica al guardar y no se puede
-  recuperar. Leaf también abre esos formatos, como documento nuevo.
+  recuperar. Leaf también abre esos formatos, como documento nuevo. Al exportar se elige
+  primero el formato y después el sitio. En Guardar como, un nombre que acabe en .rtf, .md,
+  .html o .txt también crea una copia, y el documento sigue siendo DOCX u ODT.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
 - Elementos › Cuadro de texto o forma añade cuadros, flechas, líneas, rectángulos y
@@ -51,7 +55,8 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa.
 - Preferencias permite elegir el tipo de letra y el tamaño de los documentos nuevos.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
-  Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
+  Mayús+Tab hace lo contrario. En las listas que vienen de un estilo de Word, como «List
+  Bullet», pasa al estilo del nivel siguiente. F6 sale del documento con el teclado. Re Pág y Av Pág
   mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.
 - Ctrl+Mayús+Espacio inserta un espacio que no se separa al final de la línea. Mayús+F3
   alterna minúsculas, mayúsculas e iniciales. Ctrl+Mayús+X tacha; Ctrl+Mayús+P y
