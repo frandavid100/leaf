@@ -1,0 +1,21 @@
+# Leaf website
+
+Static pages, with no build step: `index.html` (English) and `es.html` (Spanish) share
+`style.css`. A change of text goes in both.
+
+To try it, run `python3 -m http.server` in this folder and open the address it prints.
+
+**Screenshots:** the files in `images/` are links to the approved captures in
+`docs/screenshots/`. To replace one, point its link to the new file:
+`ln -sf ../../docs/screenshots/NEW.png images/main.png`. If its size is not 1074 × 890, update
+`width` and `height` in both pages, and check the phone crops at the end of `style.css`.
+If the document or its photographs change, update the credits in the footer.
+
+**Text:** the pages describe the published version. They must not promise full Word
+compatibility, nor features that are only in a candidate.
+
+**Publishing:** `.github/workflows/website.yml` publishes this folder on GitHub Pages when
+it changes in `main`. Pages must be enabled once in the repository settings, with GitHub
+Actions as the source.
+
+The Inter typeface is included under the [SIL Open Font License](fonts/LICENSE-Inter.txt).
