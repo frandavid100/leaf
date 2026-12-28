@@ -77,9 +77,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
 - **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
   boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
-  drawings, the first pages of 35 changed. Still wrong: about 35 kinds of preset shapes, in some
-  60 documents, are drawn as the nearest one or a rectangle (a star burst in 4025), WordArt is not
-  stretched to its frame (4755), and a floating picture can wrap the text of the page before (1201).
+  drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file
+  asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
+  one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
+  floating picture can wrap the text of the page before (1201).
 - **Lost in DOCX without notice.** Picture bullets (45 use them), space between cells (80),
   shadows and other effects of shapes (about 60), embedded objects that float: the picture stays
   and the object goes (16), text fitted to its cell (21).
