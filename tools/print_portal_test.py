@@ -22,7 +22,7 @@ def method(conn, sender, path, iface, name, params, invocation):
     calls += 1
     assert calls == 1, "duplicate print submission"
     parent, title, descriptor, options = params.unpack()
-    assert title.startswith("Imprimir — ")
+    assert title.startswith(("Print — ", "Imprimir — ")), title
     fd = invocation.get_message().get_unix_fd_list().get(descriptor)
     with os.fdopen(fd, "rb") as source:
         pdf = source.read()
