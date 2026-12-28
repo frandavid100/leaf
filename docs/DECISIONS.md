@@ -1,5 +1,12 @@
 # Current decisions
 
+## 28/12/2026 — alpha.48 candidate, not authorized for publication
+
+David asked for a list of simple and important improvements, chose fifty and approved them
+all. They are in one pull request (#326), with the word deletion fix from his alpha.47 test.
+He has not tested them, so publication needs his approval of this candidate.
+[Scope and limits](ALPHA48_REVIEW.md).
+
 ## Published and verified automatically: 0.1.0-alpha.47
 
 The candidate's exact bytes are published after passing every native and

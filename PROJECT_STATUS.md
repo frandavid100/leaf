@@ -1,6 +1,14 @@
 # Current state of Leaf
 
-## 28/12/2026 — files, versions, tables and drawings, for the release after alpha.47
+<!-- candidate-alpha:start -->
+## Candidate: 0.1.0-alpha.48
+
+Brings the fifty improvements David chose on 28/12 and the fix for the space left when
+deleting a word. Waits for David's test and approval.
+[Scope and limits](docs/ALPHA48_REVIEW.md).
+<!-- candidate-alpha:end -->
+
+## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.
 
@@ -20,21 +28,21 @@ Tests: `tests/files_and_table_data.rs`, `page_design.rs`, `other_formats.rs` and
 `drawings.rs`; `tools/files48-key-test.sh`, `design48`, `versions48` and `drawings48`. Not
 tried in the installed Flatpak, where renaming is refused for files given one by one.
 
-## 28/12/2026 — writing and correcting, for the release after alpha.47
+## 28/12/2026 — writing and correcting, in the alpha.48 candidate
 
 Items 21 to 30 of David's list: F4 repeats, Heading 4 to 6 and dash keys, «» in Spanish
 text, own replacements, the personal dictionary, cleaning spaces and empty paragraphs,
 resolving all changes, converting notes, and hyphenation. Tests: `tests/writing_help.rs`
 and `tools/writing48-key-test.sh`. F4 does not repeat typing nor table changes.
 
-## 28/12/2026 — inserting, saving and printing, for the release after alpha.47
+## 28/12/2026 — inserting, saving and printing, in the alpha.48 candidate
 
 Items 14 to 20 of David's list: today's date as text, symbols and emoji, saving a picture of
 the document, saving as a template, exporting some pages to PDF, full screen, and the font
 of new documents. Tests: `tests/insert_and_export.rs` and `tools/insert48-key-test.sh`. Not
 tried in the installed Flatpak, where the Templates folder may be read-only.
 
-## 28/12/2026 — opening, finding and moving, for the release after alpha.47
+## 28/12/2026 — opening, finding and moving, in the alpha.48 candidate
 
 Items 8 to 13 of David's list. A document reopens where it was left, Ctrl+Shift+T reopens a
 closed tab, and documents can be dropped on the window. F3 finds the next match with the
@@ -43,7 +51,7 @@ DOCX or ODT. Tests: `tests/finding_places.rs` and `tools/finding48-pointer-test.
 drags a real file. Not tried in the installed Flatpak, where dropped files depend on the
 document portal.
 
-## 28/12/2026 — typing keys and corrections, for the release after alpha.47
+## 28/12/2026 — typing keys and corrections, in the alpha.48 candidate
 
 First seven of the improvements David accepted. Tab types a tab or changes the list level
 instead of leaving the document (F6 still does). Page Up and Page Down move the caret by
