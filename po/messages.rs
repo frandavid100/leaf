@@ -930,7 +930,6 @@ pub const MESSAGES: &[&str] = &[
     "Restore Original Size",
     "Review",
     "Review Filter",
-    "Review Fonts",
     "Review Fonts…",
     "Review New Documents",
     "Review spelling, grammar, comments and tracked changes in a dedicated sidebar.",

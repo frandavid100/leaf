@@ -3125,7 +3125,7 @@ msgstr ""
 msgid "Open File…"
 msgstr ""
 
-#: src/gnome/diagnostics/maintenance45.rs:205 src/gnome/diagnostics/maintenance45.rs:212 src/gnome/font_install.rs:136 src/gnome/font_install.rs:221
+#: src/gnome/diagnostics/maintenance45.rs:185 src/gnome/diagnostics/maintenance45.rs:192 src/gnome/font_install.rs:136 src/gnome/font_install.rs:221
 msgid "Open Font File"
 msgstr ""
 
@@ -3723,10 +3723,6 @@ msgstr ""
 
 #: src/gnome/review.rs:475
 msgid "Review Filter"
-msgstr ""
-
-#: src/gnome/diagnostics/maintenance45.rs:166
-msgid "Review Fonts"
 msgstr ""
 
 #: src/gnome/font_install.rs:79
