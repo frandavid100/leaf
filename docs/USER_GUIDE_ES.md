@@ -180,6 +180,9 @@ El modo Sugerir registra las nuevas ediciones; Editar vuelve a la edición norma
 Revisión muestra las propuestas existentes en ambos modos, con Aceptar/Rechazar
 y Deshacer/Rehacer. Resolver un comentario es independiente de aceptar cambios.
 Los filtros Todos, Correcciones, Cambios y Comentarios no modifican el documento.
+Cada cambio se acepta o rechaza solo, también los de formato y los de encabezados, notas y
+cuadros de texto. «Marcar los cambios en el texto» quita las marcas de la página para leer cómo
+quedaría con todos los cambios aceptados, sin cambiar el documento.
 
 ## Navegar y buscar
 

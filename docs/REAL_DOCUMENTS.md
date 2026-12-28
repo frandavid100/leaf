@@ -96,6 +96,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   text fitted to its cell (22), embedded files whose picture stays (21), picture bullets that a
   paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
+- **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
+  rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
+  Accepting or rejecting all of them leaves none in 115; two are protected forms, which rightly
+  refuse, and 2822 keeps the ones inside its equations.
 - **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
 - **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
   effects 65, table descriptions 63, language and review settings 52, category 27, tracked

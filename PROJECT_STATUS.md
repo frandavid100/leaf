@@ -51,6 +51,14 @@ Text on dark cells and paragraphs: automatic color is now white there, which bri
 nobody could read in 139 of the 5,000 documents, and percentage patterns are drawn in their gray.
 Test: `tests/real_documents.rs`.
 
+Items 67 and 69, tracked changes. Review has a check box that takes the marks off the page, to read
+the text as it would be with every change accepted; it changes neither the document nor what is
+saved. Each change is accepted or rejected alone: in 12 of the 118 documents that carry changes,
+resolving one of formatting also resolved the text under it, and could delete it. Changes in
+headers, notes and text boxes are listed too, and saving no longer adds changes of its own when it
+brings an index up to date. Tests: `tests/review.rs` and `tools/review67-key-test.sh`. Still wrong:
+changes inside an equation are kept but not listed (1 document).
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

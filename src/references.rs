@@ -284,7 +284,19 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
             }
         }
     }
+    // Recomputed values are not the reader's edits: with change tracking on, saving would add
+    // tracked changes to the document that nobody made. A document protected to track every
+    // change would turn tracking back on.
+    let tracking = std::mem::take(&mut s.doc.settings.track_changes);
+    let only_tracked = s.doc.settings.protection.as_deref() == Some("trackedChanges");
+    let protection = only_tracked
+        .then(|| s.doc.settings.protection.take())
+        .flatten();
     let result = update(s);
+    s.doc.settings.track_changes = tracking;
+    if only_tracked {
+        s.doc.settings.protection = protection;
+    }
     if result.is_err() {
         s.restore(snapshot);
         s.pending = pending;

@@ -2779,9 +2779,6 @@ msgstr "Idioma del texto: {language}"
 msgid "This change is out of date. Refresh Review."
 msgstr "Este cambio está desactualizado. Actualiza Revisión."
 
-msgid "This type of change cannot be resolved here."
-msgstr "Este tipo de cambio no se puede resolver aquí."
-
 msgid "Tracked Change"
 msgstr "Cambio sugerido"
 
@@ -4879,3 +4876,9 @@ msgstr "Cambios de color en las imágenes"
 
 msgid "Files embedded in the document"
 msgstr "Archivos incrustados en el documento"
+
+msgid "Mark Changes in Text"
+msgstr "Marcar los cambios en el texto"
+
+msgid "Turn off to read the text as it would be with every change accepted"
+msgstr "Desactívalo para leer el texto como quedaría con todos los cambios aceptados"

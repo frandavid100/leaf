@@ -94,6 +94,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--losses62-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, losses62_checks::run);
     }
+    if requested("--review67-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, review67_checks::run);
+    }
     if requested("--versions48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, versions48_checks::run);
     }

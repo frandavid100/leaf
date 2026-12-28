@@ -37,11 +37,11 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
-#: src/gnome/review.rs:391
+#: src/gnome/review.rs:399
 msgid "Accept"
 msgstr ""
 
-#: src/gnome/review.rs:470
+#: src/gnome/review.rs:478
 msgid "Accept Changes"
 msgstr ""
 
@@ -109,7 +109,7 @@ msgstr ""
 msgid "Alignment: {value}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1038 src/gnome/paragraph.rs:1184 src/gnome/review.rs:443 src/gnome/table_borders.rs:259
+#: src/gnome/navigation.rs:1038 src/gnome/paragraph.rs:1184 src/gnome/review.rs:451 src/gnome/table_borders.rs:259
 msgid "All"
 msgstr ""
 
@@ -573,7 +573,7 @@ msgstr ""
 msgid "Change List Level"
 msgstr ""
 
-#: src/gnome/review.rs:445
+#: src/gnome/review.rs:453
 msgid "Changes"
 msgstr ""
 
@@ -613,7 +613,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:276 src/gnome/spellcheck.rs:166 src/gnome/spellcheck.rs:213
+#: src/gnome/review.rs:282 src/gnome/spellcheck.rs:166 src/gnome/spellcheck.rs:213
 msgid "Checking…"
 msgstr ""
 
@@ -697,7 +697,7 @@ msgstr ""
 msgid "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
 msgstr ""
 
-#: src/gnome/format_controls.rs:175
+#: src/gnome/format_controls.rs:179
 msgid "Choose…"
 msgstr ""
 
@@ -821,7 +821,7 @@ msgstr ""
 msgid "Comment Text"
 msgstr ""
 
-#: src/gnome/annotations.rs:157 src/gnome/review.rs:446
+#: src/gnome/annotations.rs:157 src/gnome/review.rs:454
 msgid "Comments"
 msgstr ""
 
@@ -917,7 +917,7 @@ msgstr ""
 msgid "Correction Options"
 msgstr ""
 
-#: src/gnome/review.rs:444
+#: src/gnome/review.rs:452
 msgid "Corrections"
 msgstr ""
 
@@ -1241,7 +1241,7 @@ msgstr ""
 msgid "Delete “{word}”"
 msgstr ""
 
-#: src/gnome/review.rs:319
+#: src/gnome/review.rs:325
 msgid "Deletion"
 msgstr ""
 
@@ -1905,7 +1905,7 @@ msgstr ""
 msgid "Form Field"
 msgstr ""
 
-#: src/gnome/format_bar.rs:995 src/gnome/menus.rs:874 src/gnome/review.rs:322
+#: src/gnome/format_bar.rs:995 src/gnome/menus.rs:874 src/gnome/review.rs:328
 msgid "Formatting"
 msgstr ""
 
@@ -1949,7 +1949,7 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: src/gnome/review.rs:366
+#: src/gnome/review.rs:374
 msgid "Go to Change"
 msgstr ""
 
@@ -2353,7 +2353,7 @@ msgstr ""
 msgid "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
 msgstr ""
 
-#: src/gnome/review.rs:318
+#: src/gnome/review.rs:324
 msgid "Insertion"
 msgstr ""
 
@@ -2661,6 +2661,10 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
+#: src/gnome/review.rs:496
+msgid "Mark Changes in Text"
+msgstr ""
+
 #: src/gnome/image_options.rs:86 src/gnome/picture_controls.rs:661 src/toolbar.rs:768
 msgid "Mark as Decorative"
 msgstr ""
@@ -2781,11 +2785,11 @@ msgstr ""
 msgid "Move with Text"
 msgstr ""
 
-#: src/gnome/review.rs:320
+#: src/gnome/review.rs:326
 msgid "Moved From"
 msgstr ""
 
-#: src/gnome/review.rs:321
+#: src/gnome/review.rs:327
 msgid "Moved To"
 msgstr ""
 
@@ -2885,7 +2889,7 @@ msgstr ""
 msgid "No Closed Tabs to Reopen"
 msgstr ""
 
-#: src/gnome/annotations.rs:162 src/gnome/review.rs:283
+#: src/gnome/annotations.rs:162 src/gnome/review.rs:289
 msgid "No Comments"
 msgstr ""
 
@@ -2913,7 +2917,7 @@ msgstr ""
 msgid "No Results"
 msgstr ""
 
-#: src/gnome/review.rs:284
+#: src/gnome/review.rs:290
 msgid "No Review Items"
 msgstr ""
 
@@ -2925,7 +2929,7 @@ msgstr ""
 msgid "No Styles Found"
 msgstr ""
 
-#: src/gnome/review.rs:282
+#: src/gnome/review.rs:288
 msgid "No Tracked Changes"
 msgstr ""
 
@@ -2933,7 +2937,7 @@ msgstr ""
 msgid "No additional dictionary folder selected."
 msgstr ""
 
-#: src/gnome/review.rs:279 src/gnome/spellcheck.rs:304
+#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:304
 msgid "No corrections found in text with available proofing tools."
 msgstr ""
 
@@ -3189,8 +3193,12 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:410 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/format136.rs:431 src/gnome/diagnostics/register.rs:402 src/gnome/format_bar.rs:144 src/gnome/paragraph.rs:1370 src/gnome/tab.rs:357 src/gnome/tab.rs:686 src/gnome/toolbar_preferences.rs:236
+#: src/gnome/context.rs:135 src/gnome/context.rs:410 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/format136.rs:431 src/gnome/diagnostics/register.rs:405 src/gnome/format_bar.rs:144 src/gnome/paragraph.rs:1370 src/gnome/tab.rs:357 src/gnome/tab.rs:686 src/gnome/toolbar_preferences.rs:236
 msgid "Paragraph"
+msgstr ""
+
+#: src/gnome/review.rs:356
+msgid "Paragraph Break"
 msgstr ""
 
 #: src/gnome/paragraph.rs:390 src/gnome/tab.rs:359 src/history.rs:233
@@ -3461,11 +3469,11 @@ msgstr ""
 msgid "Regular Expressions"
 msgstr ""
 
-#: src/gnome/review.rs:392
+#: src/gnome/review.rs:400
 msgid "Reject"
 msgstr ""
 
-#: src/gnome/review.rs:471
+#: src/gnome/review.rs:479
 msgid "Reject Changes"
 msgstr ""
 
@@ -3649,11 +3657,11 @@ msgstr ""
 msgid "Restore Original Size"
 msgstr ""
 
-#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:358 src/gnome/navigation.rs:39 src/gnome/review.rs:287 src/gnome/tab.rs:220 src/gnome/tab.rs:222
+#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:358 src/gnome/navigation.rs:39 src/gnome/review.rs:293 src/gnome/tab.rs:220 src/gnome/tab.rs:222
 msgid "Review"
 msgstr ""
 
-#: src/gnome/review.rs:453
+#: src/gnome/review.rs:461
 msgid "Review Filter"
 msgstr ""
 
@@ -4405,7 +4413,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:409 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:401 src/gnome/styles.rs:521 src/gnome/tab.rs:353 src/gnome/tab.rs:685
+#: src/gnome/context.rs:132 src/gnome/context.rs:409 src/gnome/diagnostics/adaptive.rs:48 src/gnome/diagnostics/adaptive.rs:51 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:432 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:404 src/gnome/styles.rs:521 src/gnome/tab.rs:353 src/gnome/tab.rs:685
 msgid "Style"
 msgstr ""
 
@@ -4581,7 +4589,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:411 src/gnome/diagnostics/adaptive.rs:69 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/format136.rs:430 src/gnome/diagnostics/register.rs:403 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:143 src/gnome/page_background.rs:48 src/gnome/references.rs:340 src/gnome/tab.rs:309 src/gnome/tab.rs:344 src/gnome/tab.rs:687 src/gnome/toolbar_preferences.rs:235
+#: src/gnome/context.rs:138 src/gnome/context.rs:411 src/gnome/diagnostics/adaptive.rs:69 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/format136.rs:430 src/gnome/diagnostics/register.rs:406 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:143 src/gnome/page_background.rs:48 src/gnome/references.rs:340 src/gnome/tab.rs:309 src/gnome/tab.rs:344 src/gnome/tab.rs:687 src/gnome/toolbar_preferences.rs:235
 msgid "Text"
 msgstr ""
 
@@ -4693,7 +4701,7 @@ msgstr ""
 msgid "The columns of the two tables are different."
 msgstr ""
 
-#: src/references.rs:356
+#: src/references.rs:368
 msgid "The current engine supports one table of contents per document. Edit the existing table of contents instead."
 msgstr ""
 
@@ -4837,7 +4845,7 @@ msgstr ""
 msgid "The next table has header rows that repeat on each page."
 msgstr ""
 
-#: src/lib.rs:145
+#: src/lib.rs:146
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
@@ -4857,7 +4865,7 @@ msgstr ""
 msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
 msgstr ""
 
-#: src/lib.rs:140
+#: src/lib.rs:141
 msgid "The requested page does not exist"
 msgstr ""
 
@@ -4905,7 +4913,7 @@ msgstr ""
 msgid "The style will use the formatting of the current selection."
 msgstr ""
 
-#: src/references.rs:398
+#: src/references.rs:410
 msgid "The table of contents could not be found."
 msgstr ""
 
@@ -4977,7 +4985,7 @@ msgstr ""
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
-#: src/review.rs:38
+#: src/review.rs:38 src/review.rs:46
 msgid "This change is out of date. Refresh Review."
 msgstr ""
 
@@ -5035,10 +5043,6 @@ msgstr ""
 
 #: src/gnome/links.rs:101
 msgid "This selection contains different links. Enter a destination to replace them all."
-msgstr ""
-
-#: src/review.rs:47
-msgid "This type of change cannot be resolved here."
 msgstr ""
 
 #: src/gnome/columns.rs:490
@@ -5109,6 +5113,10 @@ msgstr ""
 msgid "Turn off change tracking before replacing document fonts."
 msgstr ""
 
+#: src/gnome/review.rs:498
+msgid "Turn off to read the text as it would be with every change accepted"
+msgstr ""
+
 #: src/gnome/columns.rs:489
 msgid "Two"
 msgstr ""
@@ -5169,7 +5177,7 @@ msgstr ""
 msgid "UnicodeMath: (a+b)/(c+d), x^2, x_1, √(x). Use ordinary Unicode symbols; this is not a LaTeX editor."
 msgstr ""
 
-#: src/gnome/review.rs:331
+#: src/gnome/review.rs:337
 msgid "Unknown Author"
 msgstr ""
 
@@ -5369,7 +5377,7 @@ msgstr ""
 msgid "WordCraft does not use a dictionary with this language or filename."
 msgstr ""
 
-#: src/lib.rs:157
+#: src/lib.rs:158
 msgid "WordCraft returned an incomplete image"
 msgstr ""
 
@@ -5469,7 +5477,7 @@ msgstr ""
 msgid "{current} of {total}"
 msgstr ""
 
-#: src/gnome/review.rs:325
+#: src/gnome/review.rs:331
 msgid "{kind} — {author}"
 msgstr ""
 

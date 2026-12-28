@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `a2e3dfaa5f3584c404f21ac693aa1d35208d1dc0` of
+- Engine/doc/render: `08f329c3ac4dc8200156a402f6284699d484fb34` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -50,6 +50,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
 | Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
 | Automatic text on dark shading | storytold/wordcraft#3588 | Text of automatic color is white on a dark cell, paragraph or text box, on screen and in PDF. | `tests/real_documents.rs` |
+| Each tracked change resolved alone | storytold/wordcraft#5234 (its engine half) and own | `review.accept` and `review.reject` take one entry of `review.changes`, which also lists headers, notes, text boxes, numbering and rows. | `tests/review.rs` |
+| Copy inside an ODT | Own | An ODT that can't hold the whole document also carries it in the native format; Leaf's side of it is not here yet. | `tests/document_metadata.rs` |
 | Floating table across pages | storytold/wordcraft#2463 | A floating table that doesn't fit beside its paragraph's text runs on across pages. | `tests/engine_changes.rs` |
 | Table after a floating table | storytold/wordcraft#3332 | A table in the text starts below the floating table that its first row would meet. | `tests/engine_changes.rs` |
 | Floating tables kept apart | storytold/wordcraft#5080, and own rules not proposed upstream yet | Text and floating tables make room for each other; one placed above its paragraph moves whole to the next page, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
