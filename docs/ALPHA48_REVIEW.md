@@ -19,6 +19,14 @@ Not published. David has to test this candidate and approve it.
 - The installed Flatpak refuses to rename files given one by one. Dropped files and the
   Templates folder depend on its permissions.
 
+## Candidate that failed
+
+[Run 52284651872](https://github.com/frandavid100/leaf/actions/runs/52284651872) stopped before
+packaging and was not handed over. The failure was in a check, not in the application: it
+compared the first page's thumbnail without its border with a template's page with it. Two
+templates written at once have no fixed order, and with the other one first the difference
+went from two pixels to three.
+
 ## Pending
 
 - David's test. Passwords, opening and saving, and deleting with the keyboard matter most,
