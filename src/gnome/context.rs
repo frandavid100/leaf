@@ -512,6 +512,13 @@ pub(super) fn show_document_context(
                     "delete",
                     DELETE.map(|(title, command)| (title(), command)).to_vec(),
                 ),
+                (
+                    wordcraft_gnome::t!("Calculate"),
+                    "calculate",
+                    table_data::CALCULATE
+                        .map(|(title, command)| (title(), command))
+                        .to_vec(),
+                ),
             ] {
                 let sub = gio::Menu::new();
                 for (i, (label, cmd)) in items.into_iter().enumerate() {
@@ -580,6 +587,31 @@ pub(super) fn show_document_context(
                 "join",
                 join,
                 join_next_table,
+            );
+            let p = parent.downgrade();
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Sort Table…"),
+                "sort",
+                true,
+                move |u| {
+                    if let Some(p) = p.upgrade() {
+                        table_data::show_sort(u, &p);
+                    }
+                },
+            );
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Table to Text"),
+                "to-text",
+                true,
+                |u| table_command(u, "leaf.toText", serde_json::json!({})),
             );
             let p = parent.downgrade();
             context_item(

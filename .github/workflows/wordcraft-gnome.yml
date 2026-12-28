@@ -452,6 +452,13 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/writing48-key-test.sh 2>&1 | tee "writing48-$language.log"
         done
+    - name: Rename, duplicate and insert documents, and sort tables
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/files48-key-test.sh 2>&1 | tee "files48-$language.log"
+        done
     - name: Verify the missing-font notice with failed, cancelled and live installations
       if: ${{ matrix.group == 'text' }}
       run: |

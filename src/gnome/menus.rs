@@ -177,6 +177,12 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     recent::install(host);
     reopen::install(host);
     document_drop::install(host);
+    file_actions::install(host);
+    window_action(host, "text-to-table", |h| {
+        if let Some(ui) = selected_ui(h) {
+            table_data::text_to_table(&ui);
+        }
+    });
     window_action(host, "clean-text", |h| {
         if let Some(ui) = selected_ui(h) {
             clean_text(&ui);
@@ -555,6 +561,18 @@ pub(super) fn elements_menu() -> gio::Menu {
         "insert-equation",
         None,
     );
+    menu_item(
+        &content,
+        wordcraft_gnome::t!("Another Document…"),
+        "insert-document",
+        None,
+    );
+    menu_item(
+        &content,
+        wordcraft_gnome::t!("Text to Table"),
+        "text-to-table",
+        None,
+    );
     add.append_section(None, &content);
     let context = gio::Menu::new();
     menu_item(
@@ -683,6 +701,7 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "print",
         Some("<Control>p"),
     );
+    save.append_submenu(Some(wordcraft_gnome::t!("File")), &file_actions::menu());
     root.append_section(None, &save);
     let properties = gio::Menu::new();
     menu_item(

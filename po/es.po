@@ -4447,3 +4447,102 @@ msgstr "Semirraya"
 
 msgid "Repeat"
 msgstr "Repetir"
+
+msgid "Split the vertically merged cells before sorting."
+msgstr "Divide las celdas combinadas en vertical antes de ordenar."
+
+msgid "Calculate"
+msgstr "Calcular"
+
+msgid "There are no numbers above this cell or to its left."
+msgstr "No hay números encima de esta celda ni a su izquierda."
+
+msgid "Select the text to turn into a table first."
+msgstr "Selecciona primero el texto que quieres convertir en tabla."
+
+msgid "This name cannot be used for a file."
+msgstr "Este nombre no sirve para un archivo."
+
+msgid "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
+msgstr "Leaf solo tiene acceso a este archivo, no a su carpeta. Usa Guardar como para darle otro nombre."
+
+msgid "There is already a file with this name."
+msgstr "Ya hay un archivo con este nombre."
+
+msgid "Could Not Rename: {e}"
+msgstr "No se pudo cambiar el nombre: {e}"
+
+msgid "Save the document first: it has no file yet."
+msgstr "Guarda antes el documento: todavía no tiene archivo."
+
+msgid "Rename File"
+msgstr "Cambiar el nombre del archivo"
+
+msgid "File Renamed"
+msgstr "Nombre cambiado"
+
+msgid "The folder could not be opened"
+msgstr "No se pudo abrir la carpeta"
+
+msgid "Insert Document"
+msgstr "Insertar documento"
+
+msgid "Open Containing Folder"
+msgstr "Abrir la carpeta que lo contiene"
+
+msgid "Duplicate in a New Tab"
+msgstr "Duplicar en otra pestaña"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Another Document…"
+msgstr "Otro documento…"
+
+msgid "Text to Table"
+msgstr "Texto a tabla"
+
+msgid "Table to Text"
+msgstr "Tabla a texto"
+
+msgid "Sum"
+msgstr "Suma"
+
+msgid "Average"
+msgstr "Media"
+
+msgid "Count"
+msgstr "Recuento"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Update Calculations"
+msgstr "Actualizar cálculos"
+
+msgid "Sort Table"
+msgstr "Ordenar tabla"
+
+msgid "Sort Table…"
+msgstr "Ordenar tabla…"
+
+msgid "Sort By"
+msgstr "Ordenar por"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "Ascending (A to Z, 1 to 9)"
+msgstr "Ascendente (de la A a la Z, del 1 al 9)"
+
+msgid "Descending (Z to A, 9 to 1)"
+msgstr "Descendente (de la Z a la A, del 9 al 1)"
+
+msgid "Keep the First Row on Top"
+msgstr "Mantener la primera fila arriba"
+
+msgid "Sort and Convert"
+msgstr "Ordenar y convertir"
