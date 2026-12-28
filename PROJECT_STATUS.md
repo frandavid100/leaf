@@ -9,6 +9,15 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — opening, finding and moving, for the release after alpha.47
+
+Items 8 to 13 of David's list. A document reopens where it was left, Ctrl+Shift+T reopens a
+closed tab, and documents can be dropped on the window. F3 finds the next match with the
+search closed, Ctrl+G goes to a page, and .txt files open as new documents that are saved as
+DOCX or ODT. Tests: `tests/finding_places.rs` and `tools/finding48-pointer-test.sh`, which
+drags a real file. Not tried in the installed Flatpak, where dropped files depend on the
+document portal.
+
 ## 28/12/2026 — typing keys and corrections, for the release after alpha.47
 
 First seven of the improvements David accepted. Tab types a tab or changes the list level

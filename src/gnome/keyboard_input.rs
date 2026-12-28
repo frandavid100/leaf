@@ -356,7 +356,15 @@ pub(super) fn install_keyboard_input(
                     return glib::Propagation::Stop;
                 }
                 if key == gdk::Key::t || key == gdk::Key::T {
-                    blank_tab(&key_app, &key_host);
+                    if shift {
+                        gtk::prelude::ActionGroupExt::activate_action(
+                            &key_host.window,
+                            "reopen-tab",
+                            None,
+                        );
+                    } else {
+                        blank_tab(&key_app, &key_host);
+                    }
                     return glib::Propagation::Stop;
                 }
                 if shift && (key == gdk::Key::o || key == gdk::Key::O) {

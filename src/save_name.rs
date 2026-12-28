@@ -48,7 +48,7 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
     } else {
         "docx"
     };
-    let suffix = if source.is_some() {
+    let suffix = if source.is_some_and(|path| !crate::is_plain_text(path)) {
         format!(" — {}", crate::t!("Copy"))
     } else {
         String::new()
@@ -103,6 +103,10 @@ mod tests {
         assert_eq!(name.chars().filter(|c| *c == '界').count(), 60);
         assert!(suggestion(&s, Some(Path::new("/tmp/Original.odt")), false).ends_with(".odt"));
         assert!(suggestion(&s, Some(Path::new("/tmp/Original.odt")), true).ends_with(".docx"));
+        assert_eq!(
+            suggestion(&s, Some(Path::new("/tmp/Notes.txt")), false),
+            "Notes.docx"
+        );
         s.doc.core.title = "../\\\n..".into();
         assert_eq!(
             suggestion(&s, None, false),

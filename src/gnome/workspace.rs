@@ -19,6 +19,7 @@ pub(super) fn release_document(ui: &Rc<Ui>) {
     if ui.closed.replace(true) {
         return;
     }
+    reopen::closing(ui);
     if let Some(text) = ui.text_controls.borrow().as_ref() {
         text.stop();
     }

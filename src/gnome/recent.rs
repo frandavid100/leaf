@@ -78,14 +78,17 @@ fn fill(menu: &gio::Menu) {
 }
 
 pub(super) fn remember(path: &Path) {
-    let odt = path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("odt"));
+    let is = |ext: &str| {
+        path.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+    };
     let data = gtk::RecentData::new(
         None,
         None,
-        if odt {
+        if is("odt") {
             "application/vnd.oasis.opendocument.text"
+        } else if is("txt") {
+            "text/plain"
         } else {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
@@ -99,6 +102,7 @@ pub(super) fn remember(path: &Path) {
 
 /// Only Leaf's own entries: the list belongs to every application.
 pub(super) fn clear() {
+    wordcraft_gnome::places::forget_all();
     let manager = gtk::RecentManager::default();
     for item in documents() {
         let _ = manager.remove_item(&item.uri());

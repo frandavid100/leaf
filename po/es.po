@@ -787,9 +787,6 @@ msgstr "Numeración"
 msgid "Offset (pt)"
 msgstr "Desplazamiento (pt)"
 
-msgid "Only DOCX and ODT files are supported"
-msgstr "Este prototipo admite únicamente DOCX y ODT"
-
 msgid "Open"
 msgstr "Abrir"
 
@@ -1420,9 +1417,6 @@ msgstr "Elegir fuente"
 msgid "Choose Font…"
 msgstr "Elegir fuente…"
 
-msgid "DOCX and ODT Documents"
-msgstr "Documentos DOCX y ODT"
-
 msgid "Only local files are supported"
 msgstr "Solo se admiten archivos locales"
 
@@ -1527,9 +1521,6 @@ msgstr "{size} pt"
 
 msgid "Create and edit documents"
 msgstr "Crea y edita documentos"
-
-msgid "document;word;docx;odt;write;"
-msgstr "documento;texto;docx;odt;escribir;"
 
 msgid "Leaf is an experimental GTK4 and libadwaita document editor powered by WordCraft."
 msgstr "Leaf es un editor de documentos experimental para GTK4 y libadwaita basado en WordCraft."
@@ -4249,3 +4240,36 @@ msgstr "Erratas, rayas y símbolos"
 
 msgid "Links from Web Addresses"
 msgstr "Enlaces a partir de direcciones web"
+
+msgid "Reopen Closed Tab"
+msgstr "Reabrir pestaña cerrada"
+
+msgid "Go to Page…"
+msgstr "Ir a la página…"
+
+msgid "Next Match"
+msgstr "Resultado siguiente"
+
+msgid "Previous Match"
+msgstr "Resultado anterior"
+
+msgid "Go to Page"
+msgstr "Ir a la página"
+
+msgid "Page number, from 1 to {total}"
+msgstr "Número de página, de 1 a {total}"
+
+msgid "Go"
+msgstr "Ir"
+
+msgid "No Closed Tabs to Reopen"
+msgstr "No hay pestañas cerradas que reabrir"
+
+msgid "Documents (.docx, .odt, .txt)"
+msgstr "Documentos (.docx, .odt, .txt)"
+
+msgid "Only DOCX, ODT and TXT files are supported"
+msgstr "Solo se admiten archivos DOCX, ODT y TXT"
+
+msgid "document;word;docx;odt;txt;write;"
+msgstr "documento;texto;docx;odt;txt;escribir;"

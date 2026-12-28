@@ -15,6 +15,13 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
   Ctrl+Intro inserta un salto de página. Recuento de palabras, en el menú del
   documento o con Ctrl+Mayús+G, cuenta el documento y la selección.
+- Al volver a abrir un documento, el cursor queda donde estaba al cerrarlo; Vaciar
+  documentos recientes también borra esos sitios. Ctrl+Mayús+T reabre la última pestaña
+  cerrada. Arrastrar un documento a la ventana lo abre.
+- F3 y Ctrl+Mayús+F3 van al resultado siguiente y anterior, también con la búsqueda
+  cerrada. Ctrl+G va a una página por su número.
+- Los archivos .txt se abren como documento nuevo: al guardar, Leaf propone un DOCX y
+  no cambia el texto original.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
   Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
   mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.

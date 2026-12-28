@@ -249,12 +249,11 @@ pub(super) fn select_picture_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     false
 }
 
-pub(super) fn caret_ensure_visible(ui: &Rc<Ui>) {
+/// The top of the caret or of the selected picture, in the scrolled content.
+pub(super) fn caret_y(ui: &Ui) -> Option<f64> {
     let target = {
-        let Ok(mut value) = ui.current.try_borrow_mut() else {
-            return;
-        };
-        let Some(doc) = value.as_mut() else { return };
+        let mut value = ui.current.try_borrow_mut().ok()?;
+        let doc = value.as_mut()?;
         let layout = doc.session.layout();
         let picture = pictures::selected(&doc.session)
             .and_then(|(pos, _, _)| layout.object(&pos, doc.session.page_hint));
@@ -273,8 +272,11 @@ pub(super) fn caret_ensure_visible(ui: &Rc<Ui>) {
                     .map(|r| f64::from(r.y()) + f64::from(top * doc.page_zoom(page)))
             })
     };
-    if let Some(y) = target {
-        let y = y + document_content_top(ui);
+    Some(target? + document_content_top(ui))
+}
+
+pub(super) fn caret_ensure_visible(ui: &Rc<Ui>) {
+    if let Some(y) = caret_y(ui) {
         let adjustment = ui.scroll.vadjustment();
         let top = adjustment.value();
         let bottom = top + adjustment.page_size();

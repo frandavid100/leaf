@@ -175,6 +175,21 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         }
     });
     recent::install(host);
+    reopen::install(host);
+    document_drop::install(host);
+    window_action(host, "go-to-page", |h| {
+        if let Some(ui) = selected_ui(h) {
+            page_jump::show(&ui, &h.window);
+        }
+    });
+    for (name, forward) in [("find-next", true), ("find-previous", false)] {
+        window_action(host, name, move |h| {
+            let ui = selected_ui(h);
+            if let Some(panel) = ui.and_then(|ui| ui.search.borrow().clone()) {
+                panel.step(forward);
+            }
+        });
+    }
     window_action(host, "word-count", |h| {
         if let Some(ui) = selected_ui(h) {
             word_count::show(&ui, &h.window);
@@ -335,6 +350,10 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         ("print", vec!["<Control>p"]),
         ("check-spelling", vec!["F7"]),
         ("word-count", vec!["<Control><Shift>g"]),
+        ("go-to-page", vec!["<Control>g"]),
+        ("find-next", vec!["F3"]),
+        ("find-previous", vec!["<Control><Shift>F3"]),
+        ("reopen-tab", vec!["<Control><Shift>t"]),
     ] {
         app.set_accels_for_action(&format!("win.{name}"), &keys);
     }
@@ -382,6 +401,12 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         Some("<Control>o"),
     );
     files.append_submenu(Some(wordcraft_gnome::t!("Open Recent")), &recent::menu());
+    menu_item(
+        &files,
+        wordcraft_gnome::t!("Reopen Closed Tab"),
+        "reopen-tab",
+        Some("<Control><Shift>t"),
+    );
     root.append_section(None, &files);
     let help = gio::Menu::new();
     menu_item(
@@ -587,6 +612,12 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "word-count",
         Some("<Control><Shift>g"),
     );
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Go to Page…"),
+        "go-to-page",
+        Some("<Control>g"),
+    );
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
     zoom.set_attribute_value("custom", Some(&"zoom-controls".to_variant()));
@@ -663,6 +694,10 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Save"), "<Control>s"),
                 (wordcraft_gnome::t!("Save As"), "<Control><Shift>s"),
                 (wordcraft_gnome::t!("Close Tab"), "<Control>w"),
+                (
+                    wordcraft_gnome::t!("Reopen Closed Tab"),
+                    "<Control><Shift>t",
+                ),
                 (wordcraft_gnome::t!("Print"), "<Control>p"),
             ],
         ),
@@ -689,6 +724,9 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                     "<Alt><Shift>Down",
                 ),
                 (wordcraft_gnome::t!("Search"), "<Control>f"),
+                (wordcraft_gnome::t!("Next Match"), "F3"),
+                (wordcraft_gnome::t!("Previous Match"), "<Control><Shift>F3"),
+                (wordcraft_gnome::t!("Go to Page"), "<Control>g"),
                 (wordcraft_gnome::t!("Replace"), "<Control>h"),
                 (wordcraft_gnome::t!("Spelling and Grammar"), "F7"),
                 (wordcraft_gnome::t!("Word Count"), "<Control><Shift>g"),

@@ -29,16 +29,26 @@ pub fn sample_session() -> Session {
 }
 
 /// Utiliza el comando file.open, el mismo que emplea WordCraft.
+/// Plain text has no formatting to keep, so it is opened as a new document.
+pub fn is_plain_text(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
+}
+
+/// Whether Leaf opens files with this extension.
+pub fn can_open(path: &Path) -> bool {
+    is_plain_text(path)
+        || path
+            .extension()
+            .is_some_and(|ext| ["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x)))
+}
+
 pub fn open_document(path: &Path) -> Result<Session, String> {
     if !path.is_file() {
         return Err(wordcraft_gnome::t!("The file does not exist or is not a regular file").into());
     }
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if !["docx", "odt"]
-        .iter()
-        .any(|ext| extension.eq_ignore_ascii_case(ext))
-    {
-        return Err(wordcraft_gnome::t!("Only DOCX and ODT files are supported").into());
+    if !can_open(path) {
+        return Err(wordcraft_gnome::t!("Only DOCX, ODT and TXT files are supported").into());
     }
     let name = path.to_str().ok_or(wordcraft_gnome::t!(
         "The file path cannot be represented as UTF-8"
@@ -52,6 +62,10 @@ pub fn open_document(path: &Path) -> Result<Session, String> {
                 &[("e", format!("{}", e))],
             )
         })?;
+    if is_plain_text(path) {
+        // Saving asks for a document file: nothing writes over the text.
+        session.path = None;
+    }
     Ok(session)
 }
 
@@ -162,6 +176,7 @@ pub mod header_footer;
 pub mod page_options;
 pub mod pdf_export;
 pub mod pictures;
+pub mod places;
 pub mod proofing;
 pub mod proofing_defaults;
 

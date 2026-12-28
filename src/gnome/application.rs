@@ -92,8 +92,7 @@ pub(super) fn run() {
                             Some(initial),
                         );
                         if let (Some(path), Some(ui)) = (file.path(), window_document(&window)) {
-                            matches_disk(&ui, &path);
-                            recent::remember(&path);
+                            reopen::shows_file(&ui, &path);
                         }
                         if diagnostics::flag("--launch-file-test") {
                             let app = app.clone();

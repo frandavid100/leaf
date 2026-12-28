@@ -155,9 +155,13 @@ pub(super) fn save_document_result(
         && existing
             .as_ref()
             .is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("odt")));
+    let plain_text = existing
+        .as_deref()
+        .is_some_and(wordcraft_gnome::is_plain_text);
     let mut read_only = false;
     if !save_as
         && !incompatible
+        && !plain_text
         && let Some(path) = existing.as_ref()
     {
         match write_to(ui, path) {
@@ -266,7 +270,7 @@ pub(super) fn matches_disk(ui: &Ui, path: &Path) {
     ui.disk_stamp.set(disk_stamp(path));
 }
 
-fn document_path(ui: &Ui) -> Option<PathBuf> {
+pub(super) fn document_path(ui: &Ui) -> Option<PathBuf> {
     ui.save_path
         .borrow()
         .clone()
@@ -334,19 +338,20 @@ pub(super) fn open_path(host: &Rc<Workspace>, path: &Path) {
         );
     }
     if let Some(ui) = selected_ui(host) {
-        matches_disk(&ui, path);
+        reopen::shows_file(&ui, path);
     }
-    recent::remember(path);
 }
 
 /// Native file chooser configuration is shared with the integration probe.
 pub(super) fn save_chooser(ui: &Ui, source: Option<&Path>, needs_docx: bool) -> gtk::FileDialog {
     let dialog = gtk::FileDialog::new();
-    dialog.set_title(if source.is_some() {
-        wordcraft_gnome::t!("Save a Copy — DOCX or ODT")
-    } else {
-        wordcraft_gnome::t!("Save Document — DOCX or ODT")
-    });
+    dialog.set_title(
+        if source.is_some_and(|path| !wordcraft_gnome::is_plain_text(path)) {
+            wordcraft_gnome::t!("Save a Copy — DOCX or ODT")
+        } else {
+            wordcraft_gnome::t!("Save Document — DOCX or ODT")
+        },
+    );
     dialog.set_modal(true);
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(wordcraft_gnome::t!("Documents (.docx, .odt)")));
