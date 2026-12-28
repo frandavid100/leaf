@@ -20,6 +20,8 @@ level down.
 - The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
 - Preferences: one short page. New Documents and Corrections While Typing open their own.
   Bottom Toolbar lists the tools in use; the others are under Add More Tools.
+- The toolbar shows font size and text color by default. They leave it first when space runs
+  out. A toolbar that was already customized keeps its tools.
 - New documents use A4 except in regions where Letter is usual, and the language of the
   computer with its region. Without a region they keep Letter and en-US.
 

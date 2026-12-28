@@ -114,18 +114,30 @@ impl QuickTools {
         }
         // Style, fixed overflow, group separators and normal native spacing.
         let mut available = (self.width.get() - 270 - pinned).max(0);
+        let mut fits = vec![false; measured.len()];
+        for yielding in [false, true] {
+            for (fits, (group, id, mode, cost)) in fits.iter_mut().zip(&measured) {
+                if wordcraft_gnome::toolbar::yields_space(group, id) != yielding {
+                    continue;
+                }
+                *fits = *mode == Placement::Pinned
+                    || (*mode == Placement::Adaptive && *cost <= available);
+                if *fits && *mode == Placement::Adaptive {
+                    available -= cost;
+                }
+            }
+        }
         for (group, container, tools) in &self.groups {
             let mut previous: Option<gtk::Widget> = None;
-            for (_, id, mode, cost) in measured.iter().filter(|(key, _, _, _)| key == group) {
+            for ((_, id, _, _), visible) in measured
+                .iter()
+                .zip(&fits)
+                .filter(|((key, _, _, _), _)| key == group)
+            {
                 let widget = &tools.iter().find(|(key, _)| key == id).unwrap().1;
                 container.reorder_child_after(widget, previous.as_ref());
                 previous = Some(widget.clone());
-                let visible = *mode == Placement::Pinned
-                    || (*mode == Placement::Adaptive && *cost <= available);
-                widget.set_visible(visible);
-                if visible && *mode == Placement::Adaptive {
-                    available -= cost;
-                }
+                widget.set_visible(*visible);
             }
         }
         self.filter_menus();

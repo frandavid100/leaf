@@ -100,7 +100,7 @@ conserva texto enriquecido, tablas e imágenes; el texto externo también se adm
 Deshacer/Rehacer están a la izquierda de la cabecera. La barra inferior reúne
 Estilo → Párrafo → Texto → Elementos, con separadores entre grupos. El nombre del
 estilo abre el selector y la flecha contigua sus acciones. Alineación, listas,
-negrita, cursiva, subrayado, Imagen y Tabla tienen accesos directos; los menús de
+negrita, cursiva, subrayado, tamaño, color, Imagen y Tabla tienen accesos directos; los menús de
 cada grupo conservan todas las opciones cuando la ventana se estrecha.
 Los desplegables comparten cabecera, vuelta atrás y chincheta: fijar
 permite seguir aplicando opciones sin cerrarlos; abrir otro sustituye al anterior.
