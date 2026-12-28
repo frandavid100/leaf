@@ -77,6 +77,42 @@ fn joining_works_on_reopened_documents_and_survives_saving() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// #277: word processors round cells and columns to twips separately, so a saved table can have
+/// a 4535 twip cell in a 4536 twip column. That is no reason to refuse.
+#[test]
+fn reopened_tables_join_when_cells_are_a_twip_off_their_column() {
+    const TWIP: f32 = 1.0 / 20.0;
+    let root = std::env::temp_dir().join(format!("leaf-join-twip-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for fixed in [true, false] {
+        let mut s = split_table();
+        let tables: Vec<_> = (0..s.doc.body.len())
+            .filter(|i| s.doc.body[*i].as_table().is_some())
+            .collect();
+        for i in tables {
+            let table = s.doc.table_mut(StoryRef::Body, &Path::top(i)).unwrap();
+            table.props.fixed = fixed;
+            for row in &mut table.rows {
+                row.cells[0].props.width = Some(table.grid[0] - TWIP);
+            }
+        }
+        let path = root.join("twip.docx");
+        saving::save(&mut s, &path).unwrap();
+        let mut s = wordcraft_gnome::open_document(&path).unwrap();
+        let table = s.doc.table(StoryRef::Body, &Path::top(0)).unwrap();
+        let off = table.grid[0] - table.rows[0].cells[0].props.width.unwrap();
+        assert!(
+            (0.04..0.06).contains(&off),
+            "the file keeps the twip: {off}"
+        );
+        caret(&mut s, &[0, 0, 0, 0]);
+        assert_eq!(tables::join_unavailable(&s), None, "fixed: {fixed}");
+        tables::join_next(&mut s).unwrap();
+        assert_eq!(body_tables(&s), (1, 4));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn a_refused_join_explains_why_and_changes_nothing() {
     let refused = |s: &mut Session, reason: &str| {
