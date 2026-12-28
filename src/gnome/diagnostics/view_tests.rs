@@ -239,7 +239,7 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     );
     assert_eq!(
         actions(model.item_link(3, "section").unwrap()),
-        ["win.document-properties"]
+        ["win.document-properties", "win.word-count"]
     );
     let h = ui.host.upgrade().unwrap();
     assert!(h.window.lookup_action("print").unwrap().is_enabled());

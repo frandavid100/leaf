@@ -111,6 +111,7 @@ use elements::*;
 use equations::*;
 mod reference_geometry;
 use reference_geometry::*;
+mod recent;
 mod references;
 use references::*;
 mod picture_pointer;
@@ -160,6 +161,7 @@ mod view;
 use view::*;
 mod widgets;
 use widgets::*;
+mod word_count;
 mod workspace;
 use workspace::*;
 

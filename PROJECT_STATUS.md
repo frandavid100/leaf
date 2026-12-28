@@ -9,6 +9,24 @@ documents, word count and word shortcuts. Waits for David's test and approval.
 [Scope and limits](docs/ALPHA47_REVIEW.md).
 <!-- candidate-alpha:end -->
 
+## 28/12/2026 — linked pictures, for the release after alpha.46
+
+Saving a DOCX deleted the pictures that are only linked to another file, also in alpha.45
+and alpha.46. They are now kept, drawn as a grey box, and saved with their link, which is
+never followed. The change is in the vendored craft-docx ([patches](patches/README.md)).
+Tests: `tests/linked_pictures.rs`. Not tried in Word or in the installed Flatpak.
+
+## 28/12/2026 — everyday improvements, for the release after alpha.46
+
+Ctrl+Backspace and Ctrl+Delete remove a word, Ctrl+Up and Ctrl+Down move by paragraph and
+Ctrl+Enter inserts a page break. Word Count covers the document and the selection. The main
+menu lists recent documents, Open accepts several files, and a file that is already open
+shows its tab unless another program changed it. The window title names the document and
+Leaf reopens at its last size. Three messages that were always in Spanish are translated,
+and Keyboard Shortcuts lists the existing formatting, insertion and zoom keys.
+Pending: David's test and recent documents in the installed Flatpak, where each entry
+depends on the document portal keeping its permission.
+
 ## 27/12/2026 — #300, #284 and #293, in the third alpha.46 candidate
 
 Shortcuts work with non-Latin keyboard layouts, the toolbar font size has a single

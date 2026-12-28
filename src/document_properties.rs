@@ -305,7 +305,7 @@ impl ColumnSetup {
             ],
             ColumnKind::Custom => {
                 if self.widths.len() != count as usize {
-                    return Err("Indica una anchura para cada columna.".into());
+                    return Err(crate::t!("Enter a width for each column.").into());
                 }
                 self.widths
                     .iter()

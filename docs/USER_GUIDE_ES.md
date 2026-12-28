@@ -10,6 +10,11 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   todas las pestañas, preferencias y ayuda.
 - Ctrl+O abre; Ctrl+N/Ctrl+T crean otra pestaña; Ctrl+Mayús+N crea otra ventana;
   Ctrl+W cierra la pestaña. Los documentos conservan sus estados independientes.
+  Se pueden elegir varios archivos a la vez. Si un archivo ya está abierto, Leaf
+  muestra su pestaña. Abrir reciente, en el menú principal, guarda los diez últimos.
+- Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
+  Ctrl+Intro inserta un salto de página. Recuento de palabras, en el menú del
+  documento o con Ctrl+Mayús+G, cuenta el documento y la selección.
 - El menú de tres puntos corresponde al documento: Guardar, Guardar como,
   propiedades, PDF, imprimir, zoom y los modos Editar/Sugerir. Elementos está en la barra inferior.
 - Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como. DOCX/ODT se eligen por el
@@ -36,6 +41,10 @@ Para conservar ecuaciones editables, notas al pie, índice automático e imágen
 flotantes con ajuste del texto, usa DOCX. Leaf rechaza guardar esas estructuras
 en ODT mientras el exportador actual las pierda o aplane. La recuperación usa
 un formato que las conserve. Los cambios de formato sugeridos, movimientos y comentarios también requieren DOCX; las propuestas ordinarias de inserción/eliminación conservan su estructura en DOCX y ODT.
+
+Si una imagen de un DOCX solo está enlazada a otro archivo, Leaf muestra un recuadro
+gris en su lugar: nunca abre ni descarga ese archivo. Al guardar como DOCX conserva
+el enlace. ODT no puede mantenerlo, así que Leaf rechaza guardar en ese formato.
 
 ## Edición e interfaz
 

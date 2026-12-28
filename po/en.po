@@ -4147,3 +4147,69 @@ msgstr "Border Width (pt)"
 
 msgid "Image without a description"
 msgstr "Image without a description"
+
+msgid "Enter a width for each column."
+msgstr "Enter a width for each column."
+
+msgid "Open Recent"
+msgstr "Open Recent"
+
+msgid "Word Count"
+msgstr "Word Count"
+
+msgid "Paste without Formatting"
+msgstr "Paste without Formatting"
+
+msgid "Delete Previous Word"
+msgstr "Delete Previous Word"
+
+msgid "Delete Next Word"
+msgstr "Delete Next Word"
+
+msgid "Previous Paragraph"
+msgstr "Previous Paragraph"
+
+msgid "Next Paragraph"
+msgstr "Next Paragraph"
+
+msgid "Heading 1"
+msgstr "Heading 1"
+
+msgid "Heading 2"
+msgstr "Heading 2"
+
+msgid "Heading 3"
+msgstr "Heading 3"
+
+msgid "No Recent Documents"
+msgstr "No Recent Documents"
+
+msgid "Clear Recent Documents"
+msgstr "Clear Recent Documents"
+
+msgid "Words"
+msgstr "Words"
+
+msgid "Characters"
+msgstr "Characters"
+
+msgid "Characters without Spaces"
+msgstr "Characters without Spaces"
+
+msgid "Paragraphs"
+msgstr "Paragraphs"
+
+msgid "Selection"
+msgstr "Selection"
+
+msgid "Includes notes and text boxes, but not headers and footers."
+msgstr "Includes notes and text boxes, but not headers and footers."
+
+msgid "Could Not Autosave: {e}"
+msgstr "Could Not Autosave: {e}"
+
+msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+msgstr "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+
+msgid "Include .pdf in the file name"
+msgstr "Include .pdf in the file name"

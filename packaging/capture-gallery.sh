@@ -32,7 +32,7 @@ for variant in main notes review format; do
   done
   grep -q ALPHA28_GALLERY_READY "$output/$variant.log"
   sleep 1
-  window=$(xdotool search --onlyvisible --name '^Leaf$' | head -n1)
+  window=$(xdotool search --onlyvisible --name 'Leaf$' | head -n1)
   xdotool windowfocus --sync "$window"
   geometry=$(xdotool getwindowgeometry --shell "$window")
   leaf_x=$(sed -n 's/^X=//p' <<< "$geometry")

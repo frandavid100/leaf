@@ -130,6 +130,20 @@ impl Reader<'_> {
         Some(key)
     }
 
+    /// Media key for a picture's relationship. A picture outside the file is never fetched, but
+    /// its key says where it is ([`crate::linked`]), so it keeps its place and is saved again.
+    pub fn picture_for(&mut self, rels: &Rels, id: &str) -> Option<String> {
+        match rels.by_id(id).filter(|rel| rel.external).and_then(|rel| crate::linked::key(&rel.target)) {
+            Some(key) => {
+                // What a strict export calls the picture it can't draw.
+                let target = crate::linked::target(&key).unwrap_or_default().chars().take(1024).collect();
+                self.doc.missing_pictures.media_parts.insert(key.clone(), target);
+                Some(key)
+            }
+            None => self.media_for(rels, id),
+        }
+    }
+
     /// Remember a picture that was dropped at open, in the story being read.
     pub(super) fn note_missing_picture(&mut self, part: &str, reason: MissingPictureReason) {
         let part: String = part.chars().take(1024).collect();

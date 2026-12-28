@@ -105,6 +105,8 @@ pub fn move_caret(session: &mut Session, action: &str, extend: bool) -> Result<(
         "docEnd" => "caret.docEnd",
         "wordLeft" => "caret.wordLeft",
         "wordRight" => "caret.wordRight",
+        "paragraphUp" => "caret.paraUp",
+        "paragraphDown" => "caret.paraDown",
         _ => {
             return Err(wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("Unknown Navigation Action: {action}"),

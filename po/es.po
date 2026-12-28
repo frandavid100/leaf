@@ -4147,3 +4147,69 @@ msgstr "Grosor de bordes (pt)"
 
 msgid "Image without a description"
 msgstr "Imagen sin descripción"
+
+msgid "Enter a width for each column."
+msgstr "Indica una anchura para cada columna."
+
+msgid "Open Recent"
+msgstr "Abrir reciente"
+
+msgid "Word Count"
+msgstr "Recuento de palabras"
+
+msgid "Paste without Formatting"
+msgstr "Pegar sin formato"
+
+msgid "Delete Previous Word"
+msgstr "Borrar la palabra anterior"
+
+msgid "Delete Next Word"
+msgstr "Borrar la palabra siguiente"
+
+msgid "Previous Paragraph"
+msgstr "Párrafo anterior"
+
+msgid "Next Paragraph"
+msgstr "Párrafo siguiente"
+
+msgid "Heading 1"
+msgstr "Título 1"
+
+msgid "Heading 2"
+msgstr "Título 2"
+
+msgid "Heading 3"
+msgstr "Título 3"
+
+msgid "No Recent Documents"
+msgstr "No hay documentos recientes"
+
+msgid "Clear Recent Documents"
+msgstr "Borrar documentos recientes"
+
+msgid "Words"
+msgstr "Palabras"
+
+msgid "Characters"
+msgstr "Caracteres"
+
+msgid "Characters without Spaces"
+msgstr "Caracteres sin espacios"
+
+msgid "Paragraphs"
+msgstr "Párrafos"
+
+msgid "Selection"
+msgstr "Selección"
+
+msgid "Includes notes and text boxes, but not headers and footers."
+msgstr "Incluye las notas y los cuadros de texto, pero no los encabezados ni los pies de página."
+
+msgid "Could Not Autosave: {e}"
+msgstr "No se pudo guardar automáticamente: {e}"
+
+msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
+msgstr "Guarda como DOCX para conservar las imágenes enlazadas a otro archivo. El exportador ODT actual no puede mantenerlas."
+
+msgid "Include .pdf in the file name"
+msgstr "Incluye .pdf en el nombre del archivo"

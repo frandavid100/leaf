@@ -91,6 +91,8 @@ fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     };
     result?;
     ui.save_path.replace(Some(path.to_path_buf()));
+    matches_disk(ui, path);
+    recent::remember(path);
     if derived_changed {
         refresh_after_content_change(ui);
     }
@@ -250,6 +252,91 @@ pub(super) fn save_document_result(
             }
         ),
     );
+}
+
+type DiskStamp = (u64, std::time::SystemTime);
+
+fn disk_stamp(path: &Path) -> Option<DiskStamp> {
+    let file = std::fs::metadata(path).ok()?;
+    Some((file.len(), file.modified().ok()?))
+}
+
+/// The tab now matches the file: recognize it if it is opened again.
+pub(super) fn matches_disk(ui: &Ui, path: &Path) {
+    ui.disk_stamp.set(disk_stamp(path));
+}
+
+fn document_path(ui: &Ui) -> Option<PathBuf> {
+    ui.save_path
+        .borrow()
+        .clone()
+        .or_else(|| ui.source_path.borrow().clone())
+}
+
+/// The tab that already shows this file, unless another program changed the file since.
+fn already_open(path: &Path) -> Option<(Rc<Workspace>, Rc<Ui>)> {
+    let target = path.canonicalize().ok()?;
+    let stamp = disk_stamp(path)?;
+    let hosts = WORKSPACES.with(|hosts| hosts.borrow().clone());
+    hosts.into_iter().find_map(|host| {
+        let ui = host.docs.borrow().iter().find_map(|(_, ui)| {
+            let same = document_path(ui)?.canonicalize().ok()? == target;
+            (same && !ui.closed.get() && ui.disk_stamp.get() == Some(stamp)).then(|| ui.clone())
+        })?;
+        Some((host, ui))
+    })
+}
+
+/// Open a file in the selected blank tab or in a new one. A file that is already open is
+/// shown instead: two tabs on one file would overwrite each other when saving.
+pub(super) fn open_path(host: &Rc<Workspace>, path: &Path) {
+    if let Some((owner, ui)) = already_open(path) {
+        if let Some(page) = ui.tab_page.borrow().as_ref() {
+            owner.tabs.set_selected_page(page);
+        }
+        owner.window.present();
+        ui.document_box.grab_focus();
+        return;
+    }
+    let (Some(ui), Some(app)) = (selected_ui(host), host_app(host)) else {
+        return;
+    };
+    let session = match open_document(path) {
+        Ok(session) => session,
+        Err(error) => {
+            ui.toasts.add_toast(Toast::new(&error));
+            return;
+        }
+    };
+    let label = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| wordcraft_gnome::t!("Document").to_string());
+    let blank = ui
+        .current
+        .borrow()
+        .as_ref()
+        .is_none_or(|doc| doc.session.is_untouched_blank());
+    if blank {
+        opened(&ui, session, &label);
+    } else {
+        build_tab(
+            &app,
+            host,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            Some((session, label)),
+        );
+    }
+    if let Some(ui) = selected_ui(host) {
+        matches_disk(&ui, path);
+    }
+    recent::remember(path);
 }
 
 /// Native file chooser configuration is shared with the integration probe.

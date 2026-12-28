@@ -75,7 +75,7 @@ Drop it once WordCraft and craft-libs keep picture outlines themselves.
 ### Underlining words only, with any line
 
 [craft-libs-0.22-words-underline.patch](craft-libs-0.22-words-underline.patch) is the
-delta for #252 on the four vendored crates. **Apply it last**, after the two above. Upstream has
+delta for #252 on the four vendored crates. Apply it after the two above. Upstream has
 "words only" as one more underline style, so it could only be a single line. `CharProps`
 carries `underline_words`, which goes with any of them; the matching field is in the engine
 branch's "Leaf #252" commit and must change with it.
@@ -90,6 +90,29 @@ branch's "Leaf #252" commit and must change with it.
 To run upstream's tests, apply the three patches in a craft-libs checkout and add
 `underline_words: Some(true),` to the exhaustive `CharProps` in
 `crates/docx/tests/it/roundtrip.rs`.
+
+### Pictures linked to another file
+
+[craft-libs-0.22-linked-pictures.patch](craft-libs-0.22-linked-pictures.patch) changes only
+craft-docx. **Apply it last**, after the three above, with
+`patch -p1 < ../patches/craft-libs-0.22-linked-pictures.patch` from `vendor`. Upstream drops,
+on opening, any picture whose file is outside the document (`r:link`, an external `r:embed`
+target or VML `r:href`), so saving deleted it. The patch keeps the picture and writes the
+link back. The link is never followed.
+
+The model has no field for it, so the picture's media key is `linked:` and the target, with
+no entry in `Document::media`. The engine needs no change: it draws the grey box of a missing
+picture and copies the key as it is. An outside VML picture is saved as DrawingML, like any
+other. `src/pictures.rs` knows the prefix, to refuse saving as ODT, which would lose the link.
+A picture with both a copy and a link keeps the copy only, as before.
+
+A strict export still reports these pictures, as undecodable instead of link only or external
+target, and only while they are in the document. Four upstream tests expect the pictures to be
+dropped and fail with the patch: `missing_pictures::external_missing_and_link_only_pictures_are_recorded_and_still_dropped`,
+`missing_pictures::a_header_pictures_story_is_the_header_part`,
+`missing_pictures::vml_image_data_links_are_recorded` and
+`alt_chunks::a_picture_dropped_inside_a_chunk_is_recorded_against_the_chunk`. The other 619
+of that group pass.
 
 ## Historical: WordCraft 0.17.0
 

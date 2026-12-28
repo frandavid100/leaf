@@ -19,6 +19,7 @@ mod crypt;
 mod custom;
 mod flat;
 mod fonts;
+mod linked;
 mod package;
 
 static APPLICATION_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();

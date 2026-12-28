@@ -179,7 +179,16 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         ["win.save", "win.save-as", "win.export-pdf", "win.print"]
     );
     let properties = model.item_link(3, "section").unwrap();
-    assert_eq!(properties.n_items(), 1);
+    let actions: Vec<_> = (0..properties.n_items())
+        .map(|i| {
+            properties
+                .item_attribute_value(i, "action", None)
+                .unwrap()
+                .get::<String>()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(actions, ["win.document-properties", "win.word-count"]);
     eprintln!(
         "ALPHA42_CONTROLS_OK order=true entry-transitions=true search-field=true sidebar-preference=true tab-breakpoints=true document-menu=true"
     );

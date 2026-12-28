@@ -66,6 +66,7 @@ session while inspecting it.
 | Viewport ruler | [ruler.rs](../src/gnome/ruler.rs) | [ruler.rs](../src/ruler.rs); public placed-line geometry and indent/tab commands, selection leases, ruler tests and real pointer/keyboard checks. |
 | Edit/format refresh | [commands.rs](../src/gnome/commands.rs), [selection_view.rs](../src/gnome/selection_view.rs) | [formatting.rs](../src/formatting.rs); advanced_formatting tests. |
 | Open/save/close confirmation | [files.rs](../src/gnome/files.rs), [workspace.rs](../src/gnome/workspace.rs) | [saving.rs](../src/saving.rs); saving/recovery_search tests. |
+| Recent documents, word count | [recent.rs](../src/gnome/recent.rs), [word_count.rs](../src/gnome/word_count.rs) | GTK's recent list, limited to Leaf's own entries; [statistics.rs](../src/statistics.rs) and `tools/everyday47-key-test.sh`. |
 | Pages, zoom, thumbnails, HiDPI | [view.rs](../src/gnome/view.rs), [paintable.rs](../src/gnome/paintable.rs) | [viewer_layout.rs](../src/viewer_layout.rs); hidpi tests and `--host-cache-ui-test`. |
 | Navigation representations | [navigation.rs](../src/gnome/navigation.rs), [tab.rs](../src/gnome/tab.rs), [view.rs](../src/gnome/view.rs) | One primary Navigation entry; per-tab Pages/Structure state and independent scroll; read-only switching and guarded target reveal. `--alpha30-ui-test` includes #131. |
 | Search and headings | [search.rs](../src/gnome/search.rs), [navigation.rs](../src/gnome/navigation.rs) | [search.rs](../src/search.rs), [navigation.rs](../src/navigation.rs); `--search-ui-test`, `--nav-ui-test`. |

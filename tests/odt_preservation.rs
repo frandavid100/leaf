@@ -193,13 +193,12 @@ fn empty_documents_do_not_gain_page_parts() {
     assert!(out.last_section.footers.default.is_none());
 }
 fn temp() -> PathBuf {
+    // Tests run in parallel, and a coarse clock can give two of them the same time.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let p = std::env::temp_dir().join(format!(
         "leaf-odt-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&p).unwrap();
     p

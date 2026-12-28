@@ -146,6 +146,7 @@ pub mod preferences;
 
 pub mod tables;
 
+pub mod statistics;
 pub mod styles;
 
 pub mod caret_motion;
