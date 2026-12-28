@@ -47,7 +47,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | --- | ---: | ---: |
 | Crashes, hangs, or failures to open or reopen | 0 | 0 |
 | Could not be saved as DOCX (protected, with fields) | 81 | 0 |
-| Index rewritten, or other fields updated, on saving | 245 | 60 |
+| Index rewritten, or other fields updated, on saving | 245 | 53 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
 | Refused as ODT | 2,751 | 964 |
 | Same page count as Word (1,542 with a reliable count) | 1,394 | 1,434 |
@@ -75,6 +75,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Several indexes.** 17 documents have more than one. Saving rewrote their lists of figures and
+  tables without links, and a bibliography; now it leaves them alone. Update Indexes rebuilds each
+  one: in those whose text hasn't changed since, the entries are the ones Word wrote, also for a
+  contents limited to one appendix.
 - **Columns.** 160 documents have columns and Word's own breaks, 2,110 of them; Leaf breaks at the
   same place in 74%. Two causes were fixed: a title beside a logo in a narrow column went on under
   the logo (3082), and a logo inside a table of the header pushed the text down (62 documents have

@@ -130,6 +130,7 @@ fn toc_edit_changes_the_existing_table_and_preserves_custom_switches() {
     assert!(references::toc_at(&s, &at));
     references::edit_toc(
         &mut s,
+        &at,
         &format!("{code} \\t \"CustomStyle,4\""),
         Some("Index"),
     )

@@ -15,7 +15,7 @@ use wordcraft_engine::{Session, cmd::page, layout::Placed};
 use wordcraft_gnome::{
     document_properties::{self, ColumnKind, ColumnScope, ColumnSetup, PageSetup},
     header_footer::{self, Region},
-    saving, tables,
+    references, saving, tables,
 };
 
 fn caret(s: &mut Session, path: &[u32]) {
@@ -429,5 +429,73 @@ fn a_logo_in_a_header_cell_stands_at_its_top_with_the_text_beside_it() {
     assert!((shape.y - places[0].1).abs() < 1.0, "{shape:?} {places:?}");
     for line in &places[..2] {
         assert!(line.0 >= shape.right(), "{shape:?} {places:?}");
+    }
+}
+
+/// A report with a contents and a list of figures, as Word saves them, both out of date.
+fn report_with_two_indexes() -> Document {
+    let mut doc = Document::from_text("Old heading\t9\nOld figure\t9\nBelow\nOne\nFigure : Kiln");
+    let styles = ["TOC1", "TableofFigures", "", "Heading1", "Caption"];
+    for (i, style) in styles.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
+        doc.para_mut(StoryRef::Body, &Path::top(i))
+            .unwrap()
+            .props
+            .style = Some((*style).into());
+    }
+    let caption = doc.para_mut(StoryRef::Body, &Path::top(4)).unwrap();
+    let seq = InlineObject::Field {
+        instr: "SEQ Figure \\* ARABIC".into(),
+        result: "1".into(),
+        locked: false,
+        dirty: false,
+        code: false,
+        form: String::new(),
+    };
+    caption.insert_object(7, seq, &Default::default()).unwrap();
+    for (i, instr) in [r#"TOC \o "1-3" \h"#, r#"TOC \h \c "Figure""#]
+        .iter()
+        .enumerate()
+    {
+        let p = doc.para_mut(StoryRef::Body, &Path::top(i)).unwrap();
+        let start = InlineObject::FieldStart {
+            instr: (*instr).into(),
+            locked: false,
+            dirty: false,
+        };
+        p.insert_object(p.len(), InlineObject::FieldEnd, &Default::default())
+            .unwrap();
+        p.insert_object(0, start, &Default::default()).unwrap();
+    }
+    doc
+}
+
+fn body_lines(s: &Session) -> Vec<String> {
+    let paragraphs = s.doc.body.iter().filter_map(|b| b.as_para());
+    paragraphs
+        .map(|p| p.plain_text())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+#[test]
+fn saving_leaves_the_indexes_of_a_file_and_update_rebuilds_them_all() {
+    let mut s = reopened(report_with_two_indexes(), "two-indexes");
+    let below = ["Below", "One", "Figure 1: Kiln"];
+    references::refresh_derived(&mut s).unwrap();
+    assert_eq!(body_lines(&s)[..2], ["Old heading\t9", "Old figure\t9"]);
+    for (i, index) in [true, true, false].into_iter().enumerate() {
+        assert_eq!(references::in_index(&s, &Pos::body(i, 5)), index);
+    }
+    references::update(&mut s).unwrap();
+    // The list of figures is still a field around its entries, in Word's style and with links.
+    for s in [&s, &reopened(s.doc.clone(), "two-indexes-updated")] {
+        let lines = body_lines(s);
+        assert_eq!(lines[..2], ["One\t1", "Figure 1: Kiln\t1"]);
+        assert_eq!(lines[2..], below);
+        let ranges = s.doc.field_ranges(StoryRef::Body);
+        let list = ranges.iter().find(|r| r.instr.contains("Figure"));
+        let entry = s.doc.para_at(&list.unwrap().start).unwrap();
+        assert_eq!(entry.props.style.as_deref(), Some("TableofFigures"));
+        assert!(entry.props_of_char(3).link.is_some(), "{entry:?}");
     }
 }

@@ -2,7 +2,10 @@ use super::*;
 use serde_json::json;
 use wordcraft_gnome::references;
 
-fn reference_action(ui: &Rc<Ui>, action: impl FnOnce(&mut Session) -> Result<(), String>) {
+pub(super) fn reference_action(
+    ui: &Rc<Ui>,
+    action: impl FnOnce(&mut Session) -> Result<(), String>,
+) {
     if tools_change(ui, action) {
         ui.document_box.grab_focus();
         caret_ensure_visible(ui);
@@ -196,11 +199,7 @@ pub(super) fn show_contents_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let existing = {
         let c = ui.current.borrow();
         let d = c.as_ref().unwrap();
-        if wordcraft_engine::cmd::references::caret_in_toc(&d.session) {
-            references::toc_field(&d.session)
-        } else {
-            None
-        }
+        references::toc_field_at(&d.session, &d.session.sel.focus)
     };
     contents_window(ui, parent, existing);
 }
@@ -262,7 +261,7 @@ pub(super) fn contents_controls(
     root.append(&hyperlinks);
     root.append(&right);
     Box::new(move |s| {
-        if let Some((_, code)) = &existing {
+        if let Some((at, code)) = &existing {
             let mut f = wordcraft_engine::cmd::references::FieldCode::parse(code);
             let mut set = |key: char, value: Option<Option<String>>| {
                 if let Some(value) = value {
@@ -314,6 +313,7 @@ pub(super) fn contents_controls(
             }
             references::edit_toc(
                 s,
+                at,
                 &code,
                 title.is_sensitive().then(|| title.text()).as_deref(),
             )
