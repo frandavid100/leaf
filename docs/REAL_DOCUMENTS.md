@@ -86,9 +86,11 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   reopened; the other two rightly refuse (1401 is read-only, 4655 only takes comments). In 11 forms
   Word leaves some sections free, and they can now be edited; that came after the count above.
   Fields that the author disabled stay so.
-- **Lost in DOCX without notice.** Picture bullets (45 use them), space between cells (80),
-  shadows and other effects of shapes (about 60), embedded objects that float: the picture stays
-  and the object goes (16), text fitted to its cell (21).
+- **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
+  5,000: space between cells (48), color changes in pictures (41), shadows and other effects (40),
+  text fitted to its cell (22), embedded files whose picture stays (21), picture bullets that a
+  paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
+  included spacing of zero, unused bullets and effects that Word had turned off.
 - **Lost in ODT without notice.** Form fields (259) and content controls in the text (154).
 - **Refused in ODT.** Column breaks and continuous sections 392, indexes and fields 316, picture
   effects 65, table descriptions 63, language and review settings 52, category 27, tracked

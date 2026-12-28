@@ -96,6 +96,7 @@ use navigation::*;
 mod paintable;
 use paintable::*;
 mod list_options;
+mod losses;
 mod paragraph;
 mod paragraph_options;
 use paragraph::*;

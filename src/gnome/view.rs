@@ -574,6 +574,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
     }
     image_drop::cancel(ui);
     cancel_clipboard_read(ui);
+    ui.losses.document(session.document_id());
     let _perf = perf_scope("leaf.opened");
     *ui.table_pointer.borrow_mut() = TablePointer::default();
     ui.picture_drag.borrow_mut().take();

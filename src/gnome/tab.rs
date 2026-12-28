@@ -74,6 +74,8 @@ pub(super) fn build_tab(
     menu_button.set_tooltip_text(Some(wordcraft_gnome::t!("Document Options")));
     accessible_name(&menu_button, wordcraft_gnome::t!("Document Options"));
     header.pack_end(&menu_button);
+    let losses = losses::Losses::new();
+    header.pack_end(losses.button());
     let top_history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     // History keeps its natural width on ordinary windows, but must not make
     // the whole split view wider than a narrow document viewport.
@@ -425,6 +427,7 @@ pub(super) fn build_tab(
     let ui = Rc::new(Ui {
         table_pointer: RefCell::new(TablePointer::default()),
         forms: forms::Forms::default(),
+        losses,
         picture_drag: RefCell::new(None),
         image_drag_active: Cell::new(false),
         image_drop: RefCell::new(None),

@@ -33,6 +33,10 @@ and older, are filled in with the pointer or the keyboard. A notice says what a 
 lets you change and offers to allow editing, asking for the password if it has one. Tests:
 `tests/forms.rs`, `tools/forms53-key-test.sh`. Not tried in Word.
 
+Item 62, a discreet notice: when a DOCX has parts that Leaf neither shows nor keeps, a button
+appears in the header, names them and offers to save a copy. It appears in 190 of the 5,000
+documents. ODT files are not checked. Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

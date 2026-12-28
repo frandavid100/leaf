@@ -4846,3 +4846,36 @@ msgstr "Ya se puede cambiar todo el documento"
 
 msgid "Allow Editing?"
 msgstr "¿Permitir editar?"
+
+msgid "Unsupported Parts"
+msgstr "Partes no compatibles"
+
+msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+msgstr "Leaf no muestra estas partes como Word, y al guardar el documento se pierden:"
+
+msgid "Save a copy to keep the original as it is."
+msgstr "Guarda una copia para conservar el original tal como está."
+
+msgid "Save a Copy…"
+msgstr "Guardar una copia…"
+
+msgid "Space between table cells"
+msgstr "Espacio entre las celdas de las tablas"
+
+msgid "Text stretched to fit its cell"
+msgstr "Texto ajustado al ancho de su celda"
+
+msgid "Bullets that are pictures"
+msgstr "Viñetas con imagen"
+
+msgid "Shadows, 3D and other effects"
+msgstr "Sombras, 3D y otros efectos"
+
+msgid "Shapes filled with a pattern"
+msgstr "Formas rellenas con una trama"
+
+msgid "Color changes in pictures"
+msgstr "Cambios de color en las imágenes"
+
+msgid "Files embedded in the document"
+msgstr "Archivos incrustados en el documento"

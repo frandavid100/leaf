@@ -30,6 +30,8 @@ wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "3d
 wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "3d721d5466efedbbee2d9e1101e3321bb08ca3ce" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
+# Already locked through WordCraft: reads the parts of a DOCX package.
+zip = { version = "9.8", default-features = false, features = ["deflate-flate2"] }
 serde_json = "1"
 # Reuse the locked matcher to expand WordCraft regex captures before case adaptation.
 regex-automata = "0.4"
@@ -40,9 +42,6 @@ unicode-segmentation = "1.13"
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"], optional = true }
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional = true }
 
-[dev-dependencies]
-# Already locked through WordCraft: tests read the parts of a saved package.
-zip = { version = "9.8", default-features = false, features = ["deflate-flate2"] }
 
 
 # WordCraft usa un backend PDF modificado. Los [patch] de una dependencia
