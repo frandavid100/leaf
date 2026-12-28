@@ -1,13 +1,5 @@
 # Current state of Leaf
 
-<!-- candidate-alpha:start -->
-## 27/12/2026 — third alpha.46 candidate, for David's testing
-
-WordCraft 0.22.0, the earlier alpha.46 work and the pull requests that were waiting for
-alpha.47, together by David's choice. It replaces the second candidate, which lost ODT
-formatting on saving. Publication waits for David's approval of this candidate.
-[Scope, validation and limits](docs/ALPHA46_REVIEW.md).
-<!-- candidate-alpha:end -->
 
 ## 28/12/2026 — everyday improvements, for the release after alpha.46
 
@@ -113,10 +105,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-alpha.45
+## Latest verified release: 0.1.0-alpha.46
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.45). Closed issues: #259, #262, #278, #280.
-Still open: #1, #99, #152, #185, #231, #252, #261, #265, #267, #268, #277, #279, #281, #282.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.46). Closed issues: #1, #99, #152, #252, #261, #265, #267, #268, #277, #281, #284, #292, #293, #300.
+Still open: #185, #231, #279, #285.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
