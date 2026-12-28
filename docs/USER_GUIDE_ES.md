@@ -15,6 +15,50 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
   Ctrl+Intro inserta un salto de página. Recuento de palabras, en el menú del
   documento o con Ctrl+Mayús+G, cuenta el documento y la selección.
+- Al volver a abrir un documento, el cursor queda donde estaba al cerrarlo; Vaciar
+  documentos recientes también borra esos sitios. Ctrl+Mayús+T reabre la última pestaña
+  cerrada. Arrastrar un documento a la ventana lo abre.
+- F3 y Ctrl+Mayús+F3 van al resultado siguiente y anterior, también con la búsqueda
+  cerrada. Ctrl+G va a una página por su número.
+- Los archivos .txt se abren como documento nuevo: al guardar, Leaf propone un DOCX y
+  no cambia el texto original.
+- F4 repite el último formato, símbolo o fecha. Ctrl+Alt+1 a Ctrl+Alt+6 ponen Título 1 a
+  Título 6. Ctrl+Alt+- escribe una raya (—) y, con Mayús, una semirraya (–).
+- En textos en español, las comillas que se teclean pasan a ser «» y, dentro de ellas, “”.
+  Se desactiva en Preferencias. Allí están también tus propias sustituciones, como «tb»
+  por «también», y el diccionario personal, donde se borran las palabras añadidas por error.
+- Limpiar texto, en Herramientas del menú del documento, quita espacios de más y párrafos vacíos de lo
+  seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios.
+- Elementos › Más elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
+  Propiedades del documento puede dividir palabras al final de la línea.
+- El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
+  duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
+  texto, y proteger con contraseña. La contraseña se aplica al guardar y no se puede
+  recuperar. Leaf también abre esos formatos, como documento nuevo.
+- Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
+  cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
+- Elementos › Cuadro de texto o forma añade cuadros, flechas, líneas, rectángulos y
+  elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
+  borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
+- Con el botón derecho en una tabla se puede ordenar, calcular sumas y medias o convertirla
+  en texto. Elementos › Más elementos › Texto a tabla hace lo contrario.
+- Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
+  entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
+- Elementos › Más elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
+  la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
+  imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
+- Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
+  páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa.
+- Preferencias permite elegir el tipo de letra y el tamaño de los documentos nuevos.
+- Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
+  Mayús+Tab hace lo contrario. F6 sale del documento con el teclado. Re Pág y Av Pág
+  mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.
+- Ctrl+Mayús+Espacio inserta un espacio que no se separa al final de la línea. Mayús+F3
+  alterna minúsculas, mayúsculas e iniciales. Ctrl+Mayús+X tacha; Ctrl+Mayús+P y
+  Ctrl+Mayús+B ponen superíndice y subíndice; Ctrl+Mayús+K crea una lista numerada;
+  Ctrl+1, Ctrl+5 y Ctrl+2 ponen interlineado sencillo, de 1,5 y doble.
+- Preferencias permite desactivar por separado las correcciones al escribir: comillas
+  curvas, mayúsculas, listas, erratas y símbolos, y enlaces.
 - El menú de tres puntos corresponde al documento: Guardar, Guardar como,
   propiedades, PDF, imprimir, zoom y los modos Editar/Sugerir. Elementos está en la barra inferior.
 - Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como. DOCX/ODT se eligen por el

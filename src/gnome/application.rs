@@ -92,8 +92,7 @@ pub(super) fn run() {
                             Some(initial),
                         );
                         if let (Some(path), Some(ui)) = (file.path(), window_document(&window)) {
-                            matches_disk(&ui, &path);
-                            recent::remember(&path);
+                            reopen::shows_file(&ui, &path);
                         }
                         if diagnostics::flag("--launch-file-test") {
                             let app = app.clone();
@@ -116,6 +115,16 @@ pub(super) fn run() {
                         }
                         let window =
                             make_window(app, false, true, false, false, false, false, false, None);
+                        if let (true, Some(path), Some(ui)) = (
+                            wordcraft_engine::io::needs_password(&error),
+                            file.path(),
+                            window_document(&window),
+                        ) {
+                            if let Some(host) = ui.host.upgrade() {
+                                passwords::ask(&host, &path);
+                            }
+                            continue;
+                        }
                         let dialog = adw::AlertDialog::new(
                             Some(wordcraft_gnome::t!("Could Not Open Document")),
                             Some(&error),

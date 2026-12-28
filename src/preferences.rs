@@ -81,14 +81,14 @@ pub fn set_autosave_mode(mode: u32) -> Result<(), String> {
     }
     update("autosave", serde_json::json!(mode))
 }
-fn read() -> serde_json::Value {
+pub(crate) fn read() -> serde_json::Value {
     std::fs::read(config_root().join("preferences.json"))
         .ok()
         .and_then(|v| serde_json::from_slice(&v).ok())
         .filter(|v: &serde_json::Value| v.is_object())
         .unwrap_or_else(|| serde_json::json!({}))
 }
-fn update(key: &str, value: serde_json::Value) -> Result<(), String> {
+pub(crate) fn update(key: &str, value: serde_json::Value) -> Result<(), String> {
     let dir = config_root();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut settings = read();
@@ -140,6 +140,86 @@ pub fn set_window_size(size: WindowSize) -> Result<(), String> {
             "maximized": size.maximized,
         }),
     )
+}
+/// How documents are shown when they open: fitted to the window, or at a fixed zoom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum View {
+    Fit(crate::viewer_layout::Fit),
+    Zoom(f32),
+}
+pub fn view() -> View {
+    use crate::viewer_layout::{Fit, MAX_ZOOM, MIN_ZOOM};
+    let saved = &read()["view"];
+    match (saved.as_str(), saved.as_f64()) {
+        (Some("page"), _) => View::Fit(Fit::Page),
+        (Some("spread"), _) => View::Fit(Fit::Spread),
+        (_, Some(zoom)) if (f64::from(MIN_ZOOM)..=f64::from(MAX_ZOOM)).contains(&zoom) => {
+            View::Zoom(zoom as f32)
+        }
+        _ => View::Fit(Fit::Width),
+    }
+}
+pub fn set_view(new: View) -> Result<(), String> {
+    use crate::viewer_layout::Fit;
+    if view() == new {
+        return Ok(());
+    }
+    update(
+        "view",
+        match new {
+            View::Fit(Fit::Width) => serde_json::json!("width"),
+            View::Fit(Fit::Page) => serde_json::json!("page"),
+            View::Fit(Fit::Spread) => serde_json::json!("spread"),
+            View::Zoom(zoom) => serde_json::json!(zoom),
+        },
+    )
+}
+pub fn sidebar_shown() -> bool {
+    read()["sidebar"].as_bool().unwrap_or(true)
+}
+pub fn set_sidebar_shown(on: bool) -> Result<(), String> {
+    if sidebar_shown() == on {
+        return Ok(());
+    }
+    update("sidebar", serde_json::json!(on))
+}
+/// Whether the window always shows the word count.
+pub fn word_counter() -> bool {
+    read()["word_counter"].as_bool().unwrap_or(false)
+}
+pub fn set_word_counter(on: bool) -> Result<(), String> {
+    update("word_counter", serde_json::json!(on))
+}
+/// The last symbols and emoji inserted, newest first.
+pub fn recent_symbols() -> Vec<String> {
+    let mut symbols: Vec<String> =
+        serde_json::from_value(read()["recent_symbols"].clone()).unwrap_or_default();
+    symbols.truncate(10);
+    symbols
+}
+pub fn add_recent_symbol(symbol: &str) -> Result<(), String> {
+    let mut symbols = recent_symbols();
+    symbols.retain(|other| other != symbol);
+    symbols.insert(0, symbol.to_owned());
+    symbols.truncate(10);
+    update("recent_symbols", serde_json::json!(symbols))
+}
+/// The font of new documents and its size in points, when the person chose one.
+pub fn document_font() -> Option<(String, f32)> {
+    let settings = read();
+    let saved = &settings["document_font"];
+    let name = saved["name"].as_str().filter(|name| !name.is_empty())?;
+    let size = saved["size"]
+        .as_f64()
+        .filter(|v| (1.0..=400.0).contains(v))?;
+    Some((name.to_owned(), size as f32))
+}
+pub fn set_document_font(font: Option<(&str, f32)>) -> Result<(), String> {
+    let value = font.map_or(
+        serde_json::Value::Null,
+        |(name, size)| serde_json::json!({"name": name, "size": size}),
+    );
+    update("document_font", value)
 }
 pub fn check_spelling() -> bool {
     read()["spelling"].as_bool().unwrap_or(true)

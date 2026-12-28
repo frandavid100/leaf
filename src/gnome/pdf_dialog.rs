@@ -1,7 +1,83 @@
 //! Native PDF destination picker; export remains separate from document saving.
 use super::*;
 
+/// Ask which pages first, unless there is only one.
 pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
+    let (current, total) = {
+        let value = ui.current.borrow();
+        let Some(doc) = value.as_ref() else { return };
+        (doc.active + 1, doc.sizes.len())
+    };
+    if total < 2 {
+        choose_destination(ui, parent, None);
+        return;
+    }
+    let dialog = adw::AlertDialog::new(Some(wordcraft_gnome::t!("Export to PDF")), None);
+    dialog.set_widget_name("pdf-pages-dialog");
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let all = gtk::CheckButton::with_label(wordcraft_gnome::t!("All Pages"));
+    let this = gtk::CheckButton::with_label(&wordcraft_gnome::i18n::interpolate(
+        wordcraft_gnome::t!("Current Page ({page})"),
+        &[("page", current.to_string())],
+    ));
+    let some = gtk::CheckButton::with_label(wordcraft_gnome::t!("Some Pages"));
+    this.set_group(Some(&all));
+    some.set_group(Some(&all));
+    some.set_widget_name("pdf-some-pages");
+    all.set_active(true);
+    let entry = gtk::Entry::new();
+    entry.set_widget_name("pdf-page-list");
+    entry.set_placeholder_text(Some("1-3,5"));
+    entry.set_activates_default(true);
+    accessible_name(&entry, wordcraft_gnome::t!("Some Pages"));
+    for choice in [&all, &this, &some] {
+        content.append(choice);
+    }
+    content.append(&entry);
+    dialog.set_extra_child(Some(&content));
+    dialog.add_response("cancel", wordcraft_gnome::t!("Cancel"));
+    dialog.add_response("next", wordcraft_gnome::t!("Continue"));
+    dialog.set_response_appearance("next", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("next"));
+    dialog.set_close_response("cancel");
+    let valid = move |some: &gtk::CheckButton, entry: &gtk::Entry| {
+        !some.is_active() || pdf_export::page_list(&entry.text(), total).is_some()
+    };
+    let (weak, some_ref) = (dialog.downgrade(), some.downgrade());
+    entry.connect_changed(move |entry| {
+        if let (Some(dialog), Some(some)) = (weak.upgrade(), some_ref.upgrade()) {
+            some.set_active(true);
+            dialog.set_response_enabled("next", valid(&some, entry));
+        }
+    });
+    let (weak, entry_ref) = (dialog.downgrade(), entry.downgrade());
+    some.connect_toggled(move |some| {
+        if let (Some(dialog), Some(entry)) = (weak.upgrade(), entry_ref.upgrade()) {
+            dialog.set_response_enabled("next", valid(some, &entry));
+            if some.is_active() && !entry.has_focus() {
+                entry.grab_focus();
+            }
+        }
+    });
+    let (ui, window) = (Rc::downgrade(ui), parent.downgrade());
+    dialog.connect_response(None, move |_, response| {
+        let (Some(ui), Some(window)) = (ui.upgrade(), window.upgrade()) else {
+            return;
+        };
+        if response != "next" || ui.closed.get() {
+            return;
+        }
+        let pages = if some.is_active() {
+            Some(entry.text().to_string())
+        } else {
+            this.is_active().then(|| current.to_string())
+        };
+        choose_destination(&ui, &window, pages);
+    });
+    dialog.present(Some(parent));
+}
+
+fn choose_destination(ui: &Rc<Ui>, parent: &ApplicationWindow, pages: Option<String>) {
     let dialog = gtk::FileDialog::new();
     dialog.set_title(wordcraft_gnome::t!("Export to PDF"));
     dialog.set_modal(true);
@@ -43,7 +119,7 @@ pub(super) fn export_pdf_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                         let s = &current.as_ref().unwrap().session;
                         (s.doc.clone(), s.path.clone())
                     };
-                    run_export(&ui, doc, document_path, path, true);
+                    run_export(&ui, doc, document_path, path, pages.clone(), true);
                 }
                 Err(e)
                     if e.matches(gtk::DialogError::Cancelled)
@@ -61,18 +137,25 @@ pub(super) fn run_export(
     doc: wordcraft_doc::Document,
     document_path: Option<std::path::PathBuf>,
     path: std::path::PathBuf,
+    pages: Option<String>,
     check: bool,
 ) {
     ui.toasts
         .add_toast(Toast::new(wordcraft_gnome::t!("Exporting PDF…")));
     let weak = Rc::downgrade(ui);
     glib::MainContext::default().spawn_local(async move {
-        let (task_doc, task_document_path, task_path) =
-            (doc.clone(), document_path.clone(), path.clone());
+        let (task_doc, task_document_path, task_path, task_pages) = (
+            doc.clone(),
+            document_path.clone(),
+            path.clone(),
+            pages.clone(),
+        );
         let result = gio::spawn_blocking(move || {
             let mut session = Session::new(task_doc);
             session.path = task_document_path;
-            if check {
+            if let Some(pages) = task_pages {
+                pdf_export::export_pages(&mut session, &task_path, &pages, check)
+            } else if check {
                 pdf_export::export_if_complete(&mut session, &task_path)
             } else {
                 pdf_export::export(&mut session, &task_path).map(|()| None)
@@ -86,7 +169,7 @@ pub(super) fn run_export(
             Ok(Ok(None)) => wordcraft_gnome::t!("PDF Exported").to_string(),
             Ok(Ok(Some(missing))) => {
                 confirm_incomplete(&ui, missing, move |ui| {
-                    run_export(ui, doc, document_path, path, false)
+                    run_export(ui, doc, document_path, path, pages, false)
                 });
                 return;
             }

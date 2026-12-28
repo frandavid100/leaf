@@ -6,6 +6,7 @@ pub(super) enum DocumentContext {
     Text,
     Table,
     Picture,
+    Shape,
 }
 
 pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentContext> {
@@ -37,15 +38,15 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
             });
         text || cells
     };
-    let picture = if keep {
+    let drawing = if keep {
         ui.current
             .borrow()
             .as_ref()
-            .is_some_and(|d| pictures::selected(&d.session).is_some())
+            .is_some_and(|d| wordcraft_gnome::drawings::selected(&d.session).is_some())
     } else {
         select_picture_at_canvas(ui, x, y)
     };
-    if !keep && !picture {
+    if !keep && !drawing {
         let mut value = ui.current.borrow_mut();
         let d = value.as_mut()?;
         if let Err(e) = selection::set_caret(&mut d.session, &pos, false) {
@@ -54,7 +55,10 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
         }
     }
     refresh_selection(ui);
-    Some(if picture {
+    let shape = |d: &Current| wordcraft_gnome::drawings::shape(&d.session).is_some();
+    Some(if ui.current.borrow().as_ref().is_some_and(shape) {
+        DocumentContext::Shape
+    } else if drawing {
         DocumentContext::Picture
     } else if pos.path.cell().is_some() {
         DocumentContext::Table
@@ -451,6 +455,21 @@ pub(super) fn show_document_context(
                     }
                 },
             );
+            let p = parent.downgrade();
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Save Image As…"),
+                "picture-save",
+                true,
+                move |u| {
+                    if let Some(p) = p.upgrade() {
+                        save_picture(u, &p);
+                    }
+                },
+            );
             context_item(
                 &specific,
                 &group,
@@ -463,6 +482,9 @@ pub(super) fn show_document_context(
                     tools_change(u, pictures::delete);
                 },
             );
+        }
+        DocumentContext::Shape => {
+            drawings::context_items(&specific, &group, &pop, ui, parent);
         }
         DocumentContext::Table => {
             for (title, prefix, items) in [
@@ -496,6 +518,13 @@ pub(super) fn show_document_context(
                     wordcraft_gnome::t!("Delete"),
                     "delete",
                     DELETE.map(|(title, command)| (title(), command)).to_vec(),
+                ),
+                (
+                    wordcraft_gnome::t!("Calculate"),
+                    "calculate",
+                    table_data::CALCULATE
+                        .map(|(title, command)| (title(), command))
+                        .to_vec(),
                 ),
             ] {
                 let sub = gio::Menu::new();
@@ -572,6 +601,31 @@ pub(super) fn show_document_context(
                 &group,
                 &pop,
                 ui,
+                wordcraft_gnome::t!("Sort Table…"),
+                "sort",
+                true,
+                move |u| {
+                    if let Some(p) = p.upgrade() {
+                        table_data::show_sort(u, &p);
+                    }
+                },
+            );
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Table to Text"),
+                "to-text",
+                true,
+                |u| table_command(u, "leaf.toText", serde_json::json!({})),
+            );
+            let p = parent.downgrade();
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
                 wordcraft_gnome::t!("Table Properties"),
                 "table-properties",
                 true,
@@ -633,7 +687,9 @@ pub(super) fn show_document_context(
 }
 pub(super) fn show_table_context_at(ui: &Rc<Ui>, parent: &ApplicationWindow, x: i32, y: i32) {
     let kind = ui.current.borrow().as_ref().map(|d| {
-        if pictures::selected(&d.session).is_some() {
+        if wordcraft_gnome::drawings::shape(&d.session).is_some() {
+            DocumentContext::Shape
+        } else if pictures::selected(&d.session).is_some() {
             DocumentContext::Picture
         } else if wordcraft_gnome::tables::in_table(&d.session) {
             DocumentContext::Table

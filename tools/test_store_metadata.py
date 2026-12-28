@@ -4,10 +4,12 @@ import json
 import pathlib
 import tempfile
 import unittest
+import unittest.mock
+import urllib.error
 import xml.etree.ElementTree as ET
 
 from metainfo_translations import LANG, text_nodes, translate
-from release_metadata import check_screenshots, generate, load_news, notes_markdown, release_element
+from release_metadata import check_screenshots, generate, load_news, notes_markdown, open_url, release_element
 
 
 class StoreMetadataTests(unittest.TestCase):
@@ -60,6 +62,20 @@ class StoreMetadataTests(unittest.TestCase):
             else:
                 with self.assertRaises(ValueError):
                     check_screenshots(xml)
+
+    def test_a_busy_server_is_asked_again_but_a_missing_file_is_not(self):
+        def refused(code):
+            return urllib.error.HTTPError('https://example.org', code, '', {}, None)
+        with unittest.mock.patch('release_metadata.time.sleep'), \
+                unittest.mock.patch('urllib.request.urlopen') as opened:
+            opened.side_effect = [refused(503), refused(503), 'picture']
+            self.assertEqual(open_url('https://example.org'), 'picture')
+            for code, tries in [(503, 5), (404, 1)]:
+                opened.reset_mock()
+                opened.side_effect = [refused(code)] * 5
+                with self.assertRaises(urllib.error.HTTPError):
+                    open_url('https://example.org')
+                self.assertEqual(opened.call_count, tries)
 
 
 if __name__ == '__main__':

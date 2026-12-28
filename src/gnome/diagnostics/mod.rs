@@ -19,6 +19,14 @@
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
+//! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
+//! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
+//! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
+//! | `files48` | rename, duplicate and insert documents, sort and convert tables |
+//! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
+//! | `drawings48` | Text boxes and shapes with the pointer |
+//! | `versions48` | Passwords and the comparison of two versions |
+//! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
 //! | `format136` | Format menu families, native colours, direct fonts, pointer back navigation (issue #136) |
 //! | `issues300` | Shortcuts in non-Latin layouts (#300), toolbar font size (#284), incomplete PDF warning (#293) |
@@ -189,16 +197,30 @@ pub(super) mod alpha43_checks;
 pub(super) mod capture_ready;
 #[path = "cells265.rs"]
 pub(super) mod cells265_checks;
+#[path = "design48.rs"]
+pub(super) mod design48_checks;
+#[path = "drawings48.rs"]
+pub(super) mod drawings48_checks;
 #[path = "everyday47.rs"]
 pub(super) mod everyday47_checks;
+#[path = "files48.rs"]
+pub(super) mod files48_checks;
+#[path = "finding48.rs"]
+pub(super) mod finding48_checks;
 #[path = "fonts279.rs"]
 pub(super) mod fonts279_checks;
+#[path = "insert48.rs"]
+pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
 pub(super) mod issues300_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
 #[path = "toolbar41.rs"]
 pub(super) mod toolbar41_checks;
+#[path = "typing48.rs"]
+pub(super) mod typing48_checks;
+#[path = "versions48.rs"]
+pub(super) mod versions48_checks;
 #[path = "windows.rs"]
 pub(super) mod windows_checks;
 #[path = "workflows37.rs"]
@@ -207,3 +229,5 @@ pub(super) mod workflows37_checks;
 pub(super) mod workflows38_checks;
 #[path = "workflows40.rs"]
 pub(super) mod workflows40_checks;
+#[path = "writing48.rs"]
+pub(super) mod writing48_checks;

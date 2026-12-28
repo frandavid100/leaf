@@ -618,7 +618,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             let s = &current.as_ref().unwrap().session;
             let p = pictures::selected(s).unwrap().0;
             assert_eq!(
-                pictures::transparency_of(s.doc.para_at(&p).unwrap().object_at(p.off).unwrap()),
+                pictures::tone_of(
+                    s.doc.para_at(&p).unwrap().object_at(p.off).unwrap(),
+                    pictures::Tone::Transparency
+                ),
                 Some(40.)
             );
         }

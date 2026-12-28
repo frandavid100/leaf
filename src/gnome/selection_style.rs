@@ -45,7 +45,7 @@ pub(super) fn paint_selection(
     let (bg, fg) = selection_colors(widget, focused);
     let selected_picture = ui.current.try_borrow().ok().is_some_and(|c| {
         c.as_ref()
-            .is_some_and(|d| pictures::selected(&d.session).is_some())
+            .is_some_and(|d| wordcraft_gnome::drawings::selected(&d.session).is_some())
     });
     if selected_picture {
         let _ = cr.save();

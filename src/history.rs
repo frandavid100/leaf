@@ -44,7 +44,7 @@ pub struct RepeatAction {
     params: Value,
 }
 impl RepeatAction {
-    /// Deliberately supports scalar character/paragraph formatting only. No
+    /// Deliberately supports scalar character/paragraph formatting, symbols and dates. No
     /// selection IDs, clipboard content, IO or structural commands are replayed.
     pub fn capture(s: &Session) -> Option<Self> {
         let (id, args) = s.last_command.as_ref()?;
@@ -52,7 +52,7 @@ impl RepeatAction {
             "format.bold" => Some("bold"),
             "format.italic" => Some("italic"),
             "format.underline" => Some("underline"),
-            "format.strike" => Some("strike"),
+            "format.strike" | "format.strikethrough" => Some("strike"),
             "format.superscript" | "format.subscript" => Some("vertAlign"),
             "format.smallCaps" => Some("smallCaps"),
             "format.allCaps" => Some("caps"),
@@ -91,6 +91,9 @@ impl RepeatAction {
             let allowed = match id.as_str() {
                 "format.set" => vec!["props"],
                 "format.changeCase" => vec!["mode"],
+                "insert.symbol" => vec!["char"],
+                "insert.dateTime" => vec!["format"],
+                "para.heading1" | "para.heading2" | "para.heading3" | "para.normal" => vec![],
                 "format.clear" | "format.resetChar" | "format.growFont" | "format.shrinkFont" => {
                     vec![]
                 }
@@ -389,8 +392,13 @@ pub fn description(label: &str) -> String {
         "Line Break" => wordcraft_gnome::t!("Line Break"),
         "Line and Paragraph Spacing" => wordcraft_gnome::t!("Line and Paragraph Spacing"),
         "Modify Style" => wordcraft_gnome::t!("Modify Style"),
+        "Move Paragraph Down" => wordcraft_gnome::t!("Move Paragraph Down"),
+        "Move Paragraph Up" => wordcraft_gnome::t!("Move Paragraph Up"),
         "Move Table by Dragging" => wordcraft_gnome::t!("Move Table by Dragging"),
         "New Comment" => wordcraft_gnome::t!("New Comment"),
+        "Symbol" => wordcraft_gnome::t!("Symbol"),
+        "Date & Time" => wordcraft_gnome::t!("Date and Time"),
+        "Nonbreaking Space" => wordcraft_gnome::t!("Nonbreaking Space"),
         "Normal Style" => wordcraft_gnome::t!("Normal Style"),
         "Page Setup" => wordcraft_gnome::t!("Page Setup"),
         "Pictures" => wordcraft_gnome::t!("Pictures"),

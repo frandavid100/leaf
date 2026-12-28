@@ -70,6 +70,30 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--everyday47-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, everyday47_checks::run);
     }
+    if requested("--finding48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, finding48_checks::run);
+    }
+    if requested("--insert48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, insert48_checks::run);
+    }
+    if requested("--writing48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, writing48_checks::run);
+    }
+    if requested("--files48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, files48_checks::run);
+    }
+    if requested("--design48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, design48_checks::run);
+    }
+    if requested("--drawings48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, drawings48_checks::run);
+    }
+    if requested("--versions48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, versions48_checks::run);
+    }
+    if requested("--typing48-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, typing48_checks::run);
+    }
     if requested("--layout300-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, issues300_checks::run);
     }

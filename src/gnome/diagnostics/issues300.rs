@@ -49,7 +49,7 @@ async fn incomplete_pdf(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let pdf = folder.join("missing.pdf");
     let doc = wordcraft_doc::Document::from_text("Unassigned \u{40000}");
     for accept in [false, true] {
-        pdf_dialog::run_export(ui, doc.clone(), None, pdf.clone(), true);
+        pdf_dialog::run_export(ui, doc.clone(), None, pdf.clone(), None, true);
         until("the PDF warning", || window.visible_dialog().is_some()).await;
         assert!(!pdf.exists(), "the warning comes before writing");
         let dialog = window

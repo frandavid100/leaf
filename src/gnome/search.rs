@@ -187,6 +187,50 @@ impl SearchPanel {
         *self.hits.borrow_mut() = hits;
         refresh_selection(&ui);
     }
+    /// The next or previous match from the caret, with the panel open or closed.
+    pub(super) fn step(self: &Rc<Self>, forward: bool) {
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        if self.query.text().is_empty() {
+            self.show(false);
+            return;
+        }
+        let open = self.toggle.is_active();
+        if open {
+            self.refresh();
+        }
+        let result = {
+            let mut state = ui.current.borrow_mut();
+            let Some(doc) = state.as_mut() else { return };
+            let hits = if open {
+                Ok(self.hits.borrow().clone())
+            } else {
+                wordcraft_gnome::search::query_with(
+                    &mut doc.session,
+                    &self.query.text(),
+                    &self.options(),
+                    self.range.borrow().as_ref(),
+                )
+            };
+            hits.map(|hits| {
+                let next = wordcraft_gnome::search::from_caret(&doc.session, &hits, forward)?;
+                Some((next, hits[next].clone()))
+            })
+        };
+        match result {
+            Ok(Some((index, hit))) => {
+                self.select(&ui, &hit);
+                if open && let Some(row) = self.list.row_at_index(index as i32) {
+                    self.list.select_row(Some(&row));
+                }
+            }
+            Ok(None) => ui
+                .toasts
+                .add_toast(Toast::new(wordcraft_gnome::t!("No Matches"))),
+            Err(error) => ui.toasts.add_toast(Toast::new(&error)),
+        }
+    }
     pub(super) fn activate(&self, index: usize) {
         let Some(ui) = self.ui.upgrade() else {
             return;
@@ -194,10 +238,17 @@ impl SearchPanel {
         let Some(hit) = self.hits.borrow().get(index).cloned() else {
             return;
         };
+        if self.select(&ui, &hit)
+            && let Some(row) = self.list.row_at_index(index as i32)
+        {
+            self.list.select_row(Some(&row));
+        }
+    }
+    fn select(&self, ui: &Rc<Ui>, hit: &wordcraft_gnome::search::Hit) -> bool {
         let result = {
             let mut state = ui.current.borrow_mut();
             state.as_mut().map(|d| {
-                let r = wordcraft_gnome::search::select(&mut d.session, &hit);
+                let r = wordcraft_gnome::search::select(&mut d.session, hit);
                 if r.is_ok() {
                     d.session.page_hint = hit.page.unwrap_or(0);
                 }
@@ -206,13 +257,11 @@ impl SearchPanel {
         };
         if let Some(Err(e)) = result {
             ui.toasts.add_toast(Toast::new(&e));
-            return;
+            return false;
         }
-        refresh_selection(&ui);
-        caret_ensure_visible(&ui);
-        if let Some(row) = self.list.row_at_index(index as i32) {
-            self.list.select_row(Some(&row));
-        }
+        refresh_selection(ui);
+        caret_ensure_visible(ui);
+        true
     }
     pub(super) fn replace_all(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else {

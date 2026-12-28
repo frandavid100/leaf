@@ -1,7 +1,7 @@
 use serde_json::json;
 use wordcraft_doc::{Document, StoryRef, para::InlineObject};
 use wordcraft_engine::Session;
-use wordcraft_gnome::pictures;
+use wordcraft_gnome::pictures::{self, Tone};
 #[test]
 fn crop_rotation_and_alternative_metadata_keep_source_data_and_round_trip_docx() {
     let mut s = Session::new(Document::new());
@@ -83,10 +83,13 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
     .unwrap();
     let before = s.doc.clone();
     let depth = s.undo_depth();
-    pictures::transparency(&mut s, 35.).unwrap();
+    pictures::set_tone(&mut s, Tone::Transparency, 35.).unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     assert_eq!(s.doc.media, before.media, "the original bytes are kept");
-    assert_eq!(pictures::transparency_of(&image(&s.doc)), Some(35.));
+    assert_eq!(
+        pictures::tone_of(&image(&s.doc), Tone::Transparency),
+        Some(35.)
+    );
     // Everything except the transparency is as it was.
     let mut expected = image(&before);
     if let InlineObject::Image { fx, .. } = &mut expected {
@@ -97,7 +100,10 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
     let bytes = wordcraft_engine::io::save_bytes("image.docx", &s.doc).unwrap();
     let mut reopened =
         Session::new(wordcraft_engine::io::open_bytes("image.docx", &bytes).unwrap());
-    assert_eq!(pictures::transparency_of(&image(&reopened.doc)), Some(35.));
+    assert_eq!(
+        pictures::tone_of(&image(&reopened.doc), Tone::Transparency),
+        Some(35.)
+    );
     assert!(
         reopened
             .doc
@@ -120,8 +126,11 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
         off,
     };
     pictures::select(&mut reopened, &pos).unwrap();
-    pictures::transparency(&mut reopened, 0.).unwrap();
-    assert_eq!(pictures::transparency_of(&image(&reopened.doc)), Some(0.));
+    pictures::set_tone(&mut reopened, Tone::Transparency, 0.).unwrap();
+    assert_eq!(
+        pictures::tone_of(&image(&reopened.doc), Tone::Transparency),
+        Some(0.)
+    );
 
     assert!(
         wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("a.odt"))
@@ -134,13 +143,13 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
 #[test]
 fn transparency_rejects_invalid_values_and_missing_images() {
     let mut s = Session::new(Document::new());
-    assert!(pictures::transparency(&mut s, 50.).is_err());
+    assert!(pictures::set_tone(&mut s, Tone::Transparency, 50.).is_err());
     let data =
         wordcraft_engine::cmd::insert::base64_decode(include_str!("fixtures/picture.b64")).unwrap();
     pictures::insert_data(&mut s, &data).unwrap();
     let before = s.doc.clone();
     for value in [-1., 100.5, f64::NAN] {
-        assert!(pictures::transparency(&mut s, value).is_err());
+        assert!(pictures::set_tone(&mut s, Tone::Transparency, value).is_err());
     }
     assert_eq!(s.doc, before);
 }
@@ -153,7 +162,7 @@ fn borders_are_drawn_separately_and_round_trip_docx() {
     let data =
         wordcraft_engine::cmd::insert::base64_decode(include_str!("fixtures/picture.b64")).unwrap();
     pictures::insert_data(&mut s, &data).unwrap();
-    pictures::transparency(&mut s, 20.).unwrap();
+    pictures::set_tone(&mut s, Tone::Transparency, 20.).unwrap();
     let before = s.doc.clone();
     let depth = s.undo_depth();
     pictures::border(&mut s, &json!({"color":"C00000"})).unwrap();
@@ -167,7 +176,10 @@ fn borders_are_drawn_separately_and_round_trip_docx() {
         let bytes = wordcraft_engine::io::save_bytes("image.docx", &s.doc).unwrap();
         let reopened = wordcraft_engine::io::open_bytes("image.docx", &bytes).unwrap();
         assert_eq!(pictures::outline_of(&image(&reopened)), Some(outline));
-        assert_eq!(pictures::transparency_of(&image(&reopened)), Some(20.));
+        assert_eq!(
+            pictures::tone_of(&image(&reopened), Tone::Transparency),
+            Some(20.)
+        );
     }
     assert_eq!(s.doc.media, before.media, "the picture itself is untouched");
     assert_eq!(pictures::layout(&s).unwrap().effect, [1.5; 4]);
@@ -285,7 +297,7 @@ fn replacement_keeps_the_object_and_follows_the_chosen_size() {
     )
     .unwrap();
     s.run("object.altText", &json!({"text":"A chart"})).unwrap();
-    pictures::transparency(&mut s, 25.).unwrap();
+    pictures::set_tone(&mut s, Tone::Transparency, 25.).unwrap();
     s.run("picture.crop", &json!({"left":0.1})).unwrap();
     pictures::resize(&mut s, 100., 50., false, true).unwrap();
     assert!(pictures::replacement_changes_shape(&s, (20, 50)));

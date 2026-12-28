@@ -184,6 +184,25 @@ pub fn add(s: &mut Session, i: &Issue) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
+/// The words the person added, in alphabetical order.
+pub fn personal_words() -> Vec<String> {
+    let mut words = wordcraft_engine::proof::user_dictionary();
+    words.sort_by_key(|word| word.to_lowercase());
+    words
+}
+/// Add or delete a word of the personal dictionary, shared by every document.
+pub fn change_personal_word(word: &str, add: bool) -> Result<(), String> {
+    let word = word.trim();
+    if add && wordcraft_engine::proof::custom_word(word).is_none() {
+        return Err(wordcraft_gnome::t!("Write a single word").into());
+    }
+    let mut s = Session::new(wordcraft_doc::Document::new());
+    configure(&mut s);
+    let key = if add { "addWords" } else { "removeWords" };
+    s.run("file.options", &json!({key: [word]}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
 /// Apply to the selection/typing position or every visible story in one undo step.
 pub fn language(s: &mut Session, tag: &str, no_proof: bool, whole: bool) -> Result<bool, String> {
     let tag = wordcraft_engine::proof::lang::normalize_tag(tag).ok_or(wordcraft_gnome::t!(
@@ -336,4 +355,5 @@ pub fn configure(s: &mut Session) {
     s.prefs.default_language = Some(crate::proofing_defaults::language(s));
     s.view.proofing = true;
     s.prefs.check_spelling = true;
+    crate::autocorrect::configure(s);
 }

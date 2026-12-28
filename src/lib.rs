@@ -2,10 +2,13 @@
 //! Opening, pagination and rendering logic here does not depend on GTK.
 
 extern crate self as wordcraft_gnome;
+pub mod autocorrect;
 pub mod captions;
 pub mod cell_borders;
 pub mod cell_margins;
+pub mod cleaning;
 pub mod clipboard_html;
+pub mod comparison;
 pub mod font_install;
 pub mod highlight;
 pub mod i18n;
@@ -28,29 +31,58 @@ pub fn sample_session() -> Session {
 }
 
 /// Utiliza el comando file.open, el mismo que emplea WordCraft.
+/// Files of other formats are opened as new documents: writing over them would lose what
+/// the format cannot keep. `saving::export` writes a copy in these formats.
+pub fn is_imported(path: &Path) -> bool {
+    IMPORTED.iter().any(|kind| has_extension(path, kind))
+}
+pub const IMPORTED: [&str; 6] = ["txt", "rtf", "md", "markdown", "html", "htm"];
+
+fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
+}
+
+/// Whether Leaf opens files with this extension.
+pub fn can_open(path: &Path) -> bool {
+    is_imported(path) || ["docx", "odt"].iter().any(|kind| has_extension(path, kind))
+}
+
 pub fn open_document(path: &Path) -> Result<Session, String> {
+    open_protected(path, None)
+}
+
+/// Open a file that may have a password. Without the right one the error satisfies
+/// `wordcraft_engine::io::needs_password` or `wrong_password`.
+pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, String> {
     if !path.is_file() {
         return Err(wordcraft_gnome::t!("The file does not exist or is not a regular file").into());
     }
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if !["docx", "odt"]
-        .iter()
-        .any(|ext| extension.eq_ignore_ascii_case(ext))
-    {
-        return Err(wordcraft_gnome::t!("Only DOCX and ODT files are supported").into());
+    if !can_open(path) {
+        return Err(wordcraft_gnome::t!(
+            "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+        )
+        .into());
     }
     let name = path.to_str().ok_or(wordcraft_gnome::t!(
         "The file path cannot be represented as UTF-8"
     ))?;
     let mut session = Session::new(Document::new());
     session
-        .run("file.open", &serde_json::json!({"path": name}))
+        .run(
+            "file.open",
+            &serde_json::json!({"path": name, "password": password}),
+        )
         .map_err(|e| {
             wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
                 &[("e", format!("{}", e))],
             )
         })?;
+    if is_imported(path) {
+        // Saving asks for a document file: nothing writes over the original.
+        session.path = None;
+    }
     Ok(session)
 }
 
@@ -135,6 +167,7 @@ pub mod viewer_layout;
 
 pub mod selection;
 
+pub mod dates;
 pub mod editing;
 
 pub mod formatting;
@@ -144,6 +177,7 @@ pub mod saving;
 
 pub mod preferences;
 
+pub mod table_data;
 pub mod tables;
 
 pub mod statistics;
@@ -157,10 +191,13 @@ pub mod navigation;
 
 pub mod dictionaries;
 pub mod document_properties;
+pub mod drawings;
 pub mod header_footer;
+pub mod page_background;
 pub mod page_options;
 pub mod pdf_export;
 pub mod pictures;
+pub mod places;
 pub mod proofing;
 pub mod proofing_defaults;
 

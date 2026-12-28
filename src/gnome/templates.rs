@@ -501,6 +501,13 @@ impl Gallery {
                     gallery
                         .recovery_group
                         .set_visible(!inventory.documents.is_empty());
+                    // Unsaved work must be seen, even by who hides the sidebar.
+                    if !inventory.documents.is_empty()
+                        && let Some(ui) = gallery.valid_ui()
+                        && !ui.sidebar.is_collapsed()
+                    {
+                        ui.sidebar.set_show_sidebar(true);
+                    }
                     let mut previews = Vec::new();
                     for record in inventory.documents {
                         let button = gtk::Button::new();
@@ -744,7 +751,7 @@ fn refresh_recoveries() {
         }
     });
 }
-fn refresh_folders() {
+pub(super) fn refresh_folders() {
     WORKSPACES.with(|hosts| {
         for host in hosts.borrow().iter() {
             for (_, ui) in host.docs.borrow().iter() {

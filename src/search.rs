@@ -39,6 +39,30 @@ pub struct Options {
     pub preserve_case: bool,
     pub scope: Scope,
 }
+/// The match after (or before) the caret, going round at the ends. A match in another
+/// story than the caret's is only reached from the ones around it.
+pub fn from_caret(session: &Session, hits: &[Hit], forward: bool) -> Option<usize> {
+    let last = hits.len().checked_sub(1)?;
+    let (start, end) = session.sel.ordered();
+    if let Some(current) = hits.iter().position(|h| h.start == start && h.end == end) {
+        return Some(match forward {
+            true if current == last => 0,
+            true => current + 1,
+            false if current == 0 => last,
+            false => current - 1,
+        });
+    }
+    let mut near = hits
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| h.start.story == start.story);
+    let found = if forward {
+        near.find(|(_, h)| h.start >= end)
+    } else {
+        near.rfind(|(_, h)| h.end <= start)
+    };
+    Some(found.map_or(if forward { 0 } else { last }, |(index, _)| index))
+}
 /// A disposable range index, never another document. Foreign edits invalidate it.
 #[derive(Clone, Debug)]
 pub struct Range {

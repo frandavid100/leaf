@@ -787,9 +787,6 @@ msgstr "Numbering"
 msgid "Offset (pt)"
 msgstr "Offset (pt)"
 
-msgid "Only DOCX and ODT files are supported"
-msgstr "Only DOCX and ODT files are supported"
-
 msgid "Open"
 msgstr "Open"
 
@@ -1420,9 +1417,6 @@ msgstr "Choose Font"
 msgid "Choose Font…"
 msgstr "Choose Font…"
 
-msgid "DOCX and ODT Documents"
-msgstr "DOCX and ODT Documents"
-
 msgid "Only local files are supported"
 msgstr "Only local files are supported"
 
@@ -1527,9 +1521,6 @@ msgstr "{size} pt"
 
 msgid "Create and edit documents"
 msgstr "Create and edit documents"
-
-msgid "document;word;docx;odt;write;"
-msgstr "document;word;docx;odt;write;"
 
 msgid "Leaf is an experimental GTK4 and libadwaita document editor powered by WordCraft."
 msgstr "Leaf is an experimental GTK4 and libadwaita document editor powered by WordCraft."
@@ -4213,3 +4204,588 @@ msgstr "Save as DOCX to preserve pictures linked to another file. The current OD
 
 msgid "Include .pdf in the file name"
 msgstr "Include .pdf in the file name"
+
+msgid "Move Paragraph Down"
+msgstr "Move Paragraph Down"
+
+msgid "Move Paragraph Up"
+msgstr "Move Paragraph Up"
+
+msgid "Nonbreaking Space"
+msgstr "Nonbreaking Space"
+
+msgid "Single Line Spacing"
+msgstr "Single Line Spacing"
+
+msgid "1.5 Line Spacing"
+msgstr "1.5 Line Spacing"
+
+msgid "Double Line Spacing"
+msgstr "Double Line Spacing"
+
+msgid "Corrections While Typing"
+msgstr "Corrections While Typing"
+
+msgid "Curly Quotes"
+msgstr "Curly Quotes"
+
+msgid "Automatic Capitals"
+msgstr "Automatic Capitals"
+
+msgid "Lists from Hyphens and Numbers"
+msgstr "Lists from Hyphens and Numbers"
+
+msgid "Typos, Dashes and Symbols"
+msgstr "Typos, Dashes and Symbols"
+
+msgid "Links from Web Addresses"
+msgstr "Links from Web Addresses"
+
+msgid "Reopen Closed Tab"
+msgstr "Reopen Closed Tab"
+
+msgid "Go to Page…"
+msgstr "Go to Page…"
+
+msgid "Next Match"
+msgstr "Next Match"
+
+msgid "Previous Match"
+msgstr "Previous Match"
+
+msgid "Go to Page"
+msgstr "Go to Page"
+
+msgid "Page number, from 1 to {total}"
+msgstr "Page number, from 1 to {total}"
+
+msgid "Go"
+msgstr "Go"
+
+msgid "No Closed Tabs to Reopen"
+msgstr "No Closed Tabs to Reopen"
+
+msgid "document;word;docx;odt;txt;write;"
+msgstr "document;word;docx;odt;txt;write;"
+
+msgid "Save Image As…"
+msgstr "Save Image As…"
+
+msgid "Date and Time"
+msgstr "Date and Time"
+
+msgid "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
+msgstr "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
+
+msgid "Punctuation"
+msgstr "Punctuation"
+
+msgid "Currency"
+msgstr "Currency"
+
+msgid "Mathematics"
+msgstr "Mathematics"
+
+msgid "Arrows"
+msgstr "Arrows"
+
+msgid "Greek Letters"
+msgstr "Greek Letters"
+
+msgid "Shapes and Marks"
+msgstr "Shapes and Marks"
+
+msgid "Symbols and Emoji"
+msgstr "Symbols and Emoji"
+
+msgid "Emoji"
+msgstr "Emoji"
+
+msgid "Recently Used"
+msgstr "Recently Used"
+
+msgid "Symbols and Emoji…"
+msgstr "Symbols and Emoji…"
+
+msgid "Date and Time…"
+msgstr "Date and Time…"
+
+msgid "Save as Template…"
+msgstr "Save as Template…"
+
+msgid "Full Screen"
+msgstr "Full Screen"
+
+msgid "All Pages"
+msgstr "All Pages"
+
+msgid "Current Page ({page})"
+msgstr "Current Page ({page})"
+
+msgid "Some Pages"
+msgstr "Some Pages"
+
+msgid "Continue"
+msgstr "Continue"
+
+msgid "Save Image"
+msgstr "Save Image"
+
+msgid "Image Saved"
+msgstr "Image Saved"
+
+msgid "Save as Template"
+msgstr "Save as Template"
+
+msgid "Templates (.dotx)"
+msgstr "Templates (.dotx)"
+
+msgid "Template Saved"
+msgstr "Template Saved"
+
+msgid "New Documents"
+msgstr "New Documents"
+
+msgid "Use the Original Font"
+msgstr "Use the Original Font"
+
+msgid "Symbol"
+msgstr "Symbol"
+
+msgid "Write pages as 1-3,5"
+msgstr "Write pages as 1-3,5"
+
+msgid "The image is not in the document"
+msgstr "The image is not in the document"
+
+msgid "Include .dotx in the file name"
+msgstr "Include .dotx in the file name"
+
+msgid "Write one word and the text that replaces it."
+msgstr "Write one word and the text that replaces it."
+
+msgid "Clean Up Text"
+msgstr "Clean Up Text"
+
+msgid "Hyphenate at Line Ends"
+msgstr "Hyphenate at Line Ends"
+
+msgid "There are no spare spaces or empty paragraphs"
+msgstr "There are no spare spaces or empty paragraphs"
+
+msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
+msgstr "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
+
+msgid "Footnotes to Endnotes"
+msgstr "Footnotes to Endnotes"
+
+msgid "Endnotes to Footnotes"
+msgstr "Endnotes to Footnotes"
+
+msgid "Convert Notes"
+msgstr "Convert Notes"
+
+msgid "Accept Changes"
+msgstr "Accept Changes"
+
+msgid "Reject Changes"
+msgstr "Reject Changes"
+
+msgid "Delete “{word}”"
+msgstr "Delete “{word}”"
+
+msgid "Personal Dictionary"
+msgstr "Personal Dictionary"
+
+msgid "Words that Leaf does not mark as misspelled."
+msgstr "Words that Leaf does not mark as misspelled."
+
+msgid "Add Word"
+msgstr "Add Word"
+
+msgid "Your Own Replacements"
+msgstr "Your Own Replacements"
+
+msgid "Leaf writes the full text when you type the short one and a space."
+msgstr "Leaf writes the full text when you type the short one and a space."
+
+msgid "When Typing"
+msgstr "When Typing"
+
+msgid "Quotes «» in Spanish Text"
+msgstr "Quotes «» in Spanish Text"
+
+msgid "Write a single word"
+msgstr "Write a single word"
+
+msgid "The document has no footnotes"
+msgstr "The document has no footnotes"
+
+msgid "The document has no endnotes"
+msgstr "The document has no endnotes"
+
+msgid "Heading 4"
+msgstr "Heading 4"
+
+msgid "Heading 5"
+msgstr "Heading 5"
+
+msgid "Heading 6"
+msgstr "Heading 6"
+
+msgid "Em Dash"
+msgstr "Em Dash"
+
+msgid "En Dash"
+msgstr "En Dash"
+
+msgid "Repeat"
+msgstr "Repeat"
+
+msgid "Split the vertically merged cells before sorting."
+msgstr "Split the vertically merged cells before sorting."
+
+msgid "Calculate"
+msgstr "Calculate"
+
+msgid "There are no numbers above this cell or to its left."
+msgstr "There are no numbers above this cell or to its left."
+
+msgid "Select the text to turn into a table first."
+msgstr "Select the text to turn into a table first."
+
+msgid "This name cannot be used for a file."
+msgstr "This name cannot be used for a file."
+
+msgid "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
+msgstr "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
+
+msgid "There is already a file with this name."
+msgstr "There is already a file with this name."
+
+msgid "Could Not Rename: {e}"
+msgstr "Could Not Rename: {e}"
+
+msgid "Save the document first: it has no file yet."
+msgstr "Save the document first: it has no file yet."
+
+msgid "Rename File"
+msgstr "Rename File"
+
+msgid "File Renamed"
+msgstr "File Renamed"
+
+msgid "The folder could not be opened"
+msgstr "The folder could not be opened"
+
+msgid "Insert Document"
+msgstr "Insert Document"
+
+msgid "Open Containing Folder"
+msgstr "Open Containing Folder"
+
+msgid "Duplicate in a New Tab"
+msgstr "Duplicate in a New Tab"
+
+msgid "File"
+msgstr "File"
+
+msgid "Another Document…"
+msgstr "Another Document…"
+
+msgid "Text to Table"
+msgstr "Text to Table"
+
+msgid "Table to Text"
+msgstr "Table to Text"
+
+msgid "Sum"
+msgstr "Sum"
+
+msgid "Average"
+msgstr "Average"
+
+msgid "Count"
+msgstr "Count"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Update Calculations"
+msgstr "Update Calculations"
+
+msgid "Sort Table"
+msgstr "Sort Table"
+
+msgid "Sort Table…"
+msgstr "Sort Table…"
+
+msgid "Sort By"
+msgstr "Sort By"
+
+msgid "Order"
+msgstr "Order"
+
+msgid "Ascending (A to Z, 1 to 9)"
+msgstr "Ascending (A to Z, 1 to 9)"
+
+msgid "Descending (Z to A, 9 to 1)"
+msgstr "Descending (Z to A, 9 to 1)"
+
+msgid "Keep the First Row on Top"
+msgstr "Keep the First Row on Top"
+
+msgid "Sort and Convert"
+msgstr "Sort and Convert"
+
+msgid "Brightness and contrast must be between -100 and 100 percent."
+msgstr "Brightness and contrast must be between -100 and 100 percent."
+
+msgid "Reduce Picture Size"
+msgstr "Reduce Picture Size"
+
+msgid "Page Background"
+msgstr "Page Background"
+
+msgid "Page Background…"
+msgstr "Page Background…"
+
+msgid "Drop caps cannot be used in a table."
+msgstr "Drop caps cannot be used in a table."
+
+msgid "The paragraph must start with a letter."
+msgstr "The paragraph must start with a letter."
+
+msgid "Brightness (%)"
+msgstr "Brightness (%)"
+
+msgid "Image Brightness"
+msgstr "Image Brightness"
+
+msgid "Contrast (%)"
+msgstr "Contrast (%)"
+
+msgid "Image Contrast"
+msgstr "Image Contrast"
+
+msgid "Beside the Text"
+msgstr "Beside the Text"
+
+msgid "In the Margin"
+msgstr "In the Margin"
+
+msgid "Drop Cap"
+msgstr "Drop Cap"
+
+msgid "Page Color"
+msgstr "Page Color"
+
+msgid "The color also appears in PDF files. Printing it uses a lot of ink."
+msgstr "The color also appears in PDF files. Printing it uses a lot of ink."
+
+msgid "Color the Pages"
+msgstr "Color the Pages"
+
+msgid "Watermark"
+msgstr "Watermark"
+
+msgid "Large, pale text behind the content of every page."
+msgstr "Large, pale text behind the content of every page."
+
+msgid "Diagonal"
+msgstr "Diagonal"
+
+msgid "Draft"
+msgstr "Draft"
+
+msgid "Confidential"
+msgstr "Confidential"
+
+msgid "Sample"
+msgstr "Sample"
+
+msgid "The pictures already have the size they need"
+msgstr "The pictures already have the size they need"
+
+msgid "Pictures reduced: {count}. Space saved: {size}"
+msgstr "Pictures reduced: {count}. Space saved: {size}"
+
+msgid "Always Show the Words"
+msgstr "Always Show the Words"
+
+msgid "In a corner of the window"
+msgstr "In a corner of the window"
+
+msgid "Words: {selected} of {total}"
+msgstr "Words: {selected} of {total}"
+
+msgid "Words: {total}"
+msgstr "Words: {total}"
+
+msgid "Two Pages"
+msgstr "Two Pages"
+
+msgid "Whole Page"
+msgstr "Whole Page"
+
+msgid "Templates cannot have a password. Remove it from the document first."
+msgstr "Templates cannot have a password. Remove it from the document first."
+
+msgid "Include .rtf, .md, .html or .txt in the file name"
+msgstr "Include .rtf, .md, .html or .txt in the file name"
+
+msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+
+msgid "That is not the password of “{name}”. Try again."
+msgstr "That is not the password of “{name}”. Try again."
+
+msgid "“{name}” is protected."
+msgstr "“{name}” is protected."
+
+msgid "Password Required"
+msgstr "Password Required"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Protect with a Password"
+msgstr "Protect with a Password"
+
+msgid "Protect with a Password…"
+msgstr "Protect with a Password…"
+
+msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
+msgstr "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
+
+msgid "Repeat Password"
+msgstr "Repeat Password"
+
+msgid "Remove Password"
+msgstr "Remove Password"
+
+msgid "Protect"
+msgstr "Protect"
+
+msgid "Save the document to protect the file"
+msgstr "Save the document to protect the file"
+
+msgid "Save the document to remove the password"
+msgstr "Save the document to remove the password"
+
+msgid "Export to Another Format"
+msgstr "Export to Another Format"
+
+msgid "Export to Another Format…"
+msgstr "Export to Another Format…"
+
+msgid "Rich Text (.rtf)"
+msgstr "Rich Text (.rtf)"
+
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
+
+msgid "Web Page (.html)"
+msgstr "Web Page (.html)"
+
+msgid "Plain Text (.txt)"
+msgstr "Plain Text (.txt)"
+
+msgid "Copy Exported"
+msgstr "Copy Exported"
+
+msgid "The document has a password. Open it and copy its content instead."
+msgstr "The document has a password. Open it and copy its content instead."
+
+msgid "Tools"
+msgstr "Tools"
+
+msgid "Arrow"
+msgstr "Arrow"
+
+msgid "Line"
+msgstr "Line"
+
+msgid "Rectangle"
+msgstr "Rectangle"
+
+msgid "Rounded Rectangle"
+msgstr "Rounded Rectangle"
+
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgid "Block Arrow"
+msgstr "Block Arrow"
+
+msgid "Text Box"
+msgstr "Text Box"
+
+msgid "Shape Options"
+msgstr "Shape Options"
+
+msgid "Shape Options…"
+msgstr "Shape Options…"
+
+msgid "Fill"
+msgstr "Fill"
+
+msgid "Thickness (points)"
+msgstr "Thickness (points)"
+
+msgid "Size and Position"
+msgstr "Size and Position"
+
+msgid "Width (points)"
+msgstr "Width (points)"
+
+msgid "Height (points)"
+msgstr "Height (points)"
+
+msgid "Rotation (degrees)"
+msgstr "Rotation (degrees)"
+
+msgid "In Line with the Text"
+msgstr "In Line with the Text"
+
+msgid "Text Around It"
+msgstr "Text Around It"
+
+msgid "Delete Shape"
+msgstr "Delete Shape"
+
+msgid "Insert Shape"
+msgstr "Insert Shape"
+
+msgid "Insert Text Box"
+msgstr "Insert Text Box"
+
+msgid "Select a shape or a text box"
+msgstr "Select a shape or a text box"
+
+msgid "Choose the Earlier Version"
+msgstr "Choose the Earlier Version"
+
+msgid "The two versions have the same content"
+msgstr "The two versions have the same content"
+
+msgid "Comparison"
+msgstr "Comparison"
+
+msgid "Compare with an Earlier Version…"
+msgstr "Compare with an Earlier Version…"
+
+msgid "Documents with a password cannot be compared. Remove the password first."
+msgstr "Documents with a password cannot be compared. Remove the password first."
+
+msgid "More Elements"
+msgstr "More Elements"
+
+msgid "Text Box or Shape"
+msgstr "Text Box or Shape"
+
+msgid "Delete Word"
+msgstr "Delete Word"

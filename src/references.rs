@@ -6,6 +6,27 @@ use wordcraft_doc::{
 };
 use wordcraft_engine::Session;
 
+/// Turn every footnote into an endnote, or the other way round.
+pub fn convert_notes(s: &mut Session, to_endnotes: bool) -> Result<(), String> {
+    use wordcraft_doc::PartKind;
+    let from = if to_endnotes {
+        PartKind::Footnote
+    } else {
+        PartKind::Endnote
+    };
+    if !s.doc.parts.values().any(|part| part.kind == from) {
+        return Err(if to_endnotes {
+            wordcraft_gnome::t!("The document has no footnotes")
+        } else {
+            wordcraft_gnome::t!("The document has no endnotes")
+        }
+        .into());
+    }
+    let to = if to_endnotes { "endnote" } else { "footnote" };
+    s.run("references.convertNotes", &serde_json::json!({"to": to}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
 pub fn insert_footnote(s: &mut Session) -> Result<(), String> {
     if s.sel.focus.story != StoryRef::Body {
         return Err(wordcraft_gnome::t!(

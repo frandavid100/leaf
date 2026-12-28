@@ -32,6 +32,7 @@ pub(super) struct ReviewPanel {
     pub(super) filter: gtk::DropDown,
     pub(super) content: gtk::Box,
     status: gtk::Label,
+    all: gtk::Box,
     scroll: gtk::ScrolledWindow,
     pub(super) rebuilding: Cell<bool>,
     pending: Debounce,
@@ -201,6 +202,8 @@ impl ReviewPanel {
         } else {
             self.changes.borrow_mut().clear();
         }
+
+        self.all.set_visible(!self.changes.borrow().is_empty());
 
         let mut removed_focus = None;
         let mut old_index = 0usize;
@@ -457,6 +460,32 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
     status.set_margin_start(8);
     status.set_margin_end(8);
     body.append(&status);
+    let all = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    all.set_widget_name("review-all-changes");
+    all.set_homogeneous(true);
+    all.set_margin_start(8);
+    all.set_margin_end(8);
+    all.set_visible(false);
+    for (accept, label) in [
+        (true, wordcraft_gnome::t!("Accept Changes")),
+        (false, wordcraft_gnome::t!("Reject Changes")),
+    ] {
+        let button = gtk::Button::with_label(label);
+        button.set_widget_name(if accept {
+            "review-accept-all"
+        } else {
+            "review-reject-all"
+        });
+        let weak = Rc::downgrade(ui);
+        button.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) {
+                tools_change(&ui, |s| revisions::resolve_all(s, accept));
+                ui.document_box.grab_focus();
+            }
+        });
+        all.append(&button);
+    }
+    body.append(&all);
     // Keep one adjustment for the filter and results. The cards
     // retain their own container because rebuilding results must keep controls.
     if let Some(viewport) = annotations.scroll.child().and_downcast::<gtk::Viewport>() {
@@ -472,6 +501,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
         filter,
         content: annotations.content.clone(),
         status,
+        all,
         scroll: annotations.scroll.clone(),
         rebuilding: Cell::new(false),
         pending: Debounce::default(),

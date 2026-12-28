@@ -62,6 +62,14 @@ impl ElementsPanel {
     pub(super) fn home(&self) {
         self.active.replace("home".into());
         self.header.home();
+        // GTK does not open a popover that is taller than the space it has.
+        let window = self.ui.upgrade().and_then(|ui| ui.host.upgrade());
+        let height = window.map_or(850, |host| host.window.height());
+        if let Some(scroll) = self.stack.child_by_name("home") {
+            if let Some(scroll) = scroll.downcast_ref::<gtk::ScrolledWindow>() {
+                scroll.set_max_content_height((height - 130).clamp(200, 640));
+            }
+        }
         self.stack.set_visible_child_name("home");
     }
     pub(super) fn show(self: &Rc<Self>, page: &str) {
@@ -375,7 +383,11 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     stack.set_hhomogeneous(false);
     let home = gtk::Box::new(gtk::Orientation::Vertical, 2);
     elements_home(&home, &elements_menu().upcast::<gio::MenuModel>());
-    stack.add_named(&home, Some("home"));
+    let scroll = gtk::ScrolledWindow::new();
+    scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroll.set_propagate_natural_height(true);
+    scroll.set_child(Some(&home));
+    stack.add_named(&scroll, Some("home"));
     let toc = gtk::Box::new(gtk::Orientation::Vertical, 6);
     stack.add_named(&toc, Some("toc"));
     root.append(&stack);

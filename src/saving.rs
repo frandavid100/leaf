@@ -205,6 +205,37 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The formats a copy can be written in, with less than a document keeps.
+pub const EXPORTED: [&str; 4] = ["rtf", "md", "html", "txt"];
+
+/// Write a copy in another format. The document keeps its own file and its state.
+pub fn export(session: &Session, path: &Path) -> Result<(), String> {
+    let known = path
+        .extension()
+        .is_some_and(|ext| EXPORTED.iter().any(|kind| ext.eq_ignore_ascii_case(kind)));
+    if !known {
+        return Err(
+            wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
+        );
+    }
+    let path = path
+        .to_str()
+        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let mut copy = Session::new(session.doc.clone());
+    crate::references::refresh_derived(&mut copy)?;
+    copy.run("file.save", &json!({"path": path, "copy": true}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Set the password that later saves encrypt the file with, or remove it with `None`.
+pub fn set_password(session: &mut Session, password: Option<&str>) -> Result<(), String> {
+    session
+        .run("file.encrypt", &json!({"password": password}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Whether [`save`] failed because the file or its folder cannot be written, so another
 /// destination can work. WordCraft returns text; Rust always ends an OS error with its code.
 pub fn write_denied(error: &str) -> bool {

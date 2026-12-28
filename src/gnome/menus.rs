@@ -175,6 +175,54 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         }
     });
     recent::install(host);
+    reopen::install(host);
+    document_drop::install(host);
+    comparison::install(host);
+    drawings::install(host);
+    file_actions::install(host);
+    page_background::install(host);
+    picture_weight::install(host);
+    window_action(host, "text-to-table", |h| {
+        if let Some(ui) = selected_ui(h) {
+            table_data::text_to_table(&ui);
+        }
+    });
+    window_action(host, "clean-text", |h| {
+        if let Some(ui) = selected_ui(h) {
+            clean_text(&ui);
+        }
+    });
+    window_action(host, "fullscreen", |h| {
+        h.window.set_fullscreened(!h.window.is_fullscreen());
+    });
+    window_action(host, "insert-date", |h| {
+        if let Some(ui) = selected_ui(h) {
+            insert_text::show_dates(&ui, &h.window);
+        }
+    });
+    window_action(host, "insert-symbol", |h| {
+        if let Some(ui) = selected_ui(h) {
+            insert_text::show_symbols(&ui, &h.window);
+        }
+    });
+    window_action(host, "save-template", |h| {
+        if let Some(ui) = selected_ui(h) {
+            template_save::show(&ui, &h.window);
+        }
+    });
+    window_action(host, "go-to-page", |h| {
+        if let Some(ui) = selected_ui(h) {
+            page_jump::show(&ui, &h.window);
+        }
+    });
+    for (name, forward) in [("find-next", true), ("find-previous", false)] {
+        window_action(host, name, move |h| {
+            let ui = selected_ui(h);
+            if let Some(panel) = ui.and_then(|ui| ui.search.borrow().clone()) {
+                panel.step(forward);
+            }
+        });
+    }
     window_action(host, "word-count", |h| {
         if let Some(ui) = selected_ui(h) {
             word_count::show(&ui, &h.window);
@@ -335,6 +383,14 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         ("print", vec!["<Control>p"]),
         ("check-spelling", vec!["F7"]),
         ("word-count", vec!["<Control><Shift>g"]),
+        ("go-to-page", vec!["<Control>g"]),
+        ("fullscreen", vec!["F11"]),
+        ("repeat", vec!["F4"]),
+        ("insert-symbol", vec!["<Control>period"]),
+        ("insert-date", vec!["<Alt><Shift>d"]),
+        ("find-next", vec!["F3"]),
+        ("find-previous", vec!["<Control><Shift>F3"]),
+        ("reopen-tab", vec!["<Control><Shift>t"]),
     ] {
         app.set_accels_for_action(&format!("win.{name}"), &keys);
     }
@@ -382,6 +438,12 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         Some("<Control>o"),
     );
     files.append_submenu(Some(wordcraft_gnome::t!("Open Recent")), &recent::menu());
+    menu_item(
+        &files,
+        wordcraft_gnome::t!("Reopen Closed Tab"),
+        "reopen-tab",
+        Some("<Control><Shift>t"),
+    );
     root.append_section(None, &files);
     let help = gio::Menu::new();
     menu_item(
@@ -461,6 +523,32 @@ pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
     }
 }
 
+/// Clean the selection or the whole text, and say what went away.
+fn clean_text(ui: &Rc<Ui>) {
+    let result = match ui.current.borrow_mut().as_mut() {
+        Some(doc) => wordcraft_gnome::cleaning::clean(&mut doc.session),
+        None => return,
+    };
+    let text = match result {
+        Ok(done) if done == Default::default() => {
+            wordcraft_gnome::t!("There are no spare spaces or empty paragraphs").to_owned()
+        }
+        Ok(done) => {
+            after_content_change(ui);
+            wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Removed: {spaces} spaces, {paragraphs} empty paragraphs"),
+                &[
+                    ("spaces", done.spaces.to_string()),
+                    ("paragraphs", done.paragraphs.to_string()),
+                ],
+            )
+        }
+        Err(error) => error,
+    };
+    ui.toasts.add_toast(Toast::new(&text));
+    ui.document_box.grab_focus();
+}
+
 pub(super) fn elements_menu() -> gio::Menu {
     let add = gio::Menu::new();
     let content = gio::Menu::new();
@@ -477,6 +565,7 @@ pub(super) fn elements_menu() -> gio::Menu {
         "insert-equation",
         None,
     );
+    drawings::append_menu(&content);
     add.append_section(None, &content);
     let context = gio::Menu::new();
     menu_item(
@@ -537,6 +626,56 @@ pub(super) fn elements_menu() -> gio::Menu {
         menu_item(&breaks, label, &format!("break-{kind}"), None);
     }
     sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks);
+    // The menu must fit a small window, so what is used less goes one level down.
+    let more = gio::Menu::new();
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Symbols and Emoji…"),
+        "insert-symbol",
+        Some("<Control>period"),
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Date and Time…"),
+        "insert-date",
+        Some("<Alt><Shift>d"),
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Another Document…"),
+        "insert-document",
+        None,
+    );
+    menu_item(
+        &more,
+        wordcraft_gnome::t!("Text to Table"),
+        "text-to-table",
+        None,
+    );
+    let caps = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
+        (wordcraft_gnome::t!("In the Margin"), "drop-cap-margin"),
+        (wordcraft_gnome::t!("None"), "drop-cap-none"),
+    ] {
+        menu_item(&caps, label, action, None);
+    }
+    more.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
+    let notes = gio::Menu::new();
+    for (label, action) in [
+        (
+            wordcraft_gnome::t!("Footnotes to Endnotes"),
+            "notes-to-endnotes",
+        ),
+        (
+            wordcraft_gnome::t!("Endnotes to Footnotes"),
+            "notes-to-footnotes",
+        ),
+    ] {
+        menu_item(&notes, label, action, None);
+    }
+    more.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
+    sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more);
     add.append_section(None, &sections);
     add
 }
@@ -573,6 +712,7 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "print",
         Some("<Control>p"),
     );
+    save.append_submenu(Some(wordcraft_gnome::t!("File")), &file_actions::menu());
     root.append_section(None, &save);
     let properties = gio::Menu::new();
     menu_item(
@@ -583,10 +723,37 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
     );
     menu_item(
         &properties,
+        wordcraft_gnome::t!("Page Background…"),
+        "page-background",
+        None,
+    );
+    menu_item(
+        &properties,
         wordcraft_gnome::t!("Word Count"),
         "word-count",
         Some("<Control><Shift>g"),
     );
+    menu_item(
+        &properties,
+        wordcraft_gnome::t!("Go to Page…"),
+        "go-to-page",
+        Some("<Control>g"),
+    );
+    let tools = gio::Menu::new();
+    for (label, action) in [
+        (
+            wordcraft_gnome::t!("Compare with an Earlier Version…"),
+            "compare",
+        ),
+        (wordcraft_gnome::t!("Clean Up Text"), "clean-text"),
+        (
+            wordcraft_gnome::t!("Reduce Picture Size"),
+            "reduce-pictures",
+        ),
+    ] {
+        menu_item(&tools, label, action, None);
+    }
+    properties.append_submenu(Some(wordcraft_gnome::t!("Tools")), &tools);
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);
     zoom.set_attribute_value("custom", Some(&"zoom-controls".to_variant()));
@@ -663,7 +830,12 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Save"), "<Control>s"),
                 (wordcraft_gnome::t!("Save As"), "<Control><Shift>s"),
                 (wordcraft_gnome::t!("Close Tab"), "<Control>w"),
+                (
+                    wordcraft_gnome::t!("Reopen Closed Tab"),
+                    "<Control><Shift>t",
+                ),
                 (wordcraft_gnome::t!("Print"), "<Control>p"),
+                (wordcraft_gnome::t!("Full Screen"), "F11"),
             ],
         ),
         (
@@ -671,6 +843,7 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
             vec![
                 (wordcraft_gnome::t!("Undo"), "<Control>z"),
                 (wordcraft_gnome::t!("Redo"), "<Control><Shift>z"),
+                (wordcraft_gnome::t!("Repeat"), "F4"),
                 (
                     wordcraft_gnome::t!("Paste without Formatting"),
                     "<Control><Shift>v",
@@ -683,7 +856,15 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Delete Next Word"), "<Control>Delete"),
                 (wordcraft_gnome::t!("Previous Paragraph"), "<Control>Up"),
                 (wordcraft_gnome::t!("Next Paragraph"), "<Control>Down"),
+                (wordcraft_gnome::t!("Move Paragraph Up"), "<Alt><Shift>Up"),
+                (
+                    wordcraft_gnome::t!("Move Paragraph Down"),
+                    "<Alt><Shift>Down",
+                ),
                 (wordcraft_gnome::t!("Search"), "<Control>f"),
+                (wordcraft_gnome::t!("Next Match"), "F3"),
+                (wordcraft_gnome::t!("Previous Match"), "<Control><Shift>F3"),
+                (wordcraft_gnome::t!("Go to Page"), "<Control>g"),
                 (wordcraft_gnome::t!("Replace"), "<Control>h"),
                 (wordcraft_gnome::t!("Spelling and Grammar"), "F7"),
                 (wordcraft_gnome::t!("Word Count"), "<Control><Shift>g"),
@@ -698,6 +879,9 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Heading 1"), "<Control><Alt>1"),
                 (wordcraft_gnome::t!("Heading 2"), "<Control><Alt>2"),
                 (wordcraft_gnome::t!("Heading 3"), "<Control><Alt>3"),
+                (wordcraft_gnome::t!("Heading 4"), "<Control><Alt>4"),
+                (wordcraft_gnome::t!("Heading 5"), "<Control><Alt>5"),
+                (wordcraft_gnome::t!("Heading 6"), "<Control><Alt>6"),
                 (wordcraft_gnome::t!("Align Left"), "<Control>l"),
                 (wordcraft_gnome::t!("Center"), "<Control>e"),
                 (wordcraft_gnome::t!("Align Right"), "<Control>r"),
@@ -705,12 +889,28 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Increase Indent"), "<Control>m"),
                 (wordcraft_gnome::t!("Decrease Indent"), "<Control><Shift>m"),
                 (wordcraft_gnome::t!("Bulleted List"), "<Control><Shift>l"),
+                (wordcraft_gnome::t!("Numbered List"), "<Control><Shift>k"),
+                (wordcraft_gnome::t!("Strikethrough"), "<Control><Shift>x"),
+                (wordcraft_gnome::t!("Subscript"), "<Control><Shift>b"),
+                (wordcraft_gnome::t!("Superscript"), "<Control><Shift>p"),
+                (wordcraft_gnome::t!("Change Case"), "<Shift>F3"),
+                (wordcraft_gnome::t!("Single Line Spacing"), "<Control>1"),
+                (wordcraft_gnome::t!("1.5 Line Spacing"), "<Control>5"),
+                (wordcraft_gnome::t!("Double Line Spacing"), "<Control>2"),
             ],
         ),
         (
             wordcraft_gnome::t!("Insert"),
             vec![
                 (wordcraft_gnome::t!("Page Break"), "<Control>Return"),
+                (wordcraft_gnome::t!("Symbols and Emoji"), "<Control>period"),
+                (wordcraft_gnome::t!("Date and Time"), "<Alt><Shift>d"),
+                (wordcraft_gnome::t!("Em Dash"), "<Control><Alt>minus"),
+                (wordcraft_gnome::t!("En Dash"), "<Control><Alt><Shift>minus"),
+                (
+                    wordcraft_gnome::t!("Nonbreaking Space"),
+                    "<Control><Shift>space",
+                ),
                 (wordcraft_gnome::t!("Link"), "<Control>k"),
                 (wordcraft_gnome::t!("Footnote"), "<Control><Alt>f"),
                 (wordcraft_gnome::t!("Comment"), "<Control><Alt>m"),

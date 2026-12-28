@@ -46,6 +46,12 @@ pub(super) fn install_reference_actions(host: &Rc<Workspace>) {
         }),
         ("footnote-reference", references::return_to_reference),
         ("update-references", references::update),
+        ("notes-to-endnotes", |s: &mut Session| {
+            references::convert_notes(s, true)
+        }),
+        ("notes-to-footnotes", |s: &mut Session| {
+            references::convert_notes(s, false)
+        }),
     ] {
         window_action(host, name, move |host| {
             if let Some(ui) = selected_ui(host) {

@@ -394,10 +394,12 @@ pub(super) fn build_tab(
     sidebar.set_sidebar(Some(&sidebar_toolbar));
     sidebar.set_content(Some(&document_toolbar));
     sidebar.set_collapsed(narrow_on_start);
-    sidebar.set_show_sidebar(sidebar_on_start || !narrow_on_start);
-    sidebar_button.set_active(sidebar_on_start || !narrow_on_start);
-    compact_app_menu.set_visible(!(sidebar_on_start || !narrow_on_start));
-    compact_search.set_visible(!(sidebar_on_start || !narrow_on_start));
+    let sidebar_shown =
+        (sidebar_on_start || !narrow_on_start) && wordcraft_gnome::preferences::sidebar_shown();
+    sidebar.set_show_sidebar(sidebar_shown);
+    sidebar_button.set_active(sidebar_shown);
+    compact_app_menu.set_visible(!sidebar_shown);
+    compact_search.set_visible(!sidebar_shown);
     sidebar.set_min_sidebar_width(240.0);
     sidebar.set_max_sidebar_width(240.0);
     sidebar.set_sidebar_width_fraction(0.21);
@@ -534,6 +536,9 @@ pub(super) fn build_tab(
         document_name: RefCell::new(String::new()),
         layout_pending: Cell::new(false),
         viewport_width: Cell::new(0),
+        viewport_height: Cell::new(0),
+        fit: Cell::new(viewer_layout::Fit::Width),
+        word_counter: RefCell::new(None),
         zoom_label,
         zoom_out,
         zoom_in,
@@ -561,6 +566,7 @@ pub(super) fn build_tab(
     ui.history_controls
         .replace(Some(install_history_controls(&ui, &history_tools)));
     ui.ruler.replace(Some(install_ruler(&ui, &canvas_overlay)));
+    word_count::install(&ui, &canvas_overlay);
     install_document_menu(&menu_button, &ui);
 
     {
@@ -568,7 +574,16 @@ pub(super) fn build_tab(
         row.set_margin_top(6);
         row.set_margin_bottom(6);
         row.set_widget_name("zoom-controls");
-        for b in [&ui.zoom_out, &normal_zoom, &fit_button, &ui.zoom_in] {
+        let whole_page = view_modes::button(&ui, viewer_layout::Fit::Page);
+        let two_pages = view_modes::button(&ui, viewer_layout::Fit::Spread);
+        for b in [
+            &ui.zoom_out,
+            &normal_zoom,
+            &fit_button,
+            &whole_page,
+            &two_pages,
+            &ui.zoom_in,
+        ] {
             b.add_css_class("flat");
         }
         ui.zoom_out
@@ -589,6 +604,8 @@ pub(super) fn build_tab(
         row.append(&ui.zoom_out);
         row.append(&normal_zoom);
         row.append(&fit_button);
+        row.append(&whole_page);
+        row.append(&two_pages);
         row.append(&ui.zoom_in);
         if let Some(pop) = menu_button
             .popover()
@@ -782,7 +799,7 @@ pub(super) fn build_tab(
             #[weak]
             ui,
             move |_| {
-                fit_width(&ui);
+                view_modes::choose(&ui, viewer_layout::Fit::Width);
             }
         ));
     }
@@ -796,6 +813,7 @@ pub(super) fn build_tab(
                     doc.fit_to_width = false;
                 }
                 zoom_to(&ui, 1.0);
+                view_modes::remember(&ui);
             }
         ));
     }
@@ -815,9 +833,10 @@ pub(super) fn build_tab(
                 let dialog = gtk::FileDialog::new();
                 dialog.set_title(wordcraft_gnome::t!("Open Document"));
                 let filter = gtk::FileFilter::new();
-                filter.set_name(Some(wordcraft_gnome::t!("DOCX and ODT Documents")));
-                filter.add_pattern("*.docx");
-                filter.add_pattern("*.odt");
+                filter.set_name(Some(wordcraft_gnome::t!("Documents")));
+                for extension in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+                    filter.add_suffix(extension);
+                }
                 let filters = gio::ListStore::new::<gtk::FileFilter>();
                 filters.append(&filter);
                 dialog.set_filters(Some(&filters));
@@ -920,7 +939,7 @@ pub(super) fn build_tab(
     install_menu_demos(&text_menu, &menu_button);
     if sample_on_start || initial_loaded {
         let ui = ui.clone();
-        glib::idle_add_local_once(move || fit_width(&ui));
+        glib::idle_add_local_once(move || view_modes::restore(&ui));
     }
     install_content_demos(&ui, formatting_demo, editing_demo, selection_demo);
     capture_ready::install(&ui, &window);

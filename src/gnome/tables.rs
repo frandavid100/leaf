@@ -27,6 +27,12 @@ pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value)
             use_table_target(s)?;
             return wordcraft_gnome::tables::clear_contents(s);
         }
+        if command.starts_with("leaf.") {
+            use_table_target(s)?;
+            if let Some(result) = table_data::run(s, command) {
+                return result;
+            }
+        }
         s.run(command, &args).map_err(|e| e.to_string())?;
         Ok(())
     });
@@ -605,7 +611,11 @@ fn table_submenu(
             if let Some(p) = outer.upgrade() {
                 close_format_popover(&p);
             }
-            if command == "leaf.splitCells" {
+            if command == "leaf.sort" {
+                if let Some(parent) = parent.upgrade() {
+                    table_data::show_sort(&ui, &parent);
+                }
+            } else if command == "leaf.splitCells" {
                 if tools_change(&ui, use_table_target) {
                     if let Some(parent) = parent.upgrade() {
                         show_split_cells(&ui, &parent);
@@ -770,6 +780,26 @@ pub(super) fn install_table_controls(
             (wordcraft_gnome::t!("Split Table"), "table.splitTable"),
         ],
     ));
+    let calculate = table_data::CALCULATE.map(|(title, command)| (title(), command));
+    context.append(&table_submenu(
+        ui,
+        parent,
+        &pop,
+        wordcraft_gnome::t!("Calculate"),
+        "table-calculate",
+        &calculate,
+    ));
+    context.append(&table_submenu(
+        ui,
+        parent,
+        &pop,
+        wordcraft_gnome::t!("Sort and Convert"),
+        "table-convert",
+        &[
+            (wordcraft_gnome::t!("Sort Table…"), "leaf.sort"),
+            (wordcraft_gnome::t!("Table to Text"), "leaf.toText"),
+        ],
+    ));
     let join = gtk::Button::with_label(wordcraft_gnome::t!("Join with Next Table"));
     join.set_widget_name("table-join");
     join.add_css_class("flat");
@@ -836,6 +866,8 @@ pub(super) fn install_table_controls(
         "table-merge",
         "table-split",
         "table-join",
+        "table-calculate",
+        "table-convert",
         "table-properties",
         "table-description",
         "table-caption",

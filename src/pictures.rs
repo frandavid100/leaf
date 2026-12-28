@@ -19,6 +19,40 @@ pub fn selected(s: &Session) -> Option<(Pos, f32, f32)> {
         _ => None,
     }
 }
+/// The selected picture's own file, as it is stored, and its extension.
+pub fn file(s: &Session) -> Result<(std::sync::Arc<Vec<u8>>, &'static str), String> {
+    let object = selected(s).and_then(|(pos, _, _)| s.doc.para_at(&pos)?.object_at(pos.off));
+    let Some(InlineObject::Image { media, .. }) = object else {
+        return Err(wordcraft_gnome::t!("Select an Image").into());
+    };
+    let bytes = s
+        .doc
+        .media
+        .get(media)
+        .filter(|bytes| !bytes.is_empty())
+        .ok_or(wordcraft_gnome::t!("The image is not in the document"))?;
+    let starts = |magic: &[u8]| bytes.starts_with(magic);
+    let extension = if starts(b"\x89PNG") {
+        "png"
+    } else if starts(b"\xff\xd8") {
+        "jpg"
+    } else if starts(b"GIF8") {
+        "gif"
+    } else if starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "webp"
+    } else if starts(b"BM") {
+        "bmp"
+    } else if starts(b"II*\0") || starts(b"MM\0*") {
+        "tif"
+    } else if let Some((_, _, extension)) = wordcraft_render::metafile_size(bytes) {
+        extension
+    } else if bytes.windows(4).take(4096).any(|part| part == b"<svg") {
+        "svg"
+    } else {
+        return Err(wordcraft_gnome::t!("Could Not Read Image").into());
+    };
+    Ok((bytes.clone(), extension))
+}
 pub fn select(s: &mut Session, pos: &Pos) -> Result<(), String> {
     if !matches!(
         s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)),
@@ -211,45 +245,91 @@ fn register(
     }
 }
 
-/// The selected image's transparency, from 0 (opaque) to 100 percent (invisible).
-pub fn transparency_of(object: &InlineObject) -> Option<f64> {
-    match object {
-        InlineObject::Image { fx, .. } => Some(fx.clamped().transparency as f64 / 1000.),
-        _ => None,
+/// The picture values a person can set and undo without touching its pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    /// From 0 (opaque) to 100 percent (invisible).
+    Transparency,
+    /// From -100 (black) to 100 percent (white).
+    Brightness,
+    /// From -100 (gray) to 100 percent.
+    Contrast,
+}
+
+impl Tone {
+    pub const ALL: [Self; 3] = [Self::Transparency, Self::Brightness, Self::Contrast];
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Transparency => "transparency",
+            Self::Brightness => "brightness",
+            Self::Contrast => "contrast",
+        }
+    }
+    pub fn least(self) -> f64 {
+        if self == Self::Transparency {
+            0.
+        } else {
+            -100.
+        }
+    }
+    fn accepts(self, percent: f64) -> bool {
+        (self.least()..=100.).contains(&percent)
     }
 }
 
-/// Change the editable picture property. The engine's `picture.transparency` rewrites the
-/// pixels instead, so reopening the document could not recover the original image.
-pub fn transparency(s: &mut Session, percent: f64) -> Result<(), String> {
-    if !percent.is_finite() || !(0.0..=100.0).contains(&percent) {
-        return Err(
-            wordcraft_gnome::t!("Image transparency must be between 0 and 100 percent.").into(),
-        );
+/// The image's value, in percent.
+pub fn tone_of(object: &InlineObject, tone: Tone) -> Option<f64> {
+    let InlineObject::Image { fx, .. } = object else {
+        return None;
+    };
+    let fx = fx.clamped();
+    let value = match tone {
+        Tone::Transparency => fx.transparency,
+        Tone::Brightness => fx.bright,
+        Tone::Contrast => fx.contrast,
+    };
+    Some(value as f64 / 1000.)
+}
+
+/// Change the editable picture property. The engine's own commands rewrite the pixels
+/// instead, so reopening the document could not recover the original image.
+pub fn set_tone(s: &mut Session, tone: Tone, percent: f64) -> Result<(), String> {
+    if !tone.accepts(percent) {
+        return Err(if tone == Tone::Transparency {
+            wordcraft_gnome::t!("Image transparency must be between 0 and 100 percent.")
+        } else {
+            wordcraft_gnome::t!("Brightness and contrast must be between -100 and 100 percent.")
+        }
+        .into());
     }
-    register(
-        s,
-        "leaf.pictureTransparency",
-        "Image Transparency",
-        transparency_command,
-    );
-    s.run("leaf.pictureTransparency", &json!({"percent":percent}))
-        .map_err(|e| e.to_string())?;
+    register(s, "leaf.pictureTone", "Image Adjustments", tone_command);
+    s.run(
+        "leaf.pictureTone",
+        &json!({"tone": tone.id(), "percent": percent}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-fn transparency_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
+fn tone_command(s: &mut Session, v: &serde_json::Value) -> wordcraft_engine::CmdResult {
     use wordcraft_engine::CmdError;
-    let percent = v["percent"]
-        .as_f64()
-        .filter(|p| (0.0..=100.0).contains(p))
-        .ok_or_else(|| CmdError::Params("Invalid image transparency".into()))?;
+    let tone = Tone::ALL.into_iter().find(|tone| v["tone"] == tone.id());
+    let (tone, percent) = tone
+        .zip(v["percent"].as_f64())
+        .filter(|(tone, percent)| tone.accepts(*percent))
+        .ok_or_else(|| CmdError::Params("Invalid image adjustment".into()))?;
     let (pos, _, _) = selected(s).ok_or_else(|| CmdError::Disabled("Select an image".into()))?;
     let p = s.doc.para_mut(pos.story, &pos.path)?;
     let Some(InlineObject::Image { fx, .. }) = p.object_at_mut(pos.off) else {
         return Err(CmdError::Disabled("Select an image".into()));
     };
-    fx.transparency = (percent * 1000.).round() as i32;
+    let value = (percent * 1000.).round() as i32;
+    match tone {
+        Tone::Transparency => fx.transparency = value,
+        Tone::Brightness => fx.bright = value,
+        Tone::Contrast => fx.contrast = value,
+    }
     p.touch();
     Ok(json!({}))
 }
@@ -490,8 +570,8 @@ pub fn drop_at(
     x: f32,
     y: f32,
 ) -> Result<(), String> {
-    let (_, _, _) = selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
-    let inline = layout(s).is_some_and(|f| f.wrap == Wrap::Inline);
+    let (_, object) = crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+    let inline = crate::drawings::is_inline(&object);
     let snapshot = s.edit_snapshot();
     let hint = s.page_hint;
     let args = if inline {
@@ -501,7 +581,7 @@ pub fn drop_at(
     };
     let result=crate::captions::image_bounds(s,&args).and_then(|_|{
         if !inline{
-            let (pos,_,_)=selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
+            let (pos,_)=crate::drawings::selected(s).ok_or(wordcraft_gnome::t!("Select an Image"))?;
             if s.layout().object(&pos,page).is_none_or(|hit|hit.page!=page){
                 return Err(wordcraft_gnome::t!("WordCraft cannot anchor this image on the destination page. Its original position has been kept.").into())
             }
@@ -533,4 +613,80 @@ pub fn has_linked(doc: &wordcraft_doc::Document) -> bool {
                 .filter_map(|path| doc.para(story, path))
                 .any(|p| p.objects.iter().any(linked))
         })
+}
+
+/// Enough detail to print well, in pixels per inch.
+const PRINT_DENSITY: f32 = 220.;
+
+fn images(s: &Session) -> Vec<(StoryRef, wordcraft_doc::Path, usize)> {
+    std::iter::once(StoryRef::Body)
+        .chain(s.doc.parts.keys().copied().map(StoryRef::Part))
+        .flat_map(|story| {
+            let paths = s.doc.para_paths(story);
+            paths.into_iter().map(move |path| (story, path))
+        })
+        .flat_map(|(story, path)| {
+            let count = s.doc.para(story, &path).map_or(0, |p| p.objects.len());
+            (0..count).map(move |index| (story, path.clone(), index))
+        })
+        .collect()
+}
+
+/// Pictures stored with clearly more pixels than their size on the page needs: their key and
+/// the scale, below 1, that leaves enough for printing. A picture used twice keeps what its
+/// largest use needs.
+pub fn oversized(s: &Session) -> Vec<(String, f32)> {
+    let mut scales = std::collections::BTreeMap::<String, f32>::new();
+    for (story, path, index) in images(s) {
+        let Some(InlineObject::Image {
+            media, w, h, crop, ..
+        }) = s.doc.para(story, &path).and_then(|p| p.objects.get(index))
+        else {
+            continue;
+        };
+        let size = s
+            .doc
+            .media
+            .get(media)
+            .and_then(|b| wordcraft_render::image_size(b));
+        let Some((width, height)) = size.filter(|(w, h)| *w > 0 && *h > 0) else {
+            continue;
+        };
+        let needed = |points: f32, cropped: f32, pixels: u32| {
+            let whole = points / (1. - cropped).max(0.05);
+            whole / 72. * PRINT_DENSITY / pixels as f32
+        };
+        let scale = needed(*w, crop[0] + crop[2], width).max(needed(*h, crop[1] + crop[3], height));
+        let kept = scales.entry(media.clone()).or_insert(scale);
+        *kept = kept.max(scale);
+    }
+    scales.retain(|_, scale| *scale < 0.8);
+    scales.into_iter().collect()
+}
+
+/// Exchange the stored files of some pictures, in one undo step. Everything else about each
+/// picture stays, and undoing brings the original files back.
+pub fn exchange_files(
+    s: &mut Session,
+    files: Vec<(String, Vec<u8>, &'static str)>,
+) -> Result<(), String> {
+    crate::operations::atomic(s, crate::t!("Reduce Picture Size"), |s| {
+        for (old, bytes, extension) in files {
+            let new = s.doc.add_media(bytes, extension);
+            for (story, path, index) in images(s) {
+                let uses = |object: &InlineObject| matches!(object, InlineObject::Image { media, .. } if *media == old);
+                let object = s.doc.para(story, &path).and_then(|p| p.objects.get(index));
+                if !object.is_some_and(uses) {
+                    continue;
+                }
+                let p = s.doc.para_mut(story, &path).map_err(|e| e.to_string())?;
+                if let Some(InlineObject::Image { media, .. }) = p.objects.get_mut(index) {
+                    media.clone_from(&new);
+                }
+                p.touch();
+            }
+        }
+        s.relayout();
+        Ok(())
+    })
 }

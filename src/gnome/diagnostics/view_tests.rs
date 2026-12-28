@@ -187,12 +187,8 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     let add = elements_menu();
     let actions = |m: gio::MenuModel| {
         (0..m.n_items())
-            .map(|i| {
-                m.item_attribute_value(i, "action", None)
-                    .unwrap()
-                    .get::<String>()
-                    .unwrap()
-            })
+            // Submenus have no action.
+            .filter_map(|i| m.item_attribute_value(i, "action", None)?.get::<String>())
             .collect::<Vec<_>>()
     };
     assert_eq!(add.n_items(), 3);
@@ -215,7 +211,7 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
         ]
     );
     let sections = add.item_link(2, "section").unwrap();
-    assert_eq!(sections.n_items(), 3);
+    assert_eq!(sections.n_items(), 4);
     assert_eq!(
         actions(sections.item_link(0, "submenu").unwrap()),
         ["win.insert-header", "win.insert-footer"]
@@ -239,7 +235,12 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     );
     assert_eq!(
         actions(model.item_link(3, "section").unwrap()),
-        ["win.document-properties", "win.word-count"]
+        [
+            "win.document-properties",
+            "win.page-background",
+            "win.word-count",
+            "win.go-to-page"
+        ]
     );
     let h = ui.host.upgrade().unwrap();
     assert!(h.window.lookup_action("print").unwrap().is_enabled());

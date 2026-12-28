@@ -145,6 +145,13 @@ pub(super) fn install(ui: &Rc<Ui>) {
                 clear_preview(&ui);
                 return gdk::DragAction::COPY;
             }
+            if target
+                .value()
+                .is_some_and(|value| document_drop::documents(&value).is_some())
+            {
+                clear_preview(&ui);
+                return gdk::DragAction::COPY;
+            }
             if !supported(target.value()) {
                 clear_preview(&ui);
                 return gdk::DragAction::empty();
@@ -190,6 +197,11 @@ pub(super) fn install(ui: &Rc<Ui>) {
         let Some(ui) = weak.upgrade().filter(|u| !u.closed.get()) else {
             return false;
         };
+        if let Some(paths) = document_drop::documents(value) {
+            clear_preview(&ui);
+            document_drop::open(&ui.host, paths);
+            return true;
+        }
         let Some(preview) = ui.image_drop.borrow().clone() else {
             return false;
         };

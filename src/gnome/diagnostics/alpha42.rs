@@ -166,12 +166,11 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
         .menu_model()
         .unwrap();
     let save = model.item_link(2, "section").unwrap();
+    // Submenus have no action.
     let actions: Vec<_> = (0..save.n_items())
-        .map(|i| {
-            save.item_attribute_value(i, "action", None)
-                .unwrap()
+        .filter_map(|i| {
+            save.item_attribute_value(i, "action", None)?
                 .get::<String>()
-                .unwrap()
         })
         .collect();
     assert_eq!(
@@ -180,15 +179,21 @@ pub(in crate::gnome) async fn controls(ui: &Rc<Ui>, window: &ApplicationWindow) 
     );
     let properties = model.item_link(3, "section").unwrap();
     let actions: Vec<_> = (0..properties.n_items())
-        .map(|i| {
+        .filter_map(|i| {
             properties
-                .item_attribute_value(i, "action", None)
-                .unwrap()
+                .item_attribute_value(i, "action", None)?
                 .get::<String>()
-                .unwrap()
         })
         .collect();
-    assert_eq!(actions, ["win.document-properties", "win.word-count"]);
+    assert_eq!(
+        actions,
+        [
+            "win.document-properties",
+            "win.page-background",
+            "win.word-count",
+            "win.go-to-page"
+        ]
+    );
     eprintln!(
         "ALPHA42_CONTROLS_OK order=true entry-transitions=true search-field=true sidebar-preference=true tab-breakpoints=true document-menu=true"
     );

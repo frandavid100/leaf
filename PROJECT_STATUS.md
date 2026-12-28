@@ -1,6 +1,57 @@
 # Current state of Leaf
 
+## 28/12/2026 — files, versions, tables and drawings, for the release after alpha.47
 
+Items 31 to 50 of David's list, which completes it.
+
+- Files: passwords (kept when saving, no recovery copies), renaming, opening the folder,
+  duplicating, inserting another document, and opening or exporting RTF, Markdown, HTML and
+  plain text. Those four are copies: saving stays in DOCX and ODT.
+- Comparing with an earlier version opens the result in its own tab as changes to accept or
+  reject. Documents with a password are refused, because the engine reads from a plain file.
+- Tables: sorting, sums and averages, text to table and back.
+- Pictures and pages: brightness, contrast, lighter pictures, drop caps, watermark, page
+  color, whole page, two pages, a permanent word counter, and remembered zoom and sidebar.
+- Text boxes and shapes: inserted from Elements, moved and resized like pictures, and
+  changed from their context menu. A text box is grabbed by its border. Rotated shapes show
+  an unrotated frame, and lines lean the other way with Flip Vertically.
+
+Tests: `tests/files_and_table_data.rs`, `page_design.rs`, `other_formats.rs` and
+`drawings.rs`; `tools/files48-key-test.sh`, `design48`, `versions48` and `drawings48`. Not
+tried in the installed Flatpak, where renaming is refused for files given one by one.
+
+## 28/12/2026 — writing and correcting, for the release after alpha.47
+
+Items 21 to 30 of David's list: F4 repeats, Heading 4 to 6 and dash keys, «» in Spanish
+text, own replacements, the personal dictionary, cleaning spaces and empty paragraphs,
+resolving all changes, converting notes, and hyphenation. Tests: `tests/writing_help.rs`
+and `tools/writing48-key-test.sh`. F4 does not repeat typing nor table changes.
+
+## 28/12/2026 — inserting, saving and printing, for the release after alpha.47
+
+Items 14 to 20 of David's list: today's date as text, symbols and emoji, saving a picture of
+the document, saving as a template, exporting some pages to PDF, full screen, and the font
+of new documents. Tests: `tests/insert_and_export.rs` and `tools/insert48-key-test.sh`. Not
+tried in the installed Flatpak, where the Templates folder may be read-only.
+
+## 28/12/2026 — opening, finding and moving, for the release after alpha.47
+
+Items 8 to 13 of David's list. A document reopens where it was left, Ctrl+Shift+T reopens a
+closed tab, and documents can be dropped on the window. F3 finds the next match with the
+search closed, Ctrl+G goes to a page, and .txt files open as new documents that are saved as
+DOCX or ODT. Tests: `tests/finding_places.rs` and `tools/finding48-pointer-test.sh`, which
+drags a real file. Not tried in the installed Flatpak, where dropped files depend on the
+document portal.
+
+## 28/12/2026 — typing keys and corrections, for the release after alpha.47
+
+First seven of the improvements David accepted. Tab types a tab or changes the list level
+instead of leaving the document (F6 still does). Page Up and Page Down move the caret by
+what the window shows. There are keys for a nonbreaking space, moving paragraphs, changing
+case, strikethrough, subscript, superscript, numbered lists and line spacing. Preferences
+can turn off each kind of correction while typing. Ctrl+Backspace and Ctrl+Delete leave one
+space between the words that remain, which David missed when testing alpha.47. Tests:
+`tests/typing_keys.rs`, `tests/everyday_editing.rs` and `tools/typing48-key-test.sh`.
 
 ## 28/12/2026 — linked pictures, in alpha.47
 

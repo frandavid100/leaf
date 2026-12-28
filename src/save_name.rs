@@ -48,12 +48,56 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
     } else {
         "docx"
     };
-    let suffix = if source.is_some() {
+    let suffix = if source.is_some_and(|path| !crate::is_imported(path)) {
         format!(" — {}", crate::t!("Copy"))
     } else {
         String::new()
     };
     format!("{name}{suffix}.{ext}")
+}
+
+/// Give a file another name in the same folder. The extension stays, because it says what
+/// the file contains, and an existing file is never replaced.
+pub fn rename(path: &Path, name: &str) -> Result<std::path::PathBuf, String> {
+    let extension = path.extension().map(|e| e.to_string_lossy().into_owned());
+    let mut name = name.trim().to_owned();
+    if let Some(extension) = &extension {
+        let suffix = format!(".{}", extension.to_lowercase());
+        if name.to_lowercase().ends_with(&suffix) {
+            name.truncate(name.len() - suffix.len());
+        }
+    }
+    let name = name.trim();
+    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\0']) {
+        return Err(crate::t!("This name cannot be used for a file.").into());
+    }
+    // The document portal shows one file on its own; renaming it there can lose it.
+    if path.starts_with("/run/flatpak/doc")
+        || (path.starts_with("/run/user")
+            && path
+                .components()
+                .nth(4)
+                .is_some_and(|c| c.as_os_str() == "doc"))
+    {
+        return Err(crate::t!(
+            "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
+        )
+        .into());
+    }
+    let target = path.with_file_name(match &extension {
+        Some(extension) => format!("{name}.{extension}"),
+        None => name.to_owned(),
+    });
+    if target == path {
+        return Ok(target);
+    }
+    if target.symlink_metadata().is_ok() {
+        return Err(crate::t!("There is already a file with this name.").into());
+    }
+    std::fs::rename(path, &target).map_err(|e| {
+        crate::i18n::interpolate(crate::t!("Could Not Rename: {e}"), &[("e", e.to_string())])
+    })?;
+    Ok(target)
 }
 
 #[cfg(test)]
@@ -103,6 +147,10 @@ mod tests {
         assert_eq!(name.chars().filter(|c| *c == '界').count(), 60);
         assert!(suggestion(&s, Some(Path::new("/tmp/Original.odt")), false).ends_with(".odt"));
         assert!(suggestion(&s, Some(Path::new("/tmp/Original.odt")), true).ends_with(".docx"));
+        assert_eq!(
+            suggestion(&s, Some(Path::new("/tmp/Notes.txt")), false),
+            "Notes.docx"
+        );
         s.doc.core.title = "../\\\n..".into();
         assert_eq!(
             suggestion(&s, None, false),

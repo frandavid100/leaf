@@ -1,0 +1,151 @@
+//! Tab, Page Up/Down, corrections while typing and the formatting keys.
+use wordcraft_doc::{Document, Pos, StoryRef};
+use wordcraft_engine::Session;
+use wordcraft_gnome::{
+    autocorrect::{self, Correction},
+    editing::{Edit, apply},
+    formatting::{self, Format},
+    selection::{move_caret, move_view, select_range},
+};
+
+fn session(text: &str) -> Session {
+    Session::new(Document::from_text(text))
+}
+fn body(s: &Session) -> String {
+    s.doc.plain_text(StoryRef::Body)
+}
+fn typed(s: &mut Session, text: &str) {
+    for c in text.chars() {
+        let edit = match c {
+            '\n' => Edit::Paragraph,
+            c => Edit::Insert(c.into()),
+        };
+        apply(s, edit).unwrap();
+    }
+}
+fn level(s: &Session, block: usize) -> Option<u8> {
+    let p = s.doc.para_at(&Pos::body(block, 0)).unwrap();
+    p.props.numbering.map(|n| n.level)
+}
+
+#[test]
+fn tab_types_a_tab_and_undoes_in_one_step() {
+    let mut s = session("unodos");
+    move_caret(&mut s, "right", false).unwrap();
+    assert!(apply(&mut s, Edit::Tab).unwrap());
+    assert_eq!(body(&s), "u\tnodos");
+    apply(&mut s, Edit::Undo).unwrap();
+    assert_eq!(body(&s), "unodos");
+}
+
+#[test]
+fn tab_changes_the_level_of_a_list_item() {
+    let mut s = Session::new(Document::new());
+    typed(&mut s, "- uno\n");
+    assert_eq!(level(&s, 1), Some(0));
+    apply(&mut s, Edit::Tab).unwrap();
+    assert_eq!(level(&s, 1), Some(1));
+    typed(&mut s, "dos");
+    apply(&mut s, Edit::BackTab).unwrap();
+    assert_eq!(level(&s, 1), Some(0));
+    assert!(!body(&s).contains('\t'));
+}
+
+#[test]
+fn page_keys_move_by_the_view_in_both_directions() {
+    let text = (0..200).map(|i| format!("Línea {i}")).collect::<Vec<_>>();
+    let mut s = session(&text.join("\n"));
+    let block = |s: &Session| s.sel.focus.path.0[0];
+    let mut seen = vec![0];
+    while block(&s) < 199 && seen.len() < 100 {
+        move_view(&mut s, true, 300.0, false).unwrap();
+        assert!(block(&s) > *seen.last().unwrap(), "always moves on");
+        assert!(block(&s) - seen.last().unwrap() < 25, "never skips text");
+        seen.push(block(&s));
+    }
+    move_view(&mut s, true, 300.0, false).unwrap();
+    assert_eq!(s.sel.focus, s.doc.end_of(StoryRef::Body));
+    let down = seen.len();
+    for _ in 0..down + 3 {
+        move_view(&mut s, false, 300.0, false).unwrap();
+    }
+    assert_eq!(s.sel.focus, Pos::body(0, 0));
+    move_view(&mut s, true, 300.0, true).unwrap();
+    assert_eq!(s.sel.anchor, Pos::body(0, 0));
+    assert!(block(&s) > 0, "Shift extends the selection");
+}
+
+#[test]
+fn paragraphs_move_and_case_and_spaces_change() {
+    let mut s = session("uno\ndos\ntres");
+    apply(&mut s, Edit::MoveParagraphDown).unwrap();
+    assert_eq!(body(&s), "dos\nuno\ntres");
+    apply(&mut s, Edit::MoveParagraphUp).unwrap();
+    assert_eq!(body(&s), "uno\ndos\ntres");
+    assert!(!apply(&mut s, Edit::MoveParagraphUp).unwrap());
+    assert_eq!(body(&s), "uno\ndos\ntres", "the first stays first");
+    select_range(&mut s, &Pos::body(0, 0), &Pos::body(0, 3)).unwrap();
+    for expected in ["UNO", "Uno", "uno"] {
+        formatting::apply(&mut s, Format::NextCase).unwrap();
+        assert!(body(&s).starts_with(expected), "{}", body(&s));
+    }
+    for (caret, expected) in [(3, "UNO dos"), (4, "uno DOS"), (1, "UNO dos")] {
+        let mut s = session("uno dos");
+        let caret = Pos::body(0, caret);
+        select_range(&mut s, &caret, &caret).unwrap();
+        formatting::apply(&mut s, Format::NextCase).unwrap();
+        assert_eq!(body(&s), expected);
+        assert_eq!((&s.sel.anchor, &s.sel.focus), (&caret, &caret));
+    }
+    let mut s = session("10km");
+    select_range(&mut s, &Pos::body(0, 2), &Pos::body(0, 2)).unwrap();
+    apply(&mut s, Edit::NonBreakingSpace).unwrap();
+    assert_eq!(body(&s), "10\u{a0}km");
+}
+
+#[test]
+fn formatting_keys_reach_the_text() {
+    let mut s = session("uno");
+    select_range(&mut s, &Pos::body(0, 0), &Pos::body(0, 3)).unwrap();
+    for format in [
+        Format::Strikethrough,
+        Format::Superscript,
+        Format::DoubleSpacing,
+        Format::Numbering,
+    ] {
+        formatting::apply(&mut s, format).unwrap();
+    }
+    let p = s.doc.para_at(&Pos::body(0, 0)).unwrap();
+    assert_eq!(p.runs[0].props.strike, Some(true));
+    assert!(p.runs[0].props.vert_align.is_some());
+    assert!(p.props.line_spacing.is_some() && p.props.numbering.is_some());
+}
+
+#[test]
+fn each_correction_can_be_turned_off_alone() {
+    let text = "\"hola\" (c) https://example.org fin";
+    let mut s = Session::new(Document::new());
+    typed(&mut s, text);
+    assert_eq!(body(&s), "“hola” © https://example.org fin");
+    for (off, expected) in [
+        (Correction::Quotes, "\"hola\" © https://example.org fin"),
+        (
+            Correction::Replacements,
+            "“hola” (c) https://example.org fin",
+        ),
+    ] {
+        let mut s = Session::new(Document::new());
+        autocorrect::apply(&mut s, off, false);
+        typed(&mut s, text);
+        assert_eq!(body(&s), expected);
+    }
+    let mut s = Session::new(Document::new());
+    for correction in Correction::ALL {
+        autocorrect::apply(&mut s, correction, false);
+    }
+    typed(&mut s, "- hola. que \"tal\" https://example.org ");
+    assert_eq!(body(&s), "- hola. que \"tal\" https://example.org ");
+    let p = s.doc.para_at(&Pos::body(0, 0)).unwrap();
+    assert!(p.props.numbering.is_none());
+    assert!(p.runs.iter().all(|r| r.props.link.is_none()));
+}
