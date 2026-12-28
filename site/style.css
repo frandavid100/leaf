@@ -11,6 +11,8 @@ html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Adwaita Sans",Inter,system-ui,sans-serif;overflow-x:clip}
 img{display:block;max-width:100%;height:auto}
 h1,h2,h3,p,ul{margin:0}
+p{text-wrap:pretty}
+.intro p,.keys p{text-wrap:balance}
 h1,h2{font-weight:800;line-height:1.08;letter-spacing:-.022em;text-wrap:balance}
 h2{font-size:clamp(30px,4.2vw,46px)}
 h3{font-size:19px;font-weight:700}
@@ -49,6 +51,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .feature.flip .figure{order:-1}
 .feature p{margin-top:16px;color:var(--soft)}
 .keys{padding-top:clamp(40px,6vw,80px);text-align:center}
+.keys p{max-width:38em;margin:16px auto 0;color:var(--soft)}
 .keys ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:36px}
 .keys li{color:var(--soft)}
 .keys span{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
@@ -75,9 +78,10 @@ kbd{font:600 17px/1 "Adwaita Sans",Inter,system-ui,sans-serif;color:var(--ink);b
 .two p{margin-top:16px}
 .main{display:inline-block;margin-top:24px;background:var(--link);color:light-dark(#fff,#1d1d20)}
 .main:hover{background:light-dark(#1c71d8,#c4dcf8)}
-.code{position:relative;margin-top:28px;background:var(--paper);border-radius:14px;padding:16px 18px 18px}
-.code div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;color:var(--soft)}
-.code pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.6 "Adwaita Mono",ui-monospace,monospace}
+summary{display:inline-block;margin-top:24px;padding-block:8px;font-weight:600;color:var(--link);cursor:pointer}
+summary:hover{text-decoration:underline;text-underline-offset:4px}
+.code{margin-top:8px;background:var(--paper);border-radius:14px;padding:16px 18px 18px}
+.code pre{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.6 "Adwaita Mono",ui-monospace,monospace}
 .code button{font:600 15px/1 inherit;font-family:inherit;min-height:40px;padding:0 18px;border:0;border-radius:99px;background:light-dark(#0000001a,#ffffff1f);color:var(--ink);cursor:pointer}
 .code button:hover{background:light-dark(#0000002b,#ffffff33)}
 
