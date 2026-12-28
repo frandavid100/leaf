@@ -3209,7 +3209,7 @@ msgstr ""
 msgid "Russian"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:231 src/gnome/diagnostics/alpha42.rs:247 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:21 src/gnome/image_options.rs:65 src/gnome/menus.rs:554 src/gnome/menus.rs:663 src/gnome/table_description.rs:23
+#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:240 src/gnome/diagnostics/alpha42.rs:256 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:21 src/gnome/image_options.rs:65 src/gnome/menus.rs:554 src/gnome/menus.rs:663 src/gnome/table_description.rs:23
 msgid "Save"
 msgstr ""
 
