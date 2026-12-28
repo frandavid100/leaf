@@ -8,7 +8,7 @@ To try it, run `python3 -m http.server` in this folder and open the address it p
 **Screenshots:** the files in `images/` are links to the approved captures in
 `docs/screenshots/`. To replace one, point its link to the new file:
 `ln -sf ../../docs/screenshots/NEW.png images/main.png`. If its size is not 1074 × 890, update
-`width` and `height` in both pages, and check the phone crops at the end of `style.css`.
+`width` and `height` in both pages.
 If the document or its photographs change, update the credits in the footer.
 
 **Text:** short sentences that appeal to how writing with Leaf feels, not to reasons.

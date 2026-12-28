@@ -101,9 +101,8 @@ footer p+p{margin-top:8px}
   .feature.flip .figure{order:0}
 }
 @media(max-width:520px){
-  /* A phone shows the part of each screenshot that the text talks about */
-  .figure:not(.art){overflow:hidden;border-radius:14px;aspect-ratio:10/9;box-shadow:0 0 0 1px var(--line)}
-  .figure .shot{max-width:none;width:185%;margin:-4.3% 0 0 -4.3%}
-  .figure.format .shot{margin:-49% 0 0 -72%}
   .sky .a{width:300px;right:-26%;bottom:-12%}
-  nav .far{display:none}.hero .shot{max-width:none;width:calc(100% + 24px);margin-inline:-12px}}
+  nav .far{display:none}
+  /* Whole windows, as wide as the phone allows */
+  .shot,.hero .shot{max-width:none;width:calc(100% + 32px);margin-inline:-16px}
+}
