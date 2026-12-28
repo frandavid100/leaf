@@ -81,6 +81,11 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
   one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
   floating picture can wrap the text of the page before (1201).
+- **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only
+  and 12 only take comments. Of 518 with fields or protection, 516 were filled in, saved and
+  reopened; the other two rightly refuse (1401 is read-only, 4655 only takes comments). In 11 forms
+  Word leaves some sections free, and they can now be edited; that came after the count above.
+  Fields that the author disabled stay so.
 - **Lost in DOCX without notice.** Picture bullets (45 use them), space between cells (80),
   shadows and other effects of shapes (about 60), embedded objects that float: the picture stays
   and the object goes (16), text fitted to its cell (21).

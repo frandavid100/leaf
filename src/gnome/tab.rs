@@ -250,6 +250,8 @@ pub(super) fn build_tab(
     canvas_overlay.set_child(Some(&scroll));
     let editor = gtk::Box::new(gtk::Orientation::Vertical, 0);
     canvas_overlay.set_vexpand(true);
+    let restriction = forms::banner();
+    editor.append(&restriction);
     editor.append(&canvas_overlay);
     stack.add_named(&editor, Some("pages"));
     stack.set_visible_child_name("empty");
@@ -422,6 +424,7 @@ pub(super) fn build_tab(
 
     let ui = Rc::new(Ui {
         table_pointer: RefCell::new(TablePointer::default()),
+        forms: forms::Forms::default(),
         picture_drag: RefCell::new(None),
         image_drag_active: Cell::new(false),
         image_drop: RefCell::new(None),
@@ -567,6 +570,7 @@ pub(super) fn build_tab(
         .replace(Some(install_history_controls(&ui, &history_tools)));
     ui.ruler.replace(Some(install_ruler(&ui, &canvas_overlay)));
     word_count::install(&ui, &canvas_overlay);
+    forms::install(&ui, &restriction);
     install_document_menu(&menu_button, &ui);
 
     {

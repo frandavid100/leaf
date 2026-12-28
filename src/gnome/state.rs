@@ -44,6 +44,7 @@ pub(super) struct Ui {
     pub(super) caption_hover: RefCell<Option<String>>,
     pub(super) caption_cues: RefCell<Option<(u64, u64, Rc<[wordcraft_gnome::captions::Cue]>)>>,
     pub(super) current: RefCell<Option<Current>>,
+    pub(super) forms: forms::Forms,
     pub(super) toc_cache: RefCell<TocCache>,
     pub(super) clipboard_read: RefCell<Option<glib::JoinHandle<()>>>,
     pub(super) printing: PrintState,

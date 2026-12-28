@@ -107,6 +107,7 @@ mod performance;
 use performance::*;
 mod elements;
 mod equations;
+mod forms;
 use elements::*;
 use equations::*;
 mod reference_geometry;

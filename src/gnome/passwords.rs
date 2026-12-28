@@ -1,7 +1,7 @@
 //! Open documents that have a password, and set or remove it.
 use super::*;
 
-fn entry(label: &str, name: &str) -> gtk::PasswordEntry {
+pub(super) fn entry(label: &str, name: &str) -> gtk::PasswordEntry {
     let entry = gtk::PasswordEntry::new();
     entry.set_show_peek_icon(true);
     entry.set_placeholder_text(Some(label));

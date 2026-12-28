@@ -4789,3 +4789,60 @@ msgstr "Cuadro de texto o forma"
 
 msgid "Delete Word"
 msgstr "Borrar palabra"
+
+msgid "This document is read-only."
+msgstr "Este documento es de solo lectura."
+
+msgid "Only some parts of this document can be changed."
+msgstr "Solo se pueden cambiar algunas partes de este documento."
+
+msgid "Only the fields of this form can be filled in."
+msgstr "Solo se pueden rellenar los campos de este formulario."
+
+msgid "Only comments can be added to this document."
+msgstr "En este documento solo se pueden añadir comentarios."
+
+msgid "All changes to this document are tracked."
+msgstr "En este documento se registran todos los cambios."
+
+msgid "The formatting of this document is limited to its styles."
+msgstr "El formato de este documento se limita a sus estilos."
+
+msgid "This part of the document can't be changed."
+msgstr "Esta parte del documento no se puede cambiar."
+
+msgid "Leaf can't check this kind of password."
+msgstr "Leaf no puede comprobar este tipo de contraseña."
+
+msgid "That is not the password of this document. Try again."
+msgstr "Esa no es la contraseña de este documento. Inténtalo de nuevo."
+
+msgid "Form Field"
+msgstr "Campo del formulario"
+
+msgid "Choose an Option"
+msgstr "Elige una opción"
+
+msgid "Today"
+msgstr "Hoy"
+
+msgid "Choose"
+msgstr "Elegir"
+
+msgid "Text of the Field"
+msgstr "Texto del campo"
+
+msgid "Allow Editing…"
+msgstr "Permitir editar…"
+
+msgid "Allow Editing"
+msgstr "Permitir editar"
+
+msgid "The author of this document protected it with a password."
+msgstr "Quien creó este documento lo protegió con una contraseña."
+
+msgid "The whole document can be changed now"
+msgstr "Ya se puede cambiar todo el documento"
+
+msgid "Allow Editing?"
+msgstr "¿Permitir editar?"

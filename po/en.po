@@ -4789,3 +4789,60 @@ msgstr "Text Box or Shape"
 
 msgid "Delete Word"
 msgstr "Delete Word"
+
+msgid "This document is read-only."
+msgstr "This document is read-only."
+
+msgid "Only some parts of this document can be changed."
+msgstr "Only some parts of this document can be changed."
+
+msgid "Only the fields of this form can be filled in."
+msgstr "Only the fields of this form can be filled in."
+
+msgid "Only comments can be added to this document."
+msgstr "Only comments can be added to this document."
+
+msgid "All changes to this document are tracked."
+msgstr "All changes to this document are tracked."
+
+msgid "The formatting of this document is limited to its styles."
+msgstr "The formatting of this document is limited to its styles."
+
+msgid "This part of the document can't be changed."
+msgstr "This part of the document can't be changed."
+
+msgid "Leaf can't check this kind of password."
+msgstr "Leaf can't check this kind of password."
+
+msgid "That is not the password of this document. Try again."
+msgstr "That is not the password of this document. Try again."
+
+msgid "Form Field"
+msgstr "Form Field"
+
+msgid "Choose an Option"
+msgstr "Choose an Option"
+
+msgid "Today"
+msgstr "Today"
+
+msgid "Choose"
+msgstr "Choose"
+
+msgid "Text of the Field"
+msgstr "Text of the Field"
+
+msgid "Allow Editing…"
+msgstr "Allow Editing…"
+
+msgid "Allow Editing"
+msgstr "Allow Editing"
+
+msgid "The author of this document protected it with a password."
+msgstr "The author of this document protected it with a password."
+
+msgid "The whole document can be changed now"
+msgstr "The whole document can be changed now"
+
+msgid "Allow Editing?"
+msgstr "Allow Editing?"

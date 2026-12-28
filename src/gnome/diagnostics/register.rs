@@ -88,6 +88,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--drawings48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, drawings48_checks::run);
     }
+    if requested("--forms53-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, forms53_checks::run);
+    }
     if requested("--versions48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, versions48_checks::run);
     }

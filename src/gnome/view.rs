@@ -696,6 +696,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
                     let _ = cr.fill();
                 }
                 if let Some(ui) = weak.upgrade() {
+                    forms::paint(&ui, cr, i, z);
                     paint_caption_cue(&ui, widget, cr, i, z);
                     paint_reference_cue(&ui, widget, cr, i, z);
                     paint_selection(&ui, widget, cr, i, z, &selection.highlights);

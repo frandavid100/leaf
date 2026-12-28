@@ -331,6 +331,7 @@ pub(super) fn install_table_hover(ui: &Rc<Ui>) {
         });
         let cursor = picture_hover(&ui, x, y)
             .or_else(|| toc_link_at_point(&ui, x, y).map(|_| "pointer"))
+            .or_else(|| forms::hover(&ui, x, y))
             .or_else(|| {
                 page_point(&ui, x, y, None)
                     .and_then(|(p, x, y)| hit(&ui, p, x, y))

@@ -10,6 +10,7 @@ pub mod cleaning;
 pub mod clipboard_html;
 pub mod comparison;
 pub mod font_install;
+pub mod forms;
 pub mod highlight;
 pub mod i18n;
 

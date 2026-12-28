@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `d7fa36b0d048212236d975d4c33b611da308e8fa` of
+- Engine/doc/render: `3d721d5466efedbbee2d9e1101e3321bb08ca3ce` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -46,6 +46,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Section break | Own, not proposed upstream yet | Updating a table of contents keeps the section break that one of its paragraphs carried. | `tests/real_documents.rs` |
 | Missing fonts | Own, not proposed upstream yet | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
 | Anchor after a wide picture | Own, not proposed upstream yet | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
+| Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
+| Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

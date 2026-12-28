@@ -28,6 +28,11 @@ with open paths are filled, canvases show their background picture, WordArt from
 shows all its text and objects anchored after a page-wide picture stay on its page. Tests:
 `tests/real_documents.rs`. Preset shapes without a drawing of their own remain.
 
+Items 53 and 54, forms and restricted editing: check boxes, lists, dates and text entries, new
+and older, are filled in with the pointer or the keyboard. A notice says what a protected document
+lets you change and offers to allow editing, asking for the password if it has one. Tests:
+`tests/forms.rs`, `tools/forms53-key-test.sh`. Not tried in Word.
+
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
 Items 31 to 50 of David's list, which completes it.

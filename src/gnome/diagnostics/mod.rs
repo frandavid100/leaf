@@ -25,6 +25,7 @@
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
+//! | `forms53` | Filling in a protected form and lifting its protection |
 //! | `versions48` | Passwords and the comparison of two versions |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `fonts279` | Missing-font notice: several families and tabs, failed or cancelled download, no viewer, live refresh (issue #279) |
@@ -209,6 +210,8 @@ pub(super) mod files48_checks;
 pub(super) mod finding48_checks;
 #[path = "fonts279.rs"]
 pub(super) mod fonts279_checks;
+#[path = "forms53.rs"]
+pub(super) mod forms53_checks;
 #[path = "insert48.rs"]
 pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
