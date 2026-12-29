@@ -1,4 +1,4 @@
-//! Save through WordCraft; only DOCX and ODT are exposed by this prototype.
+//! Save through WordCraft: DOCX and ODT, and Markdown and RTF, which keep less of a document.
 use serde_json::json;
 use std::path::Path;
 use wordcraft_engine::Session;
@@ -22,7 +22,8 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         return Err(error.into());
     }
     let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-    if !["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x)) {
+    let whole = ["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x));
+    if !whole && crate::simple_formats::format(path).is_none() {
         return Err(wordcraft_gnome::t!("Use a .docx or .odt extension").into());
     }
     let path = path.to_str().ok_or(wordcraft_gnome::t!(

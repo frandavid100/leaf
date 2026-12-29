@@ -1,5 +1,19 @@
 # Current decisions
 
+## 29/12/2026 — Markdown and RTF files are saved in place
+
+David asked why Leaf only exported formats it can open. Save now writes the same `.md` or `.rtf`
+file, and Save As offers both.
+
+- Nobody is asked when nothing is lost. Before writing, Leaf writes the document in that format,
+  reads it back and compares, so nothing lists what a format supports. Then it says which parts
+  would be left out, and Word's format is the suggested answer.
+- The answer lasts while the document is open: only another kind of loss asks again.
+- Automatic saving never leaves anything out without that answer; a notice says so.
+- What the file has and Leaf does not show, such as a comment in Markdown, counts as a loss.
+  A Markdown file whose document has not changed is written byte for byte.
+- Web pages, plain text and older Word files stay as before: they are opened as new documents.
+
 ## 29/12/2026 — three places for every tool, and menus by subject
 
 David reviewed the menus by element and chose this. It replaces the parts of the entries of 28/12

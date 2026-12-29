@@ -39,21 +39,27 @@ pub fn suggestion(session: &Session, source: Option<&Path>, docx: bool) -> Strin
                 .find_map(|h| stem(&h.text))
         })
         .unwrap_or_else(|| crate::t!("Document").into());
-    let ext = if !docx
-        && source
-            .and_then(Path::extension)
-            .is_some_and(|e| e.eq_ignore_ascii_case("odt"))
-    {
-        "odt"
+    let own = source.and_then(|path| {
+        let odt = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("odt"));
+        odt.then_some("odt")
+            .or_else(|| crate::simple_formats::format(path))
+    });
+    let ext = own.filter(|_| !docx).unwrap_or("docx");
+    // A Markdown or RTF file saved as a Word document is not a copy with the same name.
+    let same = !docx || source.is_some_and(|path| crate::simple_formats::format(path).is_none());
+    let name = if same && source.is_some_and(|path| !crate::is_imported(path)) {
+        copy_of(&name)
     } else {
-        "docx"
+        name
     };
-    let suffix = if source.is_some_and(|path| !crate::is_imported(path)) {
-        format!(" — {}", crate::t!("Copy"))
-    } else {
-        String::new()
-    };
-    format!("{name}{suffix}.{ext}")
+    format!("{name}.{ext}")
+}
+
+/// The name of a copy of this document.
+pub fn copy_of(name: &str) -> String {
+    crate::i18n::interpolate(crate::t!("{name} — Copy"), &[("name", name.to_owned())])
 }
 
 /// The document portal gives a sandboxed application one file on its own, without its folder.
@@ -73,7 +79,7 @@ pub fn target(chosen: &Path, offered: &str, format: &str) -> std::path::PathBuf 
     let typed = chosen
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
-        .filter(|e| e == "docx" || e == "odt");
+        .filter(|e| ["docx", "odt", "rtf", "md", "markdown"].contains(&e.as_str()));
     match typed.as_deref() {
         Some(typed) if format == offered || typed == format => chosen.to_path_buf(),
         Some(_) => chosen.with_extension(format),
@@ -175,6 +181,12 @@ mod tests {
             suggestion(&s, Some(Path::new("/tmp/Notes.txt")), false),
             "Notes.docx"
         );
+        let rtf = Some(Path::new("/tmp/Notes.rtf"));
+        assert_eq!(
+            suggestion(&s, rtf, false),
+            format!("{}.rtf", copy_of("Notes"))
+        );
+        assert_eq!(suggestion(&s, rtf, true), "Notes.docx");
         s.doc.core.title = "../\\\n..".into();
         assert_eq!(
             suggestion(&s, None, false),
@@ -193,6 +205,9 @@ mod tests {
         assert_eq!(to("/a/Report.docx", "docx", "odt"), "/a/Report.odt");
         assert_eq!(to("/a/Report.odt", "docx", "docx"), "/a/Report.odt");
         assert_eq!(to("/a/Report", "docx", "odt"), "/a/Report.odt");
+        assert_eq!(to("/a/Report.docx", "docx", "md"), "/a/Report.md");
+        assert_eq!(to("/a/Report.markdown", "md", "md"), "/a/Report.markdown");
+        assert_eq!(to("/a/Report.md", "md", "docx"), "/a/Report.docx");
         assert_eq!(to("/a/Report v1.2", "docx", "docx"), "/a/Report v1.2.docx");
     }
 }

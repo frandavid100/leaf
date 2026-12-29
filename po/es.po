@@ -4932,3 +4932,54 @@ msgstr "Solo se ve en Leaf"
 
 msgid "Tracked moves and formatting changes"
 msgstr "Movimientos y cambios de formato registrados"
+
+msgid "Footnotes and endnotes"
+msgstr "Notas al pie y al final"
+
+msgid "Headers and footers"
+msgstr "Encabezados y pies de página"
+
+msgid "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:"
+msgstr "Leaf no puede escribir estas partes del documento en un archivo RTF, así que el archivo no las tendrá:"
+
+msgid "Markdown has no place for these parts of the document, and the file will not have them:"
+msgstr "Markdown no admite estas partes del documento, así que el archivo no las tendrá:"
+
+msgid "Merged or colored cells"
+msgstr "Celdas combinadas o con color"
+
+msgid "Page breaks"
+msgstr "Saltos de página"
+
+msgid "Save Anyway"
+msgstr "Guardar de todos modos"
+
+msgid "Save as Word Document…"
+msgstr "Guardar como documento de Word…"
+
+msgid "Save “{name}” Without Some Parts?"
+msgstr "¿Guardar «{name}» sin algunas partes?"
+
+msgid "Some alignment, indents, spacing and borders of paragraphs"
+msgstr "Parte de la alineación, las sangrías, el espaciado y los bordes de los párrafos"
+
+msgid "Some fonts, sizes, colors and underlines of the text"
+msgstr "Algunas fuentes, tamaños, colores y subrayados del texto"
+
+msgid "Text boxes and shapes"
+msgstr "Cuadros de texto y formas"
+
+msgid "Text of the file that Leaf does not show"
+msgstr "Texto del archivo que Leaf no muestra"
+
+msgid "The password: anyone can read the file"
+msgstr "La contraseña: cualquiera podrá leer el archivo"
+
+msgid "This format cannot keep all of the document. Save it to see what would be left out."
+msgstr "Este formato no puede conservar todo el documento. Guárdalo para ver qué quedaría fuera."
+
+msgid "Tracked changes"
+msgstr "Control de cambios"
+
+msgid "{name} — Copy"
+msgstr "{name} — copia"

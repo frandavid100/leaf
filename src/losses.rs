@@ -29,6 +29,21 @@ pub enum Part {
     Sections,
     PageSetup,
     Changes,
+    PageBreaks,
+    TextFormat,
+    ParagraphFormat,
+    Images,
+    Shapes,
+    Tables,
+    HeadersFooters,
+    Notes,
+    Links,
+    Equations,
+    Bookmarks,
+    Comments,
+    TrackedChanges,
+    HiddenText,
+    Password,
 }
 
 impl Part {
@@ -48,6 +63,23 @@ impl Part {
             Self::Sections => t!("Protected, hidden or linked sections"),
             Self::PageSetup => t!("Page setup of some sections"),
             Self::Changes => t!("Tracked moves and formatting changes"),
+            Self::PageBreaks => t!("Page breaks"),
+            Self::TextFormat => t!("Some fonts, sizes, colors and underlines of the text"),
+            Self::ParagraphFormat => {
+                t!("Some alignment, indents, spacing and borders of paragraphs")
+            }
+            Self::Images => t!("Images"),
+            Self::Shapes => t!("Text boxes and shapes"),
+            Self::Tables => t!("Merged or colored cells"),
+            Self::HeadersFooters => t!("Headers and footers"),
+            Self::Notes => t!("Footnotes and endnotes"),
+            Self::Links => t!("Links"),
+            Self::Equations => t!("Equations"),
+            Self::Bookmarks => t!("Bookmarks"),
+            Self::Comments => t!("Comments"),
+            Self::TrackedChanges => t!("Tracked changes"),
+            Self::HiddenText => t!("Text of the file that Leaf does not show"),
+            Self::Password => t!("The password: anyone can read the file"),
         }
     }
 }
@@ -118,7 +150,7 @@ pub fn only_for_leaf(doc: &Document) -> Vec<Part> {
 }
 
 /// What the document shows that a format may have no form for, by its kind and name.
-fn contents(doc: &Document) -> BTreeMap<(Part, String), usize> {
+pub(crate) fn contents(doc: &Document) -> BTreeMap<(Part, String), usize> {
     let mut found = BTreeMap::new();
     let mut add = |part, name: &str| *found.entry((part, name.to_owned())).or_insert(0) += 1;
     for story in doc.shown_stories() {

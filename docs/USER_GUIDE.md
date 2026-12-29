@@ -8,9 +8,14 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
 - The main menu, in the sidebar, opens documents and lists the recent ones.
   Ctrl+O opens the file chooser. A document that is already open shows its tab.
 - The dot beside the name means that there are unsaved changes. The folder is under the name.
-- Ctrl+S saves. Ctrl+Shift+S saves a copy: choose Word (DOCX) or OpenDocument (ODT) in the list.
+- Ctrl+S saves. Ctrl+Shift+S saves a copy: choose Word (DOCX), OpenDocument (ODT), RTF or
+  Markdown in the list.
 - Leaf always keeps a recovery copy of unsaved work. To write to the file itself as you type,
   turn on **Preferences › Save Automatically**.
+- Markdown and RTF files are saved in the same file. If the format has no place for part of the
+  document, such as images in Markdown, Leaf says which before saving and offers to save a Word
+  document instead. Saving automatically leaves nothing out without asking.
+- Web pages, plain text and older Word files open as new documents, and the original stays as it is.
 - ODT files keep the whole document for Leaf. Other applications may not show some parts: a button
   in the header says which. To share a document like that, use DOCX.
 - The document menu, with three dots, has Undo and Redo, Export (PDF and other formats), Print,

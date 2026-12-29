@@ -1,5 +1,14 @@
 # Current state of Leaf
 
+## 29/12/2026 — Markdown and RTF files are saved in place, after alpha.48
+
+Save writes the same `.md`, `.markdown` or `.rtf` file, and Save As offers both formats. If the
+format would leave out part of the document, Leaf says which and asks first.
+[Decisions](docs/DECISIONS.md). Code: `src/simple_formats.rs` and `src/gnome/simple_format.rs`.
+Tests: `tests/other_formats.rs` and `tools/simple49-key-test.sh`. RTF files lose headers,
+footers, equations, text boxes, highlighting and some indents and line spacing; that is the
+engine's writer. In a Markdown file, naming the language of a block of code is lost too.
+
 ## 29/12/2026 — lists from Word's styles, for the release after alpha.48
 
 Tab before an item of a "List Bullet" list moved it down a little, because Word's list styles

@@ -82,6 +82,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--writing48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, writing48_checks::run);
     }
+    if requested("--simple49-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, simple49_checks::run);
+    }
     if requested("--files48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, files48_checks::run);
     }

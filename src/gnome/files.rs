@@ -74,7 +74,12 @@ pub(super) fn save_to(ui: &Rc<Ui>, path: &Path) -> bool {
 }
 
 /// A document that could not be written needs an answer: offer another place for it.
-fn save_failed(ui: &Rc<Ui>, parent: &ApplicationWindow, error: &str, done: Box<dyn FnOnce(bool)>) {
+pub(super) fn save_failed(
+    ui: &Rc<Ui>,
+    parent: &ApplicationWindow,
+    error: &str,
+    done: Box<dyn FnOnce(bool)>,
+) {
     let dialog = adw::AlertDialog::new(
         Some(&wordcraft_gnome::i18n::interpolate(
             wordcraft_gnome::t!("“{name}” Was Not Saved"),
@@ -109,7 +114,7 @@ fn save_failed(ui: &Rc<Ui>, parent: &ApplicationWindow, error: &str, done: Box<d
 }
 
 /// Save without reporting a failure, so the caller can offer another destination.
-fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
+pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     let (result, derived_changed) = {
         let mut state = ui.current.borrow_mut();
         let Some(doc) = state.as_mut() else {
@@ -165,7 +170,7 @@ pub(super) fn save_document_result(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
     save_as: bool,
-    done: Box<dyn FnOnce(bool)>,
+    mut done: Box<dyn FnOnce(bool)>,
 ) {
     if ui.current.borrow().is_none() {
         cancel_tab_close(ui);
@@ -185,6 +190,10 @@ pub(super) fn save_document_result(
         && !imported
         && let Some(path) = existing.as_ref()
     {
+        done = match simple_format::confirm(ui, parent, path, done) {
+            Some(done) => done,
+            None => return,
+        };
         match write_to(ui, path) {
             Ok(()) => {
                 done(true);
@@ -210,6 +219,17 @@ pub(super) fn save_document_result(
     choose_destination(ui, parent, request, done);
 }
 
+/// Save a Markdown or RTF document as a Word one, which keeps all of it.
+pub(super) fn save_as_word(ui: &Rc<Ui>, parent: &ApplicationWindow, done: Box<dyn FnOnce(bool)>) {
+    let source = document_path(ui);
+    let mut request = SaveRequest::new(ui, source.as_deref());
+    if let Some(doc) = ui.current.borrow().as_ref() {
+        request.name =
+            wordcraft_gnome::save_name::suggestion(&doc.session, source.as_deref(), true);
+    }
+    choose_destination(ui, parent, request, done);
+}
+
 /// What the save dialog offers at first.
 pub(super) struct SaveRequest {
     title: &'static str,
@@ -227,6 +247,8 @@ impl SaveRequest {
         let formats = vec![
             (wordcraft_gnome::t!("Word Document (.docx)"), "docx"),
             (wordcraft_gnome::t!("OpenDocument Text (.odt)"), "odt"),
+            (file_actions::export_name("rtf"), "rtf"),
+            (file_actions::export_name("md"), "md"),
         ];
         Self {
             title: if source.is_some_and(|path| !wordcraft_gnome::is_imported(path)) {
@@ -241,10 +263,12 @@ impl SaveRequest {
     }
 
     fn offered(&self) -> &'static str {
-        let odt = Path::new(&self.name)
-            .extension()
-            .is_some_and(|e| e == "odt");
-        if odt { "odt" } else { "docx" }
+        let extension = Path::new(&self.name).extension().unwrap_or_default();
+        self.formats
+            .iter()
+            .map(|(_, format)| *format)
+            .find(|format| extension == *format)
+            .unwrap_or("docx")
     }
 }
 
@@ -330,8 +354,10 @@ fn choose_destination(
             done(false);
             return;
         };
-        // Leaf writes these formats as copies, so the document stays unsaved.
-        if let Some(format) = wordcraft_gnome::saving::exported_format(&chosen) {
+        // Leaf writes a web page or plain text as a copy, so the document stays unsaved.
+        if let Some(format) = wordcraft_gnome::saving::exported_format(&chosen)
+            .filter(|_| wordcraft_gnome::simple_formats::format(&chosen).is_none())
+        {
             file_actions::export(&ui, &chosen, format);
             refuse(None);
             done(false);
@@ -414,6 +440,9 @@ fn finish_choice(
 }
 
 fn write_choice(ui: &Rc<Ui>, parent: &ApplicationWindow, path: &Path, done: Box<dyn FnOnce(bool)>) {
+    let Some(done) = simple_format::confirm(ui, parent, path, done) else {
+        return;
+    };
     match write_to(ui, path) {
         Ok(()) => done(true),
         Err(error) => save_failed(ui, parent, &error, done),
