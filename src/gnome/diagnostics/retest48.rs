@@ -19,10 +19,19 @@ fn body(ui: &Ui) -> String {
     let session = &current.as_ref().unwrap().session;
     session.doc.plain_text(StoryRef::Body)
 }
-fn style(ui: &Ui, block: usize) -> Option<String> {
+/// How far the list puts the text of an item from the margin, in points.
+fn indent(ui: &Ui, block: usize) -> Option<f32> {
     let current = ui.current.borrow();
     let doc = &current.as_ref().unwrap().session.doc;
-    doc.para_at(&Pos::body(block, 0))?.props.style.clone()
+    let paragraph = doc.para_at(&Pos::body(block, 0))?;
+    let list = doc.styles.resolve_para(&paragraph.props).numbering?;
+    Some(doc.numbering.level(list.num, list.level)?.indent)
+}
+/// How far down the page a paragraph is.
+fn height(ui: &Ui, block: usize) -> f32 {
+    let mut current = ui.current.borrow_mut();
+    let layout = current.as_mut().unwrap().session.layout();
+    layout.caret(&Pos::body(block, 0)).unwrap().top
 }
 fn block(ui: &Ui) -> u32 {
     let current = ui.current.borrow();
@@ -77,18 +86,14 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         }
         refresh_selection(&ui);
         pause(300).await;
+        let lines = (height(&ui, 2), height(&ui, 3));
         eprintln!("RETEST48_READY tab");
-        until("Tab in the list", || {
-            style(&ui, 2).as_deref() == Some("ListBullet2")
-        })
-        .await;
-        assert_eq!(style(&ui, 1).as_deref(), Some("ListBullet"));
+        until("Tab in the list", || indent(&ui, 2) == Some(36.0)).await;
+        assert_eq!(indent(&ui, 1), Some(18.0));
+        assert_eq!((height(&ui, 2), height(&ui, 3)), lines, "only sideways");
         assert_eq!(body(&ui), before, "no tab is typed");
         eprintln!("RETEST48_READY back-tab");
-        until("Shift+Tab in the list", || {
-            style(&ui, 2).as_deref() == Some("ListBullet")
-        })
-        .await;
+        until("Shift+Tab in the list", || indent(&ui, 2) == Some(18.0)).await;
         assert_eq!(body(&ui), before);
 
         let review = ui.review.borrow().as_ref().unwrap().clone();
