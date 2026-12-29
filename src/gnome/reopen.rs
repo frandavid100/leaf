@@ -39,7 +39,7 @@ fn reopen(host: &Rc<Workspace>) {
         (Some(path), _) => open_path(host, &path),
         (None, Some(ui)) => ui
             .toasts
-            .add_toast(Toast::new(wordcraft_gnome::t!("No Closed Tabs to Reopen"))),
+            .add_toast(toast(wordcraft_gnome::t!("No Closed Tabs to Reopen"))),
         _ => {}
     }
 }
@@ -50,7 +50,9 @@ pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
     recent::remember(path);
     // Plain text keeps no path in the engine, which would let it be overwritten.
     ui.source_path.replace(Some(path.to_path_buf()));
+    sync_tab(ui);
     losses::check(ui, path);
+    notices::check_writable(ui, path);
     view_modes::restore(ui);
     let restored = ui
         .current
@@ -65,7 +67,7 @@ pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
 
 /// A new window or tab settles its size and zoom in its first frames, so follow the
 /// caret until its position is stable. Any other movement ends this.
-fn reveal_place(ui: &Rc<Ui>) {
+pub(super) fn reveal_place(ui: &Rc<Ui>) {
     let weak = Rc::downgrade(ui);
     let generation = ui.caret_navigation_generation.get();
     let (last, stable, frames) = (Cell::new(None), Cell::new(0), Cell::new(0));

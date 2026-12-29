@@ -277,19 +277,33 @@ impl ReviewPanel {
             .borrow()
             .as_ref()
             .is_some_and(|s| s.checked.get() != document_identity(&ui));
-        self.status
-            .set_text(if checking && self.includes(ReviewKind::Correction) {
-                wordcraft_gnome::t!("Checking…")
-            } else {
-                match self.filter.selected() {
-                    1 => wordcraft_gnome::t!(
-                        "No corrections found in text with available proofing tools."
+        if checking && self.includes(ReviewKind::Correction) {
+            self.status.set_text(wordcraft_gnome::t!("Checking…"));
+        } else {
+            let (title, text) = match self.filter.selected() {
+                1 => (
+                    wordcraft_gnome::t!("No Corrections"),
+                    wordcraft_gnome::t!(
+                        "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
                     ),
-                    2 => wordcraft_gnome::t!("No Tracked Changes"),
-                    3 => wordcraft_gnome::t!("No Comments"),
-                    _ => wordcraft_gnome::t!("No Review Items"),
-                }
-            });
+                ),
+                2 => (
+                    wordcraft_gnome::t!("No Tracked Changes"),
+                    wordcraft_gnome::t!(
+                        "Choose Suggest in the document menu to keep your changes for review"
+                    ),
+                ),
+                3 => (
+                    wordcraft_gnome::t!("No Comments"),
+                    wordcraft_gnome::t!("Select some text and press Ctrl+Alt+M to add one"),
+                ),
+                _ => (
+                    wordcraft_gnome::t!("Nothing to Review"),
+                    wordcraft_gnome::t!("Corrections, tracked changes and comments appear here"),
+                ),
+            };
+            set_empty(&self.status, title, text);
+        }
         accessible_name(&self.content, wordcraft_gnome::t!("Review"));
         self.rebuilding.set(false);
         let weak = Rc::downgrade(self);
@@ -392,7 +406,7 @@ fn revision_card(
             .as_mut()
             .map(|d| revisions::select(&mut d.session, &target));
         if let Some(Err(e)) = result {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return;
         }
         refresh_selection(&ui);
@@ -432,7 +446,7 @@ fn revision_card(
                 .map(|d| revisions::resolve(&mut d.session, &target, accept));
             match result {
                 Some(Ok(())) => after_content_change(&ui),
-                Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+                Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
                 _ => {}
             }
             if let Some(review) = ui.review.borrow().as_ref() {
@@ -557,7 +571,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
             .map(|d| revisions::set_marked(&mut d.session, b.is_active()));
         match result {
             Some(Ok(())) => after_view_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             None => {}
         }
     });

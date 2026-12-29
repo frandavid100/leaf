@@ -94,6 +94,13 @@ pub fn preserving(
 
 /// Run a formatting command; a new shading keeps the space inside it.
 pub fn format(s: &mut Session, command: &str, args: &Value) -> Result<(), String> {
+    if command == "para.align"
+        && let Some(result) = args["value"]
+            .as_str()
+            .and_then(|align| crate::pictures::align_floating(s, align))
+    {
+        return result;
+    }
     let run = |s: &mut Session| s.run(command, args).map(|_| ()).map_err(|e| e.to_string());
     if command == "para.shading" {
         preserving(s, crate::t!("Shading"), run)

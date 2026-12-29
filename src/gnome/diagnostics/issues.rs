@@ -71,10 +71,12 @@ pub(in crate::gnome) fn issue_sweep_ui_test(
     refresh_selection(ui);
     let original = ui.current.borrow().as_ref().unwrap().session.doc.clone();
     let context = show_document_context(ui, window, 140, 160, DocumentContext::Text);
-    context_activate_row(&context, wordcraft_gnome::t!("Link"));
+    assert!(context_model_row(&context, wordcraft_gnome::t!("Insert")).is_none());
+    context.popdown();
+    gtk::prelude::ActionGroupExt::activate_action(window, "insert-link", None);
     assert!(
         ui.link_dialog.borrow().is_some(),
-        "context row opens link editor"
+        "the Link element opens its editor"
     );
     let link_window = ui.link_dialog.borrow().as_ref().unwrap().clone();
     wait_dialog_presented(&link_window);
@@ -190,13 +192,13 @@ pub(in crate::gnome) fn issue_sweep_ui_test(
     assert!(find_widget(&pop, "zoom-controls").is_some());
     assert!(find_widget(&ui.scroll, "zoom-controls").is_none());
     document_menu.popup();
-    click(&pop, "zoom-reset");
+    click(&pop, "zoom-100");
     assert!(pop.is_visible());
     assert_eq!(ui.current.borrow().as_ref().unwrap().zoom, 1.0);
     assert!(!ui.current.borrow().as_ref().unwrap().fit_to_width);
     click(&pop, "zoom-in");
     assert!(ui.current.borrow().as_ref().unwrap().zoom > 1.0);
-    click(&pop, "zoom-reset");
+    click(&pop, "zoom-100");
     click(&pop, "zoom-fit-width");
     assert!(ui.current.borrow().as_ref().unwrap().fit_to_width);
     assert!(pop.is_visible());
@@ -561,10 +563,23 @@ pub(in crate::gnome) fn save_read_only_ui_test(
         let folder = std::env::temp_dir().join(format!("leaf-read-only-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let copy = folder.join("copy.docx");
+        // A chooser that has just appeared still opens a folder of its own, in the background.
+        for _ in 0..40 {
+            if dialog.current_folder().is_some() {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
+        }
         dialog
             .set_current_folder(Some(&gio::File::for_path(&folder)))
             .unwrap();
         dialog.set_current_name("copy.docx");
+        for _ in 0..100 {
+            if dialog.file().and_then(|file| file.path()).as_ref() == Some(&copy) {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
+        }
         settle().await;
         dialog.response(gtk::ResponseType::Accept);
         settle().await;

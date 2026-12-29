@@ -8,5 +8,10 @@ Icon=io.github.frandavid100.leaf
 Terminal=false
 Categories=Office;WordProcessor;GTK;
 MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;text/plain;application/rtf;text/rtf;text/markdown;
-Keywords=document;word;docx;odt;txt;write;
+Keywords=document;word;docx;odt;rtf;txt;write;letter;report;
 StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=leaf --new-window

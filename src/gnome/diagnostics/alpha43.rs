@@ -34,6 +34,10 @@ pub(super) async fn capture(
     } else {
         gdk::RGBA::WHITE
     };
+    assert!(
+        widget.width() > 0 && widget.height() > 0,
+        "{name} is not shown"
+    );
     snapshot.append_color(
         &background,
         &gtk::graphene::Rect::new(0., 0., widget.width() as f32, widget.height() as f32),
@@ -130,10 +134,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             ("underline-choice-wave", "wave"),
             ("underline-choice-none", "none"),
         ] {
-            click(&pop, name);
+            click(&format_dock::body(&pop).unwrap(), name);
             settle().await;
             assert_eq!(selection_character(&ui)["underline"], expected);
-            assert!(pop.is_visible());
+            assert!(format_dock::shown(&pop));
             assert_eq!(
                 text.header.label.text().as_str(),
                 wordcraft_gnome::t!("Underline")
@@ -151,12 +155,12 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             ("underline-words-only", "dotted", true),
             ("underline-choice-none", "none", false),
         ] {
-            click(&pop, name);
+            click(&format_dock::body(&pop).unwrap(), name);
             settle().await;
             let state = selection_character(&ui);
             assert_eq!(state["underline"], expected, "{name}");
             assert_eq!(state["underlineWords"], words, "{name}");
-            let check = find_widget(&pop, "underline-words-only")
+            let check = find_widget(&format_dock::body(&pop).unwrap(), "underline-words-only")
                 .and_downcast::<gtk::CheckButton>()
                 .unwrap();
             assert_eq!(check.is_active(), words, "{name}");
@@ -177,9 +181,9 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             text.page(page);
             settle().await;
             let before = state(&ui);
-            assert!(pop.is_visible(), "{page} remains pinned");
+            assert!(format_dock::shown(&pop), "{page} remains pinned");
             if page == "language" {
-                let search = find_widget(&pop, "language-search")
+                let search = find_widget(&format_dock::body(&pop).unwrap(), "language-search")
                     .unwrap()
                     .downcast::<gtk::SearchEntry>()
                     .unwrap();
@@ -195,17 +199,17 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             }
             capture(
                 &window,
-                &pop.child().unwrap(),
+                &format_dock::body(&pop).unwrap(),
                 &format!("alpha43-text-{page}"),
             )
             .await;
         }
         text.page("superscript");
         settle().await;
-        click(&pop, "script-choice-subscript");
+        click(&format_dock::body(&pop).unwrap(), "script-choice-subscript");
         settle().await;
         assert_eq!(selection_character(&ui)["vertAlign"], "subscript");
-        click(&pop, "script-choice-baseline");
+        click(&format_dock::body(&pop).unwrap(), "script-choice-baseline");
         settle().await;
         assert_eq!(selection_character(&ui)["vertAlign"], "baseline");
         text.page("ink");
@@ -241,7 +245,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         format_bar::open_group(&ui, "paragraph", Some("alignment"));
         settle().await;
         paragraph.header.pin.set_active(true);
-        click(&para_pop, "paragraph-align-center");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-align-center",
+        );
         settle().await;
         assert_eq!(selection_paragraph(&ui)["align"], "center");
         {
@@ -271,10 +278,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         ] {
             paragraph.page(page);
             settle().await;
-            assert!(para_pop.is_visible());
+            assert!(format_dock::shown(&para_pop));
             capture(
                 &window,
-                &para_pop.child().unwrap(),
+                &format_dock::body(&para_pop).unwrap(),
                 &format!("alpha43-paragraph-{page}"),
             )
             .await;
@@ -290,7 +297,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         );
         paragraph.page("borders");
         settle().await;
-        click(&para_pop, "paragraph-border-bottom");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-border-bottom",
+        );
         settle().await;
         paragraph.page("border-color");
         settle().await;
@@ -305,7 +315,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         test_choose_color(&para_pop, "paragraph-shading-chooser", "DDDDDD");
         settle().await;
         for name in ["paragraph-shading-top", "paragraph-shading-bottom"] {
-            let space = find_widget(&para_pop, name)
+            let space = find_widget(&format_dock::body(&para_pop).unwrap(), name)
                 .unwrap()
                 .downcast::<gtk::SpinButton>()
                 .unwrap();
@@ -327,28 +337,40 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert!(shaded["borders"]["top"].is_null());
         paragraph.page("bullets");
         settle().await;
-        click(&para_pop, "paragraph-list-•");
+        click(&format_dock::body(&para_pop).unwrap(), "paragraph-list-•");
         settle().await;
         let list_before = state(&ui);
-        click(&para_pop, "paragraph-list-•");
+        click(&format_dock::body(&para_pop).unwrap(), "paragraph-list-•");
         settle().await;
         assert_eq!(
             state(&ui),
             list_before,
             "choosing the same list design does not toggle it off"
         );
-        click(&para_pop, "paragraph-list-none");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-none",
+        );
         settle().await;
         paragraph.page("numbering");
         settle().await;
-        click(&para_pop, "paragraph-list-numbered");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-numbered",
+        );
         settle().await;
-        let start = find_widget(&para_pop, "paragraph-list-start")
-            .unwrap()
-            .downcast::<gtk::SpinButton>()
-            .unwrap();
+        let start = find_widget(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-start",
+        )
+        .unwrap()
+        .downcast::<gtk::SpinButton>()
+        .unwrap();
         start.set_value(7.);
-        click(&para_pop, "paragraph-list-set-start");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-set-start",
+        );
         settle().await;
         {
             let current = ui.current.borrow();
@@ -366,7 +388,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
                     .any(|(level, start)| *level == n.level && *start == 7)
             );
         }
-        click(&para_pop, "paragraph-list-upperLetter");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-upperLetter",
+        );
         settle().await;
         {
             let current = ui.current.borrow();
@@ -379,7 +404,10 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             let num = session.doc.numbering.num(p.props.numbering.unwrap().num);
             assert!(num.unwrap().start_overrides.iter().any(|(_, n)| *n == 7));
         }
-        click(&para_pop, "paragraph-list-custom");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-custom",
+        );
         settle().await;
         let custom = window.visible_dialog().unwrap();
         assert_eq!(
@@ -399,10 +427,17 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         // A custom design is offered, remembered and applied again as the built-in ones are.
         let own = |category: &str| {
-            find_widget(&para_pop, &format!("paragraph-list-own-{category}")).unwrap()
+            find_widget(
+                &format_dock::body(&para_pop).unwrap(),
+                &format!("paragraph-list-own-{category}"),
+            )
+            .unwrap()
         };
         assert!(!own("numbering").is_mapped());
-        click(&para_pop, "paragraph-list-custom");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-custom",
+        );
         settle().await;
         let custom = window.visible_dialog().unwrap();
         find_widget(&custom, "list-custom-template")
@@ -414,7 +449,12 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert!(own("numbering").is_mapped());
         assert!(own("numbering").has_css_class("current-style"));
-        capture(&window, &para_pop, "alpha43-list-own").await;
+        capture(
+            &window,
+            &format_dock::body(&para_pop).unwrap(),
+            "alpha43-list-own",
+        )
+        .await;
         paragraph.page("bullets");
         settle().await;
         assert!(!own("bullets").is_mapped());
@@ -425,12 +465,18 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             wordcraft_gnome::list_design::custom(&current.as_ref().unwrap().session)
         };
         let chosen = design().unwrap();
-        click(&para_pop, "paragraph-list-none");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-none",
+        );
         settle().await;
         assert_eq!(design(), None);
         assert!(own("numbering").is_mapped());
         assert!(!own("numbering").has_css_class("current-style"));
-        click(&para_pop, "paragraph-list-own-numbering");
+        click(
+            &format_dock::body(&para_pop).unwrap(),
+            "paragraph-list-own-numbering",
+        );
         settle().await;
         assert_eq!(design(), Some(chosen.clone()));
         {
@@ -507,19 +553,19 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         picture.width.set_value(4.0);
         settle().await;
         let (_, w, h) = pictures::selected(&ui.current.borrow().as_ref().unwrap().session).unwrap();
-        assert!((w as f64 - 4. * 72. / 2.54).abs() < 0.02 && (w / h - 2.).abs() < 0.01);
-        assert!(elements.pop.is_visible());
+        assert!((w as f64 - 4. * units::points()).abs() < 0.02 && (w / h - 2.).abs() < 0.01);
+        assert!(format_dock::shown(&elements.pop));
         elements.prepare("image-wrap");
         settle().await;
         let press = |name: &str| {
-            find_widget(&elements.pop, name)
+            find_widget(&format_dock::body(&elements.pop).unwrap(), name)
                 .unwrap()
                 .downcast::<gtk::ToggleButton>()
                 .unwrap()
                 .set_active(true)
         };
         let pressed = |name: &str| {
-            find_widget(&elements.pop, name)
+            find_widget(&format_dock::body(&elements.pop).unwrap(), name)
                 .unwrap()
                 .downcast::<gtk::ToggleButton>()
                 .unwrap()
@@ -529,7 +575,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert!(pressed("picture-wrap-inline"), "the current value is shown");
         capture(
             &window,
-            &elements.pop.child().unwrap(),
+            &format_dock::body(&elements.pop).unwrap(),
             "alpha43-image-wrap",
         )
         .await;
@@ -537,9 +583,12 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert_eq!(pictures::wrap_name(&float()), Some("square"));
         assert!(
-            find_widget(&elements.pop, "picture-wrap-square")
-                .unwrap()
-                .is_mapped()
+            find_widget(
+                &format_dock::body(&elements.pop).unwrap(),
+                "picture-wrap-square"
+            )
+            .unwrap()
+            .is_mapped()
         );
         elements.prepare("image-position");
         settle().await;
@@ -552,7 +601,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         assert_eq!(state(&ui).1, depth + 1, "one undo step");
         capture(
             &window,
-            &elements.pop.child().unwrap(),
+            &format_dock::body(&elements.pop).unwrap(),
             "alpha43-image-position",
         )
         .await;
@@ -606,10 +655,13 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         std::fs::remove_file(&replacement).unwrap();
         elements.prepare("image-transparency");
         settle().await;
-        let opacity = find_widget(&elements.pop, "picture-transparency")
-            .unwrap()
-            .downcast::<gtk::SpinButton>()
-            .unwrap();
+        let opacity = find_widget(
+            &format_dock::body(&elements.pop).unwrap(),
+            "picture-transparency",
+        )
+        .unwrap()
+        .downcast::<gtk::SpinButton>()
+        .unwrap();
         assert!(opacity.is_mapped());
         opacity.set_value(40.);
         settle().await;
@@ -635,35 +687,53 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             pictures::outline_of(object)
         };
         assert_eq!(outline(), None, "opening the page does not add a border");
-        let style = find_widget(&elements.pop, "picture-border-style")
-            .unwrap()
-            .downcast::<gtk::DropDown>()
-            .unwrap();
+        let style = find_widget(
+            &format_dock::body(&elements.pop).unwrap(),
+            "picture-border-style",
+        )
+        .unwrap()
+        .downcast::<gtk::DropDown>()
+        .unwrap();
         assert!(style.is_mapped());
         style.set_selected(2);
         settle().await;
         assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
-        find_widget(&elements.pop, "picture-border-width")
-            .unwrap()
-            .downcast::<gtk::SpinButton>()
-            .unwrap()
-            .set_value(3.);
+        find_widget(
+            &format_dock::body(&elements.pop).unwrap(),
+            "picture-border-width",
+        )
+        .unwrap()
+        .downcast::<gtk::SpinButton>()
+        .unwrap()
+        .set_value(3.);
         settle().await;
         assert_eq!(outline().unwrap().points(), 3.);
         capture(
             &window,
-            &elements.pop.child().unwrap(),
+            &format_dock::body(&elements.pop).unwrap(),
             "alpha43-image-border",
         )
         .await;
         assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
         elements.prepare("image");
+        find_widget(
+            &format_dock::body(&elements.pop).unwrap(),
+            "image-subject-size",
+        )
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
         settle().await;
         assert!(
             picture.width.is_mapped(),
             "general Image page restores controls leased by individual tools"
         );
-        capture(&window, &elements.pop.child().unwrap(), "alpha43-image").await;
+        capture(
+            &window,
+            &format_dock::body(&elements.pop).unwrap(),
+            "alpha43-image",
+        )
+        .await;
         elements.header.pin.set_active(false);
         elements.pop.popdown();
         settle().await;
@@ -785,7 +855,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         column.set_value(2.);
         settle().await;
         let snapshot = table_properties::state(&ui).unwrap();
-        assert!((snapshot["columnWidth"].as_f64().unwrap() - 2. * 72. / 2.54).abs() < 0.01);
+        assert!((snapshot["columnWidth"].as_f64().unwrap() - 2. * units::points()).abs() < 0.01);
         let height = find_widget(&properties, "tool-control-table.properties-rowHeight")
             .unwrap()
             .downcast::<gtk::SpinButton>()

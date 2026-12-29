@@ -50,7 +50,7 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
         let mut value = ui.current.borrow_mut();
         let d = value.as_mut()?;
         if let Err(e) = selection::set_caret(&mut d.session, &pos, false) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return None;
         }
     }
@@ -240,6 +240,7 @@ pub(super) fn context_item(
     let item = gio::MenuItem::new(Some(label), Some(&format!("context.{name}")));
     let accel = match name {
         "link" => Some("<Control>k"),
+        "comment" => Some("<Control><Alt>m"),
         "cut" => Some("<Control>x"),
         "copy" => Some("<Control>c"),
         "paste" => Some("<Control>v"),
@@ -371,26 +372,6 @@ pub(super) fn show_document_context(
     }
     let edit = gio::Menu::new();
     root.append_section(None, &edit);
-    let link_position = pos_at_canvas(ui, x as f64, y as f64);
-    let link_identity = document_identity(ui);
-    context_item(
-        &edit,
-        &group,
-        &pop,
-        ui,
-        wordcraft_gnome::t!("Link"),
-        "link",
-        selected || kind != DocumentContext::Picture,
-        move |u| {
-            if document_identity(u) == link_identity {
-                if let Some(pos) = &link_position {
-                    show_link_at(u, pos);
-                } else {
-                    show_link(u);
-                }
-            }
-        },
-    );
     context_item(
         &edit,
         &group,
@@ -421,6 +402,42 @@ pub(super) fn show_document_context(
         refresh_main_actions(&host);
     }
     let specific = gio::Menu::new();
+    if kind == DocumentContext::Text {
+        let link_position = pos_at_canvas(ui, x as f64, y as f64);
+        let link_identity = document_identity(ui);
+        context_item(
+            &specific,
+            &group,
+            &pop,
+            ui,
+            wordcraft_gnome::t!("Link…"),
+            "link",
+            true,
+            move |u| {
+                if document_identity(u) == link_identity {
+                    if let Some(pos) = &link_position {
+                        show_link_at(u, pos);
+                    } else {
+                        show_link(u);
+                    }
+                }
+            },
+        );
+        context_item(
+            &specific,
+            &group,
+            &pop,
+            ui,
+            wordcraft_gnome::t!("Comment…"),
+            "comment",
+            ui.current
+                .borrow()
+                .as_ref()
+                .is_some_and(|d| wordcraft_gnome::annotations::can_comment(&d.session)),
+            |u| compose_comment(u, None),
+        );
+    }
+    let formats = gio::Menu::new();
     match kind {
         DocumentContext::Text => {
             for (label, id) in [
@@ -428,11 +445,35 @@ pub(super) fn show_document_context(
                 (wordcraft_gnome::t!("Paragraph"), "context-paragraph"),
                 (wordcraft_gnome::t!("Text"), "context-text"),
             ] {
+                if ui.format_group.docks() {
+                    // The panel opens at the side or at the bottom, where it is now.
+                    context_item(
+                        &formats,
+                        &group,
+                        &pop,
+                        ui,
+                        label,
+                        id,
+                        true,
+                        move |ui| match id {
+                            "context-paragraph" => {
+                                drop(format_bar::open_group(ui, "paragraph", None))
+                            }
+                            "context-text" => drop(format_bar::open_group(ui, "text", None)),
+                            _ => {
+                                if let Some(menu) = format_button(ui, "style-menu") {
+                                    menu.popup();
+                                }
+                            }
+                        },
+                    );
+                    continue;
+                }
                 let page = gio::Menu::new();
                 let item = gio::MenuItem::new(None, None);
                 item.set_attribute_value("custom", Some(&id.to_variant()));
                 page.append_item(&item);
-                specific.append_submenu(Some(label), &page);
+                formats.append_submenu(Some(label), &page);
             }
         }
         DocumentContext::Picture => {
@@ -441,22 +482,10 @@ pub(super) fn show_document_context(
                 &group,
                 &pop,
                 ui,
-                wordcraft_gnome::t!("Image Size…"),
+                wordcraft_gnome::t!("Size and Layout…"),
                 "picture-size",
                 true,
                 |u| context_picture_editor(u),
-            );
-            context_item(
-                &specific,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Restore Original Size"),
-                "picture-original",
-                true,
-                |u| {
-                    tools_change(u, pictures::original);
-                },
             );
             let p = parent.downgrade();
             context_item(
@@ -553,24 +582,25 @@ pub(super) fn show_document_context(
                 }
                 specific.append_submenu(Some(title), &sub);
             }
+            if merge {
+                context_item(
+                    &specific,
+                    &group,
+                    &pop,
+                    ui,
+                    wordcraft_gnome::t!("Merge Cells"),
+                    "merge",
+                    true,
+                    |u| table_command(u, "table.merge", serde_json::json!({})),
+                );
+            }
+            let p = parent.downgrade();
             context_item(
                 &specific,
                 &group,
                 &pop,
                 ui,
-                wordcraft_gnome::t!("Merge Cells"),
-                "merge",
-                merge,
-                |u| table_command(u, "table.merge", serde_json::json!({})),
-            );
-            let split = gio::Menu::new();
-            let p = parent.downgrade();
-            context_item(
-                &split,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Split Cells"),
+                wordcraft_gnome::t!("Split Cells…"),
                 "split-cells",
                 true,
                 move |u| {
@@ -579,79 +609,13 @@ pub(super) fn show_document_context(
                     }
                 },
             );
-            context_item(
-                &split,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Split Table"),
-                "split-table",
-                true,
-                |u| {
-                    table_command(u, "table.splitTable", serde_json::json!({}));
-                },
-            );
-            let join =
-                ui.current.borrow().as_ref().is_some_and(|d| {
-                    wordcraft_gnome::tables::join_unavailable(&d.session).is_none()
-                });
-            context_item(
-                &split,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Join with Next Table"),
-                "join",
-                join,
-                join_next_table,
-            );
-            specific.append_submenu(Some(wordcraft_gnome::t!("Split or Join")), &split);
-            let data = gio::Menu::new();
-            let p = parent.downgrade();
-            context_item(
-                &data,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Sort Table…"),
-                "sort",
-                true,
-                move |u| {
-                    if let Some(p) = p.upgrade() {
-                        table_data::show_sort(u, &p);
-                    }
-                },
-            );
-            for (i, (title, command)) in table_data::CALCULATE.into_iter().enumerate() {
-                context_item(
-                    &data,
-                    &group,
-                    &pop,
-                    ui,
-                    title(),
-                    &format!("calculate-{i}"),
-                    true,
-                    move |u| table_command(u, command, serde_json::json!({})),
-                );
-            }
-            context_item(
-                &data,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("Table to Text"),
-                "to-text",
-                true,
-                |u| table_command(u, "leaf.toText", serde_json::json!({})),
-            );
-            specific.append_submenu(Some(wordcraft_gnome::t!("Sort and Calculate")), &data);
             let p = parent.downgrade();
             context_item(
                 &specific,
                 &group,
                 &pop,
                 ui,
-                wordcraft_gnome::t!("Table Properties"),
+                wordcraft_gnome::t!("Table Properties…"),
                 "table-properties",
                 true,
                 move |u| {
@@ -660,21 +624,11 @@ pub(super) fn show_document_context(
                     }
                 },
             );
-            context_item(
-                &specific,
-                &group,
-                &pop,
-                ui,
-                wordcraft_gnome::t!("More Table Options…"),
-                "table-tools",
-                true,
-                context_table_editor,
-            );
         }
     }
-    append_insert_menu(&specific);
     root.append_section(None, &specific);
-    let lease = if kind == DocumentContext::Text {
+    root.append_section(None, &formats);
+    let lease = if kind == DocumentContext::Text && !ui.format_group.docks() {
         Some(mount_context_formats(ui, &pop))
     } else {
         None
@@ -812,16 +766,6 @@ pub(super) fn context_picture_editor(ui: &Rc<Ui>) {
         s.pop.popup();
     }
 }
-pub(super) fn context_table_editor(ui: &Rc<Ui>) {
-    if let Some(panel) = ui.elements.borrow().as_ref() {
-        panel.show("table");
-        return;
-    }
-    if let Some(p) = ui.table_popover.borrow().as_ref() {
-        refresh_table_controls(ui, p);
-        p.popup();
-    }
-}
 pub(super) fn tool_diagnostics() -> bool {
     diagnostics::any_flag(|a| {
         matches!(
@@ -865,7 +809,7 @@ pub(super) fn append_proofing_actions(
                 if document_identity(u) == identity {
                     proof_replace(u, &i, &replacement);
                 } else {
-                    u.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                    u.toasts.add_toast(toast(wordcraft_gnome::t!(
                         "The text has changed. Check it again."
                     )));
                 }
@@ -892,7 +836,7 @@ pub(super) fn append_proofing_actions(
                     }
                 };
                 if let Err(e) = result {
-                    u.toasts.add_toast(Toast::new(&e));
+                    u.toasts.add_toast(toast(&e));
                 }
                 refresh_all_proofing(u);
             });

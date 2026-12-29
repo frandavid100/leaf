@@ -10,7 +10,10 @@ struct Followup {
     body: String,
     initial_pages: usize,
 }
-fn followup_point(w: &impl IsA<gtk::Widget>, root: &impl IsA<gtk::Widget>) -> (i32, i32) {
+pub(in crate::gnome) fn followup_point(
+    w: &impl IsA<gtk::Widget>,
+    root: &impl IsA<gtk::Widget>,
+) -> (i32, i32) {
     followup_point_at(w, root, 0.5)
 }
 fn followup_point_at(
@@ -87,7 +90,10 @@ fn followup_wait(t: Rc<Followup>, stage: u8) {
         {
             return glib::ControlFlow::Continue;
         }
-        if t.mode == "font" && stage == 0 && !format_bar::group_pop(&t.ui, "text").is_mapped() {
+        if t.mode == "font"
+            && stage == 0
+            && !format_dock::shown(&format_bar::group_pop(&t.ui, "text"))
+        {
             return glib::ControlFlow::Continue;
         }
         // Wait for the observable debounced result as well as native input.
@@ -201,10 +207,29 @@ pub(in crate::gnome) fn followup_pointer_test(
         followup_stage(next, 0)
     });
 }
+/// The Text panel, floating or docked.
+fn text_panel(ui: &Rc<Ui>) -> gtk::Widget {
+    format_dock::body(&format_bar::group_pop(ui, "text")).unwrap()
+}
 fn followup_stage(t: Rc<Followup>, stage: u8) {
     if t.mode == "font" && stage == 0 {
         t.ui.quick_tools.borrow().as_ref().unwrap().root();
+        // The size is only in "More Text Options" here.
+        find_widget(
+            &format_dock::body(&t.menu.popover().unwrap()).unwrap(),
+            "overflow-more-text",
+        )
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
         glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+            followup_stage_ready(t, stage)
+        });
+        return;
+    }
+    if t.mode == "font" && stage == 5 {
+        // The panel goes back a page after Escape, and changes its height.
+        glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
             followup_stage_ready(t, stage)
         });
         return;
@@ -235,8 +260,15 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
         "font" => match stage {
             0 => {
                 let pop = t.menu.popover().unwrap();
-                let target = find_widget(&pop, "overflow-more-text").unwrap();
-                observe_pointer_target("FOLLOWUP19_OPEN", &pop, &target);
+                let target =
+                    find_widget(&format_dock::body(&pop).unwrap(), "more-tool-text-size").unwrap();
+                if format_dock::docked(&pop) {
+                    // At the bottom of a narrow window there is no popup to wait for.
+                    target.grab_focus();
+                    eprintln!("POINTER_TARGET_ENTERED FOLLOWUP19_OPEN");
+                } else {
+                    observe_pointer_target("FOLLOWUP19_OPEN", &pop, &target);
+                }
                 followup_emit(stage, "open", &[followup_point(&target, &t.window)]);
             }
             1 | 6 => {
@@ -258,7 +290,7 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
             }
             3 | 9 => {
                 assert!(
-                    find_widget(&format_bar::group_pop(&t.ui, "text"), "text-font-list")
+                    find_widget(&text_panel(&t.ui), "text-font-list")
                         .unwrap()
                         .is_mapped()
                 );
@@ -272,40 +304,55 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
             5 => {
                 // Closing the nested popup can reposition its parent.
                 let pop = format_bar::group_pop(&t.ui, "text");
-                assert!(pop.is_visible(), "Escape should leave the Text popup open");
-                followup_emit(
-                    stage,
-                    "pin",
-                    &[followup_point(&popover_pin(&pop), &t.window)],
+                assert!(
+                    format_dock::shown(&pop),
+                    "Escape should leave the Text popup open"
                 );
+                // A narrow window has the panel at the bottom, with no pin to press.
+                let pin = popover_pin(&pop);
+                let target: gtk::Widget = if pin.is_visible() {
+                    pin.upcast()
+                } else {
+                    pin.set_active(true);
+                    t.ui.undo_button.clone().upcast()
+                };
+                followup_emit(stage, "pin", &[followup_point(&target, &t.window)]);
             }
             7 => followup_emit(stage, "backspace", &[]),
             10 => {
-                followup_emit(
-                    stage,
-                    "return",
-                    &[
-                        followup_caret(&t, Pos::body(0, 22)),
-                        followup_point(&t.menu, &t.window),
-                    ],
-                );
+                // The page moves when the docked panel closes, so the caret's
+                // place is only known after the driver has closed it.
+                let next = t.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
+                    if format_dock::shown(&format_bar::group_pop(&next.ui, "text")) {
+                        return glib::ControlFlow::Continue;
+                    }
+                    let next = next.clone();
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(300),
+                        move || {
+                            let (x, y) = followup_caret(&next, Pos::body(0, 22));
+                            eprintln!("ISSUE19_CARET {x} {y}");
+                        },
+                    );
+                    glib::ControlFlow::Break
+                });
+                followup_emit(stage, "return", &[followup_point(&t.menu, &t.window)]);
             }
             11 => {
                 format_bar::open_group(&t.ui, "text", None);
-                let menu = find_widget(&format_bar::group_pop(&t.ui, "text"), "text-size-choices")
-                    .unwrap();
+                let menu = find_widget(&text_panel(&t.ui), "text-size-choices").unwrap();
                 followup_emit(stage, "hover", &[followup_point(&menu, &t.window)]);
             }
             12 => {
-                let menu = find_widget(&format_bar::group_pop(&t.ui, "text"), "text-size-choices")
-                    .unwrap();
+                let menu = find_widget(&text_panel(&t.ui), "text-size-choices").unwrap();
                 followup_emit(stage, "choices", &[followup_point(&menu, &t.window)]);
             }
             13 => {
                 eprintln!(
                     "ISSUE19_FONT_OK real_open=true installed_family=true slow_size=true paste=true comma=true pinned=true width=true canvas=true"
                 );
-                place_font_size(u, wordcraft_gnome::toolbar::Placement::Adaptive);
+                place_font_size(u, wordcraft_gnome::toolbar::Placement::IfRoom);
                 t.app.quit();
                 return;
             }
@@ -481,8 +528,7 @@ fn followup_check(t: &Followup, stage: u8) {
                 );
             }
             if stage == 3 || stage == 9 {
-                let pop =
-                    find_widget(&format_bar::group_pop(&t.ui, "text"), "text-font-list").unwrap();
+                let pop = find_widget(&text_panel(&t.ui), "text-font-list").unwrap();
                 assert!(pop.is_mapped(), "direct font list remains mapped");
                 let mut previews = Vec::new();
                 followup_font_labels(&pop, &mut previews);
@@ -509,7 +555,7 @@ fn followup_check(t: &Followup, stage: u8) {
                 // Entry::width excludes CSS padding; the plain scroller's
                 // content width does not. Compare their actual drawing bounds
                 // in the same popup coordinate space instead.
-                let parent = format_bar::group_pop(&t.ui, "text");
+                let parent = text_panel(&t.ui);
                 let list_bounds = pop.compute_bounds(&parent).unwrap();
                 let field_bounds = selector.compute_bounds(&parent).unwrap();
                 assert!(
@@ -523,7 +569,7 @@ fn followup_check(t: &Followup, stage: u8) {
                 );
             }
             if stage == 0 || stage == 12 {
-                let menu = find_widget(&format_bar::group_pop(&t.ui, "text"), "text-size-choices")
+                let menu = find_widget(&text_panel(&t.ui), "text-size-choices")
                     .unwrap()
                     .downcast::<gtk::MenuButton>()
                     .unwrap();
@@ -550,7 +596,7 @@ fn followup_check(t: &Followup, stage: u8) {
             }
             if stage == 10 {
                 assert!(
-                    !format_bar::group_pop(&t.ui, "text").is_visible(),
+                    !format_dock::shown(&format_bar::group_pop(&t.ui, "text")),
                     "close Text before clicking its covered caret"
                 );
             }

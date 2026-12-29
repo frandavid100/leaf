@@ -19,9 +19,6 @@ msgstr "Aa Bb Cc · Sample Text"
 msgid "About Leaf"
 msgstr "About Leaf"
 
-msgid "Actual Size (100%)"
-msgstr "Actual Size (100%)"
-
 msgid "Add"
 msgstr "Add"
 
@@ -82,12 +79,6 @@ msgstr "Apply Phonetic Guide"
 msgid "Apply RGB Color"
 msgstr "Apply RGB Color"
 
-msgid "Apply Size"
-msgstr "Apply Size"
-
-msgid "Apply Spacing"
-msgstr "Apply Spacing"
-
 msgid "Apply Style {}"
 msgstr "Apply Style {}"
 
@@ -108,9 +99,6 @@ msgstr "Automatic Color"
 
 msgid "Automatic Underline Color"
 msgstr "Automatic Underline Color"
-
-msgid "Autosave"
-msgstr "Autosave"
 
 msgid "Background Color"
 msgstr "Background Color"
@@ -138,9 +126,6 @@ msgstr "Borders"
 
 msgid "Bottom"
 msgstr "Bottom"
-
-msgid "Bottom (mm)"
-msgstr "Bottom (mm)"
 
 msgid "Bottom · Center"
 msgstr "Bottom · Center"
@@ -298,9 +283,6 @@ msgstr "Could Not Load Recovery List"
 msgid "Could Not Open Document"
 msgstr "Could Not Open Document"
 
-msgid "Could Not Open Save Dialog: {e}"
-msgstr "Could Not Open Save Dialog: {e}"
-
 msgid "Could Not Prepare Print PDF"
 msgstr "Could Not Prepare Print PDF"
 
@@ -333,9 +315,6 @@ msgstr "Current Section"
 
 msgid "Current Style"
 msgstr "Current Style"
-
-msgid "Current Table"
-msgstr "Current Table"
 
 msgid "Custom"
 msgstr "Custom"
@@ -406,9 +385,6 @@ msgstr "Diamond"
 msgid "Direction and Formatting"
 msgstr "Direction and Formatting"
 
-msgid "Disabled"
-msgstr "Disabled"
-
 msgid "Distribute Columns Evenly"
 msgstr "Distribute Columns Evenly"
 
@@ -424,17 +400,11 @@ msgstr "Document"
 msgid "Document Content"
 msgstr "Document Content"
 
-msgid "Document File"
-msgstr "Document File"
-
 msgid "Document Properties"
 msgstr "Document Properties"
 
 msgid "Document Properties…"
 msgstr "Document Properties…"
-
-msgid "Document Saved"
-msgstr "Document Saved"
 
 msgid "Document Sent to Printer"
 msgstr "Document Sent to Printer"
@@ -496,9 +466,6 @@ msgstr "Expand Section"
 msgid "Export to PDF"
 msgstr "Export to PDF"
 
-msgid "Export to PDF…"
-msgstr "Export to PDF…"
-
 msgid "Exporting PDF…"
 msgstr "Exporting PDF…"
 
@@ -516,9 +483,6 @@ msgstr "Fit Width"
 
 msgid "Fixed Width"
 msgstr "Fixed Width"
-
-msgid "Following Spacing (mm)"
-msgstr "Following Spacing (mm)"
 
 msgid "Font"
 msgstr "Font"
@@ -538,9 +502,6 @@ msgstr "Font and Characters"
 msgid "Font size must be between 6 and 96 points"
 msgstr "Font size must be between 6 and 96 points"
 
-msgid "Formatting changed. Save to keep your changes."
-msgstr "Formatting changed. Save to keep your changes."
-
 msgid "From This Point Onwards"
 msgstr "From This Point Onwards"
 
@@ -549,9 +510,6 @@ msgstr "Green"
 
 msgid "Headings"
 msgstr "Headings"
-
-msgid "Height (mm)"
-msgstr "Height (mm)"
 
 msgid "Help"
 msgstr "Help"
@@ -576,9 +534,6 @@ msgstr "If you continue without saving, your changes will be lost."
 
 msgid "Image"
 msgstr "Image"
-
-msgid "Image Size…"
-msgstr "Image Size…"
 
 msgid "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)"
 msgstr "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)"
@@ -637,9 +592,6 @@ msgstr "Italic (Ctrl+I)"
 msgid "Justify"
 msgstr "Justify"
 
-msgid "Keep Aspect Ratio"
-msgstr "Keep Aspect Ratio"
-
 msgid "Keep Lines Together"
 msgstr "Keep Lines Together"
 
@@ -663,9 +615,6 @@ msgstr "Leaf Project"
 
 msgid "Left"
 msgstr "Left"
-
-msgid "Left (mm)"
-msgstr "Left (mm)"
 
 msgid "Left Column"
 msgstr "Left Column"
@@ -712,9 +661,6 @@ msgstr "Merge Cells"
 msgid "Minimum Row Height"
 msgstr "Minimum Row Height"
 
-msgid "More Paragraph Options…"
-msgstr "More Paragraph Options…"
-
 msgid "More Table Options…"
 msgstr "More Table Options…"
 
@@ -753,9 +699,6 @@ msgstr "No Background Color"
 
 msgid "No Borders"
 msgstr "No Borders"
-
-msgid "No Headings in This Document"
-msgstr "No Headings in This Document"
 
 msgid "No Highlight"
 msgstr "No Highlight"
@@ -892,9 +835,6 @@ msgstr "Recover Documents…"
 msgid "Recovered Document"
 msgstr "Recovered Document"
 
-msgid "Recovery File"
-msgstr "Recovery File"
-
 msgid "Recovery: a separate copy every 10 seconds. Document file: save every 30 seconds; unnamed documents use recovery until first saved."
 msgstr "Recovery: a separate copy every 10 seconds. Document file: save every 30 seconds; unnamed documents use recovery until first saved."
 
@@ -967,9 +907,6 @@ msgstr "Restore Original Size"
 msgid "Right"
 msgstr "Right"
 
-msgid "Right (mm)"
-msgstr "Right (mm)"
-
 msgid "Right Column"
 msgstr "Right Column"
 
@@ -999,9 +936,6 @@ msgstr "Save As…"
 
 msgid "Save Changes?"
 msgstr "Save Changes?"
-
-msgid "Save a Copy — DOCX or ODT"
-msgstr "Save a Copy — DOCX or ODT"
 
 msgid "Scale (%)"
 msgstr "Scale (%)"
@@ -1096,20 +1030,11 @@ msgstr "Small Caps"
 msgid "Sort Selected Paragraphs"
 msgstr "Sort Selected Paragraphs"
 
-msgid "Spacing (mm)"
-msgstr "Spacing (mm)"
-
 msgid "Spacing (pt)"
 msgstr "Spacing (pt)"
 
-msgid "Spacing After Column {} (mm)"
-msgstr "Spacing After Column {} (mm)"
-
 msgid "Split Cells"
 msgstr "Split Cells"
-
-msgid "Split Selected Cells"
-msgstr "Split Selected Cells"
 
 msgid "Split Table"
 msgstr "Split Table"
@@ -1219,9 +1144,6 @@ msgstr "The document is empty"
 msgid "The file does not exist or is not a regular file"
 msgstr "The file does not exist or is not a regular file"
 
-msgid "The file path cannot be represented as UTF-8"
-msgstr "The file path cannot be represented as UTF-8"
-
 msgid "The margins leave insufficient room for text"
 msgstr "The margins leave insufficient room for text"
 
@@ -1252,9 +1174,6 @@ msgstr "Thick"
 msgid "Top"
 msgstr "Top"
 
-msgid "Top (mm)"
-msgstr "Top (mm)"
-
 msgid "Top · Center"
 msgstr "Top · Center"
 
@@ -1269,9 +1188,6 @@ msgstr "Triangle"
 
 msgid "Turquoise"
 msgstr "Turquoise"
-
-msgid "Type to Search"
-msgstr "Type to Search"
 
 msgid "UPPERCASE"
 msgstr "UPPERCASE"
@@ -1330,9 +1246,6 @@ msgstr "Whole Document"
 msgid "Widow and Orphan Control"
 msgstr "Widow and Orphan Control"
 
-msgid "Width (mm)"
-msgstr "Width (mm)"
-
 msgid "Width (pt)"
 msgstr "Width (pt)"
 
@@ -1341,15 +1254,6 @@ msgstr "Width and following spacing in millimeters. The last column has no follo
 
 msgid "Widths"
 msgstr "Widths"
-
-msgid "WordCraft Could Not Open the File: {e}"
-msgstr "WordCraft Could Not Open the File: {e}"
-
-msgid "WordCraft did not confirm that the document was saved"
-msgstr "WordCraft did not confirm that the document was saved"
-
-msgid "WordCraft returned an incomplete image"
-msgstr "WordCraft returned an incomplete image"
 
 msgid "Words Only"
 msgstr "Words Only"
@@ -1389,12 +1293,6 @@ msgstr "○ Circle"
 
 msgid "Choose another name to protect the original document."
 msgstr "Choose another name to protect the original document."
-
-msgid "Documents (.docx, .odt)"
-msgstr "Documents (.docx, .odt)"
-
-msgid "Include .docx or .odt in the file name"
-msgstr "Include .docx or .odt in the file name"
 
 msgid "Document Editor"
 msgstr "Document Editor"
@@ -1534,9 +1432,6 @@ msgstr "Leaf follows your system language in English and Spanish. Other language
 msgid "Horizontal"
 msgstr "Horizontal"
 
-msgid "The path is not UTF-8"
-msgstr "The path is not UTF-8"
-
 msgid "The file name must end in .docx or .odt"
 msgstr "The file name must end in .docx or .odt"
 
@@ -1645,17 +1540,11 @@ msgstr "First Section"
 msgid "First-page settings, numbering and distances apply to the selected section. Odd/even headers apply to the whole document."
 msgstr "First-page settings, numbering and distances apply to the selected section. Odd/even headers apply to the whole document."
 
-msgid "Footer from Bottom (mm)"
-msgstr "Footer from Bottom (mm)"
-
 msgid "Footers"
 msgstr "Footers"
 
 msgid "Header and Footer Options"
 msgstr "Header and Footer Options"
-
-msgid "Header from Top (mm)"
-msgstr "Header from Top (mm)"
 
 msgid "Headers"
 msgstr "Headers"
@@ -1789,9 +1678,6 @@ msgstr "Bookmarks and Comments"
 msgid "Bookmarks can only be added to the editable document body."
 msgstr "Bookmarks can only be added to the editable document body."
 
-msgid "Bookmark…"
-msgstr "Bookmark…"
-
 msgid "Comment Options"
 msgstr "Comment Options"
 
@@ -1806,9 +1692,6 @@ msgstr "Comment…"
 
 msgid "Delete Bookmark"
 msgstr "Delete Bookmark"
-
-msgid "Delete Comment?"
-msgstr "Delete Comment?"
 
 msgid "Delete Comment…"
 msgstr "Delete Comment…"
@@ -1861,9 +1744,6 @@ msgstr "The document has changed; try again."
 msgid "The selection has changed; open this dialog again."
 msgstr "The selection has changed; open this dialog again."
 
-msgid "This also deletes its replies. You can undo this change."
-msgstr "This also deletes its replies. You can undo this change."
-
 msgid "This annotation cannot be added or changed here."
 msgstr "This annotation cannot be added or changed here."
 
@@ -1914,9 +1794,6 @@ msgstr "Keywords"
 
 msgid "Category"
 msgstr "Category"
-
-msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
-msgstr "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 
 msgid "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
 msgstr "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
@@ -1993,9 +1870,6 @@ msgstr "Default Language for New Documents"
 msgid "Review New Documents"
 msgstr "Review New Documents"
 
-msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
-msgstr "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
-
 msgid "First line indent"
 msgstr "First line indent"
 
@@ -2025,9 +1899,6 @@ msgstr "Repeat Last Action"
 
 msgid "Ruler"
 msgstr "Ruler"
-
-msgid "Ruler (cm). Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
-msgstr "Ruler (cm). Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
 
 msgid "Ruler: {marker}, {value} pt, page {page}"
 msgstr "Ruler: {marker}, {value} pt, page {page}"
@@ -2188,9 +2059,6 @@ msgstr "Normal Style"
 msgid "Page Setup"
 msgstr "Page Setup"
 
-msgid "Pictures"
-msgstr "Pictures"
-
 msgid "Properties"
 msgstr "Properties"
 
@@ -2257,12 +2125,6 @@ msgstr "Update Style to Match Selection"
 msgid "Widow/Orphan Control"
 msgstr "Widow/Orphan Control"
 
-msgid "Focus ruler"
-msgstr "Focus ruler"
-
-msgid "Vertical ruler (cm)"
-msgstr "Vertical ruler (cm)"
-
 msgid "Default language"
 msgstr "Default language"
 
@@ -2287,17 +2149,8 @@ msgstr "Section Break (Even Page)"
 msgid "Section Break (Odd Page)"
 msgstr "Section Break (Odd Page)"
 
-msgid "Breaks"
-msgstr "Breaks"
-
 msgid "Section {number}"
 msgstr "Section {number}"
-
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-
-msgid "Place the caret in the body of this even page before editing its header or footer."
-msgstr "Place the caret in the body of this even page before editing its header or footer."
 
 msgid "Install Additional Languages…"
 msgstr "Install Additional Languages…"
@@ -2341,17 +2194,8 @@ msgstr "Odd Page"
 msgid "Next Column"
 msgstr "Next Column"
 
-msgid "Gutter (mm)"
-msgstr "Gutter (mm)"
-
-msgid "Column Spacing (mm)"
-msgstr "Column Spacing (mm)"
-
 msgid "Column Separator"
 msgstr "Column Separator"
-
-msgid "WordCraft does not use a dictionary with this language or filename."
-msgstr "WordCraft does not use a dictionary with this language or filename."
 
 msgid "Vertical Alignment"
 msgstr "Vertical Alignment"
@@ -2380,9 +2224,6 @@ msgstr "Count By"
 msgid "Starting Line Number"
 msgstr "Starting Line Number"
 
-msgid "Distance from Text (mm)"
-msgstr "Distance from Text (mm)"
-
 msgid "Restart Line Numbers"
 msgstr "Restart Line Numbers"
 
@@ -2391,9 +2232,6 @@ msgstr "Each Page"
 
 msgid "Each Section"
 msgstr "Each Section"
-
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
 
 msgid "Custom Column Widths"
 msgstr "Custom Column Widths"
@@ -2469,12 +2307,6 @@ msgstr "Next Footnote"
 
 msgid "No references of this type are available."
 msgstr "No references of this type are available."
-
-msgid "Place the caret in a footnote first."
-msgstr "Place the caret in a footnote first."
-
-msgid "Place the caret in the document body to insert a footnote."
-msgstr "Place the caret in the document body to insert a footnote."
 
 msgid "Reference Type"
 msgstr "Reference Type"
@@ -2596,9 +2428,6 @@ msgstr "Right-align Page Numbers"
 msgid "Save as DOCX to preserve automatic fields, cross-references and caption numbering. The current ODT exporter only keeps their text."
 msgstr "Save as DOCX to preserve automatic fields, cross-references and caption numbering. The current ODT exporter only keeps their text."
 
-msgid "Select an image or place the caret in a table to insert a caption."
-msgstr "Select an image or place the caret in a table to insert a caption."
-
 msgid "Show Page Number"
 msgstr "Show Page Number"
 
@@ -2628,9 +2457,6 @@ msgstr "{current} of {total}"
 
 msgid "Choose a destination inside the document."
 msgstr "Choose a destination inside the document."
-
-msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
-msgstr "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
 
 msgid "Accept"
 msgstr "Accept"
@@ -2716,9 +2542,6 @@ msgstr "Moved From"
 msgid "Moved To"
 msgstr "Moved To"
 
-msgid "No Review Items"
-msgstr "No Review Items"
-
 msgid "No Tracked Changes"
 msgstr "No Tracked Changes"
 
@@ -2736,15 +2559,6 @@ msgstr "Remove"
 
 msgid "Review Filter"
 msgstr "Review Filter"
-
-msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
-msgstr "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
-
-msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
-msgstr "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
-
-msgid "Selected Image"
-msgstr "Selected Image"
 
 msgid "Show or Hide Sidebar (F9)"
 msgstr "Show or Hide Sidebar (F9)"
@@ -2854,15 +2668,6 @@ msgstr "Images"
 msgid "Links"
 msgstr "Links"
 
-msgid "No elements of this type in the document."
-msgstr "No elements of this type in the document."
-
-msgid "Place the caret in a table of contents."
-msgstr "Place the caret in a table of contents."
-
-msgid "Place the caret in a table."
-msgstr "Place the caret in a table."
-
 msgid "Table {number}"
 msgstr "Table {number}"
 
@@ -2899,20 +2704,8 @@ msgstr "After (pt)"
 msgid "Language Data"
 msgstr "Language Data"
 
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr "Save as DOCX to preserve caption associations and hidden caption text."
-
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr "Save as DOCX to preserve the original equation structure and formatting."
-
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr "Save as DOCX to preserve all table of contents and automatic field options."
-
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
-
-msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
-msgstr "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
 
 msgid "Use footnotes, comment threads, floating pictures and basic equations in DOCX and ODT documents. DOCX also preserves every Leaf caption association and the supported automatic contents and cross-reference options."
 msgstr "Use footnotes, comment threads, floating pictures and basic equations in DOCX and ODT documents. DOCX also preserves every Leaf caption association and the supported automatic contents and cross-reference options."
@@ -2967,9 +2760,6 @@ msgstr "Stop Using This Folder"
 
 msgid "System Language Settings…"
 msgstr "System Language Settings…"
-
-msgid "The folder path cannot be represented as UTF-8."
-msgstr "The folder path cannot be represented as UTF-8."
 
 msgid "The selected folder is unavailable. Other dictionaries remain available."
 msgstr "The selected folder is unavailable. Other dictionaries remain available."
@@ -3233,12 +3023,6 @@ msgstr "The templates folder must be readable without write access."
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 
-msgid "Save Document — DOCX or ODT"
-msgstr "Save Document — DOCX or ODT"
-
-msgid "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Pending recovery documents appear above the blank page in each new tab or window."
-msgstr "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Pending recovery documents appear above the blank page in each new tab or window."
-
 msgid "Documents to Recover"
 msgstr "Documents to Recover"
 
@@ -3286,12 +3070,6 @@ msgstr "The recovery copy of “{name}” will be permanently deleted. This cann
 
 msgid "Show {label} in toolbar"
 msgstr "Show {label} in toolbar"
-
-msgid "Move Up"
-msgstr "Move Up"
-
-msgid "Move Down"
-msgstr "Move Down"
 
 msgid "Bottom Toolbar"
 msgstr "Bottom Toolbar"
@@ -3353,29 +3131,8 @@ msgstr "WordCraft remains at 0.17.0. Unequal-column continuation (#1), table foo
 msgid "The store description and new public screenshots (#185) are paused until David prepares captures after this alpha. New Windows packages are occasional."
 msgstr "The store description and new public screenshots (#185) are paused until David prepares captures after this alpha. New Windows packages are occasional."
 
-msgid "Always in Toolbar"
-msgstr "Always in Toolbar"
-
-msgid "In Toolbar When Space Allows"
-msgstr "In Toolbar When Space Allows"
-
-msgid "Only in More Options"
-msgstr "Only in More Options"
-
-msgid "Placement of {label}"
-msgstr "Placement of {label}"
-
 msgid "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
 msgstr "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
-
-msgid "More Elements Options…"
-msgstr "More Elements Options…"
-
-msgid "More Formatting Options"
-msgstr "More Formatting Options"
-
-msgid "Customize Toolbar"
-msgstr "Customize Toolbar"
 
 msgid "About paragraph spacing"
 msgstr "About paragraph spacing"
@@ -3437,9 +3194,6 @@ msgstr "Delete Rows or Columns"
 msgid "Dictionary not installed"
 msgstr "Dictionary not installed"
 
-msgid "Distance (cm)"
-msgstr "Distance (cm)"
-
 msgid "Distance in points"
 msgstr "Distance in points"
 
@@ -3470,9 +3224,6 @@ msgstr "German"
 msgid "Hanging"
 msgstr "Hanging"
 
-msgid "Height (cm)"
-msgstr "Height (cm)"
-
 msgid "Image Caption"
 msgstr "Image Caption"
 
@@ -3493,9 +3244,6 @@ msgstr "Justify lines; keep the final line at its natural width."
 
 msgid "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
 msgstr "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
-
-msgid "Left (cm)"
-msgstr "Left (cm)"
 
 msgid "Line Style"
 msgstr "Line Style"
@@ -3536,9 +3284,6 @@ msgstr "Polish"
 msgid "Portuguese (Brazil)"
 msgstr "Portuguese (Brazil)"
 
-msgid "Position (cm)"
-msgstr "Position (cm)"
-
 msgid "Positions are measured from the left text indent, as on the ruler. Style tab stops are inherited; removing one adds an explicit override."
 msgstr "Positions are measured from the left text indent, as on the ruler. Style tab stops are inherited; removing one adds an explicit override."
 
@@ -3557,9 +3302,6 @@ msgstr "Repeat History"
 msgid "Repeat {count} actions"
 msgstr "Repeat {count} actions"
 
-msgid "Right (cm)"
-msgstr "Right (cm)"
-
 msgid "Russian"
 msgstr "Russian"
 
@@ -3577,9 +3319,6 @@ msgstr "Sort the selected paragraphs. Select at least two paragraphs."
 
 msgid "Space Around Image"
 msgstr "Space Around Image"
-
-msgid "Space Around Image (cm)"
-msgstr "Space Around Image (cm)"
 
 msgid "Spacing"
 msgstr "Spacing"
@@ -3619,9 +3358,6 @@ msgstr "Two"
 
 msgid "Value"
 msgstr "Value"
-
-msgid "Width (cm)"
-msgstr "Width (cm)"
 
 msgid "{name} ({number})"
 msgstr "{name} ({number})"
@@ -3746,15 +3482,6 @@ msgstr "Row Height"
 msgid "Row Height Rule"
 msgstr "Row Height Rule"
 
-msgid "Selected Columns and Rows (cm)"
-msgstr "Selected Columns and Rows (cm)"
-
-msgid "Table Indent (cm)"
-msgstr "Table Indent (cm)"
-
-msgid "Table Width (cm)"
-msgstr "Table Width (cm)"
-
 #: data/*.in
 msgid "Leaf brings advanced word processing to a simple, native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them."
 msgstr "Leaf brings advanced word processing to a simple, native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them."
@@ -3814,9 +3541,6 @@ msgstr "Column {n}"
 
 msgid "Complete the column values before applying them."
 msgstr "Complete the column values before applying them."
-
-msgid "Continue with Substitutes"
-msgstr "Continue with Substitutes"
 
 msgid "Could Not Open the Font Viewer"
 msgstr "Could Not Open the Font Viewer"
@@ -3896,9 +3620,6 @@ msgstr "Save Font File"
 msgid "Save Font File…"
 msgstr "Save Font File…"
 
-msgid "Some Fonts Are Unavailable"
-msgstr "Some Fonts Are Unavailable"
-
 msgid "Still unavailable:"
 msgstr "Still unavailable:"
 
@@ -3920,20 +3641,11 @@ msgstr "The font file is empty or too large."
 msgid "The font license could not be verified."
 msgstr "The font license could not be verified."
 
-msgid "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved."
-msgstr "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved."
-
 msgid "This font is not in the download catalog. Choose a local font file."
 msgstr "This font is not in the download catalog. Choose a local font file."
 
 msgid "This is not a usable font file."
 msgstr "This is not a usable font file."
-
-msgid "Unequal widths are preserved in DOCX. In ODT, the engine saves them as equal-width columns. The preview shows column geometry; unequal-column text flow is limited by the current engine."
-msgstr "Unequal widths are preserved in DOCX. In ODT, the engine saves them as equal-width columns. The preview shows column geometry; unequal-column text flow is limited by the current engine."
-
-msgid "Width of Column {n} (mm)"
-msgstr "Width of Column {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
@@ -3943,9 +3655,6 @@ msgstr "Some Content Will Be Missing From the PDF"
 
 msgid "Characters that the installed fonts cannot display: {n}"
 msgstr "Characters that the installed fonts cannot display: {n}"
-
-msgid "Pictures that could not be found or opened: {n}"
-msgstr "Pictures that could not be found or opened: {n}"
 
 msgid "Export Anyway"
 msgstr "Export Anyway"
@@ -3995,9 +3704,6 @@ msgstr "All these cells follow the table."
 msgid "The selection has its own margins."
 msgstr "The selection has its own margins."
 
-msgid "Cell Margins (cm)"
-msgstr "Cell Margins (cm)"
-
 msgid "Use the Table's Margins"
 msgstr "Use the Table's Margins"
 
@@ -4010,17 +3716,11 @@ msgstr "Cell Contents"
 msgid "Cell, Shifting the Rest Left"
 msgstr "Cell, Shifting the Rest Left"
 
-msgid "Table Description…"
-msgstr "Table Description…"
-
 msgid "Select a rectangle of two or more whole cells."
 msgstr "Select a rectangle of two or more whole cells."
 
 msgid "Only one unmerged cell can be deleted, and its row must have others."
 msgstr "Only one unmerged cell can be deleted, and its row must have others."
-
-msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
-msgstr "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
 
 msgid "Clear Cell Contents"
 msgstr "Clear Cell Contents"
@@ -4042,9 +3742,6 @@ msgstr "The document is protected."
 
 msgid "Accept or reject the tracked changes first."
 msgstr "Accept or reject the tracked changes first."
-
-msgid "Place the caret in the first table, without selecting cells."
-msgstr "Place the caret in the first table, without selecting cells."
 
 msgid "There is no table right after this one."
 msgstr "There is no table right after this one."
@@ -4130,9 +3827,6 @@ msgstr "Image without a description"
 msgid "Enter a width for each column."
 msgstr "Enter a width for each column."
 
-msgid "Open Recent"
-msgstr "Open Recent"
-
 msgid "Word Count"
 msgstr "Word Count"
 
@@ -4183,12 +3877,6 @@ msgstr "Selection"
 
 msgid "Includes notes and text boxes, but not headers and footers."
 msgstr "Includes notes and text boxes, but not headers and footers."
-
-msgid "Could Not Autosave: {e}"
-msgstr "Could Not Autosave: {e}"
-
-msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
-msgstr "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
 
 msgid "Include .pdf in the file name"
 msgstr "Include .pdf in the file name"
@@ -4252,9 +3940,6 @@ msgstr "Go"
 
 msgid "No Closed Tabs to Reopen"
 msgstr "No Closed Tabs to Reopen"
-
-msgid "document;word;docx;odt;txt;write;"
-msgstr "document;word;docx;odt;txt;write;"
 
 msgid "Save Image As…"
 msgstr "Save Image As…"
@@ -4364,15 +4049,6 @@ msgstr "There are no spare spaces or empty paragraphs"
 msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
 msgstr "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
 
-msgid "Footnotes to Endnotes"
-msgstr "Footnotes to Endnotes"
-
-msgid "Endnotes to Footnotes"
-msgstr "Endnotes to Footnotes"
-
-msgid "Convert Notes"
-msgstr "Convert Notes"
-
 msgid "Accept Changes"
 msgstr "Accept Changes"
 
@@ -4481,9 +4157,6 @@ msgstr "File"
 msgid "Another Document…"
 msgstr "Another Document…"
 
-msgid "Text to Table"
-msgstr "Text to Table"
-
 msgid "Table to Text"
 msgstr "Table to Text"
 
@@ -4532,14 +4205,8 @@ msgstr "Sort and Convert"
 msgid "Brightness and contrast must be between -100 and 100 percent."
 msgstr "Brightness and contrast must be between -100 and 100 percent."
 
-msgid "Reduce Picture Size"
-msgstr "Reduce Picture Size"
-
 msgid "Page Background"
 msgstr "Page Background"
-
-msgid "Page Background…"
-msgstr "Page Background…"
 
 msgid "Drop caps cannot be used in a table."
 msgstr "Drop caps cannot be used in a table."
@@ -4595,12 +4262,6 @@ msgstr "Confidential"
 msgid "Sample"
 msgstr "Sample"
 
-msgid "The pictures already have the size they need"
-msgstr "The pictures already have the size they need"
-
-msgid "Pictures reduced: {count}. Space saved: {size}"
-msgstr "Pictures reduced: {count}. Space saved: {size}"
-
 msgid "Always Show the Words"
 msgstr "Always Show the Words"
 
@@ -4625,8 +4286,8 @@ msgstr "Templates cannot have a password. Remove it from the document first."
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr "Include .rtf, .md, .html or .txt in the file name"
 
-msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
-msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
 
 msgid "That is not the password of “{name}”. Try again."
 msgstr "That is not the password of “{name}”. Try again."
@@ -4663,12 +4324,6 @@ msgstr "Save the document to protect the file"
 
 msgid "Save the document to remove the password"
 msgstr "Save the document to remove the password"
-
-msgid "Export to Another Format"
-msgstr "Export to Another Format"
-
-msgid "Export to Another Format…"
-msgstr "Export to Another Format…"
 
 msgid "Rich Text (.rtf)"
 msgstr "Rich Text (.rtf)"
@@ -4721,17 +4376,8 @@ msgstr "Shape Options…"
 msgid "Fill"
 msgstr "Fill"
 
-msgid "Thickness (points)"
-msgstr "Thickness (points)"
-
 msgid "Size and Position"
 msgstr "Size and Position"
-
-msgid "Width (points)"
-msgstr "Width (points)"
-
-msgid "Height (points)"
-msgstr "Height (points)"
 
 msgid "Rotation (degrees)"
 msgstr "Rotation (degrees)"
@@ -4769,14 +4415,20 @@ msgstr "Compare with an Earlier Version…"
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr "Documents with a password cannot be compared. Remove the password first."
 
-msgid "More Elements"
-msgstr "More Elements"
-
 msgid "Text Box or Shape"
 msgstr "Text Box or Shape"
 
 msgid "Delete Word"
 msgstr "Delete Word"
+
+msgid "Language, font and templates"
+msgstr "Language, font and templates"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Quotes, capitals, lists and replacements"
+
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 
 msgid "This document is read-only."
 msgstr "This document is read-only."
@@ -4853,44 +4505,431 @@ msgstr "Space between table cells"
 msgid "Text stretched to fit its cell"
 msgstr "Text stretched to fit its cell"
 
-msgid "Bullets that are pictures"
-msgstr "Bullets that are pictures"
-
 msgid "Shadows, 3D and other effects"
 msgstr "Shadows, 3D and other effects"
 
 msgid "Shapes filled with a pattern"
 msgstr "Shapes filled with a pattern"
 
-msgid "Color changes in pictures"
-msgstr "Color changes in pictures"
-
 msgid "Files embedded in the document"
 msgstr "Files embedded in the document"
 
-msgid "Pictures linked to other files"
-msgstr "Pictures linked to other files"
+msgid "Bullets that are images"
+msgstr "Bullets that are images"
 
-msgid "Form fields"
-msgstr "Form fields"
+msgid "Choose Suggest in the document menu to keep your changes for review"
+msgstr "Choose Suggest in the document menu to keep your changes for review"
+
+msgid "Close Other Tabs"
+msgstr "Close Other Tabs"
+
+msgid "Color changes in images"
+msgstr "Color changes in images"
+
+msgid "Column Spacing"
+msgstr "Column Spacing"
+
+msgid "Comment Deleted"
+msgstr "Comment Deleted"
+
+msgid "Convert Endnotes to Footnotes"
+msgstr "Convert Endnotes to Footnotes"
+
+msgid "Convert Footnotes to Endnotes"
+msgstr "Convert Footnotes to Endnotes"
+
+msgid "Corrections, tracked changes and comments appear here"
+msgstr "Corrections, tracked changes and comments appear here"
+
+msgid "Could Not Open “{name}”"
+msgstr "Could Not Open “{name}”"
+
+msgid "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
+msgstr "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
+
+msgid "Deselect"
+msgstr "Deselect"
+
+msgid "Distance"
+msgstr "Distance"
+
+msgid "Distance from Text"
+msgstr "Distance from Text"
+
+msgid "Duplicate"
+msgstr "Duplicate"
+
+msgid "Every place where the text appears is listed here"
+msgstr "Every place where the text appears is listed here"
+
+msgid "Focus Ruler"
+msgstr "Focus Ruler"
+
+msgid "Following Spacing"
+msgstr "Following Spacing"
+
+msgid "Footer from Bottom"
+msgstr "Footer from Bottom"
+
+msgid "Give a paragraph a heading style and it appears here."
+msgstr "Give a paragraph a heading style and it appears here."
+
+msgid "Gutter"
+msgstr "Gutter"
+
+msgid "Header from Top"
+msgstr "Header from Top"
+
+msgid "Height"
+msgstr "Height"
+
+msgid "Images reduced: {count}. Space saved: {size}"
+msgstr "Images reduced: {count}. Space saved: {size}"
+
+msgid "Images that could not be found or opened: {n}"
+msgstr "Images that could not be found or opened: {n}"
+
+msgid "Insert in the Cell"
+msgstr "Insert in the Cell"
+
+msgid "It is not certain that the document was saved. Save a copy to be sure."
+msgstr "It is not certain that the document was saved. Save a copy to be sure."
+
+msgid "Leaf always keeps a copy to recover your work after a problem"
+msgstr "Leaf always keeps a copy to recover your work after a problem"
+
+msgid "Leaf cannot use a dictionary with this language or file name."
+msgstr "Leaf cannot use a dictionary with this language or file name."
+
+msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
+msgstr "Leaf only opens files on this computer or in a folder that Files keeps available"
+
+msgid "Mark Changes in Text"
+msgstr "Mark Changes in Text"
+
+msgid "Move to New Window"
+msgstr "Move to New Window"
+
+msgid "No Corrections"
+msgstr "No Corrections"
+
+msgid "No Headings"
+msgstr "No Headings"
+
+msgid "No Results Found"
+msgstr "No Results Found"
+
+msgid "No application could open the PDF"
+msgstr "No application could open the PDF"
+
+msgid "Nothing to Review"
+msgstr "Nothing to Review"
+
+msgid "Nothing to Show"
+msgstr "Nothing to Show"
+
+msgid "OpenDocument Text (.odt)"
+msgstr "OpenDocument Text (.odt)"
+
+msgid "Opening “{name}”…"
+msgstr "Opening “{name}”…"
+
+msgid "Place the cursor in a footnote first."
+msgstr "Place the cursor in a footnote first."
+
+msgid "Place the cursor in a table."
+msgstr "Place the cursor in a table."
+
+msgid "Place the cursor in the body of this even page before editing its header or footer."
+msgstr "Place the cursor in the body of this even page before editing its header or footer."
+
+msgid "Place the cursor in the document body to insert a footnote."
+msgstr "Place the cursor in the document body to insert a footnote."
+
+msgid "Place the cursor in the first table, without selecting cells."
+msgstr "Place the cursor in the first table, without selecting cells."
+
+msgid "Quit"
+msgstr "Quit"
+
+msgid "Reduce Image Size"
+msgstr "Reduce Image Size"
+
+msgid "Reducing pictures…"
+msgstr "Reducing pictures…"
+
+msgid "Replace File?"
+msgstr "Replace File?"
+
+msgid "Review Fonts…"
+msgstr "Review Fonts…"
+
+msgid "Ruler. Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
+msgstr "Ruler. Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
+
+msgid "Save Automatically"
+msgstr "Save Automatically"
+
+msgid "Save Changes to “{name}”?"
+msgstr "Save Changes to “{name}”?"
+
+msgid "Save Document"
+msgstr "Save Document"
+
+msgid "Save Elsewhere…"
+msgstr "Save Elsewhere…"
+
+msgid "Save a Copy"
+msgstr "Save a Copy"
+
+msgid "Search the Document"
+msgstr "Search the Document"
+
+msgid "Section {number} of {count}"
+msgstr "Section {number} of {count}"
+
+msgid "Select an image or place the cursor in a table to insert a caption."
+msgstr "Select an image or place the cursor in a table to insert a caption."
+
+msgid "Select some text and press Ctrl+Alt+M to add one"
+msgstr "Select some text and press Ctrl+Alt+M to add one"
+
+msgid "Selected Columns and Rows"
+msgstr "Selected Columns and Rows"
+
+msgid "Spacing After Column {}"
+msgstr "Spacing After Column {}"
+
+msgid "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
+msgstr "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
+
+msgid "Split Cells…"
+msgstr "Split Cells…"
+
+msgid "Suggesting"
+msgstr "Suggesting"
+
+msgid "Table Indent"
+msgstr "Table Indent"
+
+msgid "Table Width"
+msgstr "Table Width"
+
+msgid "The document has no elements of this type."
+msgstr "The document has no elements of this type."
+
+msgid "The file is damaged or has content that Leaf cannot read."
+msgstr "The file is damaged or has content that Leaf cannot read."
+
+msgid "The file is damaged or has content that Leaf cannot read. Details: {e}"
+msgstr "The file is damaged or has content that Leaf cannot read. Details: {e}"
+
+msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
+msgstr "The file name has characters that Leaf cannot use. Rename the file and try again."
+
+msgid "The folder name has characters that Leaf cannot use. Choose another folder."
+msgstr "The folder name has characters that Leaf cannot use. Choose another folder."
+
+msgid "The font {name} is not installed. A similar one is shown."
+msgstr "The font {name} is not installed. A similar one is shown."
+
+msgid "The image cannot be placed on that page. It stays where it was."
+msgstr "The image cannot be placed on that page. It stays where it was."
+
+msgid "The images already have the size they need"
+msgstr "The images already have the size they need"
+
+msgid "The page could not be drawn"
+msgstr "The page could not be drawn"
+
+msgid "Try a different search"
+msgstr "Try a different search"
+
+msgid "Turn off to read the text as it would be with every change accepted"
+msgstr "Turn off to read the text as it would be with every change accepted"
+
+msgid "Unsaved Changes"
+msgstr "Unsaved Changes"
+
+msgid "Vertical ruler"
+msgstr "Vertical ruler"
+
+msgid "Width"
+msgstr "Width"
+
+msgid "Width of Column {n}"
+msgstr "Width of Column {n}"
+
+msgid "Word Document (.docx)"
+msgstr "Word Document (.docx)"
+
+msgid "Word documents can't have comments here. Add it in the text."
+msgstr "Word documents can't have comments here. Add it in the text."
+
+msgid "Your changes are kept as suggestions"
+msgstr "Your changes are kept as suggestions"
+
+msgid "Your changes are not being saved: {e}"
+msgstr "Your changes are not being saved: {e}"
+
+msgid "cm"
+msgstr "cm"
+
+msgid "document;word;docx;odt;rtf;txt;write;letter;report;"
+msgstr "document;word;docx;odt;rtf;txt;write;letter;report;"
+
+msgid "in"
+msgstr "in"
+
+msgid "{col} columns × {row} rows"
+msgstr "{col} columns × {row} rows"
+
+msgid "{count} fonts are not installed. Similar ones are shown."
+msgstr "{count} fonts are not installed. Similar ones are shown."
+
+msgid "“{name}” Was Not Saved"
+msgstr "“{name}” Was Not Saved"
+
+msgid "“{name}” already exists. Its content will be replaced."
+msgstr "“{name}” already exists. Its content will be replaced."
+
+msgid "Break"
+msgstr "Break"
+
+msgid "Columns for the Selected Text"
+msgstr "Columns for the Selected Text"
+
+msgid "Date and Fields"
+msgstr "Date and Fields"
+
+msgid "Export"
+msgstr "Export"
+
+msgid "Export…"
+msgstr "Export…"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "Go to Its Place in the Text"
+msgstr "Go to Its Place in the Text"
+
+msgid "Insert Another Image…"
+msgstr "Insert Another Image…"
+
+msgid "Insert Another Table of Contents…"
+msgstr "Insert Another Table of Contents…"
+
+msgid "Insert Another Table…"
+msgstr "Insert Another Table…"
+
+msgid "Insert Footnote"
+msgstr "Insert Footnote"
+
+msgid "Note"
+msgstr "Note"
+
+msgid "Number the Pages…"
+msgstr "Number the Pages…"
+
+msgid "Size and Layout…"
+msgstr "Size and Layout…"
+
+msgid "Table Properties…"
+msgstr "Table Properties…"
+
+msgid "Table or Image Title"
+msgstr "Table or Image Title"
+
+msgid "Turn the Selected Text into a Table"
+msgstr "Turn the Selected Text into a Table"
+
+msgid "Update Indexes"
+msgstr "Update Indexes"
+
+msgid "Could Not Open Save Dialog: {e}"
+msgstr "Could Not Open Save Dialog: {e}"
+
+msgid "Alternative Text…"
+msgstr "Alternative Text…"
+
+msgid "Always in the Toolbar"
+msgstr "Always in the Toolbar"
+
+msgid "Border"
+msgstr "Border"
+
+msgid "Breaks and Lines Together"
+msgstr "Breaks and Lines Together"
+
+msgid "Choose the Zoom"
+msgstr "Choose the Zoom"
+
+msgid "Customize Toolbar…"
+msgstr "Customize Toolbar…"
+
+msgid "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+msgstr "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+
+msgid "Data"
+msgstr "Data"
+
+msgid "Drag, or press Alt+Up or Alt+Down, to change the order"
+msgstr "Drag, or press Alt+Up or Alt+Down, to change the order"
+
+msgid "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+msgstr "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+
+msgid "Elements and More Formatting"
+msgstr "Elements and More Formatting"
+
+msgid "Flip"
+msgstr "Flip"
+
+msgid "If There Is Room"
+msgstr "If There Is Room"
+
+msgid "In More Options"
+msgstr "In More Options"
+
+msgid "More Element Options"
+msgstr "More Element Options"
+
+msgid "More Text Options"
+msgstr "More Text Options"
+
+msgid "Open Recent"
+msgstr "Open Recent"
+
+msgid "Placement of {label}"
+msgstr "Placement of {label}"
+
+msgid "Rotate"
+msgstr "Rotate"
+
+msgid "Rows and Columns"
+msgstr "Rows and Columns"
+
+msgid "Size, Cells and Borders…"
+msgstr "Size, Cells and Borders…"
+
+msgid "Split at This Row"
+msgstr "Split at This Row"
+
+msgid "Title and Description…"
+msgstr "Title and Description…"
+
+msgid "Zoom"
+msgstr "Zoom"
 
 msgid "Fields that update by themselves"
 msgstr "Fields that update by themselves"
 
+msgid "Form fields"
+msgstr "Form fields"
+
 msgid "Indexes"
 msgstr "Indexes"
-
-msgid "Protected, hidden or linked sections"
-msgstr "Protected, hidden or linked sections"
-
-msgid "Page setup of some sections"
-msgstr "Page setup of some sections"
-
-msgid "Tracked moves and formatting changes"
-msgstr "Tracked moves and formatting changes"
-
-msgid "Shown Only in Leaf"
-msgstr "Shown Only in Leaf"
 
 msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
 msgstr "Leaf does not show these parts completely, and changing the text around them can remove them:"
@@ -4898,47 +4937,17 @@ msgstr "Leaf does not show these parts completely, and changing the text around 
 msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
 msgstr "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
 
-msgid "Mark Changes in Text"
-msgstr "Mark Changes in Text"
+msgid "Page setup of some sections"
+msgstr "Page setup of some sections"
 
-msgid "Turn off to read the text as it would be with every change accepted"
-msgstr "Turn off to read the text as it would be with every change accepted"
+msgid "Pictures linked to other files"
+msgstr "Pictures linked to other files"
 
-msgid "Word documents can't have comments here. Add it in the text."
-msgstr "Word documents can't have comments here. Add it in the text."
+msgid "Protected, hidden or linked sections"
+msgstr "Protected, hidden or linked sections"
 
-msgid "Update Indexes"
-msgstr "Update Indexes"
+msgid "Shown Only in Leaf"
+msgstr "Shown Only in Leaf"
 
-msgid "Nothing is kept until you save"
-msgstr "Nothing is kept until you save"
-
-msgid "A separate copy every 10 seconds"
-msgstr "A separate copy every 10 seconds"
-
-msgid "Your document is saved every 30 seconds"
-msgstr "Your document is saved every 30 seconds"
-
-msgid "Language, font and templates"
-msgstr "Language, font and templates"
-
-msgid "Quotes, capitals, lists and replacements"
-msgstr "Quotes, capitals, lists and replacements"
-
-msgid "Add More Tools"
-msgstr "Add More Tools"
-
-msgid "These are the tools in the toolbar, in order. Drag them to change it."
-msgstr "These are the tools in the toolbar, in order. Drag them to change it."
-
-msgid "Split or Join"
-msgstr "Split or Join"
-
-msgid "Sort and Calculate"
-msgstr "Sort and Calculate"
-
-msgid "Export…"
-msgstr "Export…"
-
-msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
-msgstr "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgid "Tracked moves and formatting changes"
+msgstr "Tracked moves and formatting changes"

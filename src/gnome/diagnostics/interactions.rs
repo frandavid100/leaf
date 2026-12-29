@@ -106,8 +106,8 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
                 }
                 refresh_selection(u);
                 format_bar::open_group(u, "text", None);
-            } else {
-                popover_pin(&format_bar::group_pop(u, "text")).set_active(true);
+            } else if !format_bar::group_pop(u, "text").is_visible() {
+                format_bar::open_group(u, "text", None);
             }
             let tools = u.text_tools.borrow().as_ref().unwrap().clone();
             if stage == 6 {
@@ -156,7 +156,6 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
             });
         }
         7 => {
-            popover_pin(&format_bar::group_pop(u, "text")).set_active(false);
             t.text.popdown();
             {
                 let mut v = u.current.borrow_mut();
@@ -215,7 +214,7 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
             eprintln!(
                 "INTERACTION_POINTER_OK shift=true words=true link=true font_keyboard=true pinned=true canvas_keyboard=true"
             );
-            place_font_size(u, wordcraft_gnome::toolbar::Placement::Adaptive);
+            place_font_size(u, wordcraft_gnome::toolbar::Placement::IfRoom);
             t.app.quit();
         } else {
             interaction_stage(t, stage + 1);

@@ -331,7 +331,7 @@ pub(super) fn page_command(ui: &Rc<Ui>, down: bool, extend: bool) {
         })
     };
     if let Some(Err(e)) = result {
-        ui.toasts.add_toast(Toast::new(&e));
+        ui.toasts.add_toast(toast(&e));
     }
     let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
     let to = adjustment.value() + if down { shown } else { -shown };
@@ -350,6 +350,9 @@ pub(super) fn selected_command(ui: &Rc<Ui>, action: &str, extend: bool) {
         value.as_mut().map(|doc| {
             if action == "select-all" {
                 selection::select_all(&mut doc.session)
+            } else if action == "deselect" {
+                let caret = doc.session.sel.focus.clone();
+                selection::set_caret(&mut doc.session, &caret, false)
             } else {
                 {
                     let _p = perf_scope("boundary.move_caret");
@@ -359,7 +362,7 @@ pub(super) fn selected_command(ui: &Rc<Ui>, action: &str, extend: bool) {
         })
     };
     if let Some(Err(e)) = result {
-        ui.toasts.add_toast(Toast::new(&e));
+        ui.toasts.add_toast(toast(&e));
     }
     refresh_selection(ui);
     caret_ensure_visible(ui);

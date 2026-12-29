@@ -36,7 +36,7 @@ impl ColumnControls {
         ColumnSetup {
             count,
             kind,
-            space: self.gap.value() as f32 * PT_PER_MM as f32,
+            space: self.gap.value() as f32 * units::points() as f32,
             separator: self.separator.is_active(),
             widths: self
                 .widths
@@ -44,8 +44,8 @@ impl ColumnControls {
                 .take(count as usize)
                 .map(|(w, g)| {
                     (
-                        w.value() as f32 * PT_PER_MM as f32,
-                        g.value() as f32 * PT_PER_MM as f32,
+                        w.value() as f32 * units::points() as f32,
+                        g.value() as f32 * units::points() as f32,
                     )
                 })
                 .collect(),
@@ -61,13 +61,13 @@ impl ColumnControls {
         let changed_count = self.last_count.replace(count as u32) != count as u32;
         let changed_mode = self.last_mode.replace(self.mode.selected()) != self.mode.selected();
         if custom && (changed_count || changed_mode) {
-            let gap = self.gap.value() * PT_PER_MM;
+            let gap = self.gap.value() * units::points();
             let width = ((self.text_width.get() as f64 - gap * (count.saturating_sub(1)) as f64)
                 / count.max(1) as f64)
                 .max(18.0);
             for (w, g) in self.widths.iter().take(count) {
-                w.set_value(width / PT_PER_MM);
-                g.set_value(gap / PT_PER_MM);
+                w.set_value(width / units::points());
+                g.set_value(gap / units::points());
             }
         }
         self.count.set_sensitive(!preset && !self.mixed.get());
@@ -166,10 +166,10 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
     page.append(&spacing_group);
     let gap = properties_number(
         &spacing_group,
-        wordcraft_gnome::t!("Spacing (mm)"),
+        &units::label(wordcraft_gnome::t!("Spacing")),
         initial.space,
     );
-    gap.set_range(0.0, 300.0 / PT_PER_MM);
+    gap.set_range(0.0, 300.0 / units::points());
     gap.set_widget_name("columns-gap");
     let separator = gtk::CheckButton::new();
     separator.set_widget_name("columns-separator");
@@ -182,7 +182,7 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
     row.add_suffix(&separator);
     spacing_group.add(&row);
     let format_note = gtk::Label::new(Some(wordcraft_gnome::t!(
-        "Unequal widths are preserved in DOCX. In ODT, the engine saves them as equal-width columns. The preview shows column geometry; unequal-column text flow is limited by the current engine."
+        "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
     )));
     format_note.set_wrap(true);
     format_note.set_xalign(0.0);
@@ -209,21 +209,27 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
             wordcraft_gnome::t!("Column {n}"),
             &[("n", (i + 1).to_string())],
         ));
-        let width = mm_input(w as f64 / PT_PER_MM, 18.0 / PT_PER_MM, 1584.0 / PT_PER_MM);
+        let width = units::input(
+            w as f64 / units::points(),
+            18.0 / units::points(),
+            1584.0 / units::points(),
+        );
         width.set_width_chars(5);
-        width.set_tooltip_text(Some(wordcraft_gnome::t!("Width (mm)")));
+        width.set_tooltip_text(Some(&units::label(wordcraft_gnome::t!("Width"))));
         width.update_property(&[gtk::accessible::Property::Label(
             &wordcraft_gnome::i18n::interpolate(
-                wordcraft_gnome::t!("Width of Column {n} (mm)"),
+                &units::label(wordcraft_gnome::t!("Width of Column {n}")),
                 &[("n", (i + 1).to_string())],
             ),
         )]);
-        let after = mm_input(g as f64 / PT_PER_MM, 0.0, 300.0 / PT_PER_MM);
+        let after = units::input(g as f64 / units::points(), 0.0, 300.0 / units::points());
         after.set_width_chars(5);
-        after.set_tooltip_text(Some(wordcraft_gnome::t!("Following Spacing (mm)")));
+        after.set_tooltip_text(Some(&units::label(wordcraft_gnome::t!(
+            "Following Spacing"
+        ))));
         after.update_property(&[gtk::accessible::Property::Label(
             &wordcraft_gnome::i18n::interpolate(
-                wordcraft_gnome::t!("Spacing After Column {} (mm)"),
+                &units::label(wordcraft_gnome::t!("Spacing After Column {}")),
                 &[("0", format!("{}", i + 1))],
             ),
         )]);
@@ -662,7 +668,7 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
             c.mixed.set(mixed);
             c.count.set_value(setup.count as f64);
             c.count.set_text(&setup.count.to_string());
-            c.gap.set_value(setup.space as f64 / PT_PER_MM);
+            c.gap.set_value(setup.space as f64 / units::points());
             c.gap.set_text(&format!("{:.2}", c.gap.value()));
             let mode = match setup
                 .preset(c.text_width.get())
@@ -682,8 +688,8 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
             c.last_mode.set(c.mode.selected());
             c.last_count.set(setup.count);
             for ((w, g), (width, gap)) in c.widths.iter().zip(&setup.widths) {
-                w.set_value(*width as f64 / PT_PER_MM);
-                g.set_value(*gap as f64 / PT_PER_MM);
+                w.set_value(*width as f64 / units::points());
+                g.set_value(*gap as f64 / units::points());
                 w.set_text(&format!("{:.2}", w.value()));
                 g.set_text(&format!("{:.2}", g.value()));
             }
@@ -724,12 +730,12 @@ pub(super) fn show_columns(ui: &Rc<Ui>, parent: &ApplicationWindow) -> ColumnsDi
     });
     let toolbar = ToolbarView::new();
     let header = HeaderBar::new();
-    let cancel = gtk::Button::with_label(wordcraft_gnome::t!("Close"));
-    header.pack_start(&cancel);
     // Numeric edits and presets apply directly; closing is not an extra Apply.
     toolbar.add_top_bar(&header);
     editor.root.remove(&editor.scope_header);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    body.set_margin_start(12);
+    body.set_margin_end(12);
     body.append(&editor.scope_header);
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_vexpand(true);
@@ -737,12 +743,6 @@ pub(super) fn show_columns(ui: &Rc<Ui>, parent: &ApplicationWindow) -> ColumnsDi
     body.append(&scroll);
     toolbar.set_content(Some(&body));
     window.set_child(Some(&toolbar));
-    let weak = window.downgrade();
-    cancel.connect_clicked(move |_| {
-        if let Some(w) = weak.upgrade() {
-            w.close();
-        }
-    });
     window.present(Some(parent));
     ColumnsDialog {
         window,

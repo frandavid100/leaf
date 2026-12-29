@@ -19,12 +19,39 @@ pub(super) struct FormatHeader {
     pub(super) label: gtk::Label,
     pub(super) arrow: gtk::Image,
     pub(super) pin: gtk::ToggleButton,
+    close: gtk::Button,
     pub(super) back: FormatBack,
     pub(super) parent_back: FormatBack,
     pub(super) title: String,
     pub(super) entry_page: RefCell<Option<String>>,
+    plain: Cell<bool>,
 }
 impl FormatHeader {
+    /// A menu needs no title over the page. Docked, its header has the button that closes it.
+    pub(super) fn hide_floating(&self) {
+        self.plain.set(true);
+        self.show_row(self.close.get_visible());
+    }
+    pub(super) fn show_floating(&self) {
+        self.plain.set(false);
+        self.show_row(true);
+    }
+    fn show_row(&self, on: bool) {
+        if let Some(row) = self.button.parent() {
+            row.set_visible(on);
+            if let Some(separator) = row.next_sibling() {
+                separator.set_visible(on);
+            }
+        }
+    }
+    /// A docked panel has a close button where the floating one has its pin.
+    pub(super) fn set_docked(&self, on: bool) {
+        self.pin.set_visible(!on);
+        self.close.set_visible(on);
+        if self.plain.get() {
+            self.show_row(on);
+        }
+    }
     pub(super) fn home(&self) {
         self.label.set_text(&self.title);
         self.label.set_tooltip_text(Some(&self.title));
@@ -45,10 +72,12 @@ impl FormatHeader {
     pub(super) fn page(&self, page: &str, label: &str, callback: impl Fn() + 'static) {
         self.back(label, callback);
         if self.entry_page.borrow().as_deref() == Some(page) {
-            self.arrow.set_visible(false);
-            self.button.set_can_target(false);
-            self.button.set_focusable(false);
-            self.back.borrow_mut().take();
+            // The first page leads back to the menu it was opened from, if there is one.
+            let parent = self.parent_back.borrow().clone();
+            self.arrow.set_visible(parent.is_some());
+            self.button.set_can_target(parent.is_some());
+            self.button.set_focusable(parent.is_some());
+            self.back.replace(parent);
         }
     }
 }
@@ -57,6 +86,7 @@ pub(super) struct FormatPopoverGroup {
     pub(super) pinned: Cell<bool>,
     pub(super) entries: RefCell<Vec<(glib::WeakRef<gtk::Popover>, Rc<FormatHeader>)>>,
     pub(super) hosts: RefCell<Vec<glib::WeakRef<gtk::Popover>>>,
+    pub(super) dock: RefCell<Option<Rc<format_dock::FormatDock>>>,
 }
 impl FormatPopoverGroup {
     pub(super) fn pin(&self, on: bool) {
@@ -71,6 +101,13 @@ impl FormatPopoverGroup {
                 wordcraft_gnome::t!("Pin")
             }));
         }
+    }
+    /// Whether the panels leave the page free instead of floating over it.
+    pub(super) fn docks(&self) -> bool {
+        self.dock
+            .borrow()
+            .as_ref()
+            .is_some_and(|dock| dock.wanted())
     }
     pub(super) fn show(&self, pop: &gtk::Popover) {
         for weak in self.hosts.borrow().iter() {
@@ -173,10 +210,10 @@ pub(super) fn embedded_format(pop: &gtk::Popover) -> Option<(gtk::Popover, gtk::
 pub(super) fn close_format_popover(pop: &gtk::Popover) {
     if let Some((host, pin)) = embedded_format(pop) {
         if !pin.is_active() {
-            host.popdown();
+            format_dock::dismiss(&host);
         }
     } else if !popover_pin(pop).is_active() {
-        pop.popdown();
+        format_dock::dismiss(pop);
     }
 }
 pub(super) fn format_popover_header(
@@ -239,6 +276,14 @@ pub(super) fn format_popover_header(
     });
     pin.set_child(Some(&icon));
     row.append(&pin);
+    let close = gtk::Button::from_icon_name("window-close-symbolic");
+    close.add_css_class("flat");
+    close.add_css_class("circular");
+    close.set_widget_name("format-close");
+    close.set_tooltip_text(Some(wordcraft_gnome::t!("Close")));
+    accessible_name(&close, wordcraft_gnome::t!("Close"));
+    close.set_visible(false);
+    row.append(&close);
     root.append(&row);
     root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let back: FormatBack = Rc::new(RefCell::new(None));
@@ -254,15 +299,17 @@ pub(super) fn format_popover_header(
         label,
         arrow,
         pin: pin.clone(),
+        close: close.clone(),
         back,
         parent_back: Rc::new(RefCell::new(None)),
         title: title.into(),
         entry_page: RefCell::new(None),
+        plain: Cell::default(),
     });
     let weak_header = Rc::downgrade(&h);
     pop.connect_closed(move |p| {
         p.set_pointing_to(None::<&gdk::Rectangle>);
-        if let Some(h) = weak_header.upgrade() {
+        if let Some(h) = weak_header.upgrade().filter(|_| !format_dock::docked(p)) {
             h.entry_page.borrow_mut().take();
         }
     });
@@ -278,9 +325,21 @@ pub(super) fn format_popover_header(
         }
     });
     let weak = Rc::downgrade(group);
+    let weak_header = Rc::downgrade(&h);
     pop.connect_show(move |p| {
         if let Some(g) = weak.upgrade() {
             g.show(p);
+            if let (Some(dock), Some(h)) = (g.dock.borrow().clone(), weak_header.upgrade()) {
+                if dock.wanted() {
+                    dock.dock(p, &h);
+                }
+            }
+        }
+    });
+    let weak = Rc::downgrade(group);
+    close.connect_clicked(move |_| {
+        if let Some(dock) = weak.upgrade().and_then(|g| g.dock.borrow().clone()) {
+            dock.close();
         }
     });
     let keys = gtk::EventControllerKey::new();
@@ -330,7 +389,7 @@ pub(super) fn popover_pin(pop: &gtk::Popover) -> gtk::ToggleButton {
     if let Some((_, pin)) = embedded_format(pop) {
         return pin;
     }
-    find_widget(&pop.child().unwrap(), "format-pin")
+    find_widget(&format_dock::body(pop).unwrap(), "format-pin")
         .unwrap()
         .downcast()
         .unwrap()

@@ -42,11 +42,6 @@ while kill -0 "$pid" 2>/dev/null; do
   xdotool mousemove "$x" "$y" mousedown 1
   sleep 0.12
   xdotool mouseup 1
-  if [[ "$role" == hex ]]; then
-    xdotool key ctrl+a
-    xdotool type --clearmodifiers --delay 20 '#234567'
-    xdotool key Return
-  fi
   sleep 0.35
   scrot "${log%.log}-$stage-$role.png"
   touch "$LEAF29_ACK_DIR/format136-$stage"

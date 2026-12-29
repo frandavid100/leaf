@@ -6,14 +6,14 @@ pub(super) fn use_table_target(s: &mut Session) -> Result<(), String> {
         return Ok(());
     }
     let target = wordcraft_gnome::captions::table_target(s)
-        .ok_or(wordcraft_gnome::t!("Place the caret in a table."))?;
+        .ok_or(wordcraft_gnome::t!("Place the cursor in a table."))?;
     let wordcraft_gnome::captions::Target::Table { path, .. } = target else {
-        return Err(wordcraft_gnome::t!("Place the caret in a table.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a table.").into());
     };
     let element = wordcraft_gnome::navigation::elements(&s.doc)
         .into_iter()
         .find(|e| e.table.as_ref() == Some(&path))
-        .ok_or(wordcraft_gnome::t!("Place the caret in a table."))?;
+        .ok_or(wordcraft_gnome::t!("Place the cursor in a table."))?;
     wordcraft_gnome::navigation::activate_element(s, &element)
 }
 pub(super) fn table_command(ui: &Rc<Ui>, command: &str, args: serde_json::Value) {
@@ -67,18 +67,22 @@ pub(super) fn table_navigate(ui: &Rc<Ui>, backwards: bool, literal: bool) {
     };
     match result {
         Some(Ok(true)) => after_content_change(ui),
-        Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+        Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
         _ => refresh_selection(ui),
     }
     caret_ensure_visible(ui);
 }
 
 pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
-    let w = preferences_dialog(wordcraft_gnome::t!("Insert Table"));
-    w.set_content_width(440);
-    w.set_content_height(640);
-    w.set_search_enabled(false);
-    let p = panel_page(&w, wordcraft_gnome::t!("Table"));
+    let dialogs::ActionDialog {
+        dialog: w,
+        page: p,
+        apply: b,
+    } = dialogs::action(
+        wordcraft_gnome::t!("Insert Table"),
+        "insert-table",
+        wordcraft_gnome::t!("Insert"),
+    );
     let g = panel_group(&p, wordcraft_gnome::t!("Table Size"));
     let grid = gtk::Grid::new();
     grid.set_widget_name("insert-table-grid");
@@ -90,7 +94,11 @@ pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     for row in 1..=5 {
         for col in 1..=6 {
             let b = gtk::Button::with_label("□");
-            b.set_tooltip_text(Some(&format!("{col} columnas × {row} filas")));
+            let size = wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("{col} columns × {row} rows"),
+                &[("col", col.to_string()), ("row", row.to_string())],
+            );
+            b.set_tooltip_text(Some(&size));
             accessible_name(
                 &b,
                 &wordcraft_gnome::i18n::interpolate(
@@ -102,8 +110,7 @@ pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
             grid.attach(&b, col - 1, row - 1, 1, 1);
             let motion = gtk::EventControllerMotion::new();
             let l = label.clone();
-            motion
-                .connect_enter(move |_, _, _| l.set_text(&format!("{col} columnas × {row} filas")));
+            motion.connect_enter(move |_, _, _| l.set_text(&size));
             b.add_controller(motion);
             let ui = ui.clone();
             let win = w.clone();
@@ -122,7 +129,8 @@ pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                         "insert.table",
                         serde_json::json!({"rows":row,"cols":col}),
                     ) {
-                        win.add_toast(Toast::new(&e));
+                        ui.toasts.add_toast(toast(&e));
+                        win.close();
                     } else {
                         win.close();
                         ui.document_box.grab_focus();
@@ -140,9 +148,6 @@ pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let cols = panel_number(&g, wordcraft_gnome::t!("Columns"), 3.0, 1.0, 63.0);
     cols.set_digits(0);
     cols.set_increments(1.0, 5.0);
-    let b = gtk::Button::with_label(wordcraft_gnome::t!("Insert Table"));
-    b.add_css_class("suggested-action");
-    g.add(&b);
     let ui = ui.clone();
     let win = w.clone();
     let valid = panel_target(&ui, &win);
@@ -162,7 +167,8 @@ pub(super) fn show_insert_table(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                 "insert.table",
                 serde_json::json!({"rows":rows.value_as_int(),"cols":cols.value_as_int()}),
             ) {
-                win.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
+                win.close();
             } else {
                 win.close();
                 ui.document_box.grab_focus();
@@ -207,7 +213,7 @@ pub(super) fn table_property_toggle(
             "table.properties",
             serde_json::json!({key:check.is_active()}),
         ) {
-            w.add_toast(Toast::new(&e));
+            w.add_toast(toast(&e));
         }
     });
 }
@@ -226,11 +232,11 @@ pub(super) fn table_measurement(
 ) {
     let row = adw::ActionRow::new();
     row.set_title(label);
-    let n = gtk::SpinButton::with_range(min / (72. / 2.54), max / (72. / 2.54), 0.1);
+    let n = gtk::SpinButton::with_range(min / units::points(), max / units::points(), 0.1);
     n.set_widget_name(&format!("tool-control-{command}-{key}"));
     n.set_digits(3);
     n.set_width_chars(6);
-    n.set_value(value / (72. / 2.54));
+    n.set_value(value / units::points());
     n.set_valign(gtk::Align::Center);
     accessible_name(&n, label);
     row.set_activatable_widget(Some(&n));
@@ -247,11 +253,11 @@ pub(super) fn table_measurement(
         }
         let ui = weak.upgrade().ok_or("Document closed")?;
         let mut args = extra.borrow().clone();
-        args[key] = serde_json::json!(value * (72. / 2.54));
+        args[key] = serde_json::json!(value * units::points());
         let result = immediate_format(&ui, command, args);
         if let Err(e) = &result {
             if let Some(w) = weak_window.upgrade() {
-                w.add_toast(Toast::new(e));
+                w.add_toast(toast(e));
             }
         }
         result
@@ -268,13 +274,13 @@ pub(super) fn show_table_properties(
             return preferences_dialog(wordcraft_gnome::t!("Table Properties"));
         };
         if let Err(e) = use_table_target(&mut doc.session) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return preferences_dialog(wordcraft_gnome::t!("Table Properties"));
         }
         match doc.session.run("table.properties", &serde_json::json!({})) {
             Ok(v) => v,
             Err(e) => {
-                ui.toasts.add_toast(Toast::new(&e.to_string()));
+                ui.toasts.add_toast(toast(&e.to_string()));
                 return preferences_dialog(wordcraft_gnome::t!("Table Properties"));
             }
         }
@@ -299,7 +305,7 @@ pub(super) fn show_table_properties(
     );
     table_measurement(
         &g,
-        wordcraft_gnome::t!("Table Width (cm)"),
+        &units::label(wordcraft_gnome::t!("Table Width")),
         state["width"].as_f64().unwrap_or(72.),
         6.,
         1584.,
@@ -311,7 +317,7 @@ pub(super) fn show_table_properties(
     );
     table_measurement(
         &g,
-        wordcraft_gnome::t!("Table Indent (cm)"),
+        &units::label(wordcraft_gnome::t!("Table Indent")),
         state["indent"].as_f64().unwrap_or(0.),
         -1584.,
         1584.,
@@ -350,7 +356,10 @@ pub(super) fn show_table_properties(
         "table.distributeRows",
         serde_json::json!({}),
     );
-    let g = panel_group(&p, wordcraft_gnome::t!("Selected Columns and Rows (cm)"));
+    let g = panel_group(
+        &p,
+        &units::label(wordcraft_gnome::t!("Selected Columns and Rows")),
+    );
     table_measurement(
         &g,
         wordcraft_gnome::t!("Column Width"),
@@ -420,7 +429,7 @@ pub(super) fn show_table_properties(
                 };
                 if let Err(e) = format_execute(&ui, "table.properties", args) {
                     if let Some(w) = window.upgrade() {
-                        w.add_toast(Toast::new(&e));
+                        w.add_toast(toast(&e));
                     }
                 }
             }
@@ -516,25 +525,25 @@ pub(super) fn show_table_properties(
 }
 
 pub(super) fn show_split_cells(ui: &Rc<Ui>, parent: &ApplicationWindow) {
-    let w = preferences_dialog(wordcraft_gnome::t!("Split Cells"));
-    w.set_search_enabled(false);
-    let p = panel_page(&w, wordcraft_gnome::t!("Split Cells"));
-    let g = panel_group(&p, wordcraft_gnome::t!("Split Cells"));
+    let dialogs::ActionDialog {
+        dialog: w,
+        page: p,
+        apply: b,
+    } = dialogs::action(
+        wordcraft_gnome::t!("Split Cells"),
+        "table-split",
+        wordcraft_gnome::t!("Split"),
+    );
+    let g = panel_group(&p, "");
     let cols = panel_number(&g, wordcraft_gnome::t!("Columns"), 2.0, 1.0, 63.0);
     cols.set_digits(0);
     cols.set_increments(1.0, 1.0);
     let rows = panel_number(&g, wordcraft_gnome::t!("Rows"), 1.0, 1.0, 63.0);
     rows.set_digits(0);
     rows.set_increments(1.0, 1.0);
-    let hint = gtk::Label::new(Some(wordcraft_gnome::t!(
+    g.set_description(Some(wordcraft_gnome::t!(
         "Multiple selected cells are merged before splitting."
     )));
-    hint.set_wrap(true);
-    hint.add_css_class("dim-label");
-    g.add(&hint);
-    let b = gtk::Button::with_label(wordcraft_gnome::t!("Split Selected Cells"));
-    b.set_widget_name("table-split-apply");
-    g.add(&b);
     {
         let ui = ui.clone();
         let w = w.clone();
@@ -555,8 +564,10 @@ pub(super) fn show_split_cells(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                     "table.split",
                     serde_json::json!({"columns":cols.value_as_int(),"rows":rows.value_as_int()}),
                 ) {
-                    w.add_toast(Toast::new(&e));
+                    ui.toasts.add_toast(toast(&e));
                 }
+                w.close();
+                ui.document_box.grab_focus();
             }
         ));
     }
@@ -576,6 +587,66 @@ pub(super) const DELETE: [(fn() -> &'static str, &str); 5] = [
     (|| wordcraft_gnome::t!("Table"), "table.deleteTable"),
 ];
 
+/// The names of the rows start at the same place, as in the other panels.
+fn align_labels(root: &gtk::Widget) {
+    if let Some(label) = root.downcast_ref::<gtk::Label>() {
+        label.set_xalign(0.);
+        label.set_hexpand(true);
+        label.set_halign(gtk::Align::Fill);
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if !widget.is::<gtk::Popover>() {
+            align_labels(&widget);
+        }
+    }
+}
+
+/// One command of the table, which closes the menu that shows it.
+fn table_row(
+    ui: &Rc<Ui>,
+    parent: &ApplicationWindow,
+    outer: &gtk::Popover,
+    inner: Option<&gtk::Popover>,
+    label: &str,
+    command: &'static str,
+    name: &str,
+) -> gtk::Button {
+    let b = gtk::Button::with_label(label);
+    b.add_css_class("flat");
+    b.set_widget_name(name);
+    let weak = Rc::downgrade(ui);
+    let outer = outer.downgrade();
+    let inner = inner.map(|p| p.downgrade());
+    let parent = parent.downgrade();
+    b.connect_clicked(move |_| {
+        let Some(ui) = weak.upgrade().filter(|u| !u.closed.get()) else {
+            return;
+        };
+        if let Some(p) = inner.as_ref().and_then(|p| p.upgrade()) {
+            p.popdown();
+        }
+        if let Some(p) = outer.upgrade() {
+            close_format_popover(&p);
+        }
+        if command == "leaf.sort" {
+            if let Some(parent) = parent.upgrade() {
+                table_data::show_sort(&ui, &parent);
+            }
+        } else if command == "leaf.splitCells" {
+            if tools_change(&ui, use_table_target) {
+                if let Some(parent) = parent.upgrade() {
+                    show_split_cells(&ui, &parent);
+                }
+            }
+        } else {
+            table_command(&ui, command, serde_json::json!({}));
+        }
+    });
+    b
+}
+
 fn table_submenu(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
@@ -594,38 +665,16 @@ fn table_submenu(
     let pop = gtk::Popover::new();
     let body = gtk::Box::new(gtk::Orientation::Vertical, 3);
     for &(label, command) in items {
-        let b = gtk::Button::with_label(label);
-        b.add_css_class("flat");
-        b.set_widget_name(&format!("table-action-{command}"));
-        let weak = Rc::downgrade(ui);
-        let outer = outer.downgrade();
-        let inner = pop.downgrade();
-        let parent = parent.downgrade();
-        b.connect_clicked(move |_| {
-            let Some(ui) = weak.upgrade().filter(|u| !u.closed.get()) else {
-                return;
-            };
-            if let Some(p) = inner.upgrade() {
-                p.popdown();
-            }
-            if let Some(p) = outer.upgrade() {
-                close_format_popover(&p);
-            }
-            if command == "leaf.sort" {
-                if let Some(parent) = parent.upgrade() {
-                    table_data::show_sort(&ui, &parent);
-                }
-            } else if command == "leaf.splitCells" {
-                if tools_change(&ui, use_table_target) {
-                    if let Some(parent) = parent.upgrade() {
-                        show_split_cells(&ui, &parent);
-                    }
-                }
-            } else {
-                table_command(&ui, command, serde_json::json!({}));
-            }
-        });
-        body.append(&b);
+        let name = format!("table-action-{command}");
+        body.append(&table_row(
+            ui,
+            parent,
+            outer,
+            Some(&pop),
+            label,
+            command,
+            &name,
+        ));
     }
     pop.set_child(Some(&body));
     menu.set_popover(Some(&pop));
@@ -649,7 +698,7 @@ pub(super) fn install_table_controls(
     content.set_margin_bottom(8);
     content.set_margin_start(8);
     content.set_margin_end(8);
-    format_popover_header(
+    let header = format_popover_header(
         &pop,
         &content,
         wordcraft_gnome::t!("Table"),
@@ -676,12 +725,22 @@ pub(super) fn install_table_controls(
             }
         ));
     }
+    let from_text =
+        gtk::Button::with_label(wordcraft_gnome::t!("Turn the Selected Text into a Table"));
+    from_text.add_css_class("flat");
+    from_text.set_widget_name("table-from-text");
+    let (weak, outer) = (Rc::downgrade(ui), pop.downgrade());
+    from_text.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            if let Some(pop) = outer.upgrade() {
+                close_format_popover(&pop);
+            }
+            table_data::text_to_table(&ui);
+        }
+    });
     let context = gtk::Box::new(gtk::Orientation::Vertical, 6);
     context.set_widget_name("table-context");
     content.append(&context);
-    let heading = gtk::Label::new(Some(wordcraft_gnome::t!("Current Table")));
-    heading.add_css_class("heading");
-    context.append(&heading);
     let caption = gtk::CheckButton::with_label(wordcraft_gnome::t!("Show Caption"));
     caption.set_widget_name("table-show-caption");
     context.append(&caption);
@@ -814,7 +873,7 @@ pub(super) fn install_table_controls(
         }
     });
     context.append(&join);
-    let properties = gtk::Button::with_label(wordcraft_gnome::t!("Table Properties"));
+    let properties = gtk::Button::with_label(wordcraft_gnome::t!("Size, Cells and Borders…"));
     properties.set_widget_name("table-properties");
     properties.add_css_class("flat");
     context.append(&properties);
@@ -835,7 +894,7 @@ pub(super) fn install_table_controls(
             }
         ));
     }
-    let description = gtk::Button::with_label(wordcraft_gnome::t!("Table Description…"));
+    let description = gtk::Button::with_label(wordcraft_gnome::t!("Title and Description…"));
     description.set_widget_name("table-description");
     description.add_css_class("flat");
     context.append(&description);
@@ -886,6 +945,92 @@ pub(super) fn install_table_controls(
             context.insert_child_after(&slot, prev.as_ref());
         }
     }
+    let row = |label: &str, command: &'static str| {
+        let name = format!("table-menu-{command}");
+        table_row(ui, parent, &pop, None, label, command, &name).upcast::<gtk::Widget>()
+    };
+    let slot = |id: &str| {
+        subject_menu::take(&find_widget(&context, &format!("format-row-elements-{id}")).unwrap())
+    };
+    // The usual calculation is one click, and the arrow leads to the others.
+    let calculate_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let title = gtk::Label::new(Some(wordcraft_gnome::t!("Calculate")));
+    title.set_xalign(0.);
+    title.set_hexpand(true);
+    calculate_row.append(&title);
+    let sum = adw::SplitButton::new();
+    sum.set_label(calculate[0].0);
+    sum.set_widget_name("table-menu-calculate");
+    let list = table_submenu(ui, parent, &pop, "", "", &calculate);
+    let others = list.popover();
+    list.set_popover(gtk::Popover::NONE);
+    sum.set_popover(others.as_ref());
+    let (weak, outer) = (Rc::downgrade(ui), pop.downgrade());
+    sum.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            if let Some(pop) = outer.upgrade() {
+                close_format_popover(&pop);
+            }
+            table_command(&ui, "leaf.sum", serde_json::json!({}));
+        }
+    });
+    calculate_row.append(&sum);
+    let subjects = vec![
+        (
+            wordcraft_gnome::t!("Rows and Columns"),
+            "rows",
+            subject_menu::page(&[
+                row(
+                    wordcraft_gnome::t!("Insert Row Above"),
+                    "table.insertRowAbove",
+                ),
+                row(
+                    wordcraft_gnome::t!("Insert Row Below"),
+                    "table.insertRowBelow",
+                ),
+                row(
+                    wordcraft_gnome::t!("Insert Column to the Left"),
+                    "table.insertColumnLeft",
+                ),
+                row(
+                    wordcraft_gnome::t!("Insert Column to the Right"),
+                    "table.insertColumnRight",
+                ),
+                row(wordcraft_gnome::t!("Delete Row"), "table.deleteRow"),
+                row(wordcraft_gnome::t!("Delete Column"), "table.deleteColumn"),
+            ]),
+        ),
+        (
+            wordcraft_gnome::t!("Data"),
+            "data",
+            subject_menu::page(&[
+                row(wordcraft_gnome::t!("Sort Table…"), "leaf.sort"),
+                calculate_row.upcast(),
+            ]),
+        ),
+        (
+            wordcraft_gnome::t!("Table"),
+            "table",
+            subject_menu::page(&[
+                slot("table-properties"),
+                row(wordcraft_gnome::t!("Split at This Row"), "table.splitTable"),
+                slot("table-join"),
+                row(wordcraft_gnome::t!("Table to Text"), "leaf.toText"),
+                row(wordcraft_gnome::t!("Delete Table"), "table.deleteTable"),
+            ]),
+        ),
+        (
+            wordcraft_gnome::t!("Text"),
+            "text",
+            subject_menu::page(&[
+                subject_menu::switch_row(&caption, "table-menu-caption"),
+                slot("table-description"),
+            ]),
+        ),
+    ];
+    subject_menu::hide_rest(&context);
+    let subjects = subject_menu::SubjectMenu::install(ui, "table", &pop, &header, subjects);
+    context.prepend(&subjects.stack);
     content.remove(&context);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 6);
     body.append(&context);
@@ -895,8 +1040,16 @@ pub(super) fn install_table_controls(
     scroll.set_propagate_natural_height(true);
     scroll.set_child(Some(&body));
     content.append(&scroll);
+    for row in [
+        context.upcast_ref::<gtk::Widget>(),
+        insert.upcast_ref(),
+        from_text.upcast_ref(),
+    ] {
+        align_labels(row);
+    }
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     content.append(&insert);
+    content.append(&from_text);
     pop.set_child(Some(&content));
     menu.set_popover(Some(&pop));
     bar.append(&menu);
@@ -904,8 +1057,7 @@ pub(super) fn install_table_controls(
 }
 
 pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
-    let root = pop
-        .child()
+    let root = format_dock::body(pop)
         .or_else(|| ui.elements.borrow().as_ref().and_then(|e| e.body_for(pop)));
     let Some(root) = root else {
         return;
@@ -918,9 +1070,25 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
                 || wordcraft_gnome::captions::table_target(&d.session).is_some()
         });
         w.set_sensitive(targeted);
-        root.set_tooltip_text(
-            (!targeted).then_some(wordcraft_gnome::t!("Place the caret in a table.")),
-        );
+        if !targeted {
+            subject_menu::leave(ui, "table");
+        }
+        if let Some(insert) = find_widget(&root, "table-insert").and_downcast::<gtk::Button>() {
+            insert.set_label(if targeted {
+                wordcraft_gnome::t!("Insert Another Table…")
+            } else {
+                wordcraft_gnome::t!("Insert Table…")
+            });
+        }
+        if let Some(from_text) = find_widget(&root, "table-from-text") {
+            from_text.set_sensitive(
+                !targeted
+                    && doc.is_some_and(|d| {
+                        !d.session.sel.is_collapsed()
+                            && wordcraft_gnome::drawings::selected(&d.session).is_none()
+                    }),
+            );
+        }
     }
     if let Some(w) = find_widget(&root, "table-merge") {
         let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
@@ -938,7 +1106,7 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
     }
     // Comparing the two tables measures their text: only do it for a menu being shown.
     if let Some(w) = find_widget(&root, "table-join")
-        && (pop.is_visible() || root.is_mapped())
+        && (format_dock::shown(pop) || root.is_mapped())
     {
         let reason = doc.and_then(|d| wordcraft_gnome::tables::join_unavailable(&d.session));
         w.set_sensitive(reason.is_none());

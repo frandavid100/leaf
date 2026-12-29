@@ -60,6 +60,7 @@ async fn files(host: &Rc<Workspace>, folder: &Path) {
     assert_eq!(host.window.title().unwrap(), "● first_draft.docx — Leaf");
     assert!(save_to(&original, &first));
     open_path(host, &first);
+    settle().await;
     assert_eq!(host.tabs.n_pages(), 2, "saving keeps the tab recognized");
 
     // Another program's version is not hidden behind the older tab.

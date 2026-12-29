@@ -40,7 +40,7 @@ pub(super) fn update_document_drag(ui: &Rc<Ui>, x: f64, y: f64) {
         })
     };
     if let Some(Err(e)) = result {
-        ui.toasts.add_toast(Toast::new(&e));
+        ui.toasts.add_toast(toast(&e));
     }
     refresh_selection(ui);
 }

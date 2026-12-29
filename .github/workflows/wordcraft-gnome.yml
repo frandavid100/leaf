@@ -424,6 +424,14 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/everyday47-key-test.sh 2>&1 | tee "everyday47-$language.log"
         done
+    - name: Verify docked panels, tools of the selection, sidebar views and notices
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 60s ./target/release/wordcraft-gnome --gnome145-ui-test 2>&1 | tee "gnome145-$language.log"
+          grep -q GNOME145_UI_OK "gnome145-$language.log"
+        done
     - name: Verify exporting, styled lists, split changes and Shift+F3
       if: ${{ matrix.group == 'text' }}
       run: |

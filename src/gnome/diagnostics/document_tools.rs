@@ -69,9 +69,9 @@ pub(in crate::gnome) fn document_tools_ui_test(
                     let state = ui.current.borrow();
                     let (_, w, h) = pictures::selected(&state.as_ref().unwrap().session).unwrap();
                     assert!((w / h - 2.0).abs() < 0.01);
-                    assert!((w as f64 / PT_PER_MM - 50.0).abs() < 0.1);
+                    assert!((w as f64 / units::points() - 5.0).abs() < 0.1);
                 }
-                find_widget(&panel.pop.child().unwrap(), "picture-original")
+                find_widget(&format_dock::body(&panel.pop).unwrap(), "picture-original")
                     .unwrap()
                     .downcast::<gtk::Button>()
                     .unwrap()
@@ -82,7 +82,7 @@ pub(in crate::gnome) fn document_tools_ui_test(
                         .1,
                     120.0
                 );
-                find_widget(&panel.pop.child().unwrap(), "picture-delete")
+                find_widget(&format_dock::body(&panel.pop).unwrap(), "picture-delete")
                     .unwrap()
                     .downcast::<gtk::Button>()
                     .unwrap()
@@ -93,12 +93,13 @@ pub(in crate::gnome) fn document_tools_ui_test(
                 panel.pop.popdown();
                 let props = show_section_properties(&ui, &parent, 0);
                 wait_dialog_presented(&props.window);
-                props.width.set_value(297.0);
-                props.height.set_value(210.0);
-                props.top.set_value(20.0);
-                props.bottom.set_value(20.0);
-                props.left.set_value(25.0);
-                props.right.set_value(25.0);
+                let mm = |value: f64| value * 72. / 25.4 / units::points();
+                props.width.set_value(mm(297.0));
+                props.height.set_value(mm(210.0));
+                props.top.set_value(mm(20.0));
+                props.bottom.set_value(mm(20.0));
+                props.left.set_value(mm(25.0));
+                props.right.set_value(mm(25.0));
                 props.apply.emit_clicked();
                 {
                     let mut state = ui.current.borrow_mut();

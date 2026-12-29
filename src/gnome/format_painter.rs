@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn start(ui: &Rc<Ui>, sticky: bool) {
     tools_change(ui, |s| wordcraft_gnome::format_painter::capture(s, sticky));
     ui.document_box.set_cursor_from_name(Some("crosshair"));
-    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+    ui.toasts.add_toast(toast(wordcraft_gnome::t!(
         "Select a destination to apply formatting. Escape cancels."
     )));
 }

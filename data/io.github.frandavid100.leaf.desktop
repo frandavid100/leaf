@@ -10,6 +10,12 @@ Icon=io.github.frandavid100.leaf
 Terminal=false
 Categories=Office;WordProcessor;GTK;
 MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;text/plain;application/rtf;text/rtf;text/markdown;
-Keywords=document;word;docx;odt;txt;write;
-Keywords[es]=documento;texto;docx;odt;txt;escribir;
+Keywords=document;word;docx;odt;rtf;txt;write;letter;report;
+Keywords[es]=documento;texto;docx;odt;rtf;txt;escribir;carta;informe;
 StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[es]=Ventana nueva
+Exec=leaf --new-window

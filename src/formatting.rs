@@ -70,6 +70,17 @@ pub fn apply(session: &mut Session, action: Format) -> Result<(), String> {
             return Err(wordcraft_gnome::t!("Font size must be between 6 and 96 points").into());
         }
     };
+    let align = match name {
+        "para.alignLeft" => Some("left"),
+        "para.alignCenter" => Some("center"),
+        "para.alignRight" => Some("right"),
+        _ => None,
+    };
+    if let Some(result) =
+        align.and_then(|align| wordcraft_gnome::pictures::align_floating(session, align))
+    {
+        return result;
+    }
     let touched = (name == "format.changeCase")
         .then(|| touching_word(session))
         .flatten();

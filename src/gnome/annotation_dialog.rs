@@ -29,7 +29,7 @@ pub(super) fn show_annotation_dialog(
             _ => model::can_comment(&d.session),
         };
         if !allowed {
-            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+            ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                 "This annotation cannot be added or changed here."
             )));
             return None;

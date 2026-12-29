@@ -57,13 +57,17 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         let before = body(&ui);
 
         // The format is chosen first and the file chooser proposes its name.
-        act("export-format");
+        act("export");
         until("the formats", || {
             window
                 .visible_dialog()
-                .is_some_and(|d| d.widget_name() == "export-format")
+                .is_some_and(|d| d.widget_name() == "export-dialog")
         })
         .await;
+        let format = find_widget(&window.visible_dialog().unwrap(), "export-format")
+            .and_downcast::<gtk::DropDown>()
+            .unwrap();
+        format.set_selected(1);
         pause(700).await;
         eprintln!("RETEST48_READY format");
         let copy = folder.join("word-edits.rtf");

@@ -66,7 +66,7 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
         .into());
     }
     let name = path.to_str().ok_or(wordcraft_gnome::t!(
-        "The file path cannot be represented as UTF-8"
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
     ))?;
     let mut session = Session::new(Document::new());
     session
@@ -76,7 +76,9 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
         )
         .map_err(|e| {
             wordcraft_gnome::i18n::interpolate(
-                wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
+                wordcraft_gnome::t!(
+                    "The file is damaged or has content that Leaf cannot read. Details: {e}"
+                ),
                 &[("e", format!("{}", e))],
             )
         })?;
@@ -155,7 +157,7 @@ fn render_page_pixels(
         || output.height == 0
         || rgba.len() != output.width as usize * output.height as usize * 4
     {
-        return Err(wordcraft_gnome::t!("WordCraft returned an incomplete image").into());
+        return Err(wordcraft_gnome::t!("The page could not be drawn").into());
     }
     Ok(PageImage {
         width: output.width,
@@ -207,6 +209,7 @@ pub mod accessible_text;
 pub mod annotations;
 pub mod links;
 pub mod printing;
+pub mod private_folder;
 pub mod text_properties;
 
 pub mod selection_ink;

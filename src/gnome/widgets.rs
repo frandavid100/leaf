@@ -22,3 +22,68 @@ pub(super) fn find_widget(root: &impl IsA<gtk::Widget>, name: &str) -> Option<gt
     }
     None
 }
+
+/// The text of a panel that has nothing to show yet: what is missing and how it gets there.
+pub(super) fn empty_state() -> gtk::Label {
+    let label = gtk::Label::new(None);
+    label.set_wrap(true);
+    label.set_justify(gtk::Justification::Center);
+    label.set_max_width_chars(28);
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    label.set_margin_top(18);
+    label.add_css_class("dim-label");
+    label
+}
+
+pub(super) fn set_empty(label: &gtk::Label, title: &str, description: &str) {
+    label.set_markup(&format!(
+        "<b>{}</b>\n<small>{}</small>",
+        glib::markup_escape_text(title),
+        glib::markup_escape_text(description)
+    ));
+}
+
+/// Say what was done and offer to go back. The offer ends with the next change, because
+/// undoing would then take away something else.
+pub(super) fn offer_undo(ui: &Rc<Ui>, text: &str) {
+    let toast = toast(text);
+    toast.set_button_label(Some(wordcraft_gnome::t!("Undo")));
+    let identity = document_identity(ui);
+    let weak = Rc::downgrade(ui);
+    toast.connect_button_clicked(move |_| {
+        if let Some(ui) = weak
+            .upgrade()
+            .filter(|ui| !ui.closed.get() && document_identity(ui) == identity)
+        {
+            apply_user_edit(&ui, Edit::Undo);
+            ui.document_box.grab_focus();
+        }
+    });
+    if let Some((_, old)) = ui.undo_offer.replace(Some((identity, toast.clone()))) {
+        old.dismiss();
+    }
+    ui.toasts.add_toast(toast);
+}
+
+pub(super) fn expire_undo_offer(ui: &Ui) {
+    let expired = ui
+        .undo_offer
+        .borrow()
+        .as_ref()
+        .is_some_and(|(identity, _)| *identity != document_identity(ui));
+    if expired && let Some((_, toast)) = ui.undo_offer.take() {
+        toast.dismiss();
+    }
+}
+
+/// A passing notice. Notices of one sentence end without a period, whoever wrote the text.
+pub(super) fn toast(text: &str) -> Toast {
+    let text = match text.strip_suffix('.') {
+        Some(short) if !short.contains(". ") && !short.ends_with('.') => short,
+        _ => text,
+    };
+    let toast = Toast::new(text);
+    toast.set_use_markup(false);
+    toast
+}

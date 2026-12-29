@@ -25,7 +25,11 @@ pub(super) fn properties_number(
 ) -> gtk::SpinButton {
     let row = adw::ActionRow::new();
     row.set_title(label);
-    let n = mm_input(value as f64 / PT_PER_MM, 0.0, 1584.0 / PT_PER_MM);
+    let n = units::input(
+        value as f64 / units::points(),
+        0.0,
+        1584.0 / units::points(),
+    );
     row.add_suffix(&n);
     row.set_activatable_widget(Some(&n));
     accessible_name(&n, label);
@@ -84,6 +88,24 @@ fn show_properties(
     let header = HeaderBar::new();
     header.set_show_end_title_buttons(false);
     header.set_show_start_title_buttons(false);
+    if let Some(section) = target {
+        let sections = ui.current.borrow();
+        let count = sections
+            .as_ref()
+            .map_or(1, |d| d.session.doc.sections().len());
+        if count > 1 {
+            header.set_title_widget(Some(&adw::WindowTitle::new(
+                wordcraft_gnome::t!("Section Properties"),
+                &wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("Section {number} of {count}"),
+                    &[
+                        ("number", (section + 1).to_string()),
+                        ("count", count.to_string()),
+                    ],
+                ),
+            )));
+        }
+    }
     let cancel = gtk::Button::with_label(wordcraft_gnome::t!("Cancel"));
     header.pack_start(&cancel);
     let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
@@ -114,8 +136,16 @@ fn show_properties(
     ])));
     orientation.set_selected(if state.width > state.height { 1 } else { 0 });
     paper.add(&orientation);
-    let width = properties_number(&paper, wordcraft_gnome::t!("Width (mm)"), state.width);
-    let height = properties_number(&paper, wordcraft_gnome::t!("Height (mm)"), state.height);
+    let width = properties_number(
+        &paper,
+        &units::label(wordcraft_gnome::t!("Width")),
+        state.width,
+    );
+    let height = properties_number(
+        &paper,
+        &units::label(wordcraft_gnome::t!("Height")),
+        state.height,
+    );
     width.set_widget_name("paper-width");
     height.set_widget_name("paper-height");
     sizes.set_widget_name("paper-size");
@@ -126,7 +156,14 @@ fn show_properties(
         (297.0, 420.0),
         (215.9, 279.4),
         (215.9, 355.6),
-    ];
+    ]
+    // Millimeters, in the unit of the fields.
+    .map(|(w, h)| {
+        (
+            w * 72. / 25.4 / units::points(),
+            h * 72. / 25.4 / units::points(),
+        )
+    });
     for (i, (w, h)) in presets.iter().enumerate() {
         let (a, b) = if state.width > state.height {
             (*h, *w)
@@ -142,10 +179,26 @@ fn show_properties(
     let margins = adw::PreferencesGroup::new();
     margins.set_title(wordcraft_gnome::t!("Margins"));
     page.add(&margins);
-    let top = properties_number(&margins, wordcraft_gnome::t!("Top (mm)"), state.top);
-    let bottom = properties_number(&margins, wordcraft_gnome::t!("Bottom (mm)"), state.bottom);
-    let left = properties_number(&margins, wordcraft_gnome::t!("Left (mm)"), state.left);
-    let right = properties_number(&margins, wordcraft_gnome::t!("Right (mm)"), state.right);
+    let top = properties_number(
+        &margins,
+        &units::label(wordcraft_gnome::t!("Top")),
+        state.top,
+    );
+    let bottom = properties_number(
+        &margins,
+        &units::label(wordcraft_gnome::t!("Bottom")),
+        state.bottom,
+    );
+    let left = properties_number(
+        &margins,
+        &units::label(wordcraft_gnome::t!("Left")),
+        state.left,
+    );
+    let right = properties_number(
+        &margins,
+        &units::label(wordcraft_gnome::t!("Right")),
+        state.right,
+    );
     let original = ui.current.borrow().as_ref().unwrap().session.doc.sections()[section]
         .1
         .clone();
@@ -179,19 +232,19 @@ fn show_properties(
     start.set_sensitive(section != 0);
     let gutter = properties_number(
         &margins,
-        wordcraft_gnome::t!("Gutter (mm)"),
+        &units::label(wordcraft_gnome::t!("Gutter")),
         original.gutter,
     );
     let count = properties_number(
         &flow,
         wordcraft_gnome::t!("Number of Columns"),
-        original.columns.count as f32 * PT_PER_MM as f32,
+        original.columns.count as f32 * units::points() as f32,
     );
     count.set_range(1., 12.);
     count.set_digits(0);
     let gap = properties_number(
         &flow,
-        wordcraft_gnome::t!("Column Spacing (mm)"),
+        &units::label(wordcraft_gnome::t!("Column Spacing")),
         original.columns.space,
     );
     let separator = option_switch(&flow, wordcraft_gnome::t!("Column Separator"));
@@ -210,9 +263,12 @@ fn show_properties(
             &[("number", (index + 1).to_string())],
         ));
         page.add(&group);
-        let width = properties_number(&group, wordcraft_gnome::t!("Width (mm)"), width);
-        let spacing =
-            properties_number(&group, wordcraft_gnome::t!("Column Spacing (mm)"), spacing);
+        let width = properties_number(&group, &units::label(wordcraft_gnome::t!("Width")), width);
+        let spacing = properties_number(
+            &group,
+            &units::label(wordcraft_gnome::t!("Column Spacing")),
+            spacing,
+        );
         group.set_visible(custom.is_active() && index < count.value_as_int() as usize);
         let group_ref = group.downgrade();
         let custom_ref = custom.downgrade();
@@ -229,6 +285,57 @@ fn show_properties(
             }
         });
         widths.push((width, spacing));
+    }
+    let more = adw::PreferencesGroup::new();
+    page.add(&more);
+    let selected = ui
+        .current
+        .borrow()
+        .as_ref()
+        .is_some_and(|d| !d.session.sel.is_collapsed());
+    for (title, name, visible) in [
+        (
+            wordcraft_gnome::t!("Page Background"),
+            "properties-background",
+            true,
+        ),
+        (
+            wordcraft_gnome::t!("Columns for the Selected Text"),
+            "properties-columns",
+            selected,
+        ),
+    ] {
+        let row = adw::ActionRow::new();
+        row.set_title(title);
+        row.set_widget_name(name);
+        row.set_activatable(true);
+        row.set_visible(visible);
+        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        more.add(&row);
+        let (weak, parent) = (Rc::downgrade(ui), parent.downgrade());
+        let (window, identity) = (window.downgrade(), identity.clone());
+        row.connect_activated(move |_| {
+            let (Some(ui), Some(parent)) = (weak.upgrade(), parent.upgrade()) else {
+                return;
+            };
+            if name == "properties-columns" {
+                // It changes the same section as this dialog, which would be out of date.
+                if let Some(window) = window.upgrade() {
+                    window.close();
+                }
+                show_columns(&ui, &parent);
+            } else if document_identity(&ui) == identity.get()
+                && let Some(background) = page_background::show(&ui, &parent)
+            {
+                // Its changes apply at once; the rest of this dialog is still good.
+                let (weak, identity) = (Rc::downgrade(&ui), identity.clone());
+                background.connect_closed(move |_| {
+                    if let Some(ui) = weak.upgrade() {
+                        identity.set(document_identity(&ui));
+                    }
+                });
+            }
+        });
     }
     let vertical_modes = [
         PageVAlign::Top,
@@ -283,20 +390,20 @@ fn show_properties(
     let count_by = properties_number(
         &line_group,
         wordcraft_gnome::t!("Count By"),
-        line.count_by as f32 * PT_PER_MM as f32,
+        line.count_by as f32 * units::points() as f32,
     );
     count_by.set_range(1., 10000.);
     count_by.set_digits(0);
     let first_line = properties_number(
         &line_group,
         wordcraft_gnome::t!("Starting Line Number"),
-        line.start as f32 * PT_PER_MM as f32,
+        line.start as f32 * units::points() as f32,
     );
     first_line.set_range(0., 100000.);
     first_line.set_digits(0);
     let line_distance = properties_number(
         &line_group,
-        wordcraft_gnome::t!("Distance from Text (mm)"),
+        &units::label(wordcraft_gnome::t!("Distance from Text")),
         line.distance,
     );
     let restarts = [
@@ -349,9 +456,10 @@ fn show_properties(
     });
     let review_group = adw::PreferencesGroup::new();
     review_group.set_title(wordcraft_gnome::t!("Language and Review"));
-    let language = adw::EntryRow::new();
-    language.set_title(wordcraft_gnome::t!("Language"));
-    language.set_widget_name("document-language");
+    let language = dialogs::LanguageRow::new("document-language", &{
+        let current = ui.current.borrow();
+        wordcraft_gnome::proofing_defaults::language(&current.as_ref().unwrap().session)
+    });
     let review = option_switch(&review_group, wordcraft_gnome::t!("Review"));
     review.set_widget_name("document-review");
     let hyphens = option_switch(&review_group, wordcraft_gnome::t!("Hyphenate at Line Ends"));
@@ -359,11 +467,10 @@ fn show_properties(
     {
         let current = ui.current.borrow();
         let s = &current.as_ref().unwrap().session;
-        language.set_text(&wordcraft_gnome::proofing_defaults::language(s));
         review.set_active(wordcraft_gnome::proofing_defaults::review(s));
         hyphens.set_active(s.doc.settings.auto_hyphenation);
     }
-    review_group.add(&language);
+    review_group.add(&language.row);
     information.add(&review_group);
     if target.is_none() {
         information.add(&document_fonts::section(ui, identity.clone()));
@@ -558,9 +665,8 @@ fn show_properties(
         ];
         let headers = headers.clone();
         let metadata = metadata.clone();
-        let language = language.clone();
         let review = review.clone();
-        let initial_language = language.text().to_string();
+        let initial_language = language.tag().map(str::to_owned);
         let initial_review = review.is_active();
         let hyphens = hyphens.clone();
         apply.connect_clicked(glib::clone!(
@@ -574,16 +680,12 @@ fn show_properties(
                     message.set_visible(true);
                     return;
                 }
-                if wordcraft_engine::proof::lang::normalize_tag(&language.text()).is_none() {
-                    language.add_css_class("error");
-                    return;
-                }
                 for n in &fields {
                     n.update();
                 }
                 let values = fields
                     .each_ref()
-                    .map(|n| n.value() as f32 * PT_PER_MM as f32);
+                    .map(|n| n.value() as f32 * units::points() as f32);
                 let setup = PageSetup {
                     width: values[0],
                     height: values[1],
@@ -619,23 +721,23 @@ fn show_properties(
                             next.line_numbers = line_numbers.is_active().then(|| LineNumbering {
                                 count_by: count_by.value_as_int() as u32,
                                 start: first_line.value_as_int() as u32,
-                                distance: line_distance.value() as f32 * PT_PER_MM as f32,
+                                distance: line_distance.value() as f32 * units::points() as f32,
                                 restart: restarts[restart.selected() as usize],
                             });
-                            let new_gutter = gutter.value() as f32 * PT_PER_MM as f32;
+                            let new_gutter = gutter.value() as f32 * units::points() as f32;
                             if (new_gutter - old.gutter).abs() >= 0.02 {
                                 next.gutter = new_gutter;
                             }
                             let new_count = count.value_as_int() as u32;
-                            let new_gap = gap.value() as f32 * PT_PER_MM as f32;
+                            let new_gap = gap.value() as f32 * units::points() as f32;
                             let new_widths: Vec<_> = if custom.is_active() {
                                 widths
                                     .iter()
                                     .take(new_count as usize)
                                     .map(|(width, spacing)| {
                                         (
-                                            width.value() as f32 * PT_PER_MM as f32,
-                                            spacing.value() as f32 * PT_PER_MM as f32,
+                                            width.value() as f32 * units::points() as f32,
+                                            spacing.value() as f32 * units::points() as f32,
                                         )
                                     })
                                     .collect()
@@ -683,14 +785,14 @@ fn show_properties(
                     }
                     .and_then(|changed| notes.apply(session).map(|n| changed || n))
                     .and_then(|changed| {
-                        if language.text().as_str() == initial_language
+                        if language.tag() == initial_language.as_deref()
                             && review.is_active() == initial_review
                         {
                             Ok(changed)
                         } else {
                             wordcraft_gnome::proofing_defaults::apply(
                                 session,
-                                &language.text(),
+                                language.tag().unwrap_or_default(),
                                 review.is_active(),
                             )
                             .map(|defaults| changed || defaults)

@@ -158,8 +158,13 @@ impl AnnotationPanel {
             },
         );
         if comments.is_empty() {
-            self.content
-                .append(&annotation_label(wordcraft_gnome::t!("No Comments"), true));
+            let empty = empty_state();
+            set_empty(
+                &empty,
+                wordcraft_gnome::t!("No Comments"),
+                wordcraft_gnome::t!("Select some text and press Ctrl+Alt+M to add one"),
+            );
+            self.content.append(&empty);
         }
         // Reading-order roots, followed by their replies. Orphans/cycles remain visible.
         let mut seen = HashSet::new();
@@ -392,7 +397,7 @@ fn annotation_navigate(ui: &Rc<Ui>, f: impl FnOnce(&mut Session) -> Result<(), S
         f(&mut d.session)
     };
     if let Err(e) = result {
-        ui.toasts.add_toast(Toast::new(&e));
+        ui.toasts.add_toast(toast(&e));
         return;
     }
     refresh_selection(ui);
@@ -590,7 +595,7 @@ fn comment_message(
                 "resolve" => {
                     tools_change(&ui, |s| model::resolve(s, id, !resolved));
                 }
-                _ => confirm_delete_comment(&ui, id),
+                _ => delete_comment(&ui, id),
             }
         });
         group.add_action(&action);
@@ -646,7 +651,7 @@ pub(super) fn annotation_target(
 ) -> Option<Rc<Ui>> {
     let ui = weak.upgrade().filter(|u| !u.closed.get())?;
     if document_identity(&ui) != identity {
-        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+        ui.toasts.add_toast(toast(wordcraft_gnome::t!(
             "The document has changed; try again."
         )));
         if let Some(panel) = ui.annotations.borrow().as_ref() {
@@ -660,31 +665,10 @@ pub(super) fn annotation_target(
     Some(ui)
 }
 
-fn confirm_delete_comment(ui: &Rc<Ui>, id: u32) {
-    let Some(host) = ui.host.upgrade() else {
-        return;
-    };
-    let dialog = adw::AlertDialog::new(
-        Some(wordcraft_gnome::t!("Delete Comment?")),
-        Some(wordcraft_gnome::t!(
-            "This also deletes its replies. You can undo this change."
-        )),
-    );
-    dialog.add_response("cancel", wordcraft_gnome::t!("Cancel"));
-    dialog.add_response("delete", wordcraft_gnome::t!("Delete"));
-    dialog.set_default_response(Some("cancel"));
-    dialog.set_close_response("cancel");
-    dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-    let weak = Rc::downgrade(ui);
-    let identity = document_identity(ui);
-    dialog.connect_response(None, move |_, response| {
-        if response == "delete" {
-            if let Some(ui) = annotation_target(&weak, identity) {
-                tools_change(&ui, |s| model::delete_comment(s, id));
-            }
-        }
-    });
-    dialog.present(Some(&host.window));
+fn delete_comment(ui: &Rc<Ui>, id: u32) {
+    if tools_change(ui, |s| model::delete_comment(s, id)) {
+        offer_undo(ui, wordcraft_gnome::t!("Comment Deleted"));
+    }
 }
 
 pub(super) fn install_annotations(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<AnnotationPanel> {

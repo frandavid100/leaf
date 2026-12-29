@@ -88,10 +88,15 @@ pub(super) struct Ui {
     pub(super) font_install_dialog: RefCell<Option<adw::Dialog>>,
     pub(super) host: std::rc::Weak<Workspace>,
     pub(super) open_button: gtk::Button,
+    /// Shown in the header while new edits are tracked.
+    pub(super) suggesting: gtk::MenuButton,
+    /// The notice that offers to undo, and the document it can undo.
+    pub(super) undo_offer: RefCell<Option<(Option<(u64, u64)>, Toast)>>,
     pub(super) search: RefCell<Option<Rc<SearchPanel>>>,
     pub(super) paragraph: RefCell<Option<Rc<ParagraphPopover>>>,
     pub(super) picture: RefCell<Option<Rc<PicturePopover>>>,
     pub(super) table_popover: RefCell<Option<gtk::Popover>>,
+    pub(super) subject_menus: RefCell<Vec<Rc<subject_menu::SubjectMenu>>>,
     pub(super) tab_bar: adw::TabBar,
     pub(super) outside_controller: RefCell<Option<gtk::GestureClick>>,
     pub(super) context_popovers: RefCell<
@@ -113,6 +118,12 @@ pub(super) struct Ui {
     pub(super) zoom_in: gtk::Button,
     pub(super) stack: gtk::Stack,
     pub(super) title: WindowTitle,
+    /// The path of the document and the name of its folder, to look it up only once.
+    pub(super) folder: RefCell<(Option<PathBuf>, String)>,
+    /// The dot beside the title while there are unsaved changes.
+    pub(super) modified: gtk::Label,
+    pub(super) bars: ToolbarView,
+    pub(super) notices: notices::Notices,
     pub(super) toasts: ToastOverlay,
     pub(super) selection_data: Rc<RefCell<SelectionGeometry>>,
     pub(super) selection_zoom: Rc<Cell<f32>>,

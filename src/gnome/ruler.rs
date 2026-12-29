@@ -396,7 +396,7 @@ impl Ruler {
             .map(|d| ruler::edit(&mut d.session, lease, state, marker, distance, drop));
         match result {
             Some(Ok(true)) => after_content_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             _ => {}
         }
         self.area.queue_draw();
@@ -579,7 +579,8 @@ impl Ruler {
         // Paint marks with the same composited grey as the inward separator.
         cr.set_source_rgba(0.22, 0.22, 0.22, 0.19);
         cr.set_font_size(8.);
-        let unit = 72. / 2.54 / 2.;
+        let steps = units::ruler_steps();
+        let unit = units::points() as f32 / steps as f32;
         let extent = if horizontal { width } else { height };
         for n in 1..=(extent / unit).floor() as i32 {
             let offset = origin + f64::from(n as f32 * unit) * zoom;
@@ -591,7 +592,7 @@ impl Ruler {
             } else {
                 (depth / 2., offset)
             };
-            if n % 2 != 0 {
+            if n % steps != 0 {
                 if horizontal {
                     cr.move_to(x, y - 1.5);
                     cr.line_to(x, y + 1.5);
@@ -602,7 +603,7 @@ impl Ruler {
                 let _ = cr.stroke();
                 continue;
             }
-            let label = (n / 2).to_string();
+            let label = (n / steps).to_string();
             let Ok(metrics) = cr.text_extents(&label) else {
                 continue;
             };
@@ -638,14 +639,17 @@ pub(super) fn install_ruler(ui: &Rc<Ui>, overlay: &gtk::Overlay) -> Rc<Ruler> {
     area.set_widget_name("document-ruler");
     accessible_name(&area, wordcraft_gnome::t!("Ruler"));
     area.set_tooltip_text(Some(wordcraft_gnome::t!("Ruler")));
-    area.update_property(&[gtk::accessible::Property::Description(wordcraft_gnome::t!("Ruler (cm). Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."))]);
+    area.update_property(&[gtk::accessible::Property::Description(wordcraft_gnome::t!("Ruler. Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."))]);
     reveal.set_child(Some(&area));
     let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     strip.set_widget_name("ruler-activation-strip");
     let vertical = gtk::DrawingArea::new();
     vertical.set_content_width(BAND as i32);
     vertical.set_widget_name("vertical-document-ruler");
-    accessible_name(&vertical, wordcraft_gnome::t!("Vertical ruler (cm)"));
+    accessible_name(
+        &vertical,
+        &units::label(wordcraft_gnome::t!("Vertical ruler")),
+    );
     let vertical_reveal = gtk::Revealer::new();
 
     vertical_reveal.set_can_target(false);
@@ -750,16 +754,26 @@ pub(super) fn install_ruler(ui: &Rc<Ui>, overlay: &gtk::Overlay) -> Rc<Ruler> {
     }
     // Refresh nonmeasuring overlay geometry on viewport allocation/scroll, and
     // on pointer entry after an initially empty tab. No permanent frame callback.
-    for adjustment in [ui.scroll.hadjustment(), ui.scroll.vadjustment()] {
-        let weak = Rc::downgrade(&r);
-        adjustment.connect_changed(move |_| {
-            let weak = weak.clone();
-            glib::idle_add_local_once(move || {
-                if let Some(r) = weak.upgrade() {
-                    r.refresh();
-                }
-            });
+    // The pages move after the adjustment does, so the refresh waits for them.
+    let weak = Rc::downgrade(&r);
+    let waiting = Rc::new(Cell::new(false));
+    let later = move || {
+        if waiting.replace(true) {
+            return;
+        }
+        let (weak, waiting) = (weak.clone(), waiting.clone());
+        glib::idle_add_local_once(move || {
+            waiting.set(false);
+            if let Some(r) = weak.upgrade() {
+                r.refresh();
+            }
         });
+    };
+    for adjustment in [ui.scroll.hadjustment(), ui.scroll.vadjustment()] {
+        let changed = later.clone();
+        adjustment.connect_changed(move |_| changed());
+        let scrolled = later.clone();
+        adjustment.connect_value_changed(move |_| scrolled());
     }
     let motion = gtk::EventControllerMotion::new();
     motion.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -934,7 +948,7 @@ pub(super) fn install_ruler(ui: &Rc<Ui>, overlay: &gtk::Overlay) -> Rc<Ruler> {
         match result {
             Ok(true) => after_content_change(&ui),
             Ok(false) => {}
-            Err(error) => ui.toasts.add_toast(Toast::new(&error)),
+            Err(error) => ui.toasts.add_toast(toast(&error)),
         }
     });
     let weak = Rc::downgrade(&r);

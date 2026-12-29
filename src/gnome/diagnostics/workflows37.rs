@@ -3,6 +3,13 @@ use super::*;
 
 thread_local! { static STARTED: Cell<bool> = const { Cell::new(false) }; }
 
+/// The window of shortcuts that GTK has where libadwaita has no dialog for them.
+pub(super) fn shortcuts_window() -> Option<gtk::Window> {
+    gtk::Window::list_toplevels()
+        .into_iter()
+        .find(|window| window.type_().name() == "GtkShortcutsWindow" && window.is_visible())
+        .and_downcast()
+}
 async fn settle() {
     glib::timeout_future(std::time::Duration::from_millis(400)).await;
 }
@@ -376,6 +383,18 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         ] {
             window.lookup_action(action).unwrap().activate(None);
             settle().await;
+            if let Some(shortcuts) = shortcuts_window() {
+                // Before libadwaita 1.8, GNOME shows the shortcuts in their own window.
+                assert_eq!(action, "shortcuts");
+                assert_eq!(
+                    shortcuts.transient_for().as_ref(),
+                    Some(window.upcast_ref())
+                );
+                shortcuts.close();
+                settle().await;
+                unchanged(&ui, &before);
+                continue;
+            }
             let dialog = window
                 .visible_dialog()
                 .unwrap_or_else(|| panic!("missing integrated {action} dialog"));
@@ -523,11 +542,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         input(4, None, &window).await;
         settle().await;
         unchanged(&ui, &before);
-        let chooser = save_chooser(&ui, None);
-        assert_eq!(
-            chooser.initial_name().as_deref(),
-            Some("First save 37.docx")
-        );
+        assert_eq!(SaveRequest::new(&ui, None).name, "First save 37.docx");
         input(5, None, &window).await;
         settle().await;
         unchanged(&ui, &before);

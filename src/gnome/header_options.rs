@@ -84,12 +84,12 @@ impl HeaderControls {
         odd_even.set_active(snapshots[initial].odd_even);
         let header = properties_number(
             &variants,
-            wordcraft_gnome::t!("Header from Top (mm)"),
+            &units::label(wordcraft_gnome::t!("Header from Top")),
             snapshots[initial].header,
         );
         let footer = properties_number(
             &variants,
-            wordcraft_gnome::t!("Footer from Bottom (mm)"),
+            &units::label(wordcraft_gnome::t!("Footer from Bottom")),
             snapshots[initial].footer,
         );
         let numbers = adw::PreferencesGroup::new();
@@ -186,8 +186,8 @@ impl HeaderControls {
             label(self.links_state[i].1)
         });
         self.first.set_active(o.first);
-        self.header.set_value(o.header as f64 / PT_PER_MM);
-        self.footer.set_value(o.footer as f64 / PT_PER_MM);
+        self.header.set_value(o.header as f64 / units::points());
+        self.footer.set_value(o.footer as f64 / units::points());
         self.format.set_selected(match o.format.ooxml() {
             "decimal" => 0,
             "lowerRoman" => 1,
@@ -213,8 +213,8 @@ impl HeaderControls {
         let mut out = self.snapshots[section].clone();
         out.first = self.first.is_active();
         out.odd_even = self.odd_even.is_active();
-        out.header = (self.header.value() * PT_PER_MM) as f32;
-        out.footer = (self.footer.value() * PT_PER_MM) as f32;
+        out.header = (self.header.value() * units::points()) as f32;
+        out.footer = (self.footer.value() * units::points()) as f32;
         if let Some(fmt) = [
             "decimal",
             "lowerRoman",

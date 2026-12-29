@@ -20,10 +20,19 @@ impl AdaptiveTools {
             return;
         }
         let Some(ui) = self.ui.upgrade() else { return };
+        // The bars are wider than the page when a panel is docked beside it.
+        let width = width.max(ui.bars.width());
         if ui.template_gallery.borrow().is_some() {
             templates::align_start(&ui);
         }
         self.narrow.set(width < 640);
+        if let Some(history) = ui.history_controls.borrow().as_ref() {
+            history.width(width);
+        }
+        menus::fit_suggesting_button(&ui.suggesting, width);
+        if let Some(dock) = ui.format_group.dock.borrow().clone() {
+            dock.width(width);
+        }
         let band =
             u8::from(width >= 520) | (u8::from(width >= 680) << 1) | (u8::from(width >= 850) << 2);
         let changed = self.width_band.replace(band) != band;
@@ -155,9 +164,9 @@ impl TextTools {
                 self.last_case.replace(mode.into());
             }
         }
-        if let Some(pop) = self.popover.upgrade() {
+        if let Some(body) = self.popover.upgrade().and_then(|p| format_dock::body(&p)) {
             if let Some(button) = find_widget(
-                &pop,
+                &body,
                 if command == "format.font" {
                     "text-font-apply"
                 } else if command == "leaf.proofText" {
@@ -277,7 +286,7 @@ impl TextTools {
         let pop = embedded_format(&origin)
             .map(|(host, _)| host)
             .unwrap_or(origin);
-        if !pop.is_visible() {
+        if !format_dock::shown(&pop) {
             return;
         }
         if let Some(controls) = ui.text_controls.borrow().as_ref() {
@@ -289,12 +298,7 @@ impl TextTools {
         if *self.displayed.borrow() == state {
             return;
         }
-        if ui
-            .host
-            .upgrade()
-            .and_then(|h| gtk::prelude::GtkWindowExt::focus(&h.window))
-            .is_some_and(|w| w.is_ancestor(&pop))
-        {
+        if format_dock::has_focus(&ui, &pop) {
             return;
         }
         self.displayed.replace(state);
@@ -333,7 +337,7 @@ impl TextTools {
                         caret_ensure_visible(&ui);
                     }
                 }
-                Err(e) => ui.toasts.add_toast(Toast::new(&e)),
+                Err(e) => ui.toasts.add_toast(toast(&e)),
             }
         }
     }
@@ -427,7 +431,7 @@ impl TextTools {
             return;
         }
         if let Some(pop) = self.popover.upgrade() {
-            if let Some(root) = pop.child() {
+            if let Some(root) = format_dock::body(&pop) {
                 root.set_width_request(if matches!(page, "underline" | "strike" | "superscript") {
                     240
                 } else {

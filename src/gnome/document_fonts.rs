@@ -180,7 +180,7 @@ fn refresh(ui: &Rc<Ui>, group: &adw::PreferencesGroup, identity: Rc<Cell<Option<
                 return;
             };
             if document_identity(&ui) != identity.get() {
-                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                     "The document changed. Reopen the font list."
                 )));
                 return;

@@ -41,14 +41,14 @@ pub(super) fn compare(host: &Rc<Workspace>, ui: &Rc<Ui>, earlier: &Path) {
     };
     let session = match result {
         Ok((_, 0)) => {
-            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+            ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                 "The two versions have the same content"
             )));
             return;
         }
         Ok((session, _)) => session,
         Err(error) => {
-            ui.toasts.add_toast(Toast::new(&error));
+            ui.toasts.add_toast(toast(&error));
             return;
         }
     };

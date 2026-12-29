@@ -54,8 +54,14 @@ while kill -0 "$pid" 2>/dev/null; do
       # Escape routing for nonmodal popovers differs between GTK versions.
       xdotool key Escape
       sleep 0.25
-      xdotool mousemove --window "$window" "$bx" "$by" click 1
-      sleep 0.25
+      xdotool mousemove --window "$window" "$ax" "$ay" click 1
+      # Closing a docked panel moves the page: click where the caret is now.
+      for _ in $(seq 1 50); do
+        grep -q '^ISSUE19_CARET ' "$log" && break
+        sleep 0.1
+      done
+      read -r _ ax ay <<< "$(grep '^ISSUE19_CARET ' "$log" | tail -n1)"
+      [[ -n "$ax" ]] || { echo "The Text panel did not close" >&2; exit 1; }
       xdotool mousemove --sync --window "$window" "$ax" "$ay" click 1
       sleep 0.15
       xdotool type --clearmodifiers Q ;;
@@ -73,7 +79,8 @@ while kill -0 "$pid" 2>/dev/null; do
     context)
       xdotool mousemove --window "$window" "$ax" "$ay" click 3
       sleep 0.25
-      xdotool key Home Return ;;
+      # Cut, Copy, Select All and Link; Paste is not available.
+      xdotool key Down Down Down Down Return ;;
     cancel) xdotool mousemove --window "$window" "$ax" "$ay" click 1 ;;
     insert)
       xdotool mousemove --window "$window" "$ax" "$ay" click 1
