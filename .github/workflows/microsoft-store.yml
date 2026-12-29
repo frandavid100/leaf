@@ -23,9 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  msix:
+  package:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 15
     defaults:
       run:
         shell: pwsh
@@ -53,32 +53,66 @@ jobs:
           Write-Output "Wrapping run $run, $($found.head_sha)"
       - name: Pack the MSIX
         run: ./tools/package_msix.ps1 -Portable (Get-ChildItem dist/windows/*-portable.zip).FullName
-      - name: Install it and use Leaf inside it
-        run: ./tools/test_msix.ps1
-      - name: Windows App Certification Kit
-        if: success() || failure()
-        run: |
-          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
-          $package = (Get-ChildItem dist/store/*.msix).FullName
-          $report = "$PWD\dist\store\logs\certification.xml"
-          $signed = "$env:RUNNER_TEMP\leaf-signed.msix"
-          if (Test-Path $signed) { $package = $signed }
-          & $kit reset
-          & $kit test -appxpackagepath $package -reportoutputpath $report
-          if (!(Test-Path $report)) { throw 'The certification kit wrote no report' }
-          [xml]$xml = Get-Content $report
-          "Overall: $($xml.REPORT.OVERALL_RESULT)"
-          foreach ($test in $xml.SelectNodes('//TEST')) {
-            $result = $test.RESULT.InnerText.Trim()
-            "$result  $($test.NAME)$(if ($test.OPTIONAL -eq 'TRUE') { ' (optional)' })"
-            if ($result -ne 'PASS') { $test.SelectNodes('.//MESSAGE') | Select-Object -First 25 | ForEach-Object { "    $($_.TEXT)" } }
-          }
       - uses: actions/upload-artifact@v4
-        if: success() || failure()
         with:
           name: Leaf-Microsoft-Store
           path: |
             dist/store/*.msix
             dist/store/package.json
-            dist/store/logs/**
           retention-days: 30
+
+  use:
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Leaf-Microsoft-Store
+          path: dist/store
+      - name: Install it and use Leaf inside it
+        run: ./tools/test_msix.ps1
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: use-logs
+          path: dist/store/logs/**
+
+  certify:
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Leaf-Microsoft-Store
+          path: dist/store
+      - name: Windows App Certification Kit
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $report = "$PWD\dist\store\logs\certification.xml"
+          New-Item (Split-Path $report) -ItemType Directory -Force | Out-Null
+          & $kit reset
+          & $kit test -appxpackagepath (Get-ChildItem dist/store/*.msix).FullName -reportoutputpath $report
+          if (!(Test-Path $report)) { throw 'The certification kit wrote no report' }
+          [xml]$xml = Get-Content $report
+          foreach ($test in $xml.SelectNodes('//TEST')) {
+            $result = $test.RESULT.InnerText.Trim()
+            "$result  $($test.NAME)$(if ($test.OPTIONAL -eq 'TRUE') { ' (optional)' })"
+            if ($result -ne 'PASS') { $test.SelectNodes('.//MESSAGE') | Select-Object -First 25 | ForEach-Object { "    $($_.TEXT)" } }
+          }
+          "Overall: $($xml.REPORT.OVERALL_RESULT)"
+          if ($xml.REPORT.OVERALL_RESULT -eq 'FAIL') { throw 'The certification kit rejects the package' }
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: certification-logs
+          path: dist/store/logs/**

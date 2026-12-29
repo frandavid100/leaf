@@ -15,8 +15,8 @@ Copy-Item "$Output/$($info.file)" $signed -Force
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $info.publisher -KeyUsage DigitalSignature `
     -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
 $public = Join-Path $env:RUNNER_TEMP 'leaf-test.cer'
-Export-Certificate $certificate -FilePath $public | Out-Null
-Import-Certificate $public -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $certificate -FilePath $public | Out-Null
+Import-Certificate -FilePath $public -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 & $kit sign /fd SHA256 /sha1 $certificate.Thumbprint $signed
 if ($LASTEXITCODE -ne 0) { throw 'Test signature failed' }
 
