@@ -1,7 +1,6 @@
 # Alpha.49: new menus and documents kept as Word made them
 
-Not published. David has to test this candidate and approve it. It is the last alpha with new
-functions: only fixes follow until the beta.
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 

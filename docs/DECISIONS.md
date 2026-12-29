@@ -1,5 +1,11 @@
 # Current decisions
 
+## Published and verified automatically: 0.1.0-alpha.49
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## 29/12/2026 — Markdown and RTF files are saved in place
 
 David asked why Leaf only exported formats it can open. Save now writes the same `.md` or `.rtf`
