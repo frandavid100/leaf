@@ -1,5 +1,6 @@
-//! Docked format panels, tools of what is selected, sidebar views, notices and deselecting.
+//! Format panels, tools of what is selected, zoom, element menus, notices and deselecting.
 use super::*;
+use wordcraft_gnome::toolbar::Placement;
 
 async fn settle() {
     glib::timeout_future(std::time::Duration::from_millis(500)).await;
@@ -8,47 +9,39 @@ fn mapped(root: &impl IsA<gtk::Widget>, name: &str) -> bool {
     find_widget(root, name).is_some_and(|widget| widget.is_mapped())
 }
 
-/// A pinned panel leaves the page free: beside it, or below it in a narrow window.
+/// A pinned panel floats over a wide window, and goes below the page in a narrow one.
 async fn docked_panels(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let pop = format_bar::group_pop(ui, "text");
     let header = ui.text_tools.borrow().as_ref().unwrap().header.clone();
+    let width = || ui.scroll.width();
+    let wide = width();
     format_bar::open_group(ui, "text", None);
     settle().await;
-    assert!(pop.is_visible() && !format_dock::docked(&pop));
     header.pin.set_active(true);
     settle().await;
-    assert!(!pop.is_visible() && format_dock::docked(&pop) && format_dock::shown(&pop));
-    assert!(mapped(window, "format-side") && !mapped(window, "format-sheet"));
-    let side = find_widget(window, "format-side").unwrap();
-    let page = ui.current.borrow().as_ref().unwrap().page_frames[0].clone();
-    let (side_x, page) = (
-        side.compute_bounds(window).unwrap().x(),
-        page.compute_bounds(window).unwrap(),
-    );
-    assert!(
-        page.x() + page.width() <= side_x + 1.,
-        "the panel covers the page: {page:?}, {side_x}"
-    );
+    assert!(pop.is_visible() && !format_dock::docked(&pop));
+    assert_eq!(width(), wide, "a pinned panel takes no width from the page");
+    header.pin.set_active(false);
+    pop.popdown();
+    settle().await;
 
+    window.set_default_size(480, 850);
+    settle().await;
+    settle().await;
+    format_bar::open_group(ui, "text", None);
+    settle().await;
+    assert!(mapped(window, "format-sheet") && format_dock::docked(&pop));
     // Another panel takes the place of the first.
     format_bar::open_group(ui, "paragraph", None);
     settle().await;
     assert!(!format_dock::docked(&pop) && pop.child().is_some());
     assert!(format_dock::docked(&format_bar::group_pop(ui, "paragraph")));
-
-    window.set_default_size(480, 850);
+    ui.format_group.dock.borrow().clone().unwrap().close();
     settle().await;
-    settle().await;
-    assert!(mapped(window, "format-sheet") && !mapped(window, "format-side"));
+    assert!(!mapped(window, "format-sheet"));
     window.set_default_size(1280, 850);
     settle().await;
     settle().await;
-    assert!(mapped(window, "format-side") && !mapped(window, "format-sheet"));
-
-    // Closing it gives the content back, and the next one floats.
-    ui.format_group.dock.borrow().clone().unwrap().close();
-    settle().await;
-    assert!(!mapped(window, "format-side") && !header.pin.is_active());
     format_bar::open_group(ui, "text", None);
     settle().await;
     assert!(pop.is_visible() && !format_dock::docked(&pop));
@@ -78,41 +71,79 @@ async fn subject_tools(ui: &Rc<Ui>) {
     );
 }
 
-async fn sidebar_views(ui: &Rc<Ui>, window: &ApplicationWindow) {
-    let button = |name: &str| {
-        find_widget(window, name)
-            .and_downcast::<gtk::ToggleButton>()
+/// Always in the toolbar, there if it fits, or only in "More Options".
+async fn placements(ui: &Rc<Ui>) {
+    let tools = ui.quick_tools.borrow().as_ref().unwrap().clone();
+    let shown = |id: &str| {
+        find_widget(&ui.format_toolbar, &format!("format-quick-{id}"))
             .unwrap()
+            .ancestor(adw::SplitButton::static_type())
+            .or_else(|| find_widget(&ui.format_toolbar, &format!("format-quick-{id}")))
+            .unwrap()
+            .get_visible()
     };
-    ui.sidebar.set_show_sidebar(true);
+    let always = ["bold", "italic", "underline", "alignment", "list"];
+    let width = ui.format_toolbar.width();
+    tools.width(300);
+    assert!(always.into_iter().all(shown), "they never leave");
+    assert!(!shown("size") && !shown("image") && !shown("table"));
+    let bar = find_widget(&ui.format_toolbar, "format-pinned-scroll").unwrap();
+    assert!(bar.is::<gtk::ScrolledWindow>());
+    tools.root();
     settle().await;
-    for (name, page) in [
-        ("sidebar-view-structure", "outline"),
-        ("sidebar-review", "review"),
-        ("sidebar-view-pages", "thumbnails"),
-    ] {
-        button(name).emit_clicked();
-        settle().await;
-        assert_eq!(
-            ui.navigation_pages.visible_child_name().as_deref(),
-            Some(page)
-        );
-        for other in [
-            "sidebar-view-structure",
-            "sidebar-review",
-            "sidebar-view-pages",
-        ] {
-            assert_eq!(
-                button(other).is_active(),
-                other == name,
-                "{other} in {name}"
-            );
+    for id in ["size", "ink", "highlight"] {
+        assert!(mapped(&tools.overflow, &format!("overflow-tool-text-{id}")));
+    }
+    for group in ["text", "paragraph", "elements"] {
+        for name in ["section", "more"] {
+            assert!(mapped(&tools.overflow, &format!("overflow-{name}-{group}")));
         }
-        assert_eq!(
-            ui.sidebar.sidebar().unwrap().width(),
-            240,
-            "the names of the views cannot widen the sidebar"
-        );
+    }
+    assert!(!mapped(&tools.overflow, "overflow-tool-text-strike"));
+    tools.overflow.popdown();
+    settle().await;
+    // With room for everything, a section is only the row of its "More Options".
+    tools.width(4000);
+    assert!(
+        always
+            .into_iter()
+            .chain(["size", "image", "breaks"])
+            .all(shown)
+    );
+    assert!(!shown("strike") && !shown("headers"));
+    tools.root();
+    settle().await;
+    assert!(mapped(&tools.overflow, "overflow-more-text"));
+    assert!(!mapped(&tools.overflow, "overflow-section-text"));
+    tools.overflow.popdown();
+    settle().await;
+    tools.width(width);
+}
+
+/// The menus of images and tables have a submenu for each subject.
+async fn submenus(ui: &Rc<Ui>) {
+    let panel = ui.elements.borrow().as_ref().unwrap().clone();
+    for (subject, row) in [
+        ("rows", "table-menu-table.insertRowBelow"),
+        ("data", "table-menu-calculate"),
+        ("table", "table-properties"),
+        ("text", "table-menu-caption"),
+    ] {
+        panel.show("table");
+        settle().await;
+        assert!(!mapped(&panel.pop, row), "{row} is one level down");
+        find_widget(&panel.pop, &format!("table-subject-{subject}"))
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
+        settle().await;
+        assert!(mapped(&panel.pop, row) && mapped(&panel.pop, "table-insert"));
+        panel.header.button.emit_clicked();
+        settle().await;
+        assert!(mapped(&panel.pop, &format!("table-subject-{subject}")));
+        assert_eq!(panel.header.label.text(), wordcraft_gnome::t!("Table"));
+        panel.pop.popdown();
+        settle().await;
     }
 }
 
@@ -144,7 +175,44 @@ fn names(root: &gtk::Widget, prefix: &str) -> Vec<String> {
     found
 }
 
-/// Every element has one menu, to insert and to edit, with only what applies now.
+/// The zoom is one row with a list, that leaves the document menu open.
+async fn zoom_list(ui: &Rc<Ui>, window: &ApplicationWindow) {
+    let owner = ui.document_menu.borrow().as_ref().unwrap().upgrade();
+    let menu = owner.and_then(|menu| menu.parent()).unwrap();
+    let menu = menu.downcast::<gtk::MenuButton>().unwrap();
+    menu.popup();
+    settle().await;
+    let level = find_widget(window, "zoom-level")
+        .and_downcast::<gtk::MenuButton>()
+        .unwrap();
+    for (name, zoom) in [("zoom-150", 1.5), ("zoom-100", 1.)] {
+        level.popup();
+        settle().await;
+        find_widget(&level.popover().unwrap(), name)
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
+        settle().await;
+        let current = ui.current.borrow();
+        let document = current.as_ref().unwrap();
+        assert!((document.zoom - zoom).abs() < 0.01 && !document.fit_to_width);
+        assert_eq!(ui.zoom_label.text(), format!("{:.0} %", zoom * 100.));
+    }
+    // The steps are in the list too, and it stays open.
+    level.popup();
+    settle().await;
+    ui.zoom_in.emit_clicked();
+    ui.zoom_in.emit_clicked();
+    settle().await;
+    assert!(ui.zoom_in.is_mapped() && ui.current.borrow().as_ref().unwrap().zoom > 1.05);
+    level.popdown();
+    settle().await;
+    assert!(level.is_mapped() && !level.popover().unwrap().is_visible());
+    menu.popdown();
+    settle().await;
+}
+
+/// Every element has one menu, to insert and to edit. What cannot be used now is greyed.
 async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     opened(
         ui,
@@ -155,32 +223,97 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let panel = ui.elements.borrow().as_ref().unwrap().clone();
     let page = |name: &str| {
         panel.show(name);
-        let rows = names(panel.pop.upcast_ref(), "elements-action-");
+        let mut rows = Vec::new();
+        insert48_checks::find_all(panel.pop.upcast_ref(), &mut |widget| {
+            if let Some(name) = widget.widget_name().strip_prefix("elements-action-")
+                && widget.is_mapped()
+            {
+                rows.push((name.to_owned(), widget.is_sensitive()));
+            }
+        });
         panel.pop.popdown();
         rows
     };
-    format_button(ui, "format-elements-menu").unwrap().popup();
+    let usable = |rows: &[(String, bool)], name: &str| {
+        rows.iter()
+            .find(|(id, _)| id == name)
+            .unwrap_or_else(|| panic!("{name} in {rows:?}"))
+            .1
+    };
+    assert!(find_widget(window, "format-elements-menu").is_none());
+    let tools = ui.quick_tools.borrow().as_ref().unwrap().clone();
+    tools.root();
     settle().await;
-    let rows = names(panel.pop.upcast_ref(), "format-row-elements-");
-    assert_eq!(
-        rows,
-        [
-            "shape", "link", "comment", "note", "headers", "breaks", "toc", "bookmark", "equation",
-            "symbol", "data", "document"
-        ],
-        "twelve elements, in one level"
-    );
-    panel.pop.popdown();
+    let rows = names(window.upcast_ref(), "overflow-tool-elements-");
+    let with = |mode| {
+        let saved = wordcraft_gnome::preferences::toolbar_placements("elements");
+        saved
+            .into_iter()
+            .filter(|(id, each)| {
+                *each == mode && wordcraft_gnome::toolbar::ELEMENTS.contains(&id.as_str())
+            })
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    let mut expected = with(Placement::IfRoom);
+    expected.retain(|id| !mapped(&ui.format_toolbar, &format!("format-quick-{id}")));
+    assert_eq!(rows, expected, "the elements that do not fit");
+    // The others are one level down, and from there everything leads back.
+    let press = |name: &str| {
+        find_widget(window, name)
+            .and_downcast::<gtk::Button>()
+            .unwrap_or_else(|| panic!("{name}"))
+            .emit_clicked();
+    };
+    press("overflow-more-elements");
+    settle().await;
+    let rows = names(window.upcast_ref(), "more-tool-elements-");
+    assert_eq!(rows, with(Placement::More));
+    press("more-tool-elements-headers");
+    settle().await;
+    assert!(!mapped(window, "more-tool-elements-headers"));
+    panel.header.button.emit_clicked();
+    settle().await;
+    assert!(mapped(window, "more-tool-elements-headers"));
+    let back = || {
+        let pop = tools.overflow.popover().unwrap();
+        let entries = ui.format_group.entries.borrow();
+        let header = entries
+            .iter()
+            .find(|(p, _)| p.upgrade().as_ref() == Some(&pop));
+        header.unwrap().1.clone()
+    };
+    back().button.emit_clicked();
+    settle().await;
+    assert!(mapped(window, "overflow-more-elements"));
+    // Tools of a kind share one row, and every list leads back to the one before.
+    press("overflow-more-text");
+    settle().await;
+    assert!(mapped(window, "more-tool-text-strike") && !mapped(window, "more-tool-text-shadow"));
+    press("overflow-more-effects");
+    settle().await;
+    assert!(mapped(window, "more-tool-text-shadow"));
+    back().button.emit_clicked();
+    settle().await;
+    assert!(mapped(window, "more-tool-text-strike"));
+    press("more-tool-text-phonetic");
+    settle().await;
+    back().button.emit_clicked();
+    settle().await;
+    assert!(mapped(window, "more-tool-text-strike"), "back to its list");
+    tools.overflow.popdown();
+    settle().await;
 
-    assert_eq!(page("note"), ["footnote"]);
+    let rows = page("note");
+    assert!(usable(&rows, "footnote") && !usable(&rows, "footnote-options"));
     selected_command(ui, "docEnd", false);
     gtk::prelude::ActionGroupExt::activate_action(window, "insert-footnote", None);
     settle().await;
     let rows = page("note");
     assert!(
-        rows.contains(&"footnote-reference".into())
-            && rows.contains(&"footnote-options".into())
-            && !rows.contains(&"footnote".into()),
+        usable(&rows, "footnote-reference")
+            && usable(&rows, "footnote-options")
+            && !usable(&rows, "footnote"),
         "inside a note: {rows:?}"
     );
     apply_user_edit(ui, Edit::Undo);
@@ -188,9 +321,12 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     // Without an index there is nothing to update; with one, another can be added.
     panel.show("toc");
     settle().await;
-    assert!(
-        mapped(&panel.pop, "elements-insert-toc") && !mapped(&panel.pop, "elements-toc-update")
-    );
+    let active = |name: &str| {
+        let widget = find_widget(&panel.pop, name).unwrap();
+        assert!(widget.is_mapped(), "{name}");
+        widget.is_sensitive()
+    };
+    assert!(active("elements-insert-toc") && !active("elements-toc-update"));
     panel.pop.popdown();
     wordcraft_gnome::references::insert_toc(
         &mut ui.current.borrow_mut().as_mut().unwrap().session,
@@ -200,21 +336,21 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     refresh_selection(ui);
     panel.show("toc");
     settle().await;
-    assert!(mapped(&panel.pop, "elements-insert-toc") && mapped(&panel.pop, "elements-toc-update"));
+    assert!(active("elements-insert-toc") && active("elements-toc-update"));
     panel.pop.popdown();
     apply_user_edit(ui, Edit::Undo);
     settle().await;
 
-    assert!(!page("shape").contains(&"shape-options".into()));
+    assert!(!usable(&page("shape"), "shape-options"));
 
-    // The image and table buttons only insert until there is one to change.
+    // The settings of images and tables are visible, but greyed until there is one to change.
     for (name, insert, context) in [
         ("image", "picture-insert", "picture-context"),
         ("table", "table-insert", "table-context"),
     ] {
         panel.show(name);
         settle().await;
-        assert!(mapped(&panel.pop, insert) && !mapped(&panel.pop, context));
+        assert!(active(insert) && !active(context));
         panel.pop.popdown();
         settle().await;
     }
@@ -225,9 +361,10 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     );
     panel.show("table");
     settle().await;
-    assert!(mapped(&panel.pop, "table-insert") && mapped(&panel.pop, "table-context"));
+    assert!(active("table-insert") && active("table-context"));
     panel.pop.popdown();
     settle().await;
+    submenus(ui).await;
 }
 
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {
@@ -243,8 +380,9 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         settle().await;
         docked_panels(&ui, &window).await;
         subject_tools(&ui).await;
-        sidebar_views(&ui, &window).await;
+        placements(&ui).await;
         notices(&ui);
+        zoom_list(&ui, &window).await;
         element_menus(&ui, &window).await;
 
         selected_command(&ui, "select-all", false);

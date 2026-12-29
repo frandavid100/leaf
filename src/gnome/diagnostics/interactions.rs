@@ -214,7 +214,7 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
             eprintln!(
                 "INTERACTION_POINTER_OK shift=true words=true link=true font_keyboard=true pinned=true canvas_keyboard=true"
             );
-            place_font_size(u, wordcraft_gnome::toolbar::Placement::Toolbar);
+            place_font_size(u, wordcraft_gnome::toolbar::Placement::IfRoom);
             t.app.quit();
         } else {
             interaction_stage(t, stage + 1);

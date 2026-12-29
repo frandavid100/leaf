@@ -86,7 +86,7 @@ pub(super) fn install_css() {
       .thumbnail-button.selected-thumb { background: alpha(@window_fg_color, 0.09); }
       /* A docked panel keeps the space that a popover leaves around its content. */
       scrolledwindow.format-popover > viewport { padding: 6px 12px; }
-      #sidebar-views > button { padding-left: 5px; padding-right: 5px; }
+      .sidebar-selector button { border-radius: 10px; }
       .comment-thread { background: alpha(@window_fg_color, 0.05); border-radius: 8px; }
       .comment-thread.selected { background: alpha(@window_fg_color, 0.09); }
       .comment-thread .comment-body { font-weight: normal; }
@@ -106,6 +106,8 @@ splitbutton.leaf-format-split > button { border-top-right-radius: 0; border-bott
       button.search-replace { min-width: 24px; min-height: 24px; padding: 0; }
       .style-popover button, .format-popover button, .plain-rows button, .context-split button { font-weight: normal; }
       .bookmark-name { font-weight: normal; }
+      .menu-row { padding-left: 10px; padding-right: 8px; }
+      .subject-row { padding-left: 17px; padding-right: 8px; }
       .style-row.current-style, .format-popover button.current-style, .table-borders button.current-style { background: alpha(@window_fg_color, 0.14); border-radius: 6px; }
       .format-popover button:checked:not(.split-action) { background: alpha(@window_fg_color, 0.14); }
       .format-popover .size-field { border: none; border-radius: 6px; }

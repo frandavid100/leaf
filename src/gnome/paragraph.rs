@@ -357,6 +357,16 @@ impl ParagraphPopover {
                 if page == "borders" && paragraph_options::repeat_borders(self, &ui, &args) {
                     return;
                 }
+                if page == "alignment"
+                    && let Some(align) = args["props"]["align"].as_str()
+                    && ui.current.borrow().as_ref().is_some_and(|d| {
+                        wordcraft_gnome::pictures::layout(&d.session)
+                            .is_some_and(|f| f.wrap != wordcraft_doc::para::Wrap::Inline)
+                    })
+                {
+                    self.execute("para.align", serde_json::json!({"value":align}));
+                    return;
+                }
                 let clear = args["clearShading"] == true;
                 if tools_change(&ui, |s| {
                     let snapshot = s.edit_snapshot();
@@ -694,10 +704,7 @@ impl ParagraphPopover {
         }
 
         let drop_cap = style_menu_button(wordcraft_gnome::t!("Drop Cap"));
-        let (content, _) = property_content(
-            wordcraft_gnome::t!("Drop Cap"),
-            "format-text-larger-symbolic",
-        );
+        let (content, _) = property_content(wordcraft_gnome::t!("Drop Cap"), "drop-cap-symbolic");
         drop_cap.set_child(Some(&content));
         drop_cap.set_widget_name("paragraph-drop-cap");
         accessible_name(&drop_cap, wordcraft_gnome::t!("Drop Cap"));
@@ -1397,7 +1404,7 @@ pub(super) fn install_paragraph_popover(
     let header = format_popover_header(
         &pop,
         &root,
-        wordcraft_gnome::t!("Paragraph"),
+        wordcraft_gnome::t!("More Paragraph Options"),
         &ui.format_group,
     );
     header.button.set_widget_name("paragraph-back");

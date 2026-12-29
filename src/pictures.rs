@@ -257,7 +257,7 @@ pub enum Tone {
 }
 
 impl Tone {
-    pub const ALL: [Self; 3] = [Self::Transparency, Self::Brightness, Self::Contrast];
+    pub const ALL: [Self; 3] = [Self::Brightness, Self::Contrast, Self::Transparency];
 
     fn id(self) -> &'static str {
         match self {
@@ -476,6 +476,20 @@ pub fn alignment(float: &Float) -> Option<&'static str> {
         FloatAlign::End => Some("right"),
         _ => None,
     }
+}
+
+/// Align the selected image when it has a position of its own, because its paragraph does not
+/// move it. `None` when the paragraph is what has to be aligned.
+pub fn align_floating(s: &mut Session, align: &str) -> Option<Result<(), String>> {
+    let align = match align {
+        "start" => "left",
+        "end" => "right",
+        other => other,
+    };
+    if !ALIGNMENTS.contains(&align) || layout(s)?.wrap == Wrap::Inline {
+        return None;
+    }
+    Some(arrange(s, &json!({"align":align})))
 }
 
 /// Change one or more of the image's `wrap`, `align` and `distance` (points) in one undo step.

@@ -231,7 +231,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     let table = ui.table_popover.borrow().as_ref().unwrap().clone();
     let body = elements.body_for(&table).unwrap();
     assert!(find_widget(&body, "table-insert").unwrap().is_visible());
-    assert!(!find_widget(&body, "table-context").unwrap().is_visible());
+    assert!(!find_widget(&body, "table-context").unwrap().is_sensitive());
     elements.pop.popdown();
     assert!(table.child().is_some());
     elements.show("image");
@@ -243,7 +243,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     assert!(
         !find_widget(&elements.pop, "picture-context")
             .unwrap()
-            .is_visible()
+            .is_sensitive()
     );
     elements.pop.popdown();
     elements.show("toc");
@@ -251,7 +251,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     assert!(
         !find_widget(&elements.pop, "elements-toc-apply")
             .unwrap()
-            .is_mapped()
+            .is_sensitive()
     );
     elements.pop.popdown();
     // The shared table body keeps operation groups in their requested order,
@@ -264,37 +264,25 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     elements.show("table");
     let body = elements.body_for(&table).unwrap();
     let context = find_widget(&body, "table-context").unwrap();
-    assert!(context.is_visible());
+    assert!(context.is_sensitive());
     let mut order = Vec::new();
-    let mut child = context.first_child();
-    while let Some(w) = child {
-        for name in [
-            "table-select",
-            "table-add",
-            "table-delete",
-            "table-merge",
-            "table-split",
-            "table-properties",
-            "table-show-caption",
-        ] {
-            if find_widget(&w, name).is_some() {
-                order.push(name.to_string());
-            }
-        }
-        child = w.next_sibling();
+    let home = find_widget(&context, "table-subjects")
+        .and_downcast::<gtk::Stack>()
+        .and_then(|stack| stack.child_by_name("home"))
+        .unwrap();
+    let mut child = home.first_child();
+    while let Some(row) = child {
+        order.push(row.widget_name().to_string());
+        child = row.next_sibling();
     }
     assert_eq!(
         order,
-        [
-            "table-select",
-            "table-add",
-            "table-delete",
-            "table-merge",
-            "table-split",
-            "table-properties",
-            "table-show-caption"
-        ]
+        ["rows", "data", "table", "text"].map(|name| format!("table-subject-{name}"))
     );
+    // The tools that the toolbar offers apart are still there for it.
+    for name in ["table-select", "table-add", "table-delete", "table-merge"] {
+        assert!(find_widget(&context, name).is_some(), "{name}");
+    }
     let before = ui.current.borrow().as_ref().unwrap().session.doc.clone();
     let depth = ui.current.borrow().as_ref().unwrap().session.undo_depth();
     let submenu = find_widget(&body, "table-add")

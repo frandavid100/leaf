@@ -42,7 +42,6 @@ pub(in crate::gnome) fn adaptive_ui_test(
             assert_eq!(style.stack.visible_child_name().as_deref(), Some("detail"));
             let origin = buttons[0].popover().unwrap();
             format_dock::dismiss(&origin);
-            // Panels open beside the page while they are pinned, not inside the menu.
             popover_pin(&origin).set_active(false);
             eprintln!("ADAPTIVE_WIDE_OK");
             let body = origin.child().unwrap();

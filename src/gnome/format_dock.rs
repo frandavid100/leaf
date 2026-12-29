@@ -1,12 +1,10 @@
-//! Where a formatting panel goes when it does not float over the page: at the side while
-//! it is pinned, and at the bottom while the window is narrow. The panel keeps its widgets
-//! and its popover; only its content moves.
+//! Where a formatting panel goes while the window is narrow: below the page, because floating
+//! it would hide most of it. The panel keeps its widgets and its popover; only its content
+//! moves. In a wider window panels always float, pinned or not.
 use super::*;
 
 /// Below this width a floating panel would hide most of the page.
 const NARROW: i32 = 560;
-/// The least width of page that a panel at the side has to leave.
-const PAGE: i32 = 400;
 
 struct Docked {
     pop: gtk::Popover,
@@ -57,26 +55,22 @@ pub(super) fn has_focus(ui: &Ui, pop: &gtk::Popover) -> bool {
 
 pub(super) struct FormatDock {
     group: std::rc::Weak<FormatPopoverGroup>,
+    pub(super) ui: RefCell<std::rc::Weak<Ui>>,
     canvas: glib::WeakRef<DocumentCanvas>,
-    side: gtk::Box,
     sheet: gtk::Box,
     width: Cell<i32>,
     docked: RefCell<Option<Docked>>,
 }
 
-fn holder(name: &str, orientation: gtk::Orientation) -> gtk::Box {
-    let holder = gtk::Box::new(orientation, 0);
-    holder.set_widget_name(name);
-    holder.append(&gtk::Separator::new(
-        if orientation == gtk::Orientation::Horizontal {
-            gtk::Orientation::Vertical
-        } else {
-            gtk::Orientation::Horizontal
-        },
-    ));
+fn holder() -> gtk::Box {
+    let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    holder.set_widget_name("format-sheet");
+    holder.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     scroll.set_propagate_natural_height(true);
+    scroll.set_max_content_height(300);
+    scroll.set_hexpand(true);
     // The same rules of the floating panels apply to their controls.
     scroll.add_css_class("format-popover");
     scroll.add_css_class("style-popover");
@@ -89,63 +83,50 @@ fn scroll(holder: &gtk::Box) -> gtk::ScrolledWindow {
 }
 
 impl FormatDock {
-    /// The document with its two places for a panel.
+    /// The document with the place for a panel below it.
     pub(super) fn install(
         group: &Rc<FormatPopoverGroup>,
         content: &impl IsA<gtk::Widget>,
         canvas: &DocumentCanvas,
     ) -> gtk::Box {
-        let side = holder("format-side", gtk::Orientation::Horizontal);
-        let sheet = holder("format-sheet", gtk::Orientation::Vertical);
-        // The page takes the space that is left, not the panel.
-        side.set_hexpand(false);
-        side.set_size_request(320, -1);
-        scroll(&side).set_vexpand(true);
-        scroll(&sheet).set_hexpand(true);
-        scroll(&sheet).set_max_content_height(300);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        content.set_hexpand(true);
-        row.append(content);
-        row.append(&side);
-        row.set_vexpand(true);
+        let sheet = holder();
+        content.set_vexpand(true);
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        column.append(&row);
+        column.append(content);
         column.append(&sheet);
         let dock = Rc::new(Self {
             group: Rc::downgrade(group),
+            ui: RefCell::default(),
             canvas: canvas.downgrade(),
-            side,
             sheet,
             width: Cell::new(900),
             docked: RefCell::new(None),
         });
-        for holder in [&dock.side, &dock.sheet] {
-            let keys = gtk::EventControllerKey::new();
-            let weak = Rc::downgrade(&dock);
-            keys.connect_key_pressed(move |_, key, _, _| {
-                let Some(dock) = weak.upgrade().filter(|_| key == gdk::Key::Escape) else {
-                    return glib::Propagation::Proceed;
-                };
-                let back = dock
-                    .docked
-                    .borrow()
-                    .as_ref()
-                    .and_then(|docked| docked.header.back.borrow().clone());
-                match back {
-                    Some(back) => back(),
-                    None => dock.close(),
-                }
-                glib::Propagation::Stop
-            });
-            holder.add_controller(keys);
-        }
+        let keys = gtk::EventControllerKey::new();
+        let weak = Rc::downgrade(&dock);
+        keys.connect_key_pressed(move |_, key, _, _| {
+            let Some(dock) = weak.upgrade().filter(|_| key == gdk::Key::Escape) else {
+                return glib::Propagation::Proceed;
+            };
+            let back = dock
+                .docked
+                .borrow()
+                .as_ref()
+                .and_then(|docked| docked.header.back.borrow().clone());
+            match back {
+                Some(back) => back(),
+                None => dock.close(),
+            }
+            glib::Propagation::Stop
+        });
+        dock.sheet.add_controller(keys);
         group.dock.replace(Some(dock));
         column
     }
 
     /// Whether the panels go here instead of floating.
     pub(super) fn wanted(&self) -> bool {
-        self.width.get() < NARROW || self.group.upgrade().is_some_and(|group| group.pinned.get())
+        self.width.get() < NARROW
     }
 
     pub(super) fn width(&self, width: i32) {
@@ -153,31 +134,24 @@ impl FormatDock {
             return;
         }
         if !self.wanted() {
-            self.release();
-        } else if let Some(docked) = self.docked.borrow().as_ref() {
-            self.place(&docked.body);
+            // A pinned panel stays on view, floating again and on the same page.
+            let docked = self.undock();
+            let Some(docked) = docked else { return };
+            if docked.header.pin.is_active() {
+                let (pop, ui) = (docked.pop.downgrade(), self.ui.borrow().clone());
+                glib::idle_add_local_once(move || {
+                    let pop = pop.upgrade().filter(|pop| pop.parent().is_some());
+                    if let (Some(pop), Some(ui)) = (pop, ui.upgrade()) {
+                        // Opening again is not a new visit: panels keep their page.
+                        let reflowing = ui.format_reflowing.replace(true);
+                        pop.popup();
+                        ui.format_reflowing.set(reflowing);
+                    }
+                });
+            } else {
+                docked.pop.emit_by_name::<()>("closed", &[]);
+            }
         }
-    }
-
-    fn place(&self, body: &gtk::Widget) {
-        let width = self.width.get();
-        let panel = body.measure(gtk::Orientation::Horizontal, -1).1;
-        let (here, other) = if width < NARROW || width - panel < PAGE {
-            (&self.sheet, &self.side)
-        } else {
-            (&self.side, &self.sheet)
-        };
-        if here.is_visible()
-            && scroll(here)
-                .child()
-                .is_some_and(|child| body.is_ancestor(&child) || child == *body)
-        {
-            return;
-        }
-        scroll(other).set_child(None::<&gtk::Widget>);
-        other.set_visible(false);
-        scroll(here).set_child(Some(body));
-        here.set_visible(true);
     }
 
     /// Take the content of a popover that has just opened, and close the popover.
@@ -206,19 +180,16 @@ impl FormatDock {
             body: body.clone(),
             header: header.clone(),
         }));
-        self.place(&body);
+        scroll(&self.sheet).set_child(Some(&body));
+        self.sheet.set_visible(true);
         body.child_focus(gtk::DirectionType::TabForward);
     }
 
     /// Give the content back to its popover.
-    pub(super) fn release(&self) {
-        let Some(docked) = self.docked.take() else {
-            return;
-        };
-        for holder in [&self.side, &self.sheet] {
-            holder.set_visible(false);
-            scroll(holder).set_child(None::<&gtk::Widget>);
-        }
+    fn undock(&self) -> Option<Docked> {
+        let docked = self.docked.take()?;
+        self.sheet.set_visible(false);
+        scroll(&self.sheet).set_child(None::<&gtk::Widget>);
         BODIES.with(|bodies| {
             bodies
                 .borrow_mut()
@@ -226,9 +197,14 @@ impl FormatDock {
         });
         docked.header.set_docked(false);
         docked.pop.set_child(Some(&docked.body));
-        // What a panel does when it closes: go back to its first page and return what
-        // it borrowed.
-        docked.pop.emit_by_name::<()>("closed", &[]);
+        Some(docked)
+    }
+    pub(super) fn release(&self) {
+        if let Some(docked) = self.undock() {
+            // What a panel does when it closes: go back to its first page and return what
+            // it borrowed.
+            docked.pop.emit_by_name::<()>("closed", &[]);
+        }
     }
 
     /// The close button: the panel goes away and the next one floats again.

@@ -160,13 +160,12 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     );
     assert!(menu.popover().unwrap().is::<gtk::PopoverMenu>());
     let model = menu.menu_model().unwrap();
-    // Undo and Redo are in the header, not here.
-    assert_eq!(model.n_items(), 4);
-    let histories = ["undo-history", "redo-history"].map(|name| {
-        find_widget(&ui.host.upgrade().unwrap().window, name)
-            .and_downcast::<gtk::MenuButton>()
-            .unwrap()
-    });
+    assert_eq!(model.n_items(), 5);
+    let history = model.item_link(1, "section").unwrap();
+    assert_eq!(history.n_items(), 2);
+    for i in 0..2 {
+        assert_eq!(history.item_link(i, "submenu").unwrap().n_items(), 0);
+    }
     assert!(find_widget(&ui.format_toolbar, "ruler-pin").is_none());
     assert!(
         ui.host
@@ -185,43 +184,12 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             .as_ref()
             .is_some_and(|p| p.menu.widget_name() == "elements-menu")
     );
-    let add = elements_menu();
     let actions = |m: gio::MenuModel| {
         (0..m.n_items())
             // Submenus have no action.
             .filter_map(|i| m.item_attribute_value(i, "action", None)?.get::<String>())
             .collect::<Vec<_>>()
     };
-    assert_eq!(add.n_items(), 3);
-    assert_eq!(
-        actions(add.item_link(0, "section").unwrap()),
-        [
-            "win.elements-table",
-            "win.elements-image",
-            "win.elements-shape",
-            "win.insert-link",
-            "win.insert-comment",
-            "win.elements-note"
-        ]
-    );
-    assert_eq!(
-        actions(add.item_link(1, "section").unwrap()),
-        [
-            "win.elements-headers",
-            "win.elements-breaks",
-            "win.elements-toc",
-            "win.elements-bookmark"
-        ]
-    );
-    assert_eq!(
-        actions(add.item_link(2, "section").unwrap()),
-        [
-            "win.insert-equation",
-            "win.insert-symbol",
-            "win.elements-data",
-            "win.insert-document"
-        ]
-    );
     assert_eq!(
         actions(elements_submenu("fields").unwrap().upcast()),
         [
@@ -235,17 +203,17 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
         ]
     );
     assert_eq!(
-        actions(model.item_link(1, "section").unwrap()),
+        actions(model.item_link(2, "section").unwrap()),
         ["win.save", "win.save-as", "win.export", "win.print"]
     );
     assert_eq!(
-        actions(model.item_link(2, "section").unwrap()),
-        ["win.page-setup", "win.document-properties"]
+        actions(model.item_link(3, "section").unwrap()),
+        ["win.document-properties"]
     );
     let tools = model
-        .item_link(2, "section")
+        .item_link(3, "section")
         .unwrap()
-        .item_link(2, "submenu")
+        .item_link(1, "submenu")
         .unwrap();
     assert_eq!(
         actions(tools),
@@ -264,12 +232,7 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     apply_user_edit(ui, Edit::Insert("Prueba".into()));
     refresh_main_actions(&h);
     assert!(h.window.lookup_action("undo").unwrap().is_enabled());
-    histories[0].popup();
-    let undo = histories[0]
-        .popover()
-        .and_downcast::<gtk::PopoverMenu>()
-        .and_then(|menu| menu.menu_model())
-        .unwrap();
+    let undo = history.item_link(0, "submenu").unwrap();
     assert_eq!(undo.n_items(), 1);
     assert_eq!(
         undo.item_attribute_value(0, "action", None)
@@ -285,7 +248,6 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             .unwrap(),
         "<Control>z"
     );
-    histories[0].popdown();
     gio::prelude::ActionGroupExt::activate_action(&h.window, "undo", None);
     assert!(ui.current.borrow().as_ref().unwrap().session.can_redo());
     gio::prelude::ActionGroupExt::activate_action(&h.window, "redo", None);

@@ -138,11 +138,7 @@ fn fixed_modes(ui: &Ui, window: &ApplicationWindow) -> f32 {
         (bar.y() + bar.height() - sidebar.y() - sidebar.height()).abs() < 1.1,
         "mode tabs must stay flush with the sidebar bottom: {bar:?} in {sidebar:?}"
     );
-    for name in [
-        "sidebar-view-pages",
-        "sidebar-view-structure",
-        "sidebar-review",
-    ] {
+    for name in ["sidebar-navigation", "sidebar-review"] {
         let button = find_widget(&ui.sidebar_selector, name).unwrap();
         assert!(button.is_mapped() && button.is_sensitive());
         let r = button.compute_bounds(window).unwrap();
@@ -263,10 +259,15 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         };
         let main_scroll = ui.scroll.vadjustment().value();
         let pages = ui.thumbnails_scroll.vadjustment();
-        let modes_y = offset(&ui.sidebar_selector, &window);
+        let (choice_y, modes_y) = (
+            offset(&ui.navigation_selector, &window),
+            offset(&ui.sidebar_selector, &window),
+        );
         pages.set_value(80.);
         settle().await;
-        assert!(pages.value() > 30.);
+        let delta = pages.value();
+        assert!(delta > 30.);
+        assert!((offset(&ui.navigation_selector, &window) - choice_y + delta as f32).abs() < 1.1);
         assert!((fixed_modes(&ui, &window) - modes_y).abs() < 1.1);
         pages.set_value((pages.upper() - pages.page_size()).max(0.));
         refresh_thumbnails(&ui);
@@ -316,7 +317,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             .unwrap()
             .downcast::<gtk::ScrolledWindow>()
             .unwrap();
-        let choice = find_widget(&outline, "navigation-filter").unwrap();
+        let choice = find_widget(&outline, "navigation-representation-choice").unwrap();
+        assert!(find_widget(&outline, "sidebar-navigation").is_none());
         let (choice_y, modes_y) = (offset(&choice, &window), fixed_modes(&ui, &window));
         let a = outline.vadjustment();
         a.set_value(210.);
@@ -575,7 +577,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             assert!((fixed_modes(&ui, &window) - bar_y).abs() < 1.1);
         }
         let review_button = find_widget(&ui.sidebar_selector, "sidebar-review").unwrap();
-        let navigation_button = find_widget(&ui.sidebar_selector, "sidebar-view-pages").unwrap();
+        let navigation_button = find_widget(&ui.sidebar_selector, "sidebar-navigation").unwrap();
         input(6, Some(&review_button), &window).await;
         settle().await;
         assert_eq!(

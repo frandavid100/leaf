@@ -19,9 +19,6 @@ msgstr "Aa Bb Cc · Sample Text"
 msgid "About Leaf"
 msgstr "About Leaf"
 
-msgid "Actual Size (100%)"
-msgstr "Actual Size (100%)"
-
 msgid "Add"
 msgstr "Add"
 
@@ -81,12 +78,6 @@ msgstr "Apply Phonetic Guide"
 
 msgid "Apply RGB Color"
 msgstr "Apply RGB Color"
-
-msgid "Apply Size"
-msgstr "Apply Size"
-
-msgid "Apply Spacing"
-msgstr "Apply Spacing"
 
 msgid "Apply Style {}"
 msgstr "Apply Style {}"
@@ -324,9 +315,6 @@ msgstr "Current Section"
 
 msgid "Current Style"
 msgstr "Current Style"
-
-msgid "Current Table"
-msgstr "Current Table"
 
 msgid "Custom"
 msgstr "Custom"
@@ -604,9 +592,6 @@ msgstr "Italic (Ctrl+I)"
 msgid "Justify"
 msgstr "Justify"
 
-msgid "Keep Aspect Ratio"
-msgstr "Keep Aspect Ratio"
-
 msgid "Keep Lines Together"
 msgstr "Keep Lines Together"
 
@@ -675,9 +660,6 @@ msgstr "Merge Cells"
 
 msgid "Minimum Row Height"
 msgstr "Minimum Row Height"
-
-msgid "More Paragraph Options…"
-msgstr "More Paragraph Options…"
 
 msgid "More Table Options…"
 msgstr "More Table Options…"
@@ -1696,9 +1678,6 @@ msgstr "Bookmarks and Comments"
 msgid "Bookmarks can only be added to the editable document body."
 msgstr "Bookmarks can only be added to the editable document body."
 
-msgid "Bookmark…"
-msgstr "Bookmark…"
-
 msgid "Comment Options"
 msgstr "Comment Options"
 
@@ -2173,9 +2152,6 @@ msgstr "Section Break (Even Page)"
 msgid "Section Break (Odd Page)"
 msgstr "Section Break (Odd Page)"
 
-msgid "Breaks"
-msgstr "Breaks"
-
 msgid "Section {number}"
 msgstr "Section {number}"
 
@@ -2592,9 +2568,6 @@ msgstr "Remove"
 
 msgid "Review Filter"
 msgstr "Review Filter"
-
-msgid "Selected Image"
-msgstr "Selected Image"
 
 msgid "Show or Hide Sidebar (F9)"
 msgstr "Show or Hide Sidebar (F9)"
@@ -3116,12 +3089,6 @@ msgstr "The recovery copy of “{name}” will be permanently deleted. This cann
 msgid "Show {label} in toolbar"
 msgstr "Show {label} in toolbar"
 
-msgid "Move Up"
-msgstr "Move Up"
-
-msgid "Move Down"
-msgstr "Move Down"
-
 msgid "Bottom Toolbar"
 msgstr "Bottom Toolbar"
 
@@ -3184,12 +3151,6 @@ msgstr "The store description and new public screenshots (#185) are paused until
 
 msgid "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
 msgstr "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
-
-msgid "More Formatting Options"
-msgstr "More Formatting Options"
-
-msgid "Customize Toolbar"
-msgstr "Customize Toolbar"
 
 msgid "About paragraph spacing"
 msgstr "About paragraph spacing"
@@ -3772,9 +3733,6 @@ msgstr "Cell Contents"
 
 msgid "Cell, Shifting the Rest Left"
 msgstr "Cell, Shifting the Rest Left"
-
-msgid "Table Description…"
-msgstr "Table Description…"
 
 msgid "Select a rectangle of two or more whole cells."
 msgstr "Select a rectangle of two or more whole cells."
@@ -4487,12 +4445,6 @@ msgstr "Language, font and templates"
 msgid "Quotes, capitals, lists and replacements"
 msgstr "Quotes, capitals, lists and replacements"
 
-msgid "Add More Tools"
-msgstr "Add More Tools"
-
-msgid "These are the tools in the toolbar, in order. Drag them to change it."
-msgstr "These are the tools in the toolbar, in order. Drag them to change it."
-
 msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 
@@ -4579,9 +4531,6 @@ msgstr "Shapes filled with a pattern"
 
 msgid "Files embedded in the document"
 msgstr "Files embedded in the document"
-
-msgid "Add to the Toolbar"
-msgstr "Add to the Toolbar"
 
 msgid "Bullets that are images"
 msgstr "Bullets that are images"
@@ -4721,20 +4670,11 @@ msgstr "ODT files cannot keep tracked formatting changes. Save the document as D
 msgid "ODT files cannot keep tracked moves. Save the document as DOCX."
 msgstr "ODT files cannot keep tracked moves. Save the document as DOCX."
 
-msgid "Open Document (Ctrl+O)"
-msgstr "Open Document (Ctrl+O)"
-
-msgid "Open File…"
-msgstr "Open File…"
-
 msgid "OpenDocument Text (.odt)"
 msgstr "OpenDocument Text (.odt)"
 
 msgid "Opening “{name}”…"
 msgstr "Opening “{name}”…"
-
-msgid "Page Setup…"
-msgstr "Page Setup…"
 
 msgid "Place the cursor in a footnote first."
 msgstr "Place the cursor in a footnote first."
@@ -4754,17 +4694,11 @@ msgstr "Place the cursor in the first table, without selecting cells."
 msgid "Quit"
 msgstr "Quit"
 
-msgid "Recent Documents"
-msgstr "Recent Documents"
-
 msgid "Reduce Image Size"
 msgstr "Reduce Image Size"
 
 msgid "Reducing pictures…"
 msgstr "Reducing pictures…"
-
-msgid "Remove from the Toolbar"
-msgstr "Remove from the Toolbar"
 
 msgid "Replace File?"
 msgstr "Replace File?"
@@ -4789,9 +4723,6 @@ msgstr "Save Elsewhere…"
 
 msgid "Save a Copy"
 msgstr "Save a Copy"
-
-msgid "Search Documents"
-msgstr "Search Documents"
 
 msgid "Search the Document"
 msgstr "Search the Document"
@@ -4828,9 +4759,6 @@ msgstr "Table Width"
 
 msgid "The document has no elements of this type."
 msgstr "The document has no elements of this type."
-
-msgid "The documents that you open or save will appear here"
-msgstr "The documents that you open or save will appear here"
 
 msgid "The file is damaged or has content that Leaf cannot read."
 msgstr "The file is damaged or has content that Leaf cannot read."
@@ -4913,9 +4841,6 @@ msgstr "Break"
 msgid "Columns for the Selected Text"
 msgstr "Columns for the Selected Text"
 
-msgid "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Image, Table and Elements have one menu for each element, to insert it and to change it. The last button has the rest of the text and paragraph options. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
-msgstr "DOCUMENTS\nThe Open button lists recent documents and opens others. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Image, Table and Elements have one menu for each element, to insert it and to change it. The last button has the rest of the text and paragraph options. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin moves a panel beside the page, where it stays; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
-
 msgid "Date and Fields"
 msgstr "Date and Fields"
 
@@ -4931,9 +4856,6 @@ msgstr "Format"
 msgid "Go to Its Place in the Text"
 msgstr "Go to Its Place in the Text"
 
-msgid "Insert Another"
-msgstr "Insert Another"
-
 msgid "Insert Another Image…"
 msgstr "Insert Another Image…"
 
@@ -4946,17 +4868,11 @@ msgstr "Insert Another Table…"
 msgid "Insert Footnote"
 msgstr "Insert Footnote"
 
-msgid "Insert and Edit Elements"
-msgstr "Insert and Edit Elements"
-
 msgid "Note"
 msgstr "Note"
 
 msgid "Number the Pages…"
 msgstr "Number the Pages…"
-
-msgid "Selected Element"
-msgstr "Selected Element"
 
 msgid "Size and Layout…"
 msgstr "Size and Layout…"
@@ -4975,3 +4891,75 @@ msgstr "Update Indexes"
 
 msgid "Could Not Open Save Dialog: {e}"
 msgstr "Could Not Open Save Dialog: {e}"
+
+msgid "Alternative Text…"
+msgstr "Alternative Text…"
+
+msgid "Always in the Toolbar"
+msgstr "Always in the Toolbar"
+
+msgid "Border"
+msgstr "Border"
+
+msgid "Breaks and Lines Together"
+msgstr "Breaks and Lines Together"
+
+msgid "Choose the Zoom"
+msgstr "Choose the Zoom"
+
+msgid "Customize Toolbar…"
+msgstr "Customize Toolbar…"
+
+msgid "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+msgstr "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+
+msgid "Data"
+msgstr "Data"
+
+msgid "Drag, or press Alt+Up or Alt+Down, to change the order"
+msgstr "Drag, or press Alt+Up or Alt+Down, to change the order"
+
+msgid "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+msgstr "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+
+msgid "Elements and More Formatting"
+msgstr "Elements and More Formatting"
+
+msgid "Flip"
+msgstr "Flip"
+
+msgid "If There Is Room"
+msgstr "If There Is Room"
+
+msgid "In More Options"
+msgstr "In More Options"
+
+msgid "More Element Options"
+msgstr "More Element Options"
+
+msgid "More Text Options"
+msgstr "More Text Options"
+
+msgid "Open Recent"
+msgstr "Open Recent"
+
+msgid "Placement of {label}"
+msgstr "Placement of {label}"
+
+msgid "Rotate"
+msgstr "Rotate"
+
+msgid "Rows and Columns"
+msgstr "Rows and Columns"
+
+msgid "Size, Cells and Borders…"
+msgstr "Size, Cells and Borders…"
+
+msgid "Split at This Row"
+msgstr "Split at This Row"
+
+msgid "Title and Description…"
+msgstr "Title and Description…"
+
+msgid "Zoom"
+msgstr "Zoom"

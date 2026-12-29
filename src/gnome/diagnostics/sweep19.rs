@@ -344,7 +344,7 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
                 eprintln!(
                     "ISSUE19_FONT_OK real_open=true installed_family=true slow_size=true paste=true comma=true pinned=true width=true canvas=true"
                 );
-                place_font_size(u, wordcraft_gnome::toolbar::Placement::Toolbar);
+                place_font_size(u, wordcraft_gnome::toolbar::Placement::IfRoom);
                 t.app.quit();
                 return;
             }

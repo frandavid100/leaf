@@ -45,10 +45,8 @@ pub(in crate::gnome) fn annotations_ui_test(
         .unwrap()
         .downcast::<gtk::ToggleButton>()
         .unwrap();
-    assert_eq!(
-        toggle.label().as_deref(),
-        Some(wordcraft_gnome::t!("Review"))
-    );
+    let theme = gtk::IconTheme::for_display(&ui.document_box.display());
+    assert!(theme.has_icon(toggle.icon_name().as_deref().unwrap()));
     opened(
         ui,
         Session::new(wordcraft_doc::Document::from_text(

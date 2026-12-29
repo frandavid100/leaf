@@ -325,6 +325,13 @@ pub(super) fn selection_paragraph(ui: &Rc<Ui>) -> serde_json::Value {
             }
         }
     }
+    // The alignment buttons move an image with a position of its own, so they show it.
+    if let Some(float) = wordcraft_gnome::pictures::layout(&doc.session)
+        && float.wrap != wordcraft_doc::para::Wrap::Inline
+    {
+        state["align"] = serde_json::json!(wordcraft_gnome::pictures::alignment(&float));
+        mixed.retain(|key| key != "align");
+    }
     state["_mixed"] = serde_json::json!(mixed);
     state
 }

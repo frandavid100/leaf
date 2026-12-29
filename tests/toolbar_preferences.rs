@@ -46,9 +46,9 @@ fn older_placements_migrate_and_keep_order_without_duplicates() {
     assert_eq!(
         &modes[..4],
         &[
-            ("table".into(), Toolbar),
+            ("table".into(), Always),
             ("image".into(), More),
-            ("toc".into(), Toolbar),
+            ("toc".into(), IfRoom),
             ("equation".into(), More)
         ]
     );
@@ -67,63 +67,58 @@ fn older_placements_migrate_and_keep_order_without_duplicates() {
 }
 
 #[test]
-fn size_and_color_are_shown_by_default_and_saved_toolbars_keep_their_choice() {
-    use wordcraft_gnome::toolbar::{Placement::*, placements, yields_space};
-    let shown = |saved| {
-        placements("text", &saved)
+fn every_tool_has_one_of_three_placements_and_saved_toolbars_keep_theirs() {
+    use wordcraft_gnome::toolbar::{Placement, Placement::*, placements};
+    let with = |group, saved, mode: Placement| {
+        placements(group, &saved)
             .into_iter()
-            .filter(|(_, mode)| *mode != More)
+            .filter(|(_, each)| *each == mode)
             .map(|(id, _)| id)
             .collect::<Vec<_>>()
     };
+    let null = || json!(null);
     assert_eq!(
-        shown(json!(null)),
-        ["bold", "italic", "underline", "size", "ink"]
+        with("text", null(), Always),
+        ["bold", "italic", "underline"]
     );
+    assert_eq!(with("paragraph", null(), Always), ["alignment", "list"]);
+    assert_eq!(
+        with("text", null(), IfRoom),
+        ["size", "ink", "font", "highlight", "clear"]
+    );
+    assert_eq!(with("elements", null(), IfRoom)[..2], ["image", "table"]);
     let saved = json!([
-        {"id":"size","placement":"more"},
-        {"id":"ink","placement":"more"}
+        {"id":"size","placement":"pinned"},
+        {"id":"bold","placement":"more"}
     ]);
-    assert_eq!(shown(saved), ["bold", "italic", "underline"]);
-    assert!(yields_space("text", "size") && !yields_space("text", "bold"));
+    assert_eq!(with("text", saved, Always), ["size", "italic", "underline"]);
+    for mode in Placement::ALL {
+        assert_eq!(Placement::parse(mode.key()), Some(mode));
+    }
 }
 
 #[test]
-fn the_toolbar_brings_the_tools_of_the_selected_object() {
-    use wordcraft_gnome::toolbar::{Placement::*, Subject, for_subject, placements};
-    let saved = |group| placements(group, &json!(null));
-    let shown = |group, subject| {
-        for_subject(group, saved(group), subject)
-            .into_iter()
-            .filter(|(_, mode)| *mode != More)
-            .map(|(id, _)| id)
-            .collect::<Vec<_>>()
-    };
+fn the_toolbar_brings_the_tools_of_the_selected_object_and_takes_none_away() {
+    use wordcraft_gnome::toolbar::{Placement::*, Subject, for_subject, own_tools, placements};
     for group in ["text", "paragraph", "elements"] {
-        assert_eq!(
-            for_subject(group, saved(group), Subject::Text),
-            saved(group)
-        );
-        for subject in [Subject::Table, Subject::Picture] {
-            // Nothing disappears: what is not shown stays in the menu of the group.
-            let mut all: Vec<_> = saved(group).into_iter().map(|(id, _)| id).collect();
-            let mut now: Vec<_> = for_subject(group, saved(group), subject)
-                .into_iter()
-                .map(|(id, _)| id)
-                .collect();
-            all.sort();
-            now.sort();
-            assert_eq!(now, all);
+        let saved = placements(group, &json!(null));
+        for subject in [Subject::Text, Subject::Table, Subject::Picture] {
+            let now = for_subject(group, saved.clone(), subject);
+            assert_eq!(now.len(), saved.len());
+            for (id, mode) in &saved {
+                let new = now.iter().find(|(key, _)| key == id).unwrap().1;
+                let own = own_tools(subject).contains(&id.as_str());
+                assert!(new == *mode || (own && new == IfRoom), "{id}");
+            }
         }
     }
-    assert_eq!(shown("text", Subject::Table), shown("text", Subject::Text));
-    assert!(shown("text", Subject::Picture).is_empty());
-    assert_eq!(
-        shown("elements", Subject::Table)[..2],
-        ["table-add", "table-delete"]
-    );
-    assert_eq!(
-        shown("elements", Subject::Picture)[..2],
-        ["image-size", "image-wrap"]
-    );
+    let mut saved = placements("elements", &json!(null));
+    saved
+        .iter_mut()
+        .find(|(id, _)| id == "image-crop")
+        .unwrap()
+        .1 = Always;
+    let now = for_subject("elements", saved, Subject::Picture);
+    assert_eq!(now[0], ("image-size".into(), IfRoom));
+    assert!(now.contains(&("image-crop".into(), Always)));
 }

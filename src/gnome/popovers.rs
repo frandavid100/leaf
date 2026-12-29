@@ -24,12 +24,33 @@ pub(super) struct FormatHeader {
     pub(super) parent_back: FormatBack,
     pub(super) title: String,
     pub(super) entry_page: RefCell<Option<String>>,
+    plain: Cell<bool>,
 }
 impl FormatHeader {
+    /// A menu needs no title over the page. Docked, its header has the button that closes it.
+    pub(super) fn hide_floating(&self) {
+        self.plain.set(true);
+        self.show_row(self.close.get_visible());
+    }
+    pub(super) fn show_floating(&self) {
+        self.plain.set(false);
+        self.show_row(true);
+    }
+    fn show_row(&self, on: bool) {
+        if let Some(row) = self.button.parent() {
+            row.set_visible(on);
+            if let Some(separator) = row.next_sibling() {
+                separator.set_visible(on);
+            }
+        }
+    }
     /// A docked panel has a close button where the floating one has its pin.
     pub(super) fn set_docked(&self, on: bool) {
         self.pin.set_visible(!on);
         self.close.set_visible(on);
+        if self.plain.get() {
+            self.show_row(on);
+        }
     }
     pub(super) fn home(&self) {
         self.label.set_text(&self.title);
@@ -51,10 +72,12 @@ impl FormatHeader {
     pub(super) fn page(&self, page: &str, label: &str, callback: impl Fn() + 'static) {
         self.back(label, callback);
         if self.entry_page.borrow().as_deref() == Some(page) {
-            self.arrow.set_visible(false);
-            self.button.set_can_target(false);
-            self.button.set_focusable(false);
-            self.back.borrow_mut().take();
+            // The first page leads back to the menu it was opened from, if there is one.
+            let parent = self.parent_back.borrow().clone();
+            self.arrow.set_visible(parent.is_some());
+            self.button.set_can_target(parent.is_some());
+            self.button.set_focusable(parent.is_some());
+            self.back.replace(parent);
         }
     }
 }
@@ -77,22 +100,6 @@ impl FormatPopoverGroup {
             } else {
                 wordcraft_gnome::t!("Pin")
             }));
-        }
-        let Some(dock) = self.dock.borrow().clone() else {
-            return;
-        };
-        if !on {
-            if !dock.wanted() {
-                dock.release();
-            }
-            return;
-        }
-        let open = self.entries.borrow().iter().find_map(|(pop, header)| {
-            let pop = pop.upgrade().filter(|pop| pop.is_visible())?;
-            Some((pop, header.clone()))
-        });
-        if let Some((pop, header)) = open {
-            dock.dock(&pop, &header);
         }
     }
     /// Whether the panels leave the page free instead of floating over it.
@@ -126,6 +133,9 @@ impl FormatPopoverGroup {
         x: f64,
         y: f64,
     ) {
+        if self.pinned.get() {
+            return;
+        }
         let surface = gesture.current_event().and_then(|e| e.surface());
         let hosts = self
             .hosts
@@ -294,6 +304,7 @@ pub(super) fn format_popover_header(
         parent_back: Rc::new(RefCell::new(None)),
         title: title.into(),
         entry_page: RefCell::new(None),
+        plain: Cell::default(),
     });
     let weak_header = Rc::downgrade(&h);
     pop.connect_closed(move |p| {

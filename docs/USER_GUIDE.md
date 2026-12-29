@@ -5,7 +5,7 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
 
 ## Open and save
 
-- **Open**, in the header, lists the recent documents, finds one by name and opens others.
+- The main menu, in the sidebar, opens documents and lists the recent ones.
   Ctrl+O opens the file chooser. A document that is already open shows its tab.
 - The dot beside the name means that there are unsaved changes. The folder is under the name.
 - Ctrl+S saves. Ctrl+Shift+S saves a copy: choose Word (DOCX) or OpenDocument (ODT) in the list.
@@ -13,8 +13,8 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
   turn on **Preferences › Save Automatically**.
 - Use DOCX for footnotes, equations, contents, floating images and comments. Leaf says so before
   it would lose something in ODT.
-- The document menu, with three dots, has Export (PDF and other formats), Print, Page Setup, Document Properties,
-  the zoom, **File** (rename, duplicate, template, password) and **Tools** (word count,
+- The document menu, with three dots, has Undo and Redo, Export (PDF and other formats), Print,
+  Page Setup and Document Properties in one window, the zoom, **File** (rename, duplicate, template, password) and **Tools** (word count,
   go to page, compare versions, clean up text, reduce image size). Page Setup has the paper, the
   margins, the background and the columns of the selected text.
 
@@ -28,22 +28,26 @@ to show the bars.
 ## Format
 
 - The bottom toolbar has the style and the usual tools. With the cursor in a table or a picture
-  selected, it shows the tools for them. The menu at its end has the rest of the text and paragraph format,
-  and **Customize Toolbar**.
-- **Image**, **Table** and **Elements** have one menu for each element, to insert it and to change
-  it. Elements has shapes, links, comments, notes, headers and footers, breaks, contents,
-  bookmarks, equations, symbols, dates and other documents. Each menu shows only what can be done
-  at the cursor.
-- The pin in a format panel keeps it at the side of the page. In a narrow window, panels open at
-  the bottom.
+  selected, it adds the tools for them.
+- Every tool has one of three places. **Always in the Toolbar**: it never leaves it, and the
+  toolbar scrolls if the window is too narrow. **If There Is Room**: it waits in the menu at the end
+  of the toolbar while it does not fit. **In More Options**: for what is seldom used. That menu has a
+  section for the text, one for the paragraph and one for the elements, each with its own More
+  Options. Choose the places in **Customize Toolbar**.
+- Every element has one menu, to insert it and to change it: images, tables, shapes, links,
+  comments, notes, headers and footers, breaks, contents, bookmarks, equations, symbols, dates and
+  other documents. What cannot be used at the cursor is greyed out.
+- The menus of **Image** and **Table** have a submenu for each subject, such as Size or Rows and
+  Columns. The alignment buttons of the toolbar also move the selected image.
+- The pin in a format panel keeps it open. In a narrow window, panels open at the bottom.
 - Right-click the text, a table or a picture for its own commands.
-- Undo and Redo are in the header; their arrows open the history.
+- Undo and Redo are also in the header; their arrows open the history.
 - Measurements are in centimetres, or in inches where they are usual.
 
 ## Sidebar
 
-F9 shows or hides it. **Pages** has the thumbnails, **Structure** the headings, tables, images
-and bookmarks, and **Review** the comments, corrections and suggested changes. Ctrl+F searches
+F9 shows or hides it. The list at its top chooses between **Pages**, the thumbnails, and
+**Structure**, the headings, tables, images and bookmarks. **Review** has the comments, corrections and suggested changes. Ctrl+F searches
 and Ctrl+H replaces.
 
 To suggest changes instead of making them, choose **Suggest** in the document menu. The header

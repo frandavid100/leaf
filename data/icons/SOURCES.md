@@ -12,3 +12,8 @@ supported runtime. Other standard symbols are supplied by GTK/Adwaita.
 `unsaved-symbolic.svg` (the dot of a document with unsaved changes),
 `font-size-symbolic.svg` and `text-color-symbolic.svg` are original 16-pixel
 symbols created for Leaf under the same terms.
+
+The six `element-*` symbols (shape, note, headers, break, contents and equation) are
+original 16-pixel symbols created for Leaf under the same terms, for the elements of the
+bottom toolbar.
+`drop-cap-symbolic.svg` is another one, made in the same way.

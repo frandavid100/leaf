@@ -26,7 +26,6 @@ impl AdaptiveTools {
             templates::align_start(&ui);
         }
         self.narrow.set(width < 640);
-        ui.open_menu.width(width);
         if let Some(history) = ui.history_controls.borrow().as_ref() {
             history.width(width);
         }

@@ -353,7 +353,7 @@ pub fn set_toolbar(group: &str, order: &[(String, bool)]) -> Result<(), String> 
                 (
                     id.clone(),
                     if *on {
-                        crate::toolbar::Placement::Toolbar
+                        crate::toolbar::Placement::IfRoom
                     } else {
                         crate::toolbar::Placement::More
                     },

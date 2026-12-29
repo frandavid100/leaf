@@ -203,7 +203,7 @@ fn alpha30_controls(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) 
     assert!(
         !find_widget(&elements.pop, "picture-context")
             .unwrap()
-            .is_visible()
+            .is_sensitive()
     );
     assert!(
         find_widget(&elements.pop, "picture-insert")

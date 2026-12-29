@@ -1,37 +1,39 @@
 # Current decisions
 
-## 28/12/2026 — one menu for each element, to insert it and to change it
+## 29/12/2026 — three places for every tool, and menus by subject
 
-David asked for a clean-up of the menus after testing alpha.48, and chose this organization. His
-rule: there is no Insert menu, because "each element has its insertion and its editing together,
-in the same menu".
+David reviewed the menus by element and chose this. It replaces the parts of the entries of 28/12
+that say otherwise.
 
-- Image, Table and Elements are in the bottom toolbar. Elements lists the other twelve in one
-  level. Image and Table join the list when they are not in the toolbar.
-- A menu shows only what applies: nothing greyed out. Without a table at the cursor, the Table
-  panel only inserts one.
-- The last button of the toolbar is for text and paragraph format. It adds the tools of the
-  selected element only when they do not fit.
-- A right click has only what is about the thing under the pointer, without an Insert submenu.
-- Recent documents and closed tabs are only in the Open button. Export is one entry, with the
-  format in its window. Page background and columns are in Page Setup.
+- Every tool, elements included, has one of three places that the person chooses: always in the
+  toolbar, which scrolls rather than lose it; in the toolbar if there is room, and otherwise in the
+  menu at its end; or only in "More Options", for what most people almost never use.
+- That menu has three sections, text, paragraph and elements, each with its own "More Options". A
+  section with nothing else is one row without a title.
+- There is no Insert menu and no Elements button: each element has its insertion and its editing
+  in one menu, at the same level as Image and Table.
+- What cannot be used now is greyed out, not hidden.
+- A menu does not repeat what another tool does: simplify, do not compress. The alignment buttons
+  move a floating image, so its menu has no alignment.
+- Image and Table have one submenu for each subject. Their insertion entries stay at the bottom.
+- Undo and Redo are also in the document menu, Open and the recent documents are in the main
+  menu, Page Setup and Document Properties are one window, and Pages and Structure share a list.
+- A pinned panel floats. It does not take width from the document; in a narrow window it goes
+  below.
+- The zoom is one list, with the steps inside.
+- A right click has only what is about the thing under the pointer. Export is one entry, with the
+  format in its window.
 - Menus have 3 to 12 entries and one level of submenus, as GNOME's guidelines ask.
-
-This replaces "More Elements" and, for elements, the rule below about new entries: a new element
-goes in the Elements list, and a new action on one goes in its own menu.
 
 ## 28/12/2026 — GNOME's design (items 101 to 145)
 
-David approved the 45 proposals, including the five that change designs he had asked for:
+David approved the 45 proposals, including the ones that change designs he had asked for:
 
-- Undo and Redo are only in the header, not in the document menu (126).
-- With a table or a picture selected, the toolbar shows its tools. The saved toolbar does not
+- With a table or a picture selected, the toolbar adds its tools. The saved toolbar does not
   change (127).
-- A tool is in the toolbar or in the menu. The third choice, always visible, is gone: what does
-  not fit goes to a menu, and nothing scrolls (130).
-- A pinned panel goes beside the page instead of floating over it (132).
-- Pages, Structure and Review are three named buttons. The sidebar keeps its fixed width of 240,
-  so a long translation is shortened (140).
+- The sidebar keeps its fixed width of 240, so a long translation is shortened (140).
+
+On 29/12, after seeing them, he took back 126, 130, 132 and the three buttons of 140.
 
 Rules that follow: a problem that needs an answer is a dialog, a lasting state is a notice over
 the document and a finished action is a message only if it offers something to do. Deleting

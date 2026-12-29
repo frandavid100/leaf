@@ -1,21 +1,21 @@
 # Current state of Leaf
 
 
-## 28/12/2026 — menus organized by element, after alpha.48
+## 29/12/2026 — menus by element and three places for every tool, after alpha.48
 
-Asked for and approved by David. An Elements button in the toolbar has one menu for each element,
-to insert it and to change it; right click, the format menu, the main menu, Open and the document
-menu are shorter; Export is one window; Page Setup includes background and columns. No function
-was removed. [Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests:
-`--gnome145-ui-test` (menus of the elements) and the earlier interface checks with the new places.
+Reviewed and approved by David. Each element has one menu, to insert it and to change it, and any
+of them can be in the toolbar. Every tool is always in the toolbar, there if it fits, or in the
+"More Options" of its section of the menu at the end. The menus of images and tables have one
+submenu for each subject, and the alignment buttons move floating images. No function was removed.
+[Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test` (places,
+submenus and menus of the elements), `tests/toolbar_preferences.rs`, `tests/image_properties.rs`
+and the earlier interface checks with the new places.
 
 ## 28/12/2026 — 45 improvements towards GNOME's design, after alpha.48
 
 Items 101 to 145, chosen by David. One Leaf process for all its windows, tabs that become
-windows, an Open button with recent documents, clear save failures, notices over the document
-instead of dialogs, format panels pinned beside the page, a toolbar that follows the selection,
-Page Setup apart from Document Properties, one unit of measure, three named sidebar views,
-native shortcuts window and news in About. [Decisions](docs/DECISIONS.md),
+windows, clear save failures, notices over the document instead of dialogs, format panels below
+the page in narrow windows, a toolbar that follows the selection, one unit of measure, native shortcuts window and news in About. [Decisions](docs/DECISIONS.md),
 [guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test`, `tests/toolbar_preferences.rs`; the
 earlier interface checks were adapted. Not tried in the installed Flatpak nor in GNOME 51.
 
@@ -28,9 +28,8 @@ level down.
 - Table context menu: Split or Join, and Sort and Calculate.
 - The formatting menu lists Text and Paragraph directly when every tool fits.
 - Preferences: one short page. New Documents and Corrections While Typing open their own.
-  Bottom Toolbar lists the tools in use; the others are under Add More Tools.
-- The toolbar shows font size and text color by default. They leave it first when space runs
-  out. A toolbar that was already customized keeps its tools.
+  Bottom Toolbar lists the tools in use; the others are under In More Options.
+- The toolbar shows font size and text color by default. A toolbar that was already customized keeps its tools.
 - New documents use A4 except in regions where Letter is usual, and the language of the
   computer with its region. Without a region they keep Letter and en-US.
 

@@ -69,7 +69,7 @@ pub(super) struct Ui {
     pub(super) sidebar_pages: gtk::Stack,
     pub(super) navigation_pages: gtk::Stack,
     pub(super) navigation_button: gtk::ToggleButton,
-    pub(super) sidebar_views: SidebarViews,
+    pub(super) navigation_selector: gtk::Box,
     pub(super) representation: gtk::DropDown,
     pub(super) _header_heights: gtk::SizeGroup,
     pub(super) last_navigation: Cell<&'static str>,
@@ -88,7 +88,6 @@ pub(super) struct Ui {
     pub(super) font_install_dialog: RefCell<Option<adw::Dialog>>,
     pub(super) host: std::rc::Weak<Workspace>,
     pub(super) open_button: gtk::Button,
-    pub(super) open_menu: open_menu::OpenMenu,
     /// Shown in the header while new edits are tracked.
     pub(super) suggesting: gtk::MenuButton,
     /// The notice that offers to undo, and the document it can undo.
@@ -97,6 +96,7 @@ pub(super) struct Ui {
     pub(super) paragraph: RefCell<Option<Rc<ParagraphPopover>>>,
     pub(super) picture: RefCell<Option<Rc<PicturePopover>>>,
     pub(super) table_popover: RefCell<Option<gtk::Popover>>,
+    pub(super) subject_menus: RefCell<Vec<Rc<subject_menu::SubjectMenu>>>,
     pub(super) tab_bar: adw::TabBar,
     pub(super) outside_controller: RefCell<Option<gtk::GestureClick>>,
     pub(super) context_popovers: RefCell<
@@ -177,6 +177,7 @@ pub(super) struct Ui {
     pub(super) ruler: RefCell<Option<Rc<Ruler>>>,
     pub(super) history_controls: RefCell<Option<Rc<HistoryControls>>>,
     pub(super) repeat_action: RefCell<wordcraft_gnome::history::RepeatHistory>,
+    pub(super) document_menu_open: Cell<bool>,
     pub(super) document_menu: RefCell<Option<glib::WeakRef<gtk::Popover>>>,
     pub(super) undo_button: gtk::Button,
     pub(super) redo_button: gtk::Button,

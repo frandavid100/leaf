@@ -113,7 +113,7 @@ pub(in crate::gnome) fn captions_ui_test(
         w.set_title(Some("Leaf Caption Regression"));
         match phase.get() {
             0 => {
-                // Without an image, only what inserts one is shown.
+                // Without an image, only what inserts one can be used.
                 elements.show("image");
             }
             1 => unreachable!(),
@@ -122,7 +122,7 @@ pub(in crate::gnome) fn captions_ui_test(
                     &format_dock::body(&elements.pop).unwrap(),
                     "picture-show-caption",
                 );
-                assert!(!button.is_mapped() && !button.is_sensitive());
+                assert!(button.is_mapped() && !button.is_sensitive());
                 assert!(
                     find_widget(&format_dock::body(&elements.pop).unwrap(), "picture-insert")
                         .unwrap()

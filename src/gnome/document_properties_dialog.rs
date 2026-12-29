@@ -43,16 +43,6 @@ pub(super) fn show_document_properties(
     show_properties(ui, parent, None)
 }
 
-/// The page of the section where the cursor is.
-pub(super) fn show_page_setup(ui: &Rc<Ui>, parent: &ApplicationWindow) -> DocumentProperties {
-    let section = ui
-        .current
-        .borrow_mut()
-        .as_mut()
-        .map_or(0, |d| page_options::current_section(&mut d.session));
-    show_section_properties(ui, parent, section)
-}
-
 pub(super) fn show_section_properties(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
@@ -87,7 +77,7 @@ fn show_properties(
     let identity = Rc::new(Cell::new(document_identity(ui)));
     let window = adw::Dialog::builder()
         .title(if target.is_some() {
-            wordcraft_gnome::t!("Page Setup")
+            wordcraft_gnome::t!("Section Properties")
         } else {
             wordcraft_gnome::t!("Document Properties")
         })
@@ -105,7 +95,7 @@ fn show_properties(
             .map_or(1, |d| d.session.doc.sections().len());
         if count > 1 {
             header.set_title_widget(Some(&adw::WindowTitle::new(
-                wordcraft_gnome::t!("Page Setup"),
+                wordcraft_gnome::t!("Section Properties"),
                 &wordcraft_gnome::i18n::interpolate(
                     wordcraft_gnome::t!("Section {number} of {count}"),
                     &[
@@ -297,7 +287,6 @@ fn show_properties(
         widths.push((width, spacing));
     }
     let more = adw::PreferencesGroup::new();
-    more.set_visible(target.is_some());
     page.add(&more);
     let selected = ui
         .current
@@ -307,12 +296,12 @@ fn show_properties(
     for (title, name, visible) in [
         (
             wordcraft_gnome::t!("Page Background"),
-            "page-setup-background",
+            "properties-background",
             true,
         ),
         (
             wordcraft_gnome::t!("Columns for the Selected Text"),
-            "page-setup-columns",
+            "properties-columns",
             selected,
         ),
     ] {
@@ -329,7 +318,7 @@ fn show_properties(
             let (Some(ui), Some(parent)) = (weak.upgrade(), parent.upgrade()) else {
                 return;
             };
-            if name == "page-setup-columns" {
+            if name == "properties-columns" {
                 // It changes the same section as this dialog, which would be out of date.
                 if let Some(window) = window.upgrade() {
                     window.close();

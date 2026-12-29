@@ -28,6 +28,8 @@ pub(super) struct HistoryControls {
     redo: gtk::MenuButton,
     undo_model: gio::Menu,
     redo_model: gio::Menu,
+    pub(super) document_model: gio::Menu,
+    pub(super) actions: gio::SimpleActionGroup,
 }
 pub(super) fn remember_repeat(ui: &Rc<Ui>) {
     if let Some(d) = ui.current.borrow().as_ref() {
@@ -125,7 +127,9 @@ impl HistoryControls {
                 (
                     d.session.undo_labels(),
                     // Walk redo snapshots only when a history picker is actually open.
-                    if self.redo.popover().is_some_and(|p| p.is_visible()) {
+                    if self.redo.popover().is_some_and(|p| p.is_visible())
+                        || ui.document_menu_open.get()
+                    {
                         engine_history::labels(&d.session, true)
                     } else {
                         d.session
@@ -186,6 +190,17 @@ impl HistoryControls {
                 ui.redo_button.set_child(Some(&history_icon(true)));
             }
         }
+        self.document_model.remove_all();
+        self.document_model
+            .append_submenu(Some(wordcraft_gnome::t!("Undo")), &self.undo_model);
+        self.document_model.append_submenu(
+            Some(if repeat {
+                wordcraft_gnome::t!("Repeat Last Action")
+            } else {
+                wordcraft_gnome::t!("Redo")
+            }),
+            &self.redo_model,
+        );
         ui.redo_button.set_sensitive(!redo.is_empty() || repeat);
         accessible_name(
             &ui.redo_button,
@@ -335,6 +350,8 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         redo,
         undo_model,
         redo_model,
+        document_model: gio::Menu::new(),
+        actions,
     })
 }
 pub(super) fn refresh_history_controls(ui: &Rc<Ui>) {

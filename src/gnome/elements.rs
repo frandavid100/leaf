@@ -64,28 +64,12 @@ impl ElementsPanel {
     pub(super) fn home(&self) {
         self.active.replace("home".into());
         self.header.home();
-        // GTK does not open a popover that is taller than the space it has.
-        let window = self.ui.upgrade().and_then(|ui| ui.host.upgrade());
-        let height = window.map_or(850, |host| host.window.height());
-        if let Some(scroll) = self.stack.child_by_name("home") {
-            if let Some(scroll) = scroll.downcast_ref::<gtk::ScrolledWindow>() {
-                scroll.set_max_content_height((height - 130).clamp(200, 640));
-            }
-        }
         self.stack.set_visible_child_name("home");
     }
     pub(super) fn show(self: &Rc<Self>, page: &str) {
         if let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) {
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                if format_dock::shown(&self.pop)
-                    && self.pop.parent().as_ref() == Some(tools.elements.upcast_ref())
-                    && self.header.entry_page.borrow().is_none()
-                {
-                    // A row of the list is nested navigation: Back returns to the list.
-                    self.prepare(page);
-                } else {
-                    tools.open_group("elements", Some(page));
-                }
+                tools.open_group("elements", Some(page));
                 return;
             }
         } else {
@@ -135,6 +119,7 @@ impl ElementsPanel {
                 });
             }
         }
+        subject_menu::reset(&ui, page);
         let origin = match page {
             "table" => ui.table_popover.borrow().clone(),
             "image" => ui.picture.borrow().as_ref().map(|p| p.pop.clone()),
@@ -199,6 +184,13 @@ impl ElementsPanel {
             } else {
                 page
             });
+        self.title(page);
+    }
+    pub(super) fn shows(&self, page: &str) -> bool {
+        *self.active.borrow() == page
+    }
+    /// Name the page in the header, with its way back.
+    pub(super) fn title(self: &Rc<Self>, page: &str) {
         let weak = Rc::downgrade(self);
         let title = match page {
             "table" => wordcraft_gnome::t!("Table"),
@@ -331,7 +323,7 @@ impl ElementsPanel {
             }
         });
         let properties = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        properties.set_visible(targeted);
+        properties.set_sensitive(targeted);
         let options = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let scroll = gtk::ScrolledWindow::new();
         scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -340,7 +332,6 @@ impl ElementsPanel {
         options.append(&properties);
         scroll.set_child(Some(&options));
         self.toc.append(&scroll);
-        scroll.set_visible(targeted);
         let label = gtk::Label::new(Some(wordcraft_gnome::t!("Current Table of Contents")));
         label.set_xalign(0.);
         label.add_css_class("heading");
@@ -360,13 +351,12 @@ impl ElementsPanel {
         hint.add_css_class("dim-label");
         hint.set_visible(false);
         options.append(&hint);
-        if targeted {
-            self.toc
-                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        }
-        if index {
+        self.toc
+            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        {
             let update = style_menu_button(wordcraft_gnome::t!("Update Indexes"));
             update.set_widget_name("elements-toc-update");
+            update.set_sensitive(index);
             let (weak, pop) = (Rc::downgrade(ui), self.pop.downgrade());
             update.connect_clicked(move |_| {
                 if let Some(pop) = pop.upgrade() {
@@ -384,16 +374,16 @@ impl ElementsPanel {
             .borrow()
             .as_ref()
             .is_some_and(|d| wordcraft_gnome::references::caption_kind(&d.session).is_some());
-        if can_caption {
-            let caption = gio::Menu::new();
-            menu_item(
-                &caption,
-                wordcraft_gnome::t!("Table or Image Title"),
-                "insert-caption",
-                None,
-            );
-            action_rows(&self.toc, &self.pop, &caption, "elements-action");
+        let caption = gio::Menu::new();
+        let item = gio::MenuItem::new(
+            Some(wordcraft_gnome::t!("Table or Image Title")),
+            Some("win.insert-caption"),
+        );
+        if !can_caption {
+            item.set_attribute_value("unavailable", Some(&true.to_variant()));
         }
+        caption.append_item(&item);
+        action_rows(&self.toc, &self.pop, &caption, "elements-action");
         let identity = document_identity(ui);
         let selection = ui.current.borrow().as_ref().map(|d| d.session.sel.clone());
         let weak = Rc::downgrade(ui);
@@ -460,13 +450,8 @@ pub(super) fn install_elements(ui: &Rc<Ui>, bar: &gtk::Box) -> Rc<ElementsPanel>
     stack.set_interpolate_size(true);
     stack.set_vhomogeneous(false);
     stack.set_hhomogeneous(false);
-    let home = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    action_rows(&home, &pop, &elements_menu(), "format-row-elements");
-    let scroll = gtk::ScrolledWindow::new();
-    scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    scroll.set_propagate_natural_height(true);
-    scroll.set_child(Some(&home));
-    stack.add_named(&scroll, Some("home"));
+    // Where the panel waits while it is closed: the menu of the toolbar has the lists.
+    stack.add_named(&gtk::Box::new(gtk::Orientation::Vertical, 0), Some("home"));
     let toc = gtk::Box::new(gtk::Orientation::Vertical, 6);
     stack.add_named(&toc, Some("toc"));
     let actions = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -537,7 +522,11 @@ fn action_rows(
             .trim_start_matches("insert-");
         let button = style_menu_button(&label);
         button.set_widget_name(&format!("{prefix}-{id}"));
-        button.set_action_name(Some(&action));
+        if model.item_attribute_value(n, "unavailable", None).is_some() {
+            button.set_sensitive(false);
+        } else {
+            button.set_action_name(Some(&action));
+        }
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let name = gtk::Label::new(Some(&label));
         name.set_xalign(0.);

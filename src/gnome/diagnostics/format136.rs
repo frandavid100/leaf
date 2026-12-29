@@ -23,24 +23,6 @@ fn scroll_to_control(widget: &gtk::Widget) {
         }
     }
 }
-fn action_widget(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
-    if root
-        .clone()
-        .dynamic_cast::<gtk::Actionable>()
-        .ok()
-        .is_some_and(|w| w.action_name().as_deref() == Some(name))
-    {
-        return Some(root.clone());
-    }
-    let mut child = root.first_child();
-    while let Some(w) = child {
-        child = w.next_sibling();
-        if let Some(found) = action_widget(&w, name) {
-            return Some(found);
-        }
-    }
-    None
-}
 #[allow(deprecated)]
 pub(in crate::gnome) fn format136_ui_test(
     ui: &Rc<Ui>,
@@ -191,25 +173,33 @@ pub(in crate::gnome) fn format136_ui_test(
                         styles.main();
                         styles_menu.popup();
                     }
+                    // Its "More Options" lists the elements that are only there.
                     _ => {
-                        elements.home();
                         format_bar::open_group(&u, "elements", None);
                     }
                 }
                 phase.set(1);
             }
-            1 if pop.is_mapped() => {
+            1 if family == 3 || pop.is_mapped() => {
+                let pop = if family == 3 {
+                    let tools = u.quick_tools.borrow().as_ref().unwrap().clone();
+                    tools.overflow.popover().unwrap()
+                } else {
+                    pop
+                };
+                if !pop.is_mapped() {
+                    return glib::ControlFlow::Continue;
+                }
                 let target = if family == 3 {
-                    let target = action_widget(pop.upcast_ref(), &format!("win.elements-{row}"));
-                    if let Some(target) = target.filter(|t| t.is_mapped() && t.is_sensitive()) {
-                        target
-                    } else {
-                        // Table and Image have their own buttons, and are only listed
-                        // when those do not fit; inspect their shared body.
+                    let target = find_widget(&pop, &format!("more-tool-elements-{row}"));
+                    let Some(target) = target else {
+                        // Table and Image have their own buttons; inspect their body.
+                        pop.popdown();
                         elements.show(row);
                         phase.set(3);
                         return glib::ControlFlow::Continue;
-                    }
+                    };
+                    target
                 } else {
                     find_widget(&pop, row).unwrap()
                 };
@@ -319,6 +309,11 @@ pub(in crate::gnome) fn format136_ui_test(
                     // The new page is mapped, but its long list has not yet
                     // received an allocation. Scroll only after that layout.
                     phase.set(6);
+                } else if family == 3 && !header.arrow.is_visible() {
+                    // From its own button there is no list to go back to.
+                    pop.popdown();
+                    index.set(index.get() + 1);
+                    phase.set(0);
                 } else {
                     phase.set(7);
                 }
@@ -407,16 +402,23 @@ pub(in crate::gnome) fn format136_ui_test(
             8 if ack.exists() => {
                 ticket.set(ticket.get() + 1);
                 let expected = match family {
-                    0 => wordcraft_gnome::t!("Text"),
-                    1 => wordcraft_gnome::t!("Paragraph"),
-                    2 => wordcraft_gnome::t!("Style"),
-                    _ => wordcraft_gnome::t!("Elements"),
+                    0 => Some(wordcraft_gnome::t!("More Text Options")),
+                    1 => Some(wordcraft_gnome::t!("More Paragraph Options")),
+                    2 => Some(wordcraft_gnome::t!("Style")),
+                    _ => None,
                 };
-                assert_eq!(
-                    header.label.text(),
-                    expected,
-                    "Back returns to the actual family home"
-                );
+                if let Some(expected) = expected {
+                    assert_eq!(
+                        header.label.text(),
+                        expected,
+                        "Back returns to the actual family home"
+                    );
+                } else {
+                    let list = find_widget(&w, &format!("more-tool-elements-{row}"));
+                    assert!(list.unwrap().is_mapped(), "Back returns to the list");
+                    let tools = u.quick_tools.borrow().as_ref().unwrap().clone();
+                    tools.overflow.popdown();
+                }
                 assert_eq!(
                     u.current.borrow().as_ref().unwrap().session.doc,
                     *original.borrow().as_ref().unwrap()

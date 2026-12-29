@@ -145,7 +145,7 @@ fn install_row_drag(
     });
     handle.add_controller(drag);
 }
-/// A row with the tool, its icon and the button that adds it to the toolbar or removes it.
+/// A row with the tool, its icon and the choice of its placement.
 fn tool_row(
     dialog: &adw::PreferencesDialog,
     list: &gtk::ListBox,
@@ -159,44 +159,50 @@ fn tool_row(
     row.set_widget_name(&format!("toolbar-preference-{group}-{}", tool.id));
     row.set_focusable(true);
     row.add_prefix(&gtk::Image::from_icon_name(tool.icon));
-    let present = mode != Placement::More;
-    let (icon, label) = if present {
-        (
-            "list-remove-symbolic",
-            wordcraft_gnome::t!("Remove from the Toolbar"),
-        )
-    } else {
-        (
-            "list-add-symbolic",
-            wordcraft_gnome::t!("Add to the Toolbar"),
-        )
-    };
-    let choice = gtk::Button::from_icon_name(icon);
+    // Same order as Placement::ALL.
+    let choice = gtk::DropDown::from_strings(&[
+        wordcraft_gnome::t!("Always in the Toolbar"),
+        wordcraft_gnome::t!("If There Is Room"),
+        wordcraft_gnome::t!("In More Options"),
+    ]);
     choice.set_widget_name(&format!("toolbar-placement-{group}-{}", tool.id));
-    choice.add_css_class("flat");
     choice.set_valign(gtk::Align::Center);
-    choice.set_tooltip_text(Some(label));
-    accessible_name(&choice, &format!("{label}: {}", tool.label));
-    if !present {
-        row.set_activatable_widget(Some(&choice));
-    }
+    let position = Placement::ALL.iter().position(|each| *each == mode);
+    choice.set_selected(position.unwrap_or(0) as u32);
+    accessible_name(
+        &choice,
+        &wordcraft_gnome::i18n::interpolate(
+            wordcraft_gnome::t!("Placement of {label}"),
+            &[("label", tool.label.into())],
+        ),
+    );
     row.add_suffix(&choice);
     let (weak, list, id) = (dialog.downgrade(), list.downgrade(), tool.id);
-    choice.connect_clicked(move |_| {
+    choice.connect_selected_notify(move |choice| {
         let Some(dialog) = weak.upgrade() else { return };
+        let Some(&mode) = Placement::ALL.get(choice.selected() as usize) else {
+            return;
+        };
         let mut order = wordcraft_gnome::preferences::toolbar_placements(group);
         let Some(index) = order.iter().position(|(key, _)| key == id) else {
             return;
         };
-        if present {
-            order[index].1 = Placement::More;
-        } else {
+        let before = std::mem::replace(&mut order[index].1, mode);
+        if before == mode {
+            return;
+        }
+        if before == Placement::More {
             // A tool that enters the toolbar goes after those already there.
             let item = order.remove(index);
             let end = shown(&order).last().map_or(0, |last| last + 1);
-            order.insert(end, (item.0, Placement::Toolbar));
+            order.insert(end, item);
         }
         if !save(&dialog, group, &order) {
+            let old = Placement::ALL.iter().position(|each| *each == before);
+            choice.set_selected(old.unwrap_or(0) as u32);
+            return;
+        }
+        if before != Placement::More && mode != Placement::More {
             return;
         }
         // The row changes place once GTK has finished with the click.
@@ -232,37 +238,47 @@ fn populate(dialog: &adw::PreferencesDialog, list: &gtk::ListBox, group: &'stati
         handle.set_can_target(true);
         handle.set_size_request(24, 24);
         row.add_prefix(&handle);
-        // Explicit native actions allow keyboard reordering without dragging.
-        for (direction, icon, label) in [
-            (-1, "go-up-symbolic", wordcraft_gnome::t!("Move Up")),
-            (1, "go-down-symbolic", wordcraft_gnome::t!("Move Down")),
-        ] {
-            let button = gtk::Button::from_icon_name(icon);
-            button.add_css_class("flat");
-            button.set_valign(gtk::Align::Center);
-            button.set_widget_name(&format!("toolbar-move-{group}-{}-{direction}", tool.id));
-            accessible_name(&button, label);
-            button.set_tooltip_text(Some(label));
-            let target = place
-                .checked_add_signed(direction)
-                .and_then(|place| shown.get(place).copied());
-            button.set_sensitive(target.is_some());
-            let (dialog, list, id) = (dialog.downgrade(), list.downgrade(), tool.id);
-            button.connect_clicked(move |_| {
-                if let (Some(dialog), Some(list), Some(target)) =
-                    (dialog.upgrade(), list.upgrade(), target)
-                {
-                    move_to(&dialog, &list, group, id, target);
-                }
-            });
-            row.add_suffix(&button);
-        }
+        // The same without dragging, from the keyboard.
+        let hint = wordcraft_gnome::t!("Drag, or press Alt+Up or Alt+Down, to change the order");
+        handle.set_tooltip_text(Some(hint));
+        row.update_property(&[gtk::accessible::Property::Description(hint)]);
+        let keys = gtk::EventControllerKey::new();
+        keys.set_name(Some("reorder"));
+        let (before, after) = (
+            place
+                .checked_sub(1)
+                .and_then(|place| shown.get(place))
+                .copied(),
+            shown.get(place + 1).copied(),
+        );
+        let (weak_dialog, weak_list, id) = (dialog.downgrade(), list.downgrade(), tool.id);
+        keys.connect_key_pressed(move |_, key, _, state| {
+            if !state.contains(gdk::ModifierType::ALT_MASK) {
+                return glib::Propagation::Proceed;
+            }
+            let target = match key {
+                gdk::Key::Up | gdk::Key::KP_Up => before,
+                gdk::Key::Down | gdk::Key::KP_Down => after,
+                _ => return glib::Propagation::Proceed,
+            };
+            if let Some(target) = target {
+                let (weak_dialog, weak_list) = (weak_dialog.clone(), weak_list.clone());
+                glib::idle_add_local_once(move || {
+                    if let (Some(dialog), Some(list)) = (weak_dialog.upgrade(), weak_list.upgrade())
+                    {
+                        move_to(&dialog, &list, group, id, target);
+                    }
+                });
+            }
+            glib::Propagation::Stop
+        });
+        row.add_controller(keys);
         handle.set_widget_name(&format!("toolbar-drag-{group}-{}", tool.id));
         install_row_drag(dialog, list, &handle, group, tool.id, place);
         list.append(&row);
     }
     let more = adw::ExpanderRow::new();
-    more.set_title(wordcraft_gnome::t!("Add More Tools"));
+    more.set_title(wordcraft_gnome::t!("In More Options"));
     more.set_widget_name(&more_name);
     for (index, (_, mode)) in order.iter().enumerate() {
         if let Some(tool) = tool(index).filter(|_| *mode == Placement::More) {
@@ -288,7 +304,7 @@ pub(super) fn add(dialog: &adw::PreferencesDialog) {
         group.set_title(title);
         if key == "text" {
             group.set_description(Some(wordcraft_gnome::t!(
-                "These are the tools in the toolbar, in order. Drag them to change it."
+                "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
             )));
         }
         let list = gtk::ListBox::new();
