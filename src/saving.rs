@@ -73,12 +73,17 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
 /// The formats a copy can be written in, with less than a document keeps.
 pub const EXPORTED: [&str; 4] = ["rtf", "md", "html", "txt"];
 
+/// The format of [`EXPORTED`] a file name asks for.
+pub fn exported_format(path: &Path) -> Option<&'static str> {
+    let extension = path.extension()?;
+    EXPORTED
+        .into_iter()
+        .find(|kind| extension.eq_ignore_ascii_case(kind))
+}
+
 /// Write a copy in another format. The document keeps its own file and its state.
 pub fn export(session: &Session, path: &Path) -> Result<(), String> {
-    let known = path
-        .extension()
-        .is_some_and(|ext| EXPORTED.iter().any(|kind| ext.eq_ignore_ascii_case(kind)));
-    if !known {
+    if exported_format(path).is_none() {
         return Err(
             wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
         );
@@ -89,6 +94,26 @@ pub fn export(session: &Session, path: &Path) -> Result<(), String> {
     let mut copy = Session::new(session.doc.clone());
     crate::references::refresh_derived(&mut copy)?;
     copy.run("file.save", &json!({"path": path, "copy": true}))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Write a copy in a format that was chosen before the file name. A name that says another of
+/// the formats wins. One that says none is kept as it is, because the file chooser has already
+/// asked about replacing that file, and Flatpak only lets Leaf write that one.
+pub fn export_as(session: &Session, path: &Path, format: &str) -> Result<(), String> {
+    if exported_format(path).is_some() {
+        return export(session, path);
+    }
+    if destination(path).is_ok_and(|same| same == path) {
+        return Err(
+            wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
+        );
+    }
+    let folder = crate::comparison::Private::new()?;
+    let copy = folder.0.join("copy").with_extension(format);
+    export(session, &copy)?;
+    std::fs::copy(&copy, path)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }

@@ -1,29 +1,27 @@
 {
-  "release_report": "docs/ALPHA47_REVIEW.md",
+  "release_report": "docs/ALPHA48_REVIEW.md",
   "verified": true,
-  "version": "0.1.0-alpha.47",
-  "source": "258c6860df7eef4af6a643c2553ba18976371905",
-  "native_source": "258c6860df7eef4af6a643c2553ba18976371905",
-  "native_run": 52246862231,
-  "candidate_run": 52246862231,
-  "release_url": "https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47",
-  "published_at": "2026-12-28T10:13:50Z",
-  "closed_issues": [
-    277
-  ],
+  "version": "0.1.0-alpha.48",
+  "source": "77a9e522939ca9b13eb7fdf2eadaaad83b73487e",
+  "native_source": "77a9e522939ca9b13eb7fdf2eadaaad83b73487e",
+  "native_run": 52392997905,
+  "candidate_run": 52392997905,
+  "release_url": "https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.48",
+  "published_at": "2026-12-29T07:11:16Z",
+  "closed_issues": [],
   "asset_sha256": {
-    "Leaf-0.1.0-alpha.47-x86_64.flatpak": "a5acbde3518908d7e13ba19adeb683db37b76b620633bba9dd089de90111de8e",
-    "Leaf-0.1.0-alpha.47-flatpark-x86_64.tar.xz": "d974bd55a8f0395790e02ae1bced862ce555782fec001738cedefe10e12761d3",
-    "Leaf-0.1.0-alpha.47-dictionary-test.zip": "07d603790ed214089e2cddddc851137e126f345b22c8cdaa1a14fd3bb4a39fe1",
+    "Leaf-0.1.0-alpha.48-x86_64.flatpak": "e293b33fdc1423829fb5d066ba63f50c1d46268182d457b4eef49489e4ebc315",
+    "Leaf-0.1.0-alpha.48-flatpark-x86_64.tar.xz": "b42504a1a3ef75ac5655a15fbe8d7e7c79eafc0856f41adbe3325b7f1a239e23",
+    "Leaf-0.1.0-alpha.48-dictionary-test.zip": "b12f7126289d15d604685a5f9189624c3be6981935c0c2944a0b202f1db71fd8",
     "INSTALL.md": "c90ad7f40a7273e39c342dfa250a43c454ec74bc13974dcf2d1ce74c4b22ace2",
-    "source-commit.txt": "083c7d865a42cc9504945d694ba1659038e86c164760fca2ddfa0925cf738392",
+    "source-commit.txt": "ba3868e86ca7aeb1506f5b0868ca63283277145b5126f2bff9263610ab4cbdc0",
     "runtime.txt": "cc98943bf0d0696d69c2e647f51ef070a92528714cd03342e77b1d45a92efa3c",
     "runtime-commit.txt": "b57a1216eb0ddaff40b86692bb71de5961b015d60dfbfd61abdcdb469497e496",
     "flatpak-metadata.txt": "7f5c2869203f08caf805e0953121bf5662a945d1022c45ea4820a5a7d6dffaa0",
-    "flatpak-smoke.log": "90b584fdde972ebbb651c89442626703bacdc8112a48dce89b7cf06daec67530",
-    "flatpark-smoke.log": "eac001675b1d8e2ad7d1707b063534628c105d7db8270644bb5b4498523fdad4",
-    "candidate.json": "05122f4814569a7b6240ce8923bd227dc46c23cf7366427359cc5fdc0daacc42",
-    "RELEASE_NOTES.md": "f60aefc145bd046c070036c10a8bff820d929bc297eebdece9f1acd993c7b534",
-    "SHA256SUMS": "934630f73053a469fc8a1fbacddd297884b045cd8cd2b0f0b0f24f4541f61f3d"
+    "flatpak-smoke.log": "b60cfca996ed498e07b12f9ae34d513de0e2bcf3324f688034ee92f20fd6af08",
+    "flatpark-smoke.log": "34a59954ffac34b58893bbe249fec64c3caf68e241b6ad0f11e3eaa6fb3c840f",
+    "candidate.json": "f09f56700881b610f73f4c26a98cfde579a36a45bfbd95b57c783778c3e482f3",
+    "RELEASE_NOTES.md": "796778e70a5ca00ce64246eb3ea367080ba3502e43111322ab84dffd60a4f1b1",
+    "SHA256SUMS": "04d57dc18dbd694863b1797f8e584841c4d2ec0347e2b05d52f8b6cfd35217b9"
   }
 }

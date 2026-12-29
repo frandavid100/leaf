@@ -306,6 +306,24 @@ pub(super) fn show_document_context(
         );
     }
 
+    // The indexes a file brings keep what their author left in them until this is chosen.
+    let index =
+        ui.current.borrow().as_ref().is_some_and(|d| {
+            wordcraft_gnome::references::in_index(&d.session, &d.session.sel.focus)
+        });
+    if index {
+        context_item(
+            &root,
+            &group,
+            &pop,
+            ui,
+            wordcraft_gnome::t!("Update Indexes"),
+            "update-indexes",
+            true,
+            |ui| super::references::reference_action(ui, wordcraft_gnome::references::update),
+        );
+    }
+
     if ui
         .current
         .borrow()
@@ -519,13 +537,6 @@ pub(super) fn show_document_context(
                     "delete",
                     DELETE.map(|(title, command)| (title(), command)).to_vec(),
                 ),
-                (
-                    wordcraft_gnome::t!("Calculate"),
-                    "calculate",
-                    table_data::CALCULATE
-                        .map(|(title, command)| (title(), command))
-                        .to_vec(),
-                ),
             ] {
                 let sub = gio::Menu::new();
                 for (i, (label, cmd)) in items.into_iter().enumerate() {
@@ -580,13 +591,12 @@ pub(super) fn show_document_context(
                     table_command(u, "table.splitTable", serde_json::json!({}));
                 },
             );
-            specific.append_submenu(Some(wordcraft_gnome::t!("Split")), &split);
             let join =
                 ui.current.borrow().as_ref().is_some_and(|d| {
                     wordcraft_gnome::tables::join_unavailable(&d.session).is_none()
                 });
             context_item(
-                &specific,
+                &split,
                 &group,
                 &pop,
                 ui,
@@ -595,9 +605,11 @@ pub(super) fn show_document_context(
                 join,
                 join_next_table,
             );
+            specific.append_submenu(Some(wordcraft_gnome::t!("Split or Join")), &split);
+            let data = gio::Menu::new();
             let p = parent.downgrade();
             context_item(
-                &specific,
+                &data,
                 &group,
                 &pop,
                 ui,
@@ -610,8 +622,20 @@ pub(super) fn show_document_context(
                     }
                 },
             );
+            for (i, (title, command)) in table_data::CALCULATE.into_iter().enumerate() {
+                context_item(
+                    &data,
+                    &group,
+                    &pop,
+                    ui,
+                    title(),
+                    &format!("calculate-{i}"),
+                    true,
+                    move |u| table_command(u, command, serde_json::json!({})),
+                );
+            }
             context_item(
-                &specific,
+                &data,
                 &group,
                 &pop,
                 ui,
@@ -620,6 +644,7 @@ pub(super) fn show_document_context(
                 true,
                 |u| table_command(u, "leaf.toText", serde_json::json!({})),
             );
+            specific.append_submenu(Some(wordcraft_gnome::t!("Sort and Calculate")), &data);
             let p = parent.downgrade();
             context_item(
                 &specific,

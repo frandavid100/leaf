@@ -74,6 +74,11 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         until("Ctrl+Shift+F3", || block(&ui) == 50).await;
         eprintln!("FINDING48_READY again");
         until("F3", || block(&ui) == 150).await;
+        eprintln!("FINDING48_READY back");
+        until("Shift+F3", || block(&ui) == 50).await;
+        assert!(!ui.dirty.get(), "Shift+F3 leaves the letters of a match");
+        eprintln!("FINDING48_READY forward");
+        until("F3 again", || block(&ui) == 150).await;
 
         blank_tab(&host_app(&host).unwrap(), &host);
         let page = ui.tab_page.borrow().clone().unwrap();

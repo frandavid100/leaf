@@ -438,12 +438,6 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         Some("<Control>o"),
     );
     files.append_submenu(Some(wordcraft_gnome::t!("Open Recent")), &recent::menu());
-    menu_item(
-        &files,
-        wordcraft_gnome::t!("Reopen Closed Tab"),
-        "reopen-tab",
-        Some("<Control><Shift>t"),
-    );
     root.append_section(None, &files);
     let help = gio::Menu::new();
     menu_item(
@@ -488,19 +482,6 @@ fn break_items() -> [(&'static str, &'static str); 7] {
 }
 
 pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
-    let odt = ui
-        .save_path
-        .borrow()
-        .as_deref()
-        .or(ui.source_path.borrow().as_deref())
-        .and_then(Path::extension)
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("odt"));
-    if odt && matches!(kind, "column" | "continuous" | "evenPage" | "oddPage") {
-        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-            "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-        )));
-        return;
-    }
     let result = {
         let mut current = ui.current.borrow_mut();
         let Some(doc) = current.as_mut() else { return };
@@ -549,65 +530,7 @@ fn clean_text(ui: &Rc<Ui>) {
     ui.document_box.grab_focus();
 }
 
-pub(super) fn elements_menu() -> gio::Menu {
-    let add = gio::Menu::new();
-    let content = gio::Menu::new();
-    for (label, action) in [
-        (wordcraft_gnome::t!("Table"), "elements-table"),
-        (wordcraft_gnome::t!("Image"), "elements-image"),
-        (wordcraft_gnome::t!("Table of Contents"), "elements-toc"),
-    ] {
-        menu_item(&content, label, action, None);
-    }
-    menu_item(
-        &content,
-        wordcraft_gnome::t!("Equation…"),
-        "insert-equation",
-        None,
-    );
-    drawings::append_menu(&content);
-    add.append_section(None, &content);
-    let context = gio::Menu::new();
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Bookmark…"),
-        "insert-bookmark",
-        Some("<Control><Shift>F5"),
-    );
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Comment…"),
-        "insert-comment",
-        Some("<Control><Alt>m"),
-    );
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Link…"),
-        "insert-link",
-        Some("<Control>k"),
-    );
-    menu_item(
-        &context,
-        wordcraft_gnome::t!("Footnote"),
-        "insert-footnote",
-        Some("<Control><Alt>f"),
-    );
-    add.append_section(None, &context);
-    let sections = gio::Menu::new();
-    let headers = gio::Menu::new();
-    menu_item(
-        &headers,
-        wordcraft_gnome::t!("Header"),
-        "insert-header",
-        None,
-    );
-    menu_item(
-        &headers,
-        wordcraft_gnome::t!("Footer"),
-        "insert-footer",
-        None,
-    );
-    sections.append_submenu(Some(wordcraft_gnome::t!("Header and Footer")), &headers);
+fn fields_menu() -> gio::Menu {
     let fields = gio::Menu::new();
     for (label, action) in [
         (wordcraft_gnome::t!("Page Number"), "field-page"),
@@ -620,38 +543,61 @@ pub(super) fn elements_menu() -> gio::Menu {
     ] {
         menu_item(&fields, label, action, None);
     }
-    sections.append_submenu(Some(wordcraft_gnome::t!("Automatic Fields")), &fields);
+    fields
+}
+
+fn breaks_menu() -> gio::Menu {
     let breaks = gio::Menu::new();
     for (kind, label) in break_items() {
         menu_item(&breaks, label, &format!("break-{kind}"), None);
     }
-    sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks);
-    // The menu must fit a small window, so what is used less goes one level down.
+    breaks
+}
+
+/// The menu a toolbar button opens for these two groups of elements.
+pub(super) fn elements_submenu(id: &str) -> Option<gio::Menu> {
+    match id {
+        "fields" => Some(fields_menu()),
+        "breaks" => Some(breaks_menu()),
+        _ => None,
+    }
+}
+
+/// What is used less often, one level below the Elements menu.
+fn more_elements() -> gio::Menu {
     let more = gio::Menu::new();
-    menu_item(
-        &more,
-        wordcraft_gnome::t!("Symbols and Emoji…"),
-        "insert-symbol",
-        Some("<Control>period"),
+    let content = gio::Menu::new();
+    for (label, action, accel) in [
+        (
+            wordcraft_gnome::t!("Table of Contents"),
+            "elements-toc",
+            None,
+        ),
+        (wordcraft_gnome::t!("Equation…"), "insert-equation", None),
+        (
+            wordcraft_gnome::t!("Symbols and Emoji…"),
+            "insert-symbol",
+            Some("<Control>period"),
+        ),
+        (
+            wordcraft_gnome::t!("Date and Time…"),
+            "insert-date",
+            Some("<Alt><Shift>d"),
+        ),
+        (
+            wordcraft_gnome::t!("Bookmark…"),
+            "insert-bookmark",
+            Some("<Control><Shift>F5"),
+        ),
+    ] {
+        menu_item(&content, label, action, accel);
+    }
+    content.append_submenu(
+        Some(wordcraft_gnome::t!("Automatic Fields")),
+        &fields_menu(),
     );
-    menu_item(
-        &more,
-        wordcraft_gnome::t!("Date and Time…"),
-        "insert-date",
-        Some("<Alt><Shift>d"),
-    );
-    menu_item(
-        &more,
-        wordcraft_gnome::t!("Another Document…"),
-        "insert-document",
-        None,
-    );
-    menu_item(
-        &more,
-        wordcraft_gnome::t!("Text to Table"),
-        "text-to-table",
-        None,
-    );
+    more.append_section(None, &content);
+    let text = gio::Menu::new();
     let caps = gio::Menu::new();
     for (label, action) in [
         (wordcraft_gnome::t!("Beside the Text"), "drop-cap-dropped"),
@@ -660,7 +606,19 @@ pub(super) fn elements_menu() -> gio::Menu {
     ] {
         menu_item(&caps, label, action, None);
     }
-    more.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
+    text.append_submenu(Some(wordcraft_gnome::t!("Drop Cap")), &caps);
+    menu_item(
+        &text,
+        wordcraft_gnome::t!("Text to Table"),
+        "text-to-table",
+        None,
+    );
+    menu_item(
+        &text,
+        wordcraft_gnome::t!("Another Document…"),
+        "insert-document",
+        None,
+    );
     let notes = gio::Menu::new();
     for (label, action) in [
         (
@@ -674,8 +632,52 @@ pub(super) fn elements_menu() -> gio::Menu {
     ] {
         menu_item(&notes, label, action, None);
     }
-    more.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
-    sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more);
+    text.append_submenu(Some(wordcraft_gnome::t!("Convert Notes")), &notes);
+    more.append_section(None, &text);
+    more
+}
+
+/// The everyday elements are in sight and the rest under "More Elements". A new entry goes
+/// there: GTK does not open a popover that is taller than the space it has.
+pub(super) fn elements_menu() -> gio::Menu {
+    let add = gio::Menu::new();
+    let content = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Table"), "elements-table"),
+        (wordcraft_gnome::t!("Image"), "elements-image"),
+    ] {
+        menu_item(&content, label, action, None);
+    }
+    drawings::append_menu(&content);
+    add.append_section(None, &content);
+    let context = gio::Menu::new();
+    for (label, action, accel) in [
+        (wordcraft_gnome::t!("Link…"), "insert-link", "<Control>k"),
+        (
+            wordcraft_gnome::t!("Comment…"),
+            "insert-comment",
+            "<Control><Alt>m",
+        ),
+        (
+            wordcraft_gnome::t!("Footnote"),
+            "insert-footnote",
+            "<Control><Alt>f",
+        ),
+    ] {
+        menu_item(&context, label, action, Some(accel));
+    }
+    add.append_section(None, &context);
+    let sections = gio::Menu::new();
+    let headers = gio::Menu::new();
+    for (label, action) in [
+        (wordcraft_gnome::t!("Header"), "insert-header"),
+        (wordcraft_gnome::t!("Footer"), "insert-footer"),
+    ] {
+        menu_item(&headers, label, action, None);
+    }
+    sections.append_submenu(Some(wordcraft_gnome::t!("Header and Footer")), &headers);
+    sections.append_submenu(Some(wordcraft_gnome::t!("Breaks")), &breaks_menu());
+    sections.append_submenu(Some(wordcraft_gnome::t!("More Elements")), &more_elements());
     add.append_section(None, &sections);
     add
 }
@@ -721,25 +723,29 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
         "document-properties",
         None,
     );
-    menu_item(
-        &properties,
-        wordcraft_gnome::t!("Page Background…"),
-        "page-background",
-        None,
-    );
-    menu_item(
-        &properties,
-        wordcraft_gnome::t!("Word Count"),
-        "word-count",
-        Some("<Control><Shift>g"),
-    );
-    menu_item(
-        &properties,
-        wordcraft_gnome::t!("Go to Page…"),
-        "go-to-page",
-        Some("<Control>g"),
-    );
     let tools = gio::Menu::new();
+    let look = gio::Menu::new();
+    for (label, action, accel) in [
+        (
+            wordcraft_gnome::t!("Word Count"),
+            "word-count",
+            Some("<Control><Shift>g"),
+        ),
+        (
+            wordcraft_gnome::t!("Go to Page…"),
+            "go-to-page",
+            Some("<Control>g"),
+        ),
+        (
+            wordcraft_gnome::t!("Page Background…"),
+            "page-background",
+            None,
+        ),
+    ] {
+        menu_item(&look, label, action, accel);
+    }
+    tools.append_section(None, &look);
+    let changes = gio::Menu::new();
     for (label, action) in [
         (
             wordcraft_gnome::t!("Compare with an Earlier Version…"),
@@ -751,8 +757,9 @@ pub(super) fn install_document_menu(button: &gtk::MenuButton, ui: &Rc<Ui>) {
             "reduce-pictures",
         ),
     ] {
-        menu_item(&tools, label, action, None);
+        menu_item(&changes, label, action, None);
     }
+    tools.append_section(None, &changes);
     properties.append_submenu(Some(wordcraft_gnome::t!("Tools")), &tools);
     root.append_section(None, &properties);
     let zoom = gio::MenuItem::new(None, None);

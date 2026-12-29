@@ -1,6 +1,6 @@
 # Alpha.48: fifty everyday improvements
 
-Not published. David has to test this candidate and approve it.
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 
@@ -9,6 +9,22 @@ Not published. David has to test this candidate and approve it.
 | [#326](https://github.com/frandavid100/leaf/pull/326) | The fifty improvements David approved on 28/12, and the space left when deleting a word | None |
 
 [Current state](../PROJECT_STATUS.md) describes each block with its tests.
+
+## David's test of the third candidate
+
+David tested [run 52318121324](https://github.com/frandavid100/leaf/actions/runs/52318121324)
+on 28/12: fifteen of the nineteen checks passed. That candidate is not to be published. The
+fourth candidate changes what failed:
+
+| Check | What happened | Now |
+| --- | --- | --- |
+| 4 | Only DOCX and ODT were offered. The cause was not reproduced: Export worked, but its format depended on typing the ending, and Save As refused the others. | Export asks for the format first. Save As also writes a copy when the name ends in .rtf, .md, .html or .txt. |
+| 7 | Tab before an item typed tabs when a Word style gives the list. | The item takes the style of the next level, or moves with its bullet when the list has only one. |
+| 17 | One edit was listed as several changes, because the file keeps one per second of typing. | Text by one author that runs on is one change, and typing over text is one replacement. |
+| 19 | Shift+F3 changed the case of the match instead of going back. | It goes back while the match that was found is still selected. |
+
+`tools/retest48-key-test.sh` repeats the four with the keyboard, in the native build and, with
+the desktop portal's file chooser, in the installed Flatpak.
 
 ## Limits
 
@@ -33,9 +49,11 @@ sidebar on purpose, new tabs now remember it, and it later expected the Start pa
 visible. The older GTK of the native tests did not notice. Before the third candidate, the
 remaining installed checks were run here against GTK 4.20, the one in GNOME 49.
 
-## Pending
+## David's test of the fourth candidate
 
-- David's test. Passwords, opening and saving, and deleting with the keyboard matter most,
-  because they can affect his documents.
-- The tests of the new features run against the native build, not the installed Flatpak.
-- Nothing was tried in Microsoft Word.
+On 29/12 David repeated the four checks and approved publishing it. Exporting, the changes and
+Shift+F3 worked. In the list, the bullet and the text moved together but also down a little. He
+chose to publish and leave that for the next version.
+
+Except for those four, the tests of the new features run against the native build, not the
+installed Flatpak. Nothing was tried in Microsoft Word.

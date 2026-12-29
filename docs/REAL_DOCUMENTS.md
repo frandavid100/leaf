@@ -46,10 +46,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | --- | ---: | ---: |
 | Crashes, hangs, or failures to open or reopen | 0 | 0 |
 | Could not be saved as DOCX (protected, with fields) | 81 | 0 |
-| Index rewritten, or other fields updated, on saving | 245 | 60 |
+| Index rewritten, or other fields updated, on saving | 245 | 53 |
 | A number on paragraphs taken out of their style's list | 39 | 0 |
 | Refused as ODT | 2,751 | 0 |
-| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,432 |
+| Same page count as Word (1,542 with a reliable count) | 1,394 | 1,434 |
 
 5,000 DOC: no crash, hang or failure to open.
 
@@ -69,11 +69,20 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 
 ### What is still wrong
 
-- **Page breaks.** 92.9% of the documents where Word recorded its breaks have its page count.
+- **Page breaks.** 93.0% of the documents where Word recorded its breaks have its page count.
   Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
   The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+- **Several indexes.** 17 documents have more than one. Saving rewrote their lists of figures and
+  tables without links, and a bibliography; now it leaves them alone. Update Indexes rebuilds each
+  one: in those whose text hasn't changed since, the entries are the ones Word wrote, also for a
+  contents limited to one appendix.
+- **Columns.** 160 documents have columns and Word's own breaks, 2,110 of them; Leaf breaks at the
+  same place in 74%. Two causes were fixed: a title beside a logo in a narrow column went on under
+  the logo (3082), and a logo inside a table of the header pushed the text down (62 documents have
+  one). Six more documents have Word's page count and none lost it, among the 3,829 with breaks
+  and a count. Forms made of many short table rows still fit about one row too many per page (4009).
 - **Floating tables.** 734 documents have them. In 53, Leaf drew text over other text where
   LibreOffice did not; now in 20, most for other causes (chart labels, footers, framed paragraphs).
   Word splits some tables placed on the page (3133, 1481, 1369); Leaf does not.
@@ -83,6 +92,10 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
   one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
   floating picture can wrap the text of the page before (1201).
+- **Ink.** Only 5 documents have drawings made by hand in Word, 15 in all. Each is kept on saving
+  and drawn at the size of the picture Word keeps of it, pen included; before, dots vanished and a
+  signature was slightly shrunk (3641). Ink without that picture would show an empty box; none of
+  the 5,000 has any.
 - **Colors.** Headings black on black are readable again in 139 documents, and percentage patterns
   are drawn in their gray. Striped and crossed patterns are still drawn as their plain fill.
 - **Forms.** 209 documents only let you fill in their form (174 with a password), 12 are read-only

@@ -1915,9 +1915,6 @@ msgstr "Palabras clave"
 msgid "Category"
 msgstr "Categoría"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Guarda en DOCX para conservar la categoría."
-
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr "Guarda en DOCX para conservar la categoría del documento. El exportador ODT actual no puede guardarla."
 
@@ -2289,9 +2286,6 @@ msgstr "Salto de sección (página par)"
 
 msgid "Section Break (Odd Page)"
 msgstr "Salto de sección (página impar)"
-
-msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-msgstr "Guarda como DOCX para usar este salto. El exportador ODT actual no puede conservarlo."
 
 msgid "Breaks"
 msgstr "Saltos"
@@ -2805,9 +2799,6 @@ msgstr "{label}: {value}"
 
 msgid "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Recover Documents is in the main menu."
 msgstr "DOCUMENTOS\nAbre documentos DOCX/ODT desde el menú principal. Ctrl+S guarda; Ctrl+Mayús+S guarda una copia. Usa DOCX para notas, ecuaciones, referencias automáticas, comentarios y cambios sugeridos avanzados.\n\nNAVEGACIÓN Y REVISIÓN\nF9 muestra u oculta Páginas, Navegación y Revisión. Ctrl+F busca; Ctrl+H reemplaza. Revisión filtra correcciones, cambios sugeridos y comentarios. Aplica o ignora una aparición, acepta/rechaza cambios y responde o resuelve comentarios. F7 abre las correcciones. Editar/Sugerir controla si se registran las nuevas ediciones.\n\nFORMATO Y ELEMENTOS\nEstilo, Párrafo, Texto y Elementos están en la cabecera adaptable o la barra inferior. Las filas muestran valores actuales; las casillas mixtas activan la opción en toda la selección. Las flechas abren opciones internas con vuelta atrás. Reaplicar recuerda los ajustes aplicados de esa propiedad. La chincheta mantiene los paneles flotantes. Elementos comparte opciones de tabla, imagen e índice con el clic derecho y conserva Insertar. Ctrl+Z deshace; Ctrl+Mayús+Z rehace. Los arrastres de regla usan un imán de 0,5 cm; Escape cancela.\n\nAUTOGUARDADO\nPreferencias permite desactivar el autoguardado, usar copias de recuperación o guardar en el propio documento. Recuperar documentos está en el menú principal."
-
-msgid "The current engine supports one table of contents per document. Edit the existing table of contents instead."
-msgstr "El motor actual admite un índice por documento. Edita el índice existente."
 
 msgid "Possible spelling mistake"
 msgstr "Posible error ortográfico"
@@ -4915,3 +4906,39 @@ msgstr "Desactívalo para leer el texto como quedaría con todos los cambios ace
 
 msgid "Word documents can't have comments here. Add it in the text."
 msgstr "Los documentos de Word no admiten comentarios aquí. Añádelo en el texto."
+
+msgid "Update Indexes"
+msgstr "Actualizar índices"
+
+msgid "Nothing is kept until you save"
+msgstr "No se guarda nada hasta que tú guardes"
+
+msgid "A separate copy every 10 seconds"
+msgstr "Una copia aparte cada 10 segundos"
+
+msgid "Your document is saved every 30 seconds"
+msgstr "Tu documento se guarda cada 30 segundos"
+
+msgid "Language, font and templates"
+msgstr "Idioma, tipo de letra y plantillas"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Comillas, mayúsculas, listas y sustituciones"
+
+msgid "Add More Tools"
+msgstr "Añadir más herramientas"
+
+msgid "These are the tools in the toolbar, in order. Drag them to change it."
+msgstr "Estas son las herramientas de la barra, en orden. Arrástralas para cambiarlo."
+
+msgid "Split or Join"
+msgstr "Dividir o unir"
+
+msgid "Sort and Calculate"
+msgstr "Ordenar y calcular"
+
+msgid "Export…"
+msgstr "Exportar…"
+
+msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgstr "Leaf guarda una copia y este documento queda como está. Para cambiar el formato del propio documento, usa Guardar como con DOCX u ODT."

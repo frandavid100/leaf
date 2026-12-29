@@ -120,6 +120,8 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
 
         let preferences = show_preferences(&window);
         glib::timeout_future(std::time::Duration::from_millis(900)).await;
+        open_preferences(&preferences, "preferences-new-documents");
+        glib::timeout_future(std::time::Duration::from_millis(900)).await;
         let size = find_widget(&preferences, "preferences-document-font-size")
             .and_downcast::<adw::SpinRow>()
             .unwrap();

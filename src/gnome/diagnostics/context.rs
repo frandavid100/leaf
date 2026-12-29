@@ -224,7 +224,8 @@ pub(in crate::gnome) fn context_ui_test(
                     wordcraft_gnome::t!("Select"),
                     wordcraft_gnome::t!("Insert"),
                     wordcraft_gnome::t!("Delete"),
-                    wordcraft_gnome::t!("Split"),
+                    wordcraft_gnome::t!("Split or Join"),
+                    wordcraft_gnome::t!("Sort and Calculate"),
                 ] {
                     assert!(has_submenu(&table.menu_model().unwrap(), label));
                 }

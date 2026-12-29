@@ -1,12 +1,12 @@
 # Current state of Leaf
 
-<!-- candidate-alpha:start -->
-## Candidate: 0.1.0-alpha.48
+## 29/12/2026 — lists from Word's styles, for the release after alpha.48
 
-Brings the fifty improvements David chose on 28/12 and the fix for the space left when
-deleting a word. Waits for David's test and approval.
-[Scope and limits](docs/ALPHA48_REVIEW.md).
-<!-- candidate-alpha:end -->
+Tab before an item of a "List Bullet" list moved it down a little, because Word's list styles
+only drop the space between paragraphs of the same style. The item now keeps its style and
+takes the list of the next one, unless an item beside it already has that style. Word
+probably changes the style instead, but that was not checked. Tests: `tests/typing_keys.rs`
+and `tools/retest48-key-test.sh`.
 
 ## 28/12/2026 — ten thousand real documents, after alpha.48
 
@@ -74,7 +74,42 @@ lost them. A comment written in a note or a text box now goes on its mark in the
 says that a header can't have one. Test: `tests/annotations.rs`. Comments that a file already has
 in those places are shown and kept as they are.
 
-## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
+Item 56, columns of different widths: text goes to the wide column as soon as it fits there, and
+logos inside a header's table stand at the top of their cell with the text beside them. Measured
+against the breaks Word saved in 160 documents ([details](docs/REAL_DOCUMENTS.md)). Engine
+`ef22f90d8`; tests: `tests/engine_changes.rs`.
+
+Item 55, several indexes in one document: Update rebuilds each table of contents and each list of
+figures or tables from its own instruction (`\b`, `\c`, `\n`, `\t`…), in its own field, with its
+links and Word's style. Saving no longer touches the ones a file brings (lists of figures lost their
+links, bibliographies were rewritten). A second table of contents can be inserted and edited, and
+right click on any index offers Update Indexes. Engine `29d641c88`, patch
+`patches/craft-libs-0.22-several-indexes.patch`; tests: `tests/engine_changes.rs`, `tests/toc_import.rs`.
+
+Item 59, ink drawn in Word: only 5 of the 5,000 documents have any. It was kept, but drawn without
+the width of the pen, so dots vanished, and saving shrank the picture that other programs show.
+Patch `patches/craft-libs-0.22-ink-size.patch`; test: `tests/word_ink.rs`.
+
+## 28/12/2026 — shorter menus and preferences, after alpha.48
+
+Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
+level down.
+
+- Document menu: word count, go to page and page background are under Tools. Main menu:
+  Reopen Closed Tab is under Open Recent.
+- Elements: contents, equations, bookmarks, fields, symbols and dates are under More
+  Elements. Table context menu: Split or Join, and Sort and Calculate.
+- The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
+- Preferences: one short page. New Documents and Corrections While Typing open their own.
+  Bottom Toolbar lists the tools in use; the others are under Add More Tools.
+- The toolbar shows font size and text color by default. They leave it first when space runs
+  out. A toolbar that was already customized keeps its tools.
+- New documents use A4 except in regions where Letter is usual, and the language of the
+  computer with its region. Without a region they keep Letter and en-US.
+
+Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
+
+## 28/12/2026 — files, versions, tables and drawings, in alpha.48
 
 Items 31 to 50 of David's list, which completes it.
 
@@ -94,21 +129,21 @@ Tests: `tests/files_and_table_data.rs`, `page_design.rs`, `other_formats.rs` and
 `drawings.rs`; `tools/files48-key-test.sh`, `design48`, `versions48` and `drawings48`. Not
 tried in the installed Flatpak, where renaming is refused for files given one by one.
 
-## 28/12/2026 — writing and correcting, in the alpha.48 candidate
+## 28/12/2026 — writing and correcting, in alpha.48
 
 Items 21 to 30 of David's list: F4 repeats, Heading 4 to 6 and dash keys, «» in Spanish
 text, own replacements, the personal dictionary, cleaning spaces and empty paragraphs,
 resolving all changes, converting notes, and hyphenation. Tests: `tests/writing_help.rs`
 and `tools/writing48-key-test.sh`. F4 does not repeat typing nor table changes.
 
-## 28/12/2026 — inserting, saving and printing, in the alpha.48 candidate
+## 28/12/2026 — inserting, saving and printing, in alpha.48
 
 Items 14 to 20 of David's list: today's date as text, symbols and emoji, saving a picture of
 the document, saving as a template, exporting some pages to PDF, full screen, and the font
 of new documents. Tests: `tests/insert_and_export.rs` and `tools/insert48-key-test.sh`. Not
 tried in the installed Flatpak, where the Templates folder may be read-only.
 
-## 28/12/2026 — opening, finding and moving, in the alpha.48 candidate
+## 28/12/2026 — opening, finding and moving, in alpha.48
 
 Items 8 to 13 of David's list. A document reopens where it was left, Ctrl+Shift+T reopens a
 closed tab, and documents can be dropped on the window. F3 finds the next match with the
@@ -117,7 +152,7 @@ DOCX or ODT. Tests: `tests/finding_places.rs` and `tools/finding48-pointer-test.
 drags a real file. Not tried in the installed Flatpak, where dropped files depend on the
 document portal.
 
-## 28/12/2026 — typing keys and corrections, in the alpha.48 candidate
+## 28/12/2026 — typing keys and corrections, in alpha.48
 
 First seven of the improvements David accepted. Tab types a tab or changes the list level
 instead of leaving the document (F6 still does). Page Up and Page Down move the caret by
@@ -238,10 +273,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-alpha.47
+## Latest verified release: 0.1.0-alpha.48
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47). Closed issues: #277.
-Still open: #185.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.48). Closed issues: none.
+Still open: #334.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 

@@ -408,6 +408,7 @@ pub(in crate::gnome) fn test(
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         let prefs = show_preferences(&host.window);
         dialog_presented_async(&prefs).await;
+        open_preferences(&prefs, "preferences-new-documents");
         assert!(find_widget(&prefs, "preferences-template-folder").is_some());
         find_widget(&prefs, "preferences-template-reset")
             .unwrap()
@@ -729,6 +730,7 @@ pub(in crate::gnome) fn template_folder(
         wordcraft_gnome::preferences::reset_template_folder().unwrap();
         let prefs = show_preferences(&window);
         dialog_presented_async(&prefs).await;
+        open_preferences(&prefs, "preferences-new-documents");
         let choose = find_widget(&prefs, "preferences-template-choose")
             .unwrap()
             .downcast::<gtk::Button>()

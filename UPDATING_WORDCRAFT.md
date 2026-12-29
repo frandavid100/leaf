@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `08f329c3ac4dc8200156a402f6284699d484fb34` of
+- Engine/doc/render: `29d641c88f1fbde9b91125d329fbe07cfb09bbbf` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -40,6 +40,10 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Commit | Origin | Effect | Leaf's own check |
 | --- | --- | --- | --- |
 | Leaf #1 | [storytold/wordcraft#5891](https://github.com/storytold/wordcraft/pull/5891) | Text running on into a column of another width is broken again for that width. | `tests/engine_changes.rs` |
+| Several indexes | Own, not proposed upstream yet | Every table of contents and of figures is updated in its own field, from its own instruction; locked ones keep their entries; `references.toc` with `add` inserts another. | `tests/engine_changes.rs`, `tests/toc_import.rs` |
+| Low balanced columns | Own, not proposed upstream yet | Balanced columns of different widths end as high as the wide one allows, so a title stays beside a logo in the narrow one. | `tests/engine_changes.rs` |
+| Objects placed in a header or a cell | [storytold/wordcraft#6489](https://github.com/storytold/wordcraft/pull/6489), extended to cells | A header's text goes around an object placed on the page wherever its anchor is. An object inside a table cell set down from the page starts at the cell's top. | `tests/engine_changes.rs` |
+| Text after an imported index | Own | Text after the end of an imported table of contents keeps its paragraph's formatting. | Engine: `crates/engine/src/tests.rs` |
 | Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
 | Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one, and fixed ones whose width is a share of the page, as ODT tables are read. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |

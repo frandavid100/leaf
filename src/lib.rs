@@ -218,6 +218,7 @@ pub mod ruler;
 
 pub mod equations;
 pub mod references;
+pub mod regional_defaults;
 
 pub mod review;
 
@@ -238,4 +239,5 @@ pub mod paragraph_borders;
 pub mod shading_padding;
 
 pub mod list_design;
+pub mod list_levels;
 pub mod losses;

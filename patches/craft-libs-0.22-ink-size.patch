@@ -1,0 +1,183 @@
+diff --git a/craft-docx/src/read/story/drawing.rs b/craft-docx/src/read/story/drawing.rs
+index d44474f..e757ff5 100644
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -180,10 +180,13 @@ impl Reader<'_> {
+             return preview.map(|(object, target)| (object, target.and_then(|target| self.keep_drawing_link(target))));
+         };
+         let (preview, preview_link) = preview.map(|(object, link)| (Some(object), link)).unwrap_or_default();
+-        if let InlineObject::Graphic { w, h, graphic, .. } = &mut object {
++        if let InlineObject::Graphic { w, h, float, graphic, .. } = &mut object {
+             let graphic = Arc::make_mut(graphic);
+-            if let Some(InlineObject::Image { media, .. }) = preview {
+-                graphic.items = vec![GraphicItem::Image { rect: [0.0, 0.0, *w, *h], media }];
++            if let Some(InlineObject::Image { media, w: pw, h: ph, .. }) = preview {
++                // The picture is as large as the ink and its pen: half the pen on each side.
++                let [l, t, r, b] = float.effect_extent();
++                let (dx, dy) = (pen_room(pw - *w, l.max(r)), pen_room(ph - *h, t.max(b)));
++                graphic.items = vec![GraphicItem::Image { rect: [-dx, -dy, *w + 2.0 * dx, *h + 2.0 * dy], media }];
+             }
+             if let Some(fallback) = fallback {
+                 let kept =
+@@ -246,9 +249,9 @@ impl Reader<'_> {
+ 
+     /// A group or canvas member that is native ink (`content`, a `w14:contentPart`, inside
+     /// `alternate` when it has a picture fallback): what to write back (the whole alternate when
+-    /// it can be kept, else the ink alone) and its fallback picture (a `Document::media` key).
+-    /// `None` when the ink's part is missing or isn't InkML.
+-    fn ink_member(&mut self, content: &El, alternate: Option<&El>, rels: &Rels) -> Option<(Arc<Embedded>, Option<String>)> {
++    /// it can be kept, else the ink alone) and its fallback picture (a `Document::media` key)
++    /// with that picture's frame. `None` when the ink's part is missing or isn't InkML.
++    fn ink_member(&mut self, content: &El, alternate: Option<&El>, rels: &Rels) -> Option<(Arc<Embedded>, Option<(String, Xfrm)>)> {
+         let InlineObject::Graphic { graphic, .. } = self.read_ink_content_part(content, rels)? else { return None };
+         let mut source = graphic.source.clone()?;
+         let mut preview = None;
+@@ -258,8 +261,9 @@ impl Reader<'_> {
+             // A malformed or over-budget fallback must not discard a valid native part.
+             if let Some(whole) = self.keep_embedded(&kept, rels, &[]) {
+                 source = whole;
+-                preview = match fallback.child("pic:pic").and_then(|p| self.read_pic(p, rels, 0.0, 0.0, String::new(), Float::default())) {
+-                    Some(InlineObject::Image { media, .. }) => Some(media),
++                let pic = fallback.child("pic:pic");
++                preview = match pic.and_then(|p| self.read_pic(p, rels, 0.0, 0.0, String::new(), Float::default())) {
++                    Some(InlineObject::Image { media, .. }) => Some((media, group_xfrm(pic.and_then(|p| p.child("pic:spPr"))))),
+                     _ => None,
+                 };
+             }
+@@ -481,7 +485,17 @@ impl Reader<'_> {
+                 let mut float = float;
+                 float.set_spin(xfrm_spin(e.child("w14:xfrm")));
+                 // As drawing-level ink: its fallback picture, else the missing-picture box.
+-                let items = vec![GraphicItem::Image { rect: [0.0, 0.0, w, h], media: preview.unwrap_or_default() }];
++                let (media, rect) = match preview {
++                    // The picture has its own frame, larger than the ink's by its pen.
++                    Some((media, p)) => {
++                        let grown =
++                            [(ox - p.off.0) * sx, (oy - p.off.1) * sy, (p.off.0 + p.ext.0 - ox - ew) * sx, (p.off.1 + p.ext.1 - oy - eh) * sy];
++                        let [l, t, r, b] = if grown.iter().all(|g| (-0.05..=MAX_PEN_PT).contains(g)) { grown.map(|g| g.max(0.0)) } else { [0.0; 4] };
++                        (media, [-l, -t, w + l + r, h + t + b])
++                    }
++                    None => (String::new(), [0.0, 0.0, w, h]),
++                };
++                let items = vec![GraphicItem::Image { rect, media }];
+                 let graphic = Arc::new(Graphic { kind: GraphicKind::Ink, items, w, h, source: Some(source), ..Default::default() });
+                 Some(InlineObject::Graphic { w, h, alt: alt.clone(), float, graphic })
+             } else if e.name == "pic:pic" {
+@@ -978,6 +992,17 @@ fn xfrm_spin(sppr: Option<&El>) -> craft_wordmodel::geom::Spin {
+     craft_wordmodel::geom::Spin::new(rot, on_off_attr(x, "flipH"), on_off_attr(x, "flipV"))
+ }
+ 
++/// The most room on a side that a pen's width can add to a picture of ink, in points.
++const MAX_PEN_PT: f32 = 48.0;
++
++/// What the pen adds on each side of ink whose picture is `more` points longer than its strokes'
++/// frame. Nothing when that is more than the drawing's effect extent leaves room for (`room`):
++/// then the picture's size says nothing about the pen.
++fn pen_room(more: f32, room: f32) -> f32 {
++    let half = more / 2.0;
++    if half > 0.0 && half <= room.min(MAX_PEN_PT) { half } else { 0.0 }
++}
++
+ /// The `a:xfrm` in shape properties `sppr` (zeros when missing).
+ fn group_xfrm(sppr: Option<&El>) -> Xfrm {
+     // A content part (native ink) has its own `w14:xfrm`.
+diff --git a/craft-docx/src/write/embed.rs b/craft-docx/src/write/embed.rs
+index 6adf021..b3ee2e1 100644
+--- a/craft-docx/src/write/embed.rs
++++ b/craft-docx/src/write/embed.rs
+@@ -630,13 +630,33 @@ impl super::Writer<'_> {
+         }
+     }
+ 
++    /// Give the VML picture of ink its `frame` ([x, y, w, h] in points from the ink's corner).
++    pub(super) fn ink_preview(e: &mut El, frame: [f32; 4], float: &Float, depth: usize) {
++        if depth > MAX_DEPTH {
++            return;
++        }
++        if e.name == "v:shape"
++            && let Some((_, style)) = e.attrs.iter_mut().find(|(k, _)| k == "style")
++        {
++            let [x, y, w, h] = frame;
++            *style = vml_style_with(style, w, h, &Float { x: float.x + x, y: float.y + y, ..float.clone() });
++        }
++        for c in e.kids.iter_mut().filter_map(|k| match k {
++            xml::Node::El(c) => Some(c),
++            _ => None,
++        }) {
++            Self::ink_preview(c, frame, float, depth + 1);
++        }
++    }
++
+     /// Put a group or canvas member kept from a file (native ink and its picture fallback) at
+     /// `frame` ([x, y, w, h] in points, in the group's space, as the group is written): its
+-    /// `w14:xfrm` and the fallback's `a:xfrm` get that offset and extent and the member's turn.
++    /// `w14:xfrm` gets that offset and extent and the member's turn, and the fallback's `a:xfrm`
++    /// the same turn and `picture`, the frame of the ink's picture (larger by its pen).
+     /// It rewrites every `w14:xfrm` and `a:xfrm` under `e` and doesn't descend into them: right
+     /// for the forms Word writes (the content part's own transform and one `pic:pic` fallback's
+     /// `pic:spPr/a:xfrm`); a fallback holding several transforms (a group) would get one frame.
+-    pub(super) fn place_member(e: &mut El, frame: [f32; 4], float: &Float, depth: usize) {
++    pub(super) fn place_member(e: &mut El, frame: [f32; 4], picture: [f32; 4], float: &Float, depth: usize) {
+         if depth > MAX_DEPTH {
+             return;
+         }
+@@ -645,7 +665,7 @@ impl super::Writer<'_> {
+             for (k, v) in super::story::spin_attrs(float.spin()) {
+                 e.attrs.push((k.to_string(), v));
+             }
+-            let [x, y, w, h] = frame.map(|v| v.clamp(-MAX_LEN_PT, MAX_LEN_PT));
++            let [x, y, w, h] = if e.name == "a:xfrm" { picture } else { frame }.map(|v| v.clamp(-MAX_LEN_PT, MAX_LEN_PT));
+             e.kids.retain(|k| !matches!(k, xml::Node::El(c) if matches!(c.name.as_str(), "a:off" | "a:ext")));
+             let el = |name: &str, attrs: [(&str, String); 2]| {
+                 xml::Node::El(El { name: name.to_string(), attrs: attrs.map(|(k, v)| (k.to_string(), v)).to_vec(), kids: Vec::new() })
+@@ -658,7 +678,7 @@ impl super::Writer<'_> {
+             xml::Node::El(c) => Some(c),
+             _ => None,
+         }) {
+-            Self::place_member(c, frame, float, depth + 1);
++            Self::place_member(c, frame, picture, float, depth + 1);
+         }
+     }
+ }
+diff --git a/craft-docx/src/write/story/object.rs b/craft-docx/src/write/story/object.rs
+index c232b33..b0ac349 100644
+--- a/craft-docx/src/write/story/object.rs
++++ b/craft-docx/src/write/story/object.rs
+@@ -202,6 +202,7 @@ impl Writer<'_> {
+         let direct_ink = ink && root.name == "w:contentPart";
+         if ink && !direct_ink {
+             Self::ink_transform(&mut root, (graphic.w, graphic.h), (*gw, *gh), float, 0);
++            Self::ink_preview(&mut root, ink_picture(graphic, *gw, *gh), float, 0);
+         }
+         // Native ink, or an Office 2016 chart (`cx:chart`) with its fallback picture.
+         let alternate = (root.name == "mc:AlternateContent").then_some(&root);
+@@ -673,7 +674,10 @@ impl Writer<'_> {
+                     if let Some(src) = graphic.source.as_deref()
+                         && let Some(mut root) = self.embedded_tree(src, rels, None)
+                     {
+-                        Self::place_member(&mut root, [c.x, c.y, *iw, *ih], float, 0);
++                        let frame = [c.x, c.y, *iw, *ih];
++                        let [x, y, pw, ph] = ink_picture(graphic, *iw, *ih);
++                        let picture = [c.x + x, c.y + y, pw, ph];
++                        Self::place_member(&mut root, frame, picture, float, 0);
+                         w.raw(&root.to_xml());
+                     }
+                 }
+@@ -712,6 +716,17 @@ fn member_link(target: Option<&str>, rels: &mut PartRels) -> Option<String> {
+     target.filter(|url| !url.is_empty()).map(|url| rels.add(rt::HYPERLINK, url, true))
+ }
+ 
++/// The frame of the picture of ink drawn `w` × `h` points, from the ink's top left corner: its
++/// pen can make it larger than the ink.
++fn ink_picture(graphic: &craft_wordmodel::graphic::Graphic, w: f32, h: f32) -> [f32; 4] {
++    let scale = |now: f32, read: f32| if read > 0.0 { now / read } else { 1.0 };
++    let (sx, sy) = (scale(w, graphic.w), scale(h, graphic.h));
++    match graphic.items.first() {
++        Some(craft_wordmodel::graphic::GraphicItem::Image { rect: [x, y, pw, ph], .. }) => [x * sx, y * sy, pw * sx, ph * sy],
++        _ => [0.0, 0.0, w, h],
++    }
++}
++
+ /// The VML element that draws a shape kind, for the kinds VML has one for.
+ fn vml_tag(kind: ShapeKind) -> Option<&'static str> {
+     match kind {

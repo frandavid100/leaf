@@ -370,6 +370,15 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
     let spin = gtk::SpinButton::with_range(1., 1638., 0.5);
     spin.set_digits(2);
     spin.set_width_chars(4);
+    // 28 rather than 28.00, because the toolbar is narrow.
+    spin.connect_output(|spin| {
+        let text = format!("{:.2}", spin.value());
+        let text = text.trim_end_matches('0').trim_end_matches('.');
+        if spin.text() != text {
+            spin.set_text(text);
+        }
+        glib::Propagation::Stop
+    });
     spin.set_widget_name("format-quick-size-input");
     let value = selection_character(ui)["size"].as_f64();
     if let Some(v) = value {
@@ -393,15 +402,19 @@ pub(super) fn sizing_control(ui: &Rc<Ui>) -> gtk::Box {
         let ui = weak.upgrade().ok_or("Document closed")?;
         immediate_format(&ui, "format.set", json!({"props":{"size":value}}))
     });
-    for (label, command, tip) in [
+    for (icon, command, tip) in [
         (
-            "−",
+            "value-decrease-symbolic",
             "format.shrinkFont",
             wordcraft_gnome::t!("Decrease Size"),
         ),
-        ("+", "format.growFont", wordcraft_gnome::t!("Increase Size")),
+        (
+            "value-increase-symbolic",
+            "format.growFont",
+            wordcraft_gnome::t!("Increase Size"),
+        ),
     ] {
-        let button = gtk::Button::with_label(label);
+        let button = gtk::Button::from_icon_name(icon);
         accessible_name(&button, tip);
         button.set_tooltip_text(Some(tip));
         row.append(&button);

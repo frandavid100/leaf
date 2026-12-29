@@ -86,13 +86,9 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
 
         let preferences = show_preferences(&window);
         pause().await;
-        let open = |name: &str| {
-            let row = find_widget(&preferences, name)
-                .and_downcast::<adw::ActionRow>()
-                .unwrap();
-            adw::prelude::ActionRowExt::activate(&row);
-        };
-        open("preferences-own-replacements");
+        open_preferences(&preferences, "preferences-corrections");
+        pause().await;
+        open_preferences(&preferences, "preferences-own-replacements");
         pause().await;
         entry(&preferences, "own-replacement-from").set_text("tb");
         entry(&preferences, "own-replacement-to").set_text("también");
@@ -105,9 +101,11 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         }
         eprintln!("WRITING48_SHOT replacements");
         pause().await;
-        preferences.pop_subpage();
-        pause().await;
-        open("preferences-personal-dictionary");
+        for _ in 0..2 {
+            preferences.pop_subpage();
+            pause().await;
+        }
+        open_preferences(&preferences, "preferences-personal-dictionary");
         pause().await;
         let word = entry(&preferences, "personal-dictionary-add");
         word.set_text("Zyrkania");

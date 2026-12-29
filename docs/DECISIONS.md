@@ -1,10 +1,24 @@
 # Current decisions
 
-## 28/12/2026 — alpha.48 candidate, not authorized for publication
+## Published and verified automatically: 0.1.0-alpha.48
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
+## 28/12/2026 — everyday entries in sight, the rest one level down
+
+David approved items 92 and 93 of his second list: shorter menus and fewer preferences, for
+an editor compatible with Word but simple and in line with GNOME. A new menu entry goes one
+level down unless it is used in most documents, and a new preference needs a reason why a
+good default is not enough. No function is removed without asking him.
+
+## 29/12/2026 — alpha.48 published after David's tests
 
 David asked for a list of simple and important improvements, chose fifty and approved them
 all. They are in one pull request (#326), with the word deletion fix from his alpha.47 test.
-He has not tested them, so publication needs his approval of this candidate.
+He tested the third candidate, where four of nineteen checks failed, and the fourth, where one
+detail of a list remained, and asked to publish the fourth.
 [Scope and limits](ALPHA48_REVIEW.md).
 
 ## Published and verified automatically: 0.1.0-alpha.47

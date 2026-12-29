@@ -21,6 +21,29 @@ fn opener(title: &str, name: &str) -> adw::ActionRow {
     row
 }
 
+/// A row that opens a page with the given groups, built when the person asks for it.
+pub(super) fn group_row(
+    dialog: &adw::PreferencesDialog,
+    title: &'static str,
+    subtitle: &str,
+    name: &str,
+    groups: impl Fn(&adw::PreferencesDialog) -> Vec<adw::PreferencesGroup> + 'static,
+) -> adw::ActionRow {
+    let row = opener(title, name);
+    row.set_subtitle(subtitle);
+    let (dialog, page_name) = (dialog.downgrade(), format!("{name}-page"));
+    row.connect_activated(move |_| {
+        if let Some(dialog) = dialog.upgrade() {
+            let (page, content) = subpage(title, &page_name);
+            for group in groups(&dialog) {
+                content.add(&group);
+            }
+            dialog.push_subpage(&page);
+        }
+    });
+    row
+}
+
 fn delete_button(word: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name("user-trash-symbolic");
     button.set_valign(gtk::Align::Center);

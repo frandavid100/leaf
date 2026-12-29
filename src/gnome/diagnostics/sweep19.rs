@@ -125,6 +125,7 @@ pub(in crate::gnome) fn followup_pointer_test(
     mode: String,
 ) {
     if mode == "font" {
+        place_font_size(ui, wordcraft_gnome::toolbar::Placement::More);
         let weak = Rc::downgrade(ui);
         ui.size_input.connect_changed(move |field| {
             if let Some(ui)=weak.upgrade() {
@@ -304,6 +305,7 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
                 eprintln!(
                     "ISSUE19_FONT_OK real_open=true installed_family=true slow_size=true paste=true comma=true pinned=true width=true canvas=true"
                 );
+                place_font_size(u, wordcraft_gnome::toolbar::Placement::Adaptive);
                 t.app.quit();
                 return;
             }

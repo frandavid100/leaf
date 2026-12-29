@@ -171,6 +171,8 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 crate::t!("Underline"),
                 true,
             ),
+            ("size", "font-select-symbolic", crate::t!("Font Size"), true),
+            ("ink", "font-select-symbolic", crate::t!("Text Color"), true),
             (
                 "strike",
                 "format-text-strikethrough-symbolic",
@@ -185,12 +187,6 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             ("font", "font-select-symbolic", crate::t!("Font"), false),
             (
-                "ink",
-                "font-select-symbolic",
-                crate::t!("Text Color"),
-                false,
-            ),
-            (
                 "highlight",
                 "color-select-symbolic",
                 crate::t!("Highlight"),
@@ -200,12 +196,6 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "language",
                 "preferences-desktop-locale-symbolic",
                 crate::t!("Language"),
-                false,
-            ),
-            (
-                "size",
-                "font-select-symbolic",
-                crate::t!("Font Size"),
                 false,
             ),
             ("case", "font-symbolic", crate::t!("Change Case"), false),
@@ -780,6 +770,11 @@ pub fn tools(group: &str) -> Vec<Tool> {
             default_visible,
         })
         .collect()
+}
+/// Tools that leave the toolbar first when space runs out, so that showing them by
+/// default never hides the ones that were already there.
+pub fn yields_space(group: &str, id: &str) -> bool {
+    group == "text" && matches!(id, "size" | "ink")
 }
 /// Placement is presentation state and never changes document content.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

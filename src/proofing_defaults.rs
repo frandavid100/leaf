@@ -120,20 +120,16 @@ pub fn new_document() -> Session {
         defaults.font = Some(name.as_str().into());
         defaults.size = Some(size);
     }
+    if let Some((width, height)) = crate::regional_defaults::paper() {
+        doc.last_section.page_w = width;
+        doc.last_section.page_h = height;
+    }
     Session::new(doc)
 }
 pub fn preferred_language() -> String {
-    crate::preferences::default_language().unwrap_or_else(|| {
-        if std::env::var("LANGUAGE")
-            .or_else(|_| std::env::var("LANG"))
-            .unwrap_or_default()
-            .starts_with("es")
-        {
-            "es-ES".into()
-        } else {
-            "en-US".into()
-        }
-    })
+    crate::preferences::default_language()
+        .or_else(crate::regional_defaults::language)
+        .unwrap_or_else(|| "en-US".into())
 }
 pub fn direct(s: &Session) -> Vec<CharProps> {
     if s.sel.is_collapsed() {

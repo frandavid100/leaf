@@ -388,7 +388,7 @@ jobs:
     - name: Verify WordCraft boundary for this performance audit
       if: ${{ matrix.group == 'documents' && (contains(github.event.head_commit.message, '[perf-candidate]') || contains(github.event.pull_request.title, '[perf-candidate]'))
         }}
-      run: git diff --exit-code 737fe75a04284154ee4b84fe422cadc8f7a53a00 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
+      run: git diff --exit-code 886225de8e3dc2a5a5a5b0bb94cc26a321c89940 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
     - name: Verify alpha18 text, theme, navigation and table pointer controls
       run: |
         set -o pipefail
@@ -423,6 +423,13 @@ jobs:
         set -o pipefail
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/everyday47-key-test.sh 2>&1 | tee "everyday47-$language.log"
+        done
+    - name: Verify exporting, styled lists, split changes and Shift+F3
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 180s bash tools/retest48-key-test.sh 2>&1 | tee "retest48-$language.log"
         done
     - name: Verify tab, page, paragraph, case and spacing keys, and correction switches
       if: ${{ matrix.group == 'text' }}
@@ -610,11 +617,11 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code 737fe75a04284154ee4b84fe422cadc8f7a53a00 -- craft-i18n.rev vendor patches
+        git diff --exit-code 886225de8e3dc2a5a5a5b0bb94cc26a321c89940 -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='737fe75a04284154ee4b84fe422cadc8f7a53a00'
+        base='886225de8e3dc2a5a5a5b0bb94cc26a321c89940'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
@@ -1273,6 +1280,11 @@ jobs:
         LEAF84_GDB: '1'
         LEAF84_GDB_BINARY: ${{ github.workspace }}/debug-native/wordcraft-gnome
       run: bash tools/dictionary84-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/dictionary84-installed
+    - name: Verify exporting, styled lists, changes and Shift+F3 in the installed Flatpak
+      run: |
+        set -o pipefail
+        mkdir -p dist/retest48-installed
+        bash tools/retest48-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/retest48-installed 2>&1 | tee dist/retest48-installed/test.log
     - name: Exercise the installed sandbox and desktop launcher
       run: |
         set -o pipefail

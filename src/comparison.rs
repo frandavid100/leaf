@@ -7,12 +7,12 @@ use wordcraft_engine::Session;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// A folder only this user can read, removed with what it holds.
-struct Private(PathBuf);
+pub(crate) struct Private(pub(crate) PathBuf);
 impl Private {
-    fn new() -> Result<Self, String> {
+    pub(crate) fn new() -> Result<Self, String> {
         loop {
             let path = std::env::temp_dir().join(format!(
-                "leaf-compare-{}-{}",
+                "leaf-private-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));

@@ -75,8 +75,10 @@ pub(in crate::text) fn index_at(blocks: &[FBlock], i: usize) -> Option<(usize, I
         Inline::Field { instr, .. } => index_kind(instr),
         _ => None,
     }) {
-        let entries =
-            blocks.get(i + 1..).unwrap_or(&[]).iter().take_while(|b| matches!(b, FBlock::Para(q) if is_entry(q) && q.list.is_none())).count();
+        // Another index's field starts after this one's entries.
+        let another = |q: &Para| q.inlines.iter().any(|inl| matches!(inl, Inline::FieldStart(instr) if index_kind(instr).is_some()));
+        let entry = |b: &&FBlock| matches!(b, FBlock::Para(q) if is_entry(q) && q.list.is_none() && !another(q));
+        let entries = blocks.get(i + 1..).unwrap_or(&[]).iter().take_while(entry).count();
         return Some((entries + 1, kind, true));
     }
     // A field starting the paragraph.

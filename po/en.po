@@ -1915,9 +1915,6 @@ msgstr "Keywords"
 msgid "Category"
 msgstr "Category"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Save as DOCX to preserve the category."
-
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 
@@ -2289,9 +2286,6 @@ msgstr "Section Break (Even Page)"
 
 msgid "Section Break (Odd Page)"
 msgstr "Section Break (Odd Page)"
-
-msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-msgstr "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
 
 msgid "Breaks"
 msgstr "Breaks"
@@ -2805,9 +2799,6 @@ msgstr "{label}: {value}"
 
 msgid "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Recover Documents is in the main menu."
 msgstr "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Recover Documents is in the main menu."
-
-msgid "The current engine supports one table of contents per document. Edit the existing table of contents instead."
-msgstr "The current engine supports one table of contents per document. Edit the existing table of contents instead."
 
 msgid "Possible spelling mistake"
 msgstr "Possible spelling mistake"
@@ -4915,3 +4906,39 @@ msgstr "Turn off to read the text as it would be with every change accepted"
 
 msgid "Word documents can't have comments here. Add it in the text."
 msgstr "Word documents can't have comments here. Add it in the text."
+
+msgid "Update Indexes"
+msgstr "Update Indexes"
+
+msgid "Nothing is kept until you save"
+msgstr "Nothing is kept until you save"
+
+msgid "A separate copy every 10 seconds"
+msgstr "A separate copy every 10 seconds"
+
+msgid "Your document is saved every 30 seconds"
+msgstr "Your document is saved every 30 seconds"
+
+msgid "Language, font and templates"
+msgstr "Language, font and templates"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Quotes, capitals, lists and replacements"
+
+msgid "Add More Tools"
+msgstr "Add More Tools"
+
+msgid "These are the tools in the toolbar, in order. Drag them to change it."
+msgstr "These are the tools in the toolbar, in order. Drag them to change it."
+
+msgid "Split or Join"
+msgstr "Split or Join"
+
+msgid "Sort and Calculate"
+msgstr "Sort and Calculate"
+
+msgid "Export…"
+msgstr "Export…"
+
+msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
+msgstr "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
