@@ -19,9 +19,11 @@
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
+//! | `gnome145` | Docked format panels, tools of the selection, sidebar views, notices and deselecting |
 //! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
 //! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
 //! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
+//! | `simple49` | save Markdown and RTF files in place, asking about losses |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
@@ -231,6 +233,8 @@ pub(super) mod finding48_checks;
 pub(super) mod fonts279_checks;
 #[path = "forms53.rs"]
 pub(super) mod forms53_checks;
+#[path = "gnome145.rs"]
+pub(super) mod gnome145_checks;
 #[path = "insert48.rs"]
 pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
@@ -243,6 +247,8 @@ pub(super) mod maintenance45_checks;
 pub(super) mod retest48_checks;
 #[path = "review67.rs"]
 pub(super) mod review67_checks;
+#[path = "simple49.rs"]
+pub(super) mod simple49_checks;
 #[path = "toolbar41.rs"]
 pub(super) mod toolbar41_checks;
 #[path = "typing48.rs"]

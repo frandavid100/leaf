@@ -50,7 +50,7 @@ pub(super) fn proof_replace(ui: &Rc<Ui>, issue: &ProofIssue, text: &str) {
     match result {
         Ok(true) => after_content_change(ui),
         Ok(false) => {}
-        Err(e) => ui.toasts.add_toast(Toast::new(&e)),
+        Err(e) => ui.toasts.add_toast(toast(&e)),
     }
 }
 
@@ -527,7 +527,7 @@ impl SpellReview {
             let mut v = ui.current.borrow_mut();
             let Some(d) = v.as_mut() else { return };
             if let Err(e) = proofing::select(&mut d.session, &issue) {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 return;
             }
         }

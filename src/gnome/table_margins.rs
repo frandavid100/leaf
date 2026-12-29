@@ -3,8 +3,6 @@
 use super::*;
 use wordcraft_gnome::cell_margins;
 
-const POINTS_PER_CM: f64 = 72. / 2.54;
-
 pub(super) struct MarginControls {
     whole: Cell<bool>,
     scope: adw::ComboRow,
@@ -32,7 +30,7 @@ impl MarginControls {
             }
             let value = state[*side].as_f64();
             if let Some(value) = value {
-                n.set_value(value / POINTS_PER_CM);
+                n.set_value(value / units::points());
             } else {
                 n.set_text("");
             }
@@ -56,7 +54,7 @@ pub(super) fn build(
     ui: &Rc<Ui>,
     w: &adw::PreferencesDialog,
 ) -> Rc<MarginControls> {
-    let g = panel_group(page, wordcraft_gnome::t!("Cell Margins (cm)"));
+    let g = panel_group(page, &units::label(wordcraft_gnome::t!("Cell Margins")));
     g.set_widget_name("table-cell-margins");
     let (scope, whole) = table_borders::scope_row(ui, "table-margin-scope");
     g.add(&scope);
@@ -67,7 +65,7 @@ pub(super) fn build(
         (wordcraft_gnome::t!("Left"), "left"),
         (wordcraft_gnome::t!("Right"), "right"),
     ] {
-        let n = panel_number(&g, label, 0., 0., cell_margins::MAX / POINTS_PER_CM);
+        let n = panel_number(&g, label, 0., 0., cell_margins::MAX / units::points());
         n.set_widget_name(&format!("table-margin-{side}"));
         n.set_digits(3);
         n.set_width_chars(6);
@@ -112,7 +110,7 @@ pub(super) fn build(
             }
             let whole = controls.whole.get();
             let done = tools_change(&ui, |s| {
-                cell_margins::set(s, whole, side, value * POINTS_PER_CM)
+                cell_margins::set(s, whole, side, value * units::points())
             });
             controls.refresh(&ui);
             if done {

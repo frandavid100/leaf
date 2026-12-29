@@ -1,0 +1,141 @@
+# Leaf's Flatpak for ARM (issue #334), added to a release after it is published, as the
+# Ubuntu deb is: the release itself keeps the files that were approved.
+name: Leaf — ARM Flatpak
+'on':
+  pull_request:
+    branches: [main]
+    paths: ['packaging/build-bundle.sh', 'packaging/flatpark-smoke.sh', '.github/workflows/arm64.yml']
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: Published Linux alpha to build for ARM (0.1.0-alpha.49 or later)
+        required: true
+      publish:
+        description: Add the tested ARM packages to that release (only after David approves it)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      LC_ALL: en_US.UTF-8
+      LANGUAGE: es
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.source_tag || github.sha }}
+    - name: Prepare pinned WordCraft Language data
+      run: bash tools/prepare-language-data.sh
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+        shared-key: arm64
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install GNOME libraries, Flatpak and a virtual display
+      run: |
+        sudo apt-get update
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev xvfb xauth adwaita-icon-theme librsvg2-common gettext locales dbus-x11 python3-gi flatpak fuse3 scrot xdotool xclip xcompmgr poppler-utils
+        sudo locale-gen en_US.UTF-8
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+    - name: Compile gettext catalogs
+      run: python tools/update_translations.py --check --compile
+    - name: Tests without an interface
+      run: cargo test --locked --no-fail-fast
+    - name: Build the optimized executable
+      run: |
+        cargo rustc --release --locked --features gui --bin wordcraft-gnome -- -C strip=none
+        file target/release/wordcraft-gnome
+    - name: Interface checks in English and Spanish
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- timeout 180s target/release/wordcraft-gnome --workflows40-ui-test
+        done
+    - name: Build and install the Flatpak
+      run: |
+        cp target/release/wordcraft-gnome leaf-stripped
+        strip --strip-unneeded leaf-stripped
+        LEAF_SOURCE_COMMIT=$(git rev-parse HEAD) bash packaging/build-bundle.sh leaf-stripped
+        flatpak --user info io.github.frandavid100.leaf
+        ls -l dist
+    - name: Run the installed Flatpak
+      run: |
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- flatpak run io.github.frandavid100.leaf --version
+    - name: Keep the unstripped executable for the native drag checks
+      run: |
+        mkdir -p debug-native
+        cp target/release/wordcraft-gnome debug-native/
+    - uses: actions/upload-artifact@v4
+      with:
+        name: leaf-native-aarch64
+        path: debug-native
+        retention-days: 3
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      with:
+        name: leaf-flatpak-aarch64
+        path: dist
+        retention-days: 14
+        if-no-files-found: error
+  flatpark:
+    name: FlatPark archive on GNOME 51
+    needs: arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.source_tag || github.sha }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: leaf-flatpak-aarch64
+        path: dist
+    - uses: actions/download-artifact@v4
+      with:
+        name: leaf-native-aarch64
+        path: debug-native
+    - run: chmod 0755 debug-native/wordcraft-gnome
+    - name: Install Flatpak and desktop validation tools
+      run: |
+        sudo apt-get update
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak desktop-file-utils appstream xvfb xauth scrot xcompmgr libgtk-3-bin librsvg2-common fuse3 python3-gi libgtk-4-1 libadwaita-1-0 poppler-utils gdb xclip xdotool xdg-desktop-portal xdg-desktop-portal-gtk dbus-x11 gettext gnome-font-viewer gir1.2-atspi-2.0 at-spi2-core
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    - name: Verify the FlatPark archive at its relocated prefix
+      run: |
+        set -o pipefail
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-*-flatpark-aarch64.tar.xz 2>&1 | tee flatpark-smoke.log
+        grep -q FLATPARK_GNOME51_RELOCATION_OK flatpark-smoke.log
+  publish:
+    needs: [arm64, flatpark]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_TAG: ${{ inputs.source_tag }}
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: leaf-flatpak-aarch64
+        path: dist
+    - name: Add the tested packages and their checksums without replacing any file
+      run: |
+        [[ "$SOURCE_TAG" =~ ^v0\.1\.0-alpha\.[0-9]+$ ]]
+        test "$(gh release view "$SOURCE_TAG" --json isDraft --jq .isDraft)" = false
+        test "$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq .sha)" = "$(cat dist/source-commit.txt)"
+        cd dist
+        for name in "Leaf-${SOURCE_TAG#v}-aarch64.flatpak" "Leaf-${SOURCE_TAG#v}-flatpark-aarch64.tar.xz"; do
+          sha256sum "$name" > "$name.sha256"
+          gh release upload "$SOURCE_TAG" "$name" "$name.sha256"
+        done

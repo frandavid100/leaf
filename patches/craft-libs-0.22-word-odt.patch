@@ -1,0 +1,1775 @@
+diff --git a/craft-flow/src/from_doc.rs b/craft-flow/src/from_doc.rs
+index e765cd2..6f4ac85 100644
+--- a/craft-flow/src/from_doc.rs
++++ b/craft-flow/src/from_doc.rs
+@@ -286,7 +286,8 @@ pub fn is_custom_style(doc: &Document, id: &str) -> bool {
+     // The styles the kinds stand for, and the names formats write fixed styles under.
+     let kinds =
+         ["Normal", "Title", "Quote", super::types::CODE_STYLE, "FootnoteText", "EndnoteText", "Standard", "Footnote", "Endnote", "Quotations"];
+-    let heading = id.strip_prefix("Heading").is_some_and(|n| n.len() == 1 && n.chars().all(|c| c.is_ascii_digit()));
++    // (Leaf: the kinds stop at Heading 6, and Heading 7 to 9 are styles of their own.)
++    let heading = id.strip_prefix("Heading").is_some_and(|n| matches!(n, "0" | "1" | "2" | "3" | "4" | "5" | "6"));
+     !heading && !kinds.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == craft_wordmodel::styles::StyleKind::Paragraph)
+ }
+ 
+@@ -320,7 +321,9 @@ fn para_extra(doc: &Document, p: &craft_wordmodel::props::ParaProps) -> Option<B
+         }
+         tabs
+     });
+-    let style = p.style.clone().filter(|id| is_custom_style(doc, id));
++    // Leaf: an outline level of its own doesn't give a paragraph a heading's look.
++    let plain = p.outline_level.is_some() && p.style.as_deref().is_none_or(|id| id == "Normal");
++    let style = if plain { Some("Normal".into()) } else { p.style.clone().filter(|id| is_custom_style(doc, id)) };
+     // Its own, else its custom style's: the kind doesn't say (it stops at Heading 6, and is the
+     // heading style's where the style is based on one).
+     let outline_level = p.outline_level.or_else(|| style.as_ref().and_then(|_| doc.styles.resolve_para(p).outline_level));
+@@ -396,12 +399,45 @@ fn props_kind(doc: &Document, props: &ParaProps, blank: bool) -> (Kind, Option<L
+                 .map_or(lv.start, |(_, s)| *s),
+             list: n.num,
+             num: n.num,
+-            label: Some(super::types::Label::of_level(lv.format, &lv.text).placed(lv.indent, lv.hanging, lv.align)),
++            label: Some(level_label(lv)),
+         })
+     });
+     (kind, list)
+ }
+ 
++/// The label of list level `lv`. Leaf: a bullet that is a glyph of a symbol font is the
++/// character it stands for, and one without a character is no label.
++fn level_label(lv: &craft_wordmodel::numbering::Level) -> super::types::Label {
++    let text = match lv.chr.font.as_deref() {
++        Some(font) if lv.format == NumFormat::Bullet => craft_wordmodel::symbol_fonts::map_text(font, &lv.text),
++        _ => lv.text.clone(),
++    };
++    let format = if lv.format == NumFormat::Bullet && text.is_empty() { NumFormat::None } else { lv.format };
++    let mut label = super::types::Label::of_level(format, &text).placed(lv.indent, lv.hanging, lv.align);
++    label.follow = lv.suffix;
++    label
++}
++
++/// A column break in a paragraph's text.
++const COLUMN_BREAK: char = '\u{E}';
++
++/// Leaf: how the label of list item `p` is formatted beyond its paragraph's style: as its
++/// paragraph mark and, over it, as its level says.
++fn marker_props(doc: &Document, p: &Paragraph) -> Option<Box<CharProps>> {
++    let at = doc.styles.resolve_para(&p.props).numbering?;
++    let level = doc.numbering.level(at.num, at.level)?;
++    let mut own = CharProps { ins: None, del: None, fmt_change: None, ..p.mark.clone() };
++    let mut of_level = level.chr.clone();
++    if level.format == NumFormat::Bullet {
++        // Its bullet is a character of any font (see [`level_label`]).
++        // It takes the font of the item's text, so that it makes the line no taller.
++        let text = p.runs.first().and_then(|r| r.props.font.clone());
++        (own.font, of_level.font) = (text, None);
++    }
++    own.overlay(&of_level);
++    (!own.is_empty()).then(|| Box::new(own))
++}
++
+ fn media_ext(key: &str, data: &[u8]) -> String {
+     match image::guess_format(data) {
+         Ok(image::ImageFormat::Png) => "png".into(),
+@@ -505,6 +541,13 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts, links
+             }
+             vec![inline]
+         }
++        // Leaf: a check box of an older form has no text of its own: the box it shows.
++        InlineObject::FieldStart { instr, form, .. } if opts.fields && opts.paras && check_box(form).is_some() => {
++            vec![Inline::FieldStart(instr.clone()), Inline::Text(check_box(form)?.into(), f.clone())]
++        }
++        InlineObject::Field { form, .. } if opts.paras && check_box(form).is_some() => {
++            vec![Inline::Text(check_box(form)?.into(), f.clone())]
++        }
+         InlineObject::FieldStart { instr, .. } if opts.fields => vec![Inline::FieldStart(instr.clone())],
+         InlineObject::FieldEnd if opts.fields => vec![Inline::FieldEnd],
+         // Where a bookmark ends, so it covers its text (Word's `_GoBack` is the last edit's spot).
+@@ -516,6 +559,19 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts, links
+     })
+ }
+ 
++/// What the check box of an older form with definition `form` shows.
++fn check_box(form: &str) -> Option<&'static str> {
++    use craft_wordmodel::legacy_form::LegacyForm;
++    if form.is_empty() {
++        return None;
++    }
++    match LegacyForm::parse(form)? {
++        LegacyForm::CheckBox { checked: true, .. } => Some("\u{2612}"),
++        LegacyForm::CheckBox { .. } => Some("\u{2610}"),
++        _ => None,
++    }
++}
++
+ /// The freeform a `w` × `h` frame shape with border `corner` (see
+ /// [`craft_wordmodel::connector::frame_width`]) draws: its outline clockwise and its hole the
+ /// other way, so the hole stays empty under either fill rule.
+@@ -676,9 +732,11 @@ fn list_identity(doc: &Document, num: u32) -> u32 {
+ 
+ /// The spacing and indents a paragraph sets itself (its style's are not included).
+ fn direct_spacing(p: &craft_wordmodel::props::ParaProps) -> Spacing {
++    // Leaf: automatic spacing is what Word shows for it, not the number kept beside it.
++    let shown = |auto: Option<bool>, own: Option<f32>| if auto == Some(true) { Some(craft_wordmodel::resolve::AUTO_SPACING) } else { own };
+     Spacing {
+-        before: p.space_before,
+-        after: p.space_after,
++        before: shown(p.space_before_auto, p.space_before),
++        after: shown(p.space_after_auto, p.space_after),
+         line: p.line_spacing,
+         left: p.indent_left,
+         right: p.indent_right,
+@@ -728,6 +786,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+         fmt_change: None,
+         extra: None,
+         mark: None,
++        marker: None,
+         kept: None,
+         wrap: None,
+         index: None,
+@@ -767,7 +826,13 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+         }
+         let mut buf = String::new();
+         for c in text.chars() {
+-            if c == PAGE_BREAK {
++            // Leaf: a paragraph with text before a column break goes on in another one.
++            let turns = c == COLUMN_BREAK
++                && !hidden
++                && opts.paras
++                && doc.settings.odf.is_none()
++                && (!buf.is_empty() || !out.inlines.is_empty());
++            if c == PAGE_BREAK || turns {
+                 if !hidden {
+                     out.push_text(&std::mem::take(&mut buf), &f);
+                     let extra = out.extra.as_ref().and_then(|x| {
+@@ -781,7 +846,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+                         list: None,
+                         align: p.props.align,
+                         rtl: out.rtl,
+-                        page_break: true,
++                        page_break: !turns,
+                         keep_next: p.props.keep_next.unwrap_or(false),
+                         inlines: Vec::new(),
+                         spacing: direct_spacing(&p.props),
+@@ -792,6 +857,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+                         fmt_change: None,
+                         extra,
+                         mark: None,
++                        marker: None,
+                         kept: None,
+                         wrap: None,
+                         index: None,
+@@ -807,6 +873,10 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+                         done.push(prev);
+                     }
+                 }
++                if turns {
++                    // Its first character says what it starts.
++                    buf.push(c);
++                }
+                 continue;
+             }
+             if c != OBJ {
+@@ -931,6 +1001,9 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
+     // The paragraph that ends a section carries its properties (the last piece of it does).
+     out.section.clone_from(&p.section);
+     out.mark = empty_mark(&out, p, opts);
++    if opts.paras && out.list.is_some() {
++        out.marker = marker_props(doc, p);
++    }
+     // Still what the file it came from had (a whole paragraph): its markup, for its format. Not
+     // for one starting a page: the break may be its element's or the one before's (a break after
+     // it), and only the model says which is written where.
+@@ -1221,15 +1294,35 @@ fn flow_paras_at(doc: &Document, p: &Paragraph, opts: FlowOpts, at: &mut ItemTex
+     paras
+ }
+ 
++/// Leaf: whether the automatic space before and after paragraph `p`, block `i` of `bl`, isn't
++/// shown: Word leaves none above the first block, nor between two list items.
++fn unseen_auto_spacing(doc: &Document, bl: &Blocks, i: usize, p: &Paragraph) -> [bool; 2] {
++    let shown = doc.styles.resolve_para(&p.props);
++    if !shown.before_auto && !shown.after_auto {
++        return [false; 2];
++    }
++    let listed = |k: Option<usize>| {
++        k.and_then(|k| bl.get(k)).is_some_and(|b| match &**b {
++            Block::Para(q) => doc.styles.resolve_para(&q.props).numbering.is_some_and(|n| n.num != 0),
++            Block::Table(_) => false,
++        })
++    };
++    let item = listed(Some(i));
++    [shown.before_auto && (i == 0 || (item && listed(i.checked_sub(1)))), shown.after_auto && item && listed(Some(i + 1))]
++}
++
+ fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, links: &mut DrawingLinks) -> Vec<FBlock> {
+     let mut out = Vec::new();
+     let mut skip = 0usize;
+     let mut at: ItemText = [None; 9];
++    // Leaf: the block after a paragraph that ends with a page break starts the page.
++    let mut turn = false;
+     for (i, b) in bl.iter().enumerate() {
+         if skip > 0 {
+             skip -= 1;
+             continue;
+         }
++        let (starts, first) = (std::mem::take(&mut turn), out.len());
+         // An index kept as read, while every paragraph it takes still is what was read: its
+         // flow paragraphs, the first carrying its markup and how many there are.
+         if tracked.paras
+@@ -1250,7 +1343,22 @@ fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, lin
+             continue;
+         }
+         match &**b {
+-            Block::Para(p) => out.extend(flow_paras_at(doc, p, tracked, &mut at, links).into_iter().map(FBlock::Para)),
++            Block::Para(p) => {
++                let from = out.len();
++                out.extend(flow_paras_at(doc, p, tracked, &mut at, links).into_iter().map(FBlock::Para));
++                if tracked.paras {
++                    if depth == 0 && doc.settings.odf.is_none() {
++                        turn = mark_stays(&mut out, from, p, bl.get(i + 1).is_some());
++                    }
++                    let [before, after] = unseen_auto_spacing(doc, bl, i, p);
++                    if before && let Some(FBlock::Para(first)) = out.get_mut(from..).and_then(<[_]>::first_mut) {
++                        first.spacing.before = Some(0.0);
++                    }
++                    if after && let Some(FBlock::Para(last)) = out.get_mut(from..).and_then(<[_]>::last_mut) {
++                        last.spacing.after = Some(0.0);
++                    }
++                }
++            }
+             Block::Table(t) if depth < MAX_DEPTH => out.push(FBlock::Table(flow_table(doc, t, depth, tracked, links))),
+             Block::Table(t) => {
+                 for r in &t.rows {
+@@ -1260,10 +1368,38 @@ fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, lin
+                 }
+             }
+         }
++        if starts {
++            let at = match out.get_mut(first) {
++                Some(FBlock::Table(t)) => t.rows.first_mut().and_then(|r| r.first_mut()).and_then(|c| c.blocks.first_mut()),
++                other => other,
++            };
++            if let Some(FBlock::Para(p)) = at {
++                p.page_break = true;
++            }
++        }
+     }
+     out
+ }
+ 
++/// Leaf: paragraph `p`, whose flow paragraphs are those of `out` from `from` on, ends with a page
++/// break and `more` follows it: in Word its mark stays with the break, and what follows starts the
++/// page. Its empty last piece is left out, or stays where it is when it is the only one.
++fn mark_stays(out: &mut Vec<FBlock>, from: usize, p: &Paragraph, more: bool) -> bool {
++    let pieces = out.len() - from;
++    let Some(FBlock::Para(last)) = out.last_mut().filter(|_| more && pieces > 0 && p.text.ends_with(PAGE_BREAK) && p.section.is_none()) else {
++        return false;
++    };
++    if !last.page_break || !last.inlines.is_empty() {
++        return false;
++    }
++    if pieces > 1 {
++        out.pop();
++    } else {
++        last.page_break = false;
++    }
++    true
++}
++
+ /// Word's default cell margins (top, left, bottom, right), points.
+ const WORD_CELL_MARGINS: [f32; 4] = [0.0, 5.4, 0.0, 5.4];
+ 
+@@ -1396,6 +1532,17 @@ fn with_cell_text(doc: &Document, blocks: &Blocks, styled: &StyledCell, margins:
+         .collect()
+ }
+ 
++/// Leaf: how far past its indent a table's edge stands from the text around it: up to Word 2010
++/// a table outside others lines its first cell's text up with that, when it has an indent of its
++/// own or a style (as the engine lays it out).
++pub(super) fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
++    if depth > 0 || doc.settings.effective_compat_mode() >= 15 || (t.props.indent.is_none() && t.props.style.is_none()) {
++        return 0.0;
++    }
++    let own = t.props.cell_margins.unwrap_or(WORD_CELL_MARGINS);
++    t.rows.first().and_then(|r| r.cells.first()).map_or(own, |c| c.props.resolved_margins(own))[1]
++}
++
+ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links: &mut DrawingLinks) -> FTable {
+     let mut rows = Vec::new();
+     // Formats that keep cell formatting get the table style's and the table's borders cell by cell.
+@@ -1483,6 +1630,18 @@ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links:
+         super::types::TableExtra {
+             align: t.props.align,
+             width: t.props.width,
++            word: doc.settings.odf.is_none(),
++            float: t.props.float.filter(|_| depth == 0 && doc.settings.odf.is_none()).map(|f| {
++                // Up to Word 2010 its first cell's text stands at `x`, as with an indent.
++                let mut placed = t.clone();
++                placed.props.indent = Some(0.0);
++                craft_wordmodel::props::TableFloat { x: f.x - table_outdent(doc, &placed, 0), ..f }
++            }),
++            // Leaf: one laid out as Word's (in a document that isn't ODF's, or moved in one).
++            left: ((doc.settings.odf.is_none() || t.props.indent.is_some())
++                && !t.props.bidi_visual
++                && matches!(t.props.align, None | Some(craft_wordmodel::props::Align::Left)))
++            .then(|| t.props.indent.unwrap_or(0.0) - table_outdent(doc, t, depth)),
+             width_pct: t.props.width_pct,
+             heights,
+             keep_rows: t.rows.iter().map(|r| r.props.cant_split).collect(),
+diff --git a/craft-flow/src/to_doc.rs b/craft-flow/src/to_doc.rs
+index 4e378d2..4f3425b 100644
+--- a/craft-flow/src/to_doc.rs
++++ b/craft-flow/src/to_doc.rs
+@@ -786,6 +786,7 @@ impl<'a> Builder<'a> {
+                     if let Some((indent, hanging)) = l.position() {
+                         (level.indent, level.hanging) = (indent, hanging);
+                     }
++                    level.suffix = l.follow;
+                     if let Some(a) = l.align {
+                         level.align = a;
+                     }
+@@ -1004,6 +1005,11 @@ impl<'a> Builder<'a> {
+                 }
+             }
+         }
++        // Leaf: its edge's place, as the indent that puts it there.
++        if let Some(left) = t.extra.as_ref().and_then(|x| x.left).filter(|v| v.is_finite() && *v != 0.0) {
++            tb.props.indent = Some(0.0);
++            tb.props.indent = Some((left + super::from_doc::table_outdent(self.doc, &tb, depth)).clamp(-1584.0, 1584.0));
++        }
+         // Its markup kept for the writer, by its place among the top's tables.
+         if depth == 0 {
+             if t.kept.is_some() || t.wrap.is_some() {
+diff --git a/craft-flow/src/types.rs b/craft-flow/src/types.rs
+index 66f8baf..3e2e4f6 100644
+--- a/craft-flow/src/types.rs
++++ b/craft-flow/src/types.rs
+@@ -613,6 +613,8 @@ pub struct Label {
+     pub indent: Option<i16>,
+     pub hanging: Option<i16>,
+     pub align: Option<super::Align>,
++    /// Leaf: what follows the label.
++    pub follow: craft_wordmodel::numbering::LevelSuffix,
+ }
+ 
+ impl Label {
+@@ -628,6 +630,7 @@ impl Label {
+             indent: None,
+             hanging: None,
+             align: None,
++            follow: Default::default(),
+         }
+     }
+ 
+@@ -682,6 +685,7 @@ impl Label {
+             indent: None,
+             hanging: None,
+             align: None,
++            follow: Default::default(),
+         }
+     }
+ }
+@@ -735,6 +739,9 @@ pub struct Para {
+     /// whose drawings' runs take it too. A reader whose source gives it sets it too (HTML's
+     /// `<p>&nbsp;</p>`).
+     pub mark: Option<Box<craft_wordmodel::props::CharProps>>,
++    /// Leaf: the formatting of a list item's label beyond its style's (the paragraph mark's and
++    /// its level's own), for formats that keep it.
++    pub marker: Option<Box<craft_wordmodel::props::CharProps>>,
+     /// The paragraph's markup in the file it came from, while it still is what was read
+     /// ([`craft_wordmodel::kept`]): a format that keeps it (ODT) writes it as it was.
+     pub kept: Option<std::sync::Arc<str>>,
+@@ -1017,6 +1024,12 @@ pub struct TableExtra {
+     pub align: Option<craft_wordmodel::Align>,
+     /// Width, points.
+     pub width: Option<f32>,
++    /// Leaf: where its left edge is from the margin's, points, for one laid out as Word's.
++    pub left: Option<f32>,
++    /// Leaf: laid out as Word's, whose neighbouring cells share one border (§20.408).
++    pub word: bool,
++    /// Leaf: where a floating table stands, `x` being its edge's place.
++    pub float: Option<craft_wordmodel::props::TableFloat>,
+     /// Width, percent of the text width.
+     pub width_pct: Option<f32>,
+     /// Each row's height (points) and whether it is exact (else at least), by row.
+diff --git a/craft-odf/src/text/body.rs b/craft-odf/src/text/body.rs
+index cac00de..d2751a0 100644
+--- a/craft-odf/src/text/body.rs
++++ b/craft-odf/src/text/body.rs
+@@ -278,6 +278,8 @@ pub(super) struct Body<'a> {
+     ruby: Option<(String, String, Option<bool>, Fmt)>,
+     /// A placeholder being read (§7.7.2 `text:placeholder`): its text, its run's formatting.
+     placeholder: Option<(String, Fmt, &'static str, String)>,
++    /// Leaf: the content control of the text being read, and where in the paragraph it started.
++    content_control: Option<(craft_wordmodel::control::ContentControl, usize, usize)>,
+     /// The form controls of `office:forms`, placed where a `draw:control` names them.
+     forms: super::forms::FormsReader,
+     /// A watermark found (in a header): see [`Self::start_shape`].
+@@ -472,6 +474,7 @@ impl<'a> Body<'a> {
+             sources: Vec::new(),
+             ruby: None,
+             placeholder: None,
++            content_control: None,
+             index_marks: Vec::new(),
+             conn_ids: HashMap::new(),
+             shape_places: HashMap::new(),
+@@ -942,6 +945,44 @@ impl<'a> Body<'a> {
+                     }
+                 }
+             }
++            // Leaf: a content control of the text, one that holds text of one format.
++            Ev::Start(q, a) if q == "loext:content-control" => {
++                if let Some(p) = self.para.as_ref().filter(|_| self.field.is_none()) {
++                    self.content_control = super::forms::read_content_control(&a).map(|c| {
++                        let text = p.inlines.last().map_or(0, |i| if let Inline::Text(t, _) = i { t.len() } else { 0 });
++                        (c, p.inlines.len(), text)
++                    });
++                }
++            }
++            Ev::Start(q, a) if q == "loext:list-item" => {
++                if let Some((c, ..)) = &mut self.content_control {
++                    super::forms::read_list_item(c, &a);
++                }
++            }
++            Ev::End(q) if q == "loext:list-item" => {}
++            Ev::End(q) if q == "loext:content-control" => {
++                if let Some((mut control, from, before)) = self.content_control.take()
++                    && let Some(p) = &mut self.para
++                {
++                    // Its text of the same format as what comes before it was joined to that.
++                    if p.inlines.len() == from
++                        && let Some(Inline::Text(t, f)) = p.inlines.last_mut()
++                        && before < t.len()
++                        && t.is_char_boundary(before)
++                    {
++                        let own = Inline::Text(t.split_off(before), f.clone());
++                        p.inlines.push(own);
++                    }
++                    if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
++                        let (text, fmt) = (text.clone(), fmt.clone());
++                        if control.showing_placeholder {
++                            control.placeholder_text.clone_from(&text);
++                        }
++                        p.inlines.truncate(from);
++                        p.inlines.push(Inline::Control { control: Box::new(control), text, fmt });
++                    }
++                }
++            }
+             // A placeholder (§7.7.2): a plain text content control showing its text until
+             // something is typed in its place.
+             Ev::Start(q, a) if q == "text:placeholder" && self.para.is_some() && self.field.is_none() && self.placeholder.is_none() => {
+@@ -1110,9 +1151,9 @@ impl Body<'_> {
+     /// that page's setup and, when the style says so, page numbering restarted (ODF 1.3 applies
+     /// `style:page-number` only with a master page). The section that starts there, if any.
+     ///
+-    /// Rare cases left simple: a master-page paragraph first inside a columned `text:section`
+-    /// replaces that (still empty) column section, so the columns are lost; a columned section
+-    /// nested in another is read as part of the outer one.
++    /// A page that starts inside a columned `text:section` keeps the section's columns (Leaf).
++    /// A rare case left simple: a columned section nested in another is read as part of the
++    /// outer one.
+     fn page_section(&mut self, name: &str) -> Option<SectionProps> {
+         if !self.in_body() {
+             return None;
+@@ -1122,7 +1163,12 @@ impl Body<'_> {
+         self.pending_master = master.map(str::to_string);
+         let page = master.and_then(|m| self.pages.masters.get(m))?.clone();
+         self.page = page.clone();
+-        Some(SectionProps { start: SectionStart::NextPage, page_num_start: restart, ..page })
++        let mut next = SectionProps { start: SectionStart::NextPage, page_num_start: restart, ..page };
++        if self.cols_at.is_some() {
++            next.columns = self.sec.columns.clone();
++            next.balance_columns = self.sec.balance_columns;
++        }
++        Some(next)
+     }
+ 
+     fn start_para(&mut self, style: Option<&str>, heading: Option<u8>) {
+@@ -1683,8 +1729,10 @@ impl Body<'_> {
+         // ODF's `table:align` is the page's side (§20.300); the model's is the table's own (left
+         // is where a right-to-left table starts, at the right).
+         let align = align.map(|al| al.visual(rtl));
++        // Leaf: where a table at the left stands from the margin.
++        let left = get(a, "table:style-name").and_then(|s| self.styles.table_left(s)).filter(|_| !rtl && align == Some(craft_wordmodel::Align::Left));
+         let extra =
+-            model::TableExtra { align, width: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
++            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
+         let background = get(a, "table:style-name").and_then(|s| self.styles.table_background(s));
+         self.tables.push(TableB {
+             rows: Vec::new(),
+diff --git a/craft-odf/src/text/body/drawing.rs b/craft-odf/src/text/body/drawing.rs
+index b098148..e314ed4 100644
+--- a/craft-odf/src/text/body/drawing.rs
++++ b/craft-odf/src/text/body/drawing.rs
+@@ -72,12 +72,55 @@ pub(in crate::text) struct OpenGroup {
+     pub(in crate::text) members: Vec<model::Member>,
+ }
+ 
++/// Leaf: a picture's original size in points, which LibreOffice measures its crop in: its pixels
++/// at the density it states (PNG's `pHYs`, JPEG's JFIF header), else at 96 per inch; a metafile's
++/// own size.
++pub(in crate::text) fn original_size(data: &[u8]) -> Option<(f32, f32)> {
++    let Some((pw, ph)) = model::image_px(data) else {
++        return metafile_size(data).filter(|(w, h)| *w > 0.0 && *h > 0.0);
++    };
++    if pw == 0 || ph == 0 {
++        return None;
++    }
++    let (dx, dy) = density(data).filter(|(x, y)| *x >= 1.0 && *y >= 1.0).unwrap_or((96.0, 96.0));
++    Some((pw as f32 * 72.0 / dx, ph as f32 * 72.0 / dy))
++}
++
++/// The pixels per inch, across and down, picture `data` states.
++fn density(data: &[u8]) -> Option<(f32, f32)> {
++    let be32 = |at: usize| Some(u32::from_be_bytes(data.get(at..at.checked_add(4)?)?.try_into().ok()?));
++    let be16 = |at: usize| Some(u16::from_be_bytes(data.get(at..at.checked_add(2)?)?.try_into().ok()?));
++    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
++        let mut at = 8usize;
++        loop {
++            let (len, kind) = (be32(at)? as usize, data.get(at + 4..at + 8)?);
++            match kind {
++                // Pixels per metre.
++                b"pHYs" if data.get(at + 16) == Some(&1) => {
++                    return Some((be32(at + 8)? as f32 * 0.0254, be32(at + 12)? as f32 * 0.0254));
++                }
++                b"IDAT" | b"IEND" | b"pHYs" => return None,
++                _ => at = at.checked_add(len)?.checked_add(12)?,
++            }
++        }
++    }
++    // The JFIF header, which starts a JPEG file that has one.
++    if data.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && data.get(6..11) == Some(b"JFIF\0") {
++        let (x, y) = (f32::from(be16(14)?), f32::from(be16(16)?));
++        return match data.get(13)? {
++            1 => Some((x, y)),
++            2 => Some((x * 2.54, y * 2.54)),
++            _ => None,
++        };
++    }
++    None
++}
++
+ /// A picture's crop as fractions of its size (left, top, right, bottom) from its `fo:clip`
+-/// (top, right, bottom, left, in lengths of its original size: its pixels at 96 per inch). No crop
++/// (top, right, bottom, left, in lengths of its original size). No crop
+ /// when the picture's size can't be read or the crop would leave nothing.
+ pub(in crate::text) fn crop_fractions([t, r, b, l]: [f32; 4], data: &[u8]) -> [f32; 4] {
+-    let Some((pw, ph)) = model::image_px(data).filter(|(w, h)| *w > 0 && *h > 0) else { return [0.0; 4] };
+-    let (w, h) = (pw as f32 * 0.75, ph as f32 * 0.75);
++    let Some((w, h)) = original_size(data) else { return [0.0; 4] };
+     let c = [l / w, t / h, r / w, b / h].map(|v| if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 });
+     if c[0] + c[2] < 0.99 && c[1] + c[3] < 0.99 { c } else { [0.0; 4] }
+ }
+diff --git a/craft-odf/src/text/forms.rs b/craft-odf/src/text/forms.rs
+index 50d3946..f21f9f9 100644
+--- a/craft-odf/src/text/forms.rs
++++ b/craft-odf/src/text/forms.rs
+@@ -405,6 +405,104 @@ pub(in crate::text) fn form_xml(c: &ContentControl, text: &str, id: &str, n: usi
+     Some(size(out))
+ }
+ 
++/// Leaf: whether `c` goes out as a content control of the text (LibreOffice's
++/// `loext:content-control`) rather than a form's control, which a control read from one still is.
++pub(in crate::text) fn in_text(c: &ContentControl) -> bool {
++    c.form_size.is_none() && c.radio_state().is_none() && c.form_xml.is_empty()
++        && !matches!(c.kind, ControlKind::CheckBox { checked_char: RADIO_ON, .. })
++}
++
++/// Leaf: content control `c` around `inner`, the markup of its text. An application that doesn't
++/// know the element shows that text (ODF 1.3 §3.17).
++pub(in crate::text) fn content_control(c: &ContentControl, inner: &str) -> String {
++    let mut a = String::new();
++    let mut items = String::new();
++    let mut set = |k: &str, v: &str| a.push_str(&format!(" loext:{k}=\"{}\"", x(v)));
++    if c.showing_placeholder {
++        set("showing-place-holder", "true");
++    }
++    match &c.kind {
++        ControlKind::CheckBox { checked, checked_char, unchecked_char, .. } => {
++            set("checkbox", "true");
++            set("checked", if *checked { "true" } else { "false" });
++            set("checked-state", &checked_char.to_string());
++            set("unchecked-state", &unchecked_char.to_string());
++        }
++        ControlKind::Date { full_date, format, lid, .. } => {
++            set("date", "true");
++            set("date-format", format);
++            set("date-rfc-language-tag", lid);
++            set("current-date", full_date);
++        }
++        ControlKind::DropDown { .. } => set("dropdown", "true"),
++        ControlKind::ComboBox { .. } => set("combobox", "true"),
++        ControlKind::Text { .. } => set("plain-text", "true"),
++        _ => {}
++    }
++    for (k, v) in [("alias", &c.title), ("tag", &c.tag)] {
++        if !v.is_empty() {
++            set(k, v);
++        }
++    }
++    if let Some(lock) = c.lock.ooxml() {
++        set("lock", lock);
++    }
++    for i in c.kind.items().into_iter().flatten() {
++        let value = if i.value.is_empty() { String::new() } else { format!(" loext:value=\"{}\"", x(&i.value)) };
++        items.push_str(&format!("<loext:list-item loext:display-text=\"{}\"{value}/>", x(&i.display)));
++    }
++    format!("<loext:content-control{a}>{items}{inner}</loext:content-control>")
++}
++
++/// Leaf: the control a `loext:content-control` with attributes `a` is, for the kinds that hold
++/// plain text; its list items come after.
++pub(in crate::text) fn read_content_control(a: &Attrs) -> Option<ContentControl> {
++    let text = |k: &str| get(a, k).unwrap_or_default().chars().take(MAX_VALUE).collect::<String>();
++    let on = |k: &str| get(a, k).is_some_and(|v| v.trim() == "true");
++    let kind = if on("loext:checkbox") {
++        let state = |k: &str, or: char| get(a, k).and_then(|v| v.chars().next()).unwrap_or(or);
++        ControlKind::CheckBox {
++            checked: on("loext:checked"),
++            checked_char: state("loext:checked-state", craft_wordmodel::control::CHECKED),
++            checked_font: String::new(),
++            unchecked_char: state("loext:unchecked-state", craft_wordmodel::control::UNCHECKED),
++            unchecked_font: String::new(),
++        }
++    } else if on("loext:date") {
++        ControlKind::Date {
++            full_date: text("loext:current-date"),
++            format: text("loext:date-format"),
++            lid: text("loext:date-rfc-language-tag"),
++            calendar: String::new(),
++            store_as: String::new(),
++        }
++    } else if on("loext:dropdown") {
++        ControlKind::DropDown { items: Vec::new(), last_value: String::new() }
++    } else if on("loext:combobox") {
++        ControlKind::ComboBox { items: Vec::new(), last_value: String::new() }
++    } else if on("loext:plain-text") {
++        ControlKind::Text { multi_line: false }
++    } else {
++        return None;
++    };
++    let mut c = ContentControl::new(kind);
++    c.showing_placeholder = on("loext:showing-place-holder");
++    c.title = text("loext:alias");
++    c.tag = text("loext:tag");
++    c.lock = craft_wordmodel::control::ControlLock::from_ooxml(&text("loext:lock"));
++    Some(c)
++}
++
++/// Leaf: a list entry (`loext:list-item`) of control `c`.
++pub(in crate::text) fn read_list_item(c: &mut ContentControl, a: &Attrs) {
++    if let ControlKind::DropDown { items, .. } | ControlKind::ComboBox { items, .. } = &mut c.kind
++        && items.len() < MAX_ITEMS
++    {
++        let text = |k: &str| get(a, k).unwrap_or_default().chars().take(MAX_VALUE).collect::<String>();
++        items.push(ListItem { display: text("loext:display-text"), value: text("loext:value") });
++    }
++}
++
+ /// The `office:forms` holding the controls `xml` (empty when there are none).
+ pub(in crate::text) fn forms_xml(xml: &[String], hidden: &[String], radio_forms: &HashMap<String, u32>) -> String {
+     if xml.is_empty() && hidden.is_empty() {
+diff --git a/craft-odf/src/text/import.rs b/craft-odf/src/text/import.rs
+index 0368835..16dc90f 100644
+--- a/craft-odf/src/text/import.rs
++++ b/craft-odf/src/text/import.rs
+@@ -406,6 +406,9 @@ fn number_headings(doc: &mut Document, levels: &[super::styles::ListLevel]) {
+         if let Some(a) = src.label.and_then(|l| l.align) {
+             level.align = a;
+         }
++        if let Some(l) = src.label {
++            level.suffix = l.follow;
++        }
+         match src.label.filter(|_| src.ordered) {
+             Some(l) => {
+                 level.format = l.format;
+diff --git a/craft-odf/src/text/package.rs b/craft-odf/src/text/package.rs
+index 989aea7..ba2f1c3 100644
+--- a/craft-odf/src/text/package.rs
++++ b/craft-odf/src/text/package.rs
+@@ -45,30 +45,19 @@ fn kind_styles(doc: &Document, on_outline: &std::collections::BTreeSet<String>)
+                 craft_wordmodel::props::CharProps { font: Some(model::MONO_FONT.into()), size: Some(10.0), ..Default::default() },
+             ),
+         };
+-        let mut para = spacing_props(&model::Spacing {
+-            before: pp.space_before,
+-            after: pp.space_after,
+-            line: pp.line_spacing,
+-            // Zero indents are the defaults; stating them would override the indents of the
+-            // heading numbering in LibreOffice (its number then sits against the text).
+-            left: pp.indent_left.filter(|v| *v != 0.0),
+-            right: pp.indent_right.filter(|v| *v != 0.0),
+-            first: pp.indent_first.filter(|v| *v != 0.0),
+-            ..Default::default()
+-        });
+-        para.push_str(align_attr(pp.align));
+-        if pp.keep_next == Some(true) {
+-            para.push_str(" fo:keep-with-next=\"always\"");
+-        }
+-        if let Some(c) = pp.contextual_spacing {
+-            para.push_str(&format!(" style:contextual-spacing=\"{c}\""));
++        // Zero indents are the defaults; stating them would override the indents of the
++        // heading numbering in LibreOffice (its number then sits against the text).
++        let mut pp = pp;
++        for indent in [&mut pp.indent_left, &mut pp.indent_right, &mut pp.indent_first] {
++            *indent = indent.filter(|v| *v != 0.0);
+         }
++        let (para, tabs) = style_props(doc, &pp);
+         let outline = outline.map(|n| outline_attrs(doc, n, &pp, on_outline.contains(&id))).unwrap_or_default();
+         // Leaf: the paragraph Enter starts after this one (§19.511). A style that names none is
+         // followed by itself.
+         let next = doc.styles.get(&id).map_or_else(|| "Standard".into(), |st| odf_parent(doc, Some(st.next.as_deref().unwrap_or(&id))));
+         s.push_str(&format!(
+-            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"{next}\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}/><style:text-properties{}/></style:style>",
++            "<style:style style:name=\"{name}\" style:display-name=\"{display}\" style:family=\"paragraph\" style:parent-style-name=\"Standard\" style:next-style-name=\"{next}\"{outline} style:class=\"{class}\"><style:paragraph-properties{para}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
+             props_text(&cp)
+         ));
+     }
+@@ -119,8 +108,8 @@ fn odf_parent(doc: &Document, id: Option<&str>) -> String {
+         Some("Title") => "Title".into(),
+         Some("Quote") => "Quotations".into(),
+         Some(id) if id == model::CODE_STYLE => "Preformatted_20_Text".into(),
+-        Some(id) => match id.strip_prefix("Heading").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=9).contains(n)) {
+-            Some(n) => format!("Heading_20_{}", n.min(6)),
++        Some(id) => match id.strip_prefix("Heading").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=6).contains(n)) {
++            Some(n) => format!("Heading_20_{n}"),
+             None if model::is_custom_style(doc, id) => super::writer::odf_name(id),
+             None => "Standard".into(),
+         },
+@@ -154,56 +143,148 @@ fn custom_styles(doc: &Document, named: &std::collections::BTreeSet<String>, on_
+             todo.push(n.to_string());
+         }
+         let next = next.map(|n| format!(" style:next-style-name=\"{}\"", odf_parent(doc, Some(n)))).unwrap_or_default();
+-        let pp = &st.para;
+-        let mut attrs = spacing_props(&model::Spacing {
+-            before: pp.space_before,
+-            after: pp.space_after,
+-            line: pp.line_spacing,
+-            left: pp.indent_left,
+-            right: pp.indent_right,
+-            first: pp.indent_first,
+-            ..Default::default()
+-        });
+-        attrs.push_str(align_attr(pp.align));
+-        if pp.keep_next == Some(true) {
+-            attrs.push_str(" fo:keep-with-next=\"always\"");
+-        }
+-        if let Some(c) = pp.contextual_spacing {
+-            attrs.push_str(&format!(" style:contextual-spacing=\"{c}\""));
+-        }
+-        if pp.bidi == Some(true) {
+-            attrs.push_str(" style:writing-mode=\"rl-tb\"");
+-        }
+-        // At the width each side is drawn at, as the paragraph's own borders already are by the
+-        // time the flow model holds them: ODF has no border that is drawn and takes no room
+-        // (storytold/wordcraft#5065).
+-        attrs.push_str(&super::writer::border_attrs(pp.borders.map(|b| b.as_drawn())));
+-        if let Some(bg) = pp.shading {
+-            attrs.push_str(&format!(" fo:background-color=\"#{}\"", bg.hex().to_ascii_lowercase()));
+-        }
+-        let tabs = pp
+-            .tabs
+-            .as_deref()
+-            .map(|tabs| {
+-                // From the style's indent where the document measures them so (as they are read).
+-                let indent = if model::tabs_from_indent(doc) { pp.indent_left.unwrap_or(0.0) } else { 0.0 };
+-                let tabs: Vec<_> =
+-                    tabs.iter().map(|t| craft_wordmodel::props::TabStop { pos: (t.pos - indent).clamp(-1584.0, 1584.0), ..*t }).collect();
+-                super::writer::tab_stops(&tabs)
+-            })
+-            .unwrap_or_default();
++        let (own, chr) = over_standard(doc, st);
++        let pp = &own;
++        let (attrs, tabs) = style_props(doc, pp);
+         let parent = odf_parent(doc, st.based_on.as_deref());
+         let outline = pp.outline_level.filter(|l| *l < 9).map(|l| outline_attrs(doc, l + 1, pp, on_outline.contains(&id))).unwrap_or_default();
+         s.push_str(&format!(
+             "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{next}{outline}><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{}/></style:style>",
+             super::writer::odf_name(&id),
+             x(&super::writer::generated_style(&id).map_or_else(|| st.name.clone(), |(_, d)| d)),
+-            props_text(&with_complex_size(doc, &id, &st.chr))
++            props_text(&with_complex_size(doc, &id, &chr))
+         ));
+     }
+     s
+ }
+ 
++/// The `style:paragraph-properties` attributes and children of a style with properties `pp`.
++fn style_props(doc: &Document, pp: &craft_wordmodel::props::ParaProps) -> (String, String) {
++    let shown = |auto: Option<bool>, own: Option<f32>| if auto == Some(true) { Some(craft_wordmodel::resolve::AUTO_SPACING) } else { own };
++    let mut attrs = spacing_props(&model::Spacing {
++        before: shown(pp.space_before_auto, pp.space_before),
++        after: shown(pp.space_after_auto, pp.space_after),
++        line: pp.line_spacing,
++        left: pp.indent_left,
++        right: pp.indent_right,
++        first: pp.indent_first,
++        ..Default::default()
++    });
++    attrs.push_str(align_attr(pp.align));
++    for (name, on) in [("fo:keep-with-next", pp.keep_next), ("fo:keep-together", pp.keep_lines)] {
++        if let Some(on) = on {
++            attrs.push_str(&format!(" {name}=\"{}\"", if on { "always" } else { "auto" }));
++        }
++    }
++    if let Some(on) = pp.widow_control {
++        let lines = if on { 2 } else { 0 };
++        attrs.push_str(&format!(" fo:widows=\"{lines}\" fo:orphans=\"{lines}\""));
++    }
++    if pp.page_break_before == Some(true) {
++        attrs.push_str(" fo:break-before=\"page\"");
++    }
++    if let Some(c) = pp.contextual_spacing {
++        attrs.push_str(&format!(" style:contextual-spacing=\"{c}\""));
++    }
++    if pp.bidi == Some(true) {
++        attrs.push_str(" style:writing-mode=\"rl-tb\"");
++    }
++    // At the width each side is drawn at, as the paragraph's own borders already are by the
++    // time the flow model holds them: ODF has no border that is drawn and takes no room
++    // (storytold/wordcraft#5065).
++    attrs.push_str(&super::writer::border_attrs(pp.borders.map(|b| b.as_drawn())));
++    if let Some(bg) = pp.shading {
++        attrs.push_str(&format!(" fo:background-color=\"#{}\"", bg.hex().to_ascii_lowercase()));
++    }
++    let tabs = pp.tabs.as_deref().map(|tabs| {
++        // From the style's indent where the document measures them so (as they are read).
++        let indent = if model::tabs_from_indent(doc) { pp.indent_left.unwrap_or(0.0) } else { 0.0 };
++        let tabs: Vec<_> =
++            tabs.iter().map(|t| craft_wordmodel::props::TabStop { pos: (t.pos - indent).clamp(-1584.0, 1584.0), ..*t }).collect();
++        super::writer::tab_stops(&tabs)
++    });
++    (attrs, tabs.unwrap_or_default())
++}
++
++/// Style `st`'s own properties as its ODF style states them. Every ODF style descends from
++/// Standard, which is Normal: one that isn't based on Normal says what that would change in it.
++fn over_standard(doc: &Document, st: &craft_wordmodel::styles::Style) -> (craft_wordmodel::props::ParaProps, craft_wordmodel::props::CharProps) {
++    let (mut para, mut chr) = (st.para.clone(), st.chr.clone());
++    let Some(normal) = doc.styles.get("Normal").filter(|_| st.based_on.is_none()) else { return (para, chr) };
++    let shown = doc.styles.resolve_para(&craft_wordmodel::props::ParaProps { style: Some(st.id.clone()), ..Default::default() });
++    let text = doc.styles.resolve_char(Some(&st.id), &Default::default());
++    let (np, nc) = (&normal.para, &normal.chr);
++    if np.space_before.is_some() || np.space_before_auto.is_some() {
++        para.space_before = Some(shown.space_before);
++    }
++    if np.space_after.is_some() || np.space_after_auto.is_some() {
++        para.space_after = Some(shown.space_after);
++    }
++    if np.line_spacing.is_some() {
++        para.line_spacing = Some(shown.line_spacing);
++    }
++    for (own, all, to) in [
++        (np.indent_left, shown.indent_left, &mut para.indent_left),
++        (np.indent_right, shown.indent_right, &mut para.indent_right),
++        (np.indent_first, shown.indent_first, &mut para.indent_first),
++    ] {
++        if own.is_some() {
++            *to = Some(all);
++        }
++    }
++    if np.align.is_some() {
++        para.align = Some(shown.align);
++    }
++    if nc.font.is_some() {
++        chr.font = Some(text.font.to_string());
++    }
++    if nc.size.is_some() {
++        chr.size = Some(text.size);
++    }
++    if nc.bold == Some(true) && chr.bold.is_none() {
++        chr.bold = Some(false);
++    }
++    if nc.italic == Some(true) && chr.italic.is_none() {
++        chr.italic = Some(false);
++    }
++    (para, chr)
++}
++
++/// What the Standard style states of Normal: all but what the default style already has (font,
++/// size, language, spacing, indents and widow control).
++fn standard_style(doc: &Document) -> String {
++    let empty = "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>".to_string();
++    let Some(normal) = doc.styles.get("Normal") else { return empty };
++    let para = craft_wordmodel::props::ParaProps {
++        align: normal.para.align,
++        keep_next: normal.para.keep_next,
++        keep_lines: normal.para.keep_lines,
++        contextual_spacing: normal.para.contextual_spacing,
++        borders: normal.para.borders,
++        shading: normal.para.shading,
++        bidi: normal.para.bidi,
++        tabs: normal.para.tabs.clone(),
++        ..Default::default()
++    };
++    let chr = craft_wordmodel::props::CharProps {
++        bold: normal.chr.bold,
++        italic: normal.chr.italic,
++        underline: normal.chr.underline,
++        color: normal.chr.color,
++        caps: normal.chr.caps,
++        small_caps: normal.chr.small_caps,
++        spacing: normal.chr.spacing,
++        ..Default::default()
++    };
++    let ((attrs, tabs), text) = (style_props(doc, &para), props_text(&chr));
++    if attrs.is_empty() && tabs.is_empty() && text.is_empty() {
++        return empty;
++    }
++    format!(
++        "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"><style:paragraph-properties{attrs}>{tabs}</style:paragraph-properties><style:text-properties{text}/></style:style>"
++    )
++}
++
+ /// Paragraph style `id`'s own text formatting `chr`, with the complex-script size it takes when it
+ /// states only a size: a parent's complex size where one sets it (the model takes it from there,
+ /// and the writer would otherwise give it this style's size), else its own size.
+@@ -322,7 +403,9 @@ fn page_parts(doc: &Document, sec: &SectionProps, w: &mut Writer) -> PageParts {
+         for (id, el, on) in
+             [(set.default, name.to_string(), true), (set.even, format!("{name}-left"), even), (set.first, format!("{name}-first"), sec.title_page)]
+         {
+-            if !on && id.is_none() {
++            // Leaf: a header that isn't in use can't be written: LibreOffice leaves the first or
++            // the even pages without theirs when there is one, even marked as not displayed.
++            if !on {
+                 continue;
+             }
+             let mut body = String::new();
+@@ -343,8 +426,7 @@ fn page_parts(doc: &Document, sec: &SectionProps, w: &mut Writer) -> PageParts {
+             {
+                 body = with_watermark(&body, &w.watermark(wm, (sec.page_w, sec.page_h), area));
+             }
+-            let display = if on { "" } else { " style:display=\"false\"" };
+-            out.xml.push_str(&format!("<style:{el}{display}>{body}</style:{el}>"));
++            out.xml.push_str(&format!("<style:{el}>{body}</style:{el}>"));
+         }
+         if name == "header" {
+             out.header = wanted;
+@@ -390,7 +472,7 @@ fn styles_xml(
+     // WordCraft's page layouts take another prefix next to the file's own (see `super::kept`).
+     let pm = if doc.kept.of("odt").is_some() { "wcpm" } else { "pm" };
+     // The document defaults: Normal's font, spacing and indents, pair kerning and tab interval.
+-    let body_font = doc.styles.default_chr.font.clone().unwrap_or_else(|| craft_wordmodel::styles::BODY_FONT.to_string());
++    let body_font = doc.styles.resolve_char(None, &Default::default()).font;
+     let normal = doc.styles.resolve_para(&Default::default());
+     let defaults = &model::Spacing {
+         before: Some(normal.space_before),
+@@ -432,7 +514,7 @@ fn styles_xml(
+         }),
+         scripts = super::writer::script_attrs(&doc.styles.default_chr)
+     ));
+-    s.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
++    s.push_str(&standard_style(doc));
+     let mut on_outline = std::collections::BTreeSet::new();
+     styles_numbered_by_own_level(&doc.body, 0, &mut on_outline);
+     s.push_str(&kind_styles(doc, &on_outline));
+@@ -467,23 +549,35 @@ fn styles_xml(
+         // the band keeps below it.
+         let gap = |g: f32, h: f32| if g.is_finite() { g.clamp(0.0, h) } else { 0.0 };
+         // Spacing kept below a taller header says so, as the standard leaves the default open.
+-        let keeps = |g: f32| if g.is_finite() && g > 0.0 { " style:dynamic-spacing=\"false\"" } else { "" };
++        let kept = |g: f32| g.is_finite() && g > 0.0;
++        // Leaf: with none kept, all the room but a millimetre is spacing its content may take
++        // (§20.264), as LibreOffice writes Word's pages: so a footer's text stands at the foot of
++        // its band and not at its top.
++        let band = |g: f32, h: f32, side: &str| {
++            const LEAST: f32 = 72.0 / 25.4;
++            if kept(g) {
++                let gap = gap(g, h);
++                return format!("fo:min-height=\"{}\" {side}=\"{}\" style:dynamic-spacing=\"false\"", pt((h - gap).max(0.0)), pt(gap));
++            }
++            let free = h - LEAST;
++            if free > 0.0 {
++                format!("fo:min-height=\"{}\" {side}=\"{}\" style:dynamic-spacing=\"true\"", pt(h), pt(free))
++            } else {
++                format!("fo:min-height=\"{}\" {side}=\"0pt\"", pt(h.max(0.0)))
++            }
++        };
+         let header = if pp.header {
+             format!(
+-                "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"{}\"{}/></style:header-style>",
+-                pt((header_h - gap(sec.header_gap, header_h)).max(0.0)),
+-                pt(gap(sec.header_gap, header_h)),
+-                keeps(sec.header_gap)
++                "<style:header-style><style:header-footer-properties {}/></style:header-style>",
++                band(sec.header_gap, header_h, "fo:margin-bottom")
+             )
+         } else {
+             String::new()
+         };
+         let footer = if pp.footer {
+             format!(
+-                "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"{}\"{}/></style:footer-style>",
+-                pt((footer_h - gap(sec.footer_gap, footer_h)).max(0.0)),
+-                pt(gap(sec.footer_gap, footer_h)),
+-                keeps(sec.footer_gap)
++                "<style:footer-style><style:header-footer-properties {}/></style:footer-style>",
++                band(sec.footer_gap, footer_h, "fo:margin-top")
+             )
+         } else {
+             String::new()
+@@ -1239,6 +1333,7 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
+     let mut pages: Vec<(String, SectionProps)> = Vec::new();
+     // The columns of the page in force: a continuous section with others is a `text:section`.
+     let mut page_cols = Columns::default();
++    let mut page_margins = [0.0f32; 2];
+     for (k, (sec, range)) in sections.iter().enumerate() {
+         let new_page = k == 0 || sec.start != SectionStart::Continuous;
+         if new_page {
+@@ -1251,8 +1346,17 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
+                 None if k == 0 => "Standard".to_string(),
+                 None => format!("{}Page{}", w.prefix, pages.len() + 1),
+             };
+-            pages.push((name.clone(), sec.clone()));
+-            page_cols = sec.columns.clone();
++            // Leaf: a page whose continuous sections have other columns has one of its own, and
++            // each of them its columns: those of the page would hold them all.
++            // (Not in one kept from an ODF file, whose paragraphs name its own pages.)
++            let same_page = sections.get(k + 1..).unwrap_or(&[]).iter().take_while(|(s, _)| s.start == SectionStart::Continuous);
++            let mut page = sec.clone();
++            if kept.is_none() && sec.columns.count > 1 && same_page.into_iter().any(|(s, _)| s.columns != sec.columns) {
++                page.columns = Columns::default();
++            }
++            page_cols = page.columns.clone();
++            page_margins = [sec.margin_left, sec.margin_right];
++            pages.push((name.clone(), page));
+             // The first section needs its paragraph to name the page only to restart numbering
+             // (or when it is the file's own other than Standard).
+             if k > 0 || sec.page_num_start.is_some() || own.as_deref().is_some_and(|m| m != "Standard") {
+@@ -1262,15 +1366,22 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
+         // A continuous section whose columns differ from the page's is a `text:section` (§5.4)
+         // with them (one column included). A restart of page numbering isn't written for it: ODF
+         // applies `style:page-number` only together with a master page.
+-        let wrapped = k > 0
+-            && sec.start == SectionStart::Continuous
+-            && (sec.columns.count != page_cols.count || (sec.columns.count > 1 && sec.columns != page_cols));
++        // Leaf: one with other margins than its page's too, moved in from them (§20.198).
++        let moved = [sec.margin_left - page_margins[0], sec.margin_right - page_margins[1]];
++        let moves = !new_page && moved.iter().any(|v| v.is_finite() && v.abs() > 0.5);
++        let wrapped = moves
++            || (sec.columns.count != page_cols.count || (sec.columns.count > 1 && sec.columns != page_cols));
+         // A list cut at the boundary goes on numbering in the new section.
+         let list_at = |b: Option<&FBlock>| matches!(b, Some(FBlock::Para(p)) if p.list.is_some());
+         w.continue_list = k > 0 && list_at(flow.blocks.get(range.start)) && list_at(range.start.checked_sub(1).and_then(|i| flow.blocks.get(i)));
+         if wrapped {
+             w.close_ins(&mut body);
+             let n = format!("{}{}", w.prefix, w.section_styles.len() + 1);
++            let margins = if moves {
++                format!(" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(moved[0].clamp(-1584.0, 1584.0)), pt(moved[1].clamp(-1584.0, 1584.0)))
++            } else {
++                String::new()
++            };
+             // Whether its columns end balanced, said so every reader does the same: as WordCraft
+             // lays it out (balanced when text follows on the page, or when the section says).
+             let next_continuous = sections.get(k + 1).is_some_and(|(s, _)| s.start == SectionStart::Continuous);
+@@ -1279,7 +1390,7 @@ fn export_as(doc: &Document, mime: &str) -> Result<Vec<u8>, String> {
+                 None => next_continuous,
+             };
+             w.section_styles.push(format!(
+-                "<style:style style:name=\"Sect{n}\" style:family=\"section\"><style:section-properties text:dont-balance-text-columns=\"{}\">{}</style:section-properties></style:style>",
++                "<style:style style:name=\"Sect{n}\" style:family=\"section\"><style:section-properties text:dont-balance-text-columns=\"{}\"{margins}>{}</style:section-properties></style:style>",
+                 !balanced,
+                 columns_xml(&sec.columns)
+             ));
+diff --git a/craft-odf/src/text/styles.rs b/craft-odf/src/text/styles.rs
+index 847ea09..5c6b2f0 100644
+--- a/craft-odf/src/text/styles.rs
++++ b/craft-odf/src/text/styles.rs
+@@ -311,6 +311,8 @@ struct StyleInfo {
+     table_rel_width: Option<f32>,
+     /// A table style's own space above and below (`fo:margin-top`, `fo:margin-bottom`), points.
+     table_space: [Option<f32>; 2],
++    /// A table style's `fo:margin-left`, points: where a table at the left stands.
++    table_left: Option<f32>,
+     /// A table style's direction (§20.404.7 `style:writing-mode` of `style:table-properties`):
+     /// its columns run right to left (`rl-tb`) or left to right (`lr-tb`).
+     table_rtl: Option<bool>,
+@@ -731,6 +733,9 @@ fn style_child(name: &str, q: &str, a: &Attrs, s: &mut StyleInfo) -> bool {
+             {
+                 s.table_rel_width = Some(p.min(100.0));
+             }
++            if let Some(v) = get(a, "fo:margin-left").and_then(length).filter(|v| v.is_finite()) {
++                s.table_left = Some(v.clamp(-MAX_LEN, MAX_LEN));
++            }
+             for (i, k) in ["fo:margin-top", "fo:margin-bottom"].iter().enumerate() {
+                 if let (Some(v), Some(slot)) = (get(a, k).and_then(length).filter(|v| v.is_finite()), s.table_space.get_mut(i)) {
+                     *slot = Some(v.clamp(0.0, MAX_LEN));
+@@ -1103,6 +1108,12 @@ fn level_position(slot: &mut ListLevel, local: &str, a: &Attrs) {
+         };
+         return;
+     }
++    // Leaf: what follows the label (§19.828).
++    label.follow = match get(a, "text:label-followed-by").map(str::trim) {
++        Some("space") => craft_wordmodel::numbering::LevelSuffix::Space,
++        Some("nothing") => craft_wordmodel::numbering::LevelSuffix::Nothing,
++        _ => craft_wordmodel::numbering::LevelSuffix::Tab,
++    };
+     let len = |k: &str| get(a, k).and_then(length).filter(|v| v.is_finite());
+     if let Some(m) = len("fo:margin-left") {
+         label.indent = model::Label::twips(m.clamp(-MAX_LEN, MAX_LEN));
+@@ -1127,6 +1138,7 @@ fn list_level(local: &str, a: &Attrs) -> ListLevel {
+                 indent: None,
+                 hanging: None,
+                 align: None,
++                follow: Default::default(),
+             };
+             ListLevel { ordered, label: ordered.then_some(label), start }
+         }
+@@ -1600,6 +1612,11 @@ impl Styles {
+         )
+     }
+ 
++    /// Where a table at the left stands from the margin (`fo:margin-left`), points.
++    pub(super) fn table_left(&self, name: &str) -> Option<f32> {
++        self.chain(name).iter().find_map(|(_, s)| s.table_left)
++    }
++
+     /// A table style's own space above and below (points; each side from the nearest style in
+     /// the chain giving it).
+     pub(super) fn table_space(&self, name: &str) -> [Option<f32>; 2] {
+diff --git a/craft-odf/src/text/tests_more.rs b/craft-odf/src/text/tests_more.rs
+index 7488f85..bebaa4a 100644
+--- a/craft-odf/src/text/tests_more.rs
++++ b/craft-odf/src/text/tests_more.rs
+@@ -47,3 +47,4 @@ mod tabs;
+ mod text_boxes;
+ mod text_direction;
+ mod unstated;
++mod word_documents;
+diff --git a/craft-odf/src/text/tests_more/forms.rs b/craft-odf/src/text/tests_more/forms.rs
+index c6f496f..15afde2 100644
+--- a/craft-odf/src/text/tests_more/forms.rs
++++ b/craft-odf/src/text/tests_more/forms.rs
+@@ -232,7 +232,7 @@ fn hidden_controls_are_kept() {
+     // A hidden control (a value the form sends, not shown) has no place in the text.
+     let hidden = r#"<form:hidden form:name="Source" xml:id="control1" form:id="control1" form:value="web &amp; mail"><form:properties><form:property form:property-name="Tag" office:value-type="string" office:string-value="t"/></form:properties></form:hidden>"#;
+     let content = format!(
+-        r#"<office:document-content {NS_T} {NS_F}><office:body><office:text><office:forms><form:form form:name="Form">{hidden}<form:text form:name="Name" form:id="control2"/></form:form></office:forms><text:p>Name <draw:control draw:control="control2"/></text:p></office:text></office:body></office:document-content>"#
++        r#"<office:document-content {NS_T} {NS_F}><office:body><office:text><office:forms><form:form form:name="Form">{hidden}<form:text form:name="Name" form:id="control2"/></form:form></office:forms><text:p>Name <draw:control draw:control="control2" svg:width="2cm" svg:height="0.5cm"/></text:p></office:text></office:body></office:document-content>"#
+     );
+     let saved = export(&import(&package(&content, None)).unwrap()).unwrap();
+     let c = entry(&saved, "content.xml");
+diff --git a/craft-odf/src/text/tests_more/headers.rs b/craft-odf/src/text/tests_more/headers.rs
+index 45f6a90..7b795f7 100644
+--- a/craft-odf/src/text/tests_more/headers.rs
++++ b/craft-odf/src/text/tests_more/headers.rs
+@@ -365,8 +365,8 @@ fn different_odd_and_even_pages_changed_in_a_file_is_saved() {
+     d.settings.even_odd_headers = false;
+     let saved = export(&d).unwrap();
+     let s = crate::text::tests::entry(&saved, "styles.xml");
+-    // Leaf keeps the header out of use, hidden, so it can be turned on again.
+-    assert!(s.contains(r#"<style:header-left style:display="false">"#) && s.contains("Right head"), "off: {s}");
++    // Written hidden, LibreOffice would leave the left pages without any.
++    assert!(!s.contains("<style:header-left") && s.contains("Right head"), "off: {s}");
+     assert!(!import(&saved).unwrap().settings.even_odd_headers);
+ 
+     // Off in the file, and turned on: left pages have their own header, an empty one so far.
+diff --git a/craft-odf/src/text/tests_more/word_documents.rs b/craft-odf/src/text/tests_more/word_documents.rs
+new file mode 100644
+index 0000000..43793c7
+--- /dev/null
++++ b/craft-odf/src/text/tests_more/word_documents.rs
+@@ -0,0 +1,270 @@
++//! Leaf: documents that come from Word, written so that LibreOffice shows them as it shows the
++//! original: what ODF can say of them in another way than Word does.
++
++use crate::text::tests::{content_of, entry};
++use crate::text::{export, import};
++use craft_wordmodel::para_block;
++use craft_wordmodel::control::{ContentControl, ControlKind, ListItem};
++use craft_wordmodel::numbering::{AbstractNum, Level, LevelSuffix, Num, Numbering};
++use craft_wordmodel::para::{Anchor, InlineObject, PAGE_BREAK, Paragraph};
++use craft_wordmodel::props::{Align, CharProps, NumRef, ParaProps, TableFloat};
++use craft_wordmodel::section::{Columns, HeaderSet, NumFormat, SectionProps, SectionStart};
++use craft_wordmodel::table::Table;
++use craft_wordmodel::{Block, Document, Part};
++use std::sync::Arc;
++
++fn plain(text: &str) -> Paragraph {
++    Paragraph::with_text(text, CharProps::default())
++}
++
++fn doc(paras: Vec<Paragraph>) -> Document {
++    let mut d = Document::new();
++    d.body = paras.into_iter().map(para_block).collect();
++    d
++}
++
++fn content(d: &Document) -> String {
++    content_of(&export(d).unwrap())
++}
++
++/// The markup of the first element that starts with `from`, to `to`.
++fn cut<'a>(xml: &'a str, from: &str, to: &str) -> &'a str {
++    let at = xml.find(from).unwrap_or_else(|| panic!("no {from}: {xml}"));
++    let len = xml[at..].find(to).unwrap_or_else(|| panic!("no {to}: {xml}"));
++    &xml[at..at + len]
++}
++
++fn listed(d: &mut Document, level: Level) {
++    let abstracts = vec![AbstractNum { id: 1, levels: vec![level], ..Default::default() }];
++    d.numbering = Arc::new(Numbering { abstracts, nums: vec![Num { id: 1, abstract_id: 1, ..Default::default() }] });
++    for b in &mut d.body {
++        if let Block::Para(p) = Arc::make_mut(b) {
++            p.props.numbering = Some(NumRef { num: 1, level: 0 });
++        }
++    }
++}
++
++#[test]
++fn a_symbol_font_bullet_is_the_character_it_shows() {
++    let mut d = doc(vec![plain("Item")]);
++    let chr = CharProps { font: Some("Wingdings".into()), ..Default::default() };
++    listed(&mut d, Level { format: NumFormat::Bullet, text: "\u{f0a7}".into(), chr, suffix: LevelSuffix::Space, ..Default::default() });
++    let c = content(&d);
++    let level = cut(&c, "<text:list-level-style-bullet", "</text:list-level-style-bullet>");
++    assert!(level.contains("text:bullet-char=\"\u{25aa}\"") && level.contains("text:label-followed-by=\"space\""), "{level}");
++    assert!(!c.contains("Wingdings"), "{c}");
++    // What follows the label is read back.
++    let back = import(&export(&d).unwrap()).unwrap();
++    assert!(back.numbering.abstracts.iter().any(|a| a.levels.first().is_some_and(|l| l.suffix == LevelSuffix::Space)));
++}
++
++#[test]
++fn a_list_label_has_the_look_of_its_level() {
++    let mut d = doc(vec![plain("Item")]);
++    listed(&mut d, Level { chr: CharProps { bold: Some(true), ..Default::default() }, ..Default::default() });
++    let c = content(&d);
++    let name = cut(&c, "loext:marker-style-name=\"", "\">").trim_start_matches("loext:marker-style-name=\"");
++    let style = cut(&c, &format!("<style:style style:name=\"{name}\" style:family=\"text\""), "</style:style>");
++    assert!(style.contains("fo:font-weight=\"bold\""), "{style}");
++}
++
++#[test]
++fn what_follows_a_page_break_at_a_paragraphs_end_starts_the_page() {
++    let c = content(&doc(vec![plain(&format!("One{PAGE_BREAK}")), plain("Two")]));
++    assert_eq!((c.matches("<text:p ").count(), c.matches("fo:break-before=\"page\"").count()), (2, 1), "{c}");
++}
++
++#[test]
++fn a_column_break_in_a_paragraph_starts_a_column() {
++    let c = content(&doc(vec![plain("One\u{E}Two")]));
++    assert_eq!((c.matches("<text:p ").count(), c.matches("fo:break-before=\"column\"").count()), (2, 1), "{c}");
++}
++
++#[test]
++fn a_header_out_of_use_is_not_written() {
++    let mut d = doc(vec![plain("x")]);
++    for (id, text) in [(1, "Every page"), (2, "First page")] {
++        d.parts.insert(id, Part { blocks: vec![para_block(plain(text))], ..Default::default() });
++    }
++    d.last_section.headers = HeaderSet { default: Some(1), first: Some(2), even: None };
++    let styles = |d: &Document| entry(&export(d).unwrap(), "styles.xml");
++    let s = styles(&d);
++    assert!(s.contains("Every page") && !s.contains("First page"), "{s}");
++    d.last_section.title_page = true;
++    let s = styles(&d);
++    assert!(s.contains("<style:header-first>") && s.contains("First page"), "{s}");
++}
++
++#[test]
++fn columns_and_margins_of_continuous_sections_are_theirs() {
++    let page = SectionProps::default();
++    let two = Columns { count: 2, ..Default::default() };
++    let mut first = plain("One column");
++    first.section = Some(Box::new(page.clone()));
++    let mut second = plain("Two columns");
++    second.section = Some(Box::new(SectionProps { start: SectionStart::Continuous, columns: two.clone(), ..page.clone() }));
++    let mut d = doc(vec![first, second, plain("Moved in")]);
++    d.last_section = SectionProps { start: SectionStart::Continuous, margin_left: page.margin_left + 20.0, ..page.clone() };
++    let bytes = export(&d).unwrap();
++    let c = content_of(&bytes);
++    assert_eq!(c.matches("<text:section ").count(), 2, "{c}");
++    assert!(c.contains("fo:column-count=\"2\"") && c.contains("fo:margin-left=\"20pt\" fo:margin-right=\"0pt\""), "{c}");
++
++    // The first one with columns: they are its section's, not the page's, and are read back.
++    let mut first = plain("Two columns");
++    first.section = Some(Box::new(SectionProps { columns: two, ..page.clone() }));
++    let mut d = doc(vec![first, plain("One column")]);
++    d.last_section = SectionProps { start: SectionStart::Continuous, ..page };
++    let bytes = export(&d).unwrap();
++    assert!(!entry(&bytes, "styles.xml").contains("fo:column-count=\"2\""));
++    let back = import(&bytes).unwrap();
++    let ended = back.body.iter().filter_map(|b| b.as_para()).find_map(|p| p.section.clone()).expect("a section");
++    assert_eq!((ended.columns.count, back.last_section.columns.count), (2, 1));
++}
++
++#[test]
++fn a_page_that_starts_in_a_columned_section_keeps_its_columns() {
++    let page = SectionProps::default();
++    let mut first = plain("Page one");
++    first.section = Some(Box::new(page.clone()));
++    let mut second = plain("Page two, two columns");
++    second.section = Some(Box::new(SectionProps { columns: Columns { count: 2, ..Default::default() }, ..page.clone() }));
++    let mut d = doc(vec![first, second, plain("One column")]);
++    d.last_section = SectionProps { start: SectionStart::Continuous, ..page };
++    let back = import(&export(&d).unwrap()).unwrap();
++    let mut sections: Vec<_> = back.body.iter().filter_map(|b| b.as_para()).filter_map(|p| p.section.as_deref()).collect();
++    sections.push(&back.last_section);
++    let seen: Vec<_> = sections.iter().map(|s| (s.start, s.columns.count)).collect();
++    assert_eq!(seen, [(SectionStart::NextPage, 1), (SectionStart::NextPage, 2), (SectionStart::Continuous, 1)]);
++}
++
++fn with_table(change: impl FnOnce(&mut Table)) -> Document {
++    let mut t = Table::new(2, 2, 200.0);
++    change(&mut t);
++    let mut d = doc(vec![plain("After")]);
++    d.body.insert(0, Arc::new(Block::Table(t)));
++    d
++}
++
++#[test]
++fn a_floating_table_is_in_a_frame_of_the_next_paragraph() {
++    let float = TableFloat { h_rel: Anchor::Page, v_rel: Anchor::Page, x: 100.0, y: 80.0, h_align: None, v_align: None, dist: [9.0; 4], overlap: true };
++    let c = content(&with_table(|t| t.props.float = Some(float)));
++    let p = cut(&c, "<text:p ", "After");
++    assert!(p.contains("<draw:frame ") && p.contains("<table:table ") && p.contains("loext:may-break-between-pages=\"true\""), "{p}");
++    // Nothing to anchor it to: it stays in the text.
++    let mut alone = with_table(|t| t.props.float = Some(float));
++    alone.body.truncate(1);
++    let c = content(&alone);
++    assert!(c.contains("<table:table ") && !c.contains("<draw:frame "), "{c}");
++}
++
++#[test]
++fn a_tables_indent_is_its_margin() {
++    let d = with_table(|t| {
++        t.props.indent = Some(30.0);
++        t.props.align = Some(Align::Left);
++    });
++    let bytes = export(&d).unwrap();
++    let style = cut(&content_of(&bytes), "<style:table-properties", ">").to_string();
++    assert!(style.contains("table:align=\"left\" fo:margin-left=\"30pt\" table:border-model=\"collapsing\""), "{style}");
++    let back = import(&bytes).unwrap();
++    let indent = back.body.iter().find_map(|b| if let Block::Table(t) = &**b { t.props.indent } else { None });
++    assert_eq!(indent, Some(30.0));
++}
++
++#[test]
++fn a_row_shorter_than_its_table_ends_with_its_line() {
++    let d = with_table(|t| {
++        t.rows[0].cells.truncate(1);
++    });
++    let c = content(&d);
++    let style = cut(&c, "<style:table-cell-properties", "/>");
++    assert!(!style.contains("fo:border-right=\"none\""), "{style}");
++}
++
++fn with_object(o: InlineObject, end: Option<&str>) -> Document {
++    let mut p = plain("");
++    p.insert_object(0, o, &CharProps::default()).unwrap();
++    if let Some(text) = end {
++        let at = p.text.len();
++        p.insert_text(at, text, &CharProps::default()).unwrap();
++        let at = p.text.len();
++        p.insert_object(at, InlineObject::ControlEnd, &CharProps::default()).unwrap();
++    }
++    doc(vec![p])
++}
++
++#[test]
++fn content_controls_are_controls_of_the_text() {
++    let items = vec![ListItem { display: "Red & blue".into(), value: "rb".into() }, ListItem { display: "Green".into(), value: String::new() }];
++    let mut control = ContentControl::new(ControlKind::DropDown { items: items.clone(), last_value: String::new() });
++    (control.title, control.tag) = ("Colour".into(), "colour".into());
++    let bytes = export(&with_object(InlineObject::ControlStart { control: Box::new(control) }, Some("Green"))).unwrap();
++    let c = content_of(&bytes);
++    assert!(c.contains("<loext:content-control ") && c.contains("loext:dropdown=\"true\"") && !c.contains("<office:forms"), "{c}");
++    let back = import(&bytes).unwrap();
++    let p = back.body[0].as_para().unwrap();
++    let read = p.objects.iter().find_map(|o| if let InlineObject::ControlStart { control } = o { Some(control) } else { None }).expect("a control");
++    assert_eq!((read.title.as_str(), read.tag.as_str()), ("Colour", "colour"));
++    assert_eq!(read.kind.items(), Some(&items));
++    assert!(p.plain_text().contains("Green"));
++}
++
++#[test]
++fn an_older_forms_check_box_shows_its_box() {
++    let field = |on: u8| InlineObject::Field {
++        instr: "FORMCHECKBOX".into(),
++        result: String::new(),
++        locked: false,
++        dirty: false,
++        code: false,
++        form: format!("<w:ffData><w:name w:val=\"C\"/><w:enabled/><w:checkBox><w:sizeAuto/><w:default w:val=\"{on}\"/></w:checkBox></w:ffData>"),
++    };
++    assert!(content(&with_object(field(0), None)).contains('\u{2610}'));
++    assert!(content(&with_object(field(1), None)).contains('\u{2612}'));
++}
++
++#[test]
++fn normals_look_is_standards_and_other_styles_undo_it() {
++    let mut d = doc(vec![plain("Body").styled("Apart")]);
++    let sheet = Arc::make_mut(&mut d.styles);
++    let mut apart = sheet.get("Normal").unwrap().clone();
++    if let Some(n) = sheet.get_mut("Normal") {
++        n.para = ParaProps { align: Some(Align::Justify), ..n.para.clone() };
++        n.chr.bold = Some(true);
++    }
++    (apart.id, apart.name, apart.based_on, apart.default) = ("Apart".into(), "Apart".into(), None, false);
++    (apart.para, apart.chr) = Default::default();
++    sheet.styles.push(apart);
++    let s = entry(&export(&d).unwrap(), "styles.xml");
++    let standard = cut(&s, "<style:style style:name=\"Standard\"", "</style:style>");
++    assert!(standard.contains("fo:text-align=\"justify\"") && standard.contains("fo:font-weight=\"bold\""), "{standard}");
++    let apart = cut(&s, "style:display-name=\"Apart\"", "</style:style>");
++    assert!(apart.contains("fo:text-align=\"start\"") && apart.contains("fo:font-weight=\"normal\""), "{apart}");
++}
++
++#[test]
++fn a_crop_is_measured_at_the_pictures_own_density() {
++    // 100 x 50 pixels at 200 per inch: 36 x 18 points.
++    let mut plain = Vec::new();
++    image::RgbImage::new(100, 50).write_to(&mut std::io::Cursor::new(&mut plain), image::ImageFormat::Png).unwrap();
++    let mut body = [&b"pHYs"[..], &7874u32.to_be_bytes(), &7874u32.to_be_bytes(), &[1]].concat();
++    let crc = body.iter().fold(!0u32, |c, b| (0..8).fold(c ^ u32::from(*b), |c, _| (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg())));
++    body.extend((!crc).to_be_bytes());
++    let png = |with: bool| {
++        // After the signature and the header.
++        let (head, rest) = plain.split_at(33);
++        let phys = if with { [&9u32.to_be_bytes()[..], &body].concat() } else { Vec::new() };
++        [head, &phys, rest].concat()
++    };
++    let near = |a: Option<(f32, f32)>, b: (f32, f32)| a.is_some_and(|a| (a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1);
++    use crate::text::body::drawing::{crop_fractions, original_size};
++    assert!(near(original_size(&png(true)), (36.0, 18.0)) && near(original_size(&png(false)), (75.0, 37.5)));
++    let crop = crop_fractions([0.0, 0.0, 0.0, 9.0], &png(true));
++    assert!((crop[0] - 0.25).abs() < 0.01, "{crop:?}");
++    // Cut short: no density, no panic.
++    for n in 0..png(true).len() {
++        let _ = original_size(&png(true)[..n]);
++    }
++}
+diff --git a/craft-odf/src/text/writer.rs b/craft-odf/src/text/writer.rs
+index 4686a4a..7c644db 100644
+--- a/craft-odf/src/text/writer.rs
++++ b/craft-odf/src/text/writer.rs
+@@ -253,9 +253,13 @@ pub(super) struct Writer {
+     /// Table styles: (name, column widths).
+     tables: Vec<Vec<f32>>,
+     /// Each table's alignment and relative width (percent), by table.
+-    table_looks: Vec<(Option<Align>, Option<f32>)>,
++    table_looks: Vec<(Option<Align>, Option<f32>, Option<f32>)>,
+     /// Each table's whether it starts a page (its first paragraph does).
+     table_breaks: Vec<bool>,
++    /// Leaf: which are laid out as Word's (see `TableExtra::word`).
++    table_words: Vec<bool>,
++    /// Leaf: the frames of the floating tables read, until the paragraph they are anchored to.
++    floats: String,
+     /// Each table's own space above and below, points.
+     table_spaces: Vec<[Option<f32>; 2]>,
+     /// Whether each table's columns run right to left (`style:writing-mode`, §20.404.7).
+@@ -350,6 +354,19 @@ pub(super) struct Writer {
+     part: usize,
+ }
+ 
++/// Leaf: `text:label-followed-by` (§19.828) for what follows a list's label.
++pub(in crate::text) fn follow_name(follow: craft_wordmodel::numbering::LevelSuffix) -> &'static str {
++    use craft_wordmodel::numbering::LevelSuffix as L;
++    match follow {
++        L::Tab => "listtab",
++        L::Space => "space",
++        L::Nothing => "nothing",
++    }
++}
++
++/// Leaf: what starts the properties of a paragraph that belongs to no list.
++const NO_LIST: char = '\u{3}';
++
+ impl Writer {
+     /// A writer whose names all start with `prefix`.
+     pub(super) fn with_prefix(prefix: &'static str) -> Self {
+@@ -385,6 +402,7 @@ impl Writer {
+     fn para_style_at(&mut self, p: &Para, start: Option<&SecStart>) -> String {
+         let named = p.extra.as_ref().and_then(|x| x.style.as_deref());
+         let parent = match (p.kind, self.note_parent, named) {
++            (_, _, Some("Normal")) => "Standard".to_string(),
+             // A custom style: written as a common style of the same name (see `custom_styles`).
+             (_, _, Some(id)) => {
+                 self.named.insert(id.to_string());
+@@ -395,6 +413,11 @@ impl Writer {
+             _ => parent_style(p.kind).to_string(),
+         };
+         let mut props = String::new();
++        // Leaf: one with an outline level of its own isn't in the headings' list, which would
++        // give it a label's room in LibreOffice, and take the number of an item of another list.
++        if matches!(p.kind, Kind::Heading(_)) && named.is_some() && (named == Some("Normal") || p.list.is_some()) {
++            props.push(NO_LIST);
++        }
+         match p.align {
+             Some(Align::Center) => props.push_str(" fo:text-align=\"center\""),
+             Some(Align::Right) => props.push_str(" fo:text-align=\"end\""),
+@@ -441,11 +464,12 @@ impl Writer {
+             props.push_str(" style:writing-mode=\"rl-tb\"");
+         }
+         // How its lines break across pages (§20.247, §20.251, §20.250).
+-        if p.extra.as_ref().and_then(|x| x.keep_lines) == Some(true) {
+-            props.push_str(" fo:keep-together=\"always\"");
++        // (Leaf: stated either way, since the styles state theirs.)
++        if let Some(on) = p.extra.as_ref().and_then(|x| x.keep_lines) {
++            props.push_str(if on { " fo:keep-together=\"always\"" } else { " fo:keep-together=\"auto\"" });
+         }
+-        if p.extra.as_ref().and_then(|x| x.widow_control) == Some(false) {
+-            props.push_str(" fo:widows=\"0\" fo:orphans=\"0\"");
++        if let Some(on) = p.extra.as_ref().and_then(|x| x.widow_control) {
++            props.push_str(if on { " fo:widows=\"2\" fo:orphans=\"2\"" } else { " fo:widows=\"0\" fo:orphans=\"0\"" });
+         }
+         // The children go after a separator in the key; text properties (hyphenation, a text
+         // property in ODF, §20.217) after another.
+@@ -654,6 +678,13 @@ impl Writer {
+                         prev_space = text.ends_with(' ');
+                     }
+                 }
++                // Leaf: a control of the text, not of a form.
++                Inline::Control { control, text, fmt } if super::forms::in_text(control) => {
++                    let mut inner = String::new();
++                    self.plain_inlines(&[Inline::Text(text.clone(), fmt.clone())], &mut inner);
++                    out.push_str(&super::forms::content_control(control, &inner));
++                    prev_space = text.ends_with(' ');
++                }
+                 Inline::Control { control, text, fmt } => {
+                     let id = format!("control{}", self.forms.len() + 1);
+                     match super::forms::form_xml(control, text, &id, self.forms.len() + 1).filter(|_| self.forms_allowed) {
+@@ -782,18 +813,27 @@ impl Writer {
+         self.part = 0;
+         let style = self.para_style_at(p, start.as_ref());
+         self.cur_style = style.clone();
++        // Leaf: how a list item's label looks, where LibreOffice keeps it.
++        let marker = p
++            .marker
++            .as_deref()
++            .filter(|_| p.list.is_some())
++            .and_then(|m| self.text_style(&props::props_fmt(m)))
++            .map(|n| format!(" loext:marker-style-name=\"{n}\""))
++            .unwrap_or_default();
+         let tag = match p.kind {
+             Kind::Heading(n) => {
+                 // Its own outline level when it sets one apart from its style's.
+                 let level = p.extra.as_ref().and_then(|x| x.outline_level).map_or(n.into(), |l| u32::from(l) + 1);
+-                out.push_str(&format!("<text:h text:style-name=\"{style}\" text:outline-level=\"{}\">", level.clamp(1, 10)));
++                out.push_str(&format!("<text:h text:style-name=\"{style}\" text:outline-level=\"{}\"{marker}>", level.clamp(1, 10)));
+                 "</text:h>"
+             }
+             _ => {
+-                out.push_str(&format!("<text:p text:style-name=\"{style}\">"));
++                out.push_str(&format!("<text:p text:style-name=\"{style}\"{marker}>"));
+                 "</text:p>"
+             }
+         };
++        out.push_str(&std::mem::take(&mut self.floats));
+         let tracked = paras.len() > 1
+             || p.inlines.iter().any(|i| matches!(i, Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. } if f.ins.is_some() || f.del.is_some()));
+         if tracked {
+@@ -980,6 +1020,10 @@ impl Writer {
+             }
+             match b {
+                 FBlock::Table(t) => {
++                    if self.floating_table(t, blocks.get(i + 1..).unwrap_or(&[]), depth) {
++                        i += 1;
++                        continue;
++                    }
+                     if depth < model::MAX_DEPTH {
+                         let wrap = t.wrap.as_deref().filter(|_| self.wraps_at(depth));
+                         let skipped = self.open_wrap(wrap, out);
+@@ -1139,18 +1183,24 @@ impl Writer {
+             s.push_str(&format!("<style:style style:name=\"{n}\" style:family=\"text\"{parent}><style:text-properties{props}/></style:style>"));
+         }
+         for ((parent, props, master), n) in &self.para_styles {
++            // Leaf: a paragraph with an outline level of its own (see [`Writer::para_style_at`]).
++            let (list, props) = match props.strip_prefix(NO_LIST) {
++                Some(rest) => (" style:list-style-name=\"\"", rest),
++                None => ("", props.as_str()),
++            };
+             let master = if master.is_empty() { String::new() } else { format!(" style:master-page-name=\"{}\"", x(master)) };
+             let (props, text) =
+-                props.split_once('\u{2}').map_or((props.as_str(), String::new()), |(p, t)| (p, format!("<style:text-properties{t}/>")));
++                props.split_once('\u{2}').map_or((props, String::new()), |(p, t)| (p, format!("<style:text-properties{t}/>")));
+             let (attrs, children) = props.split_once('\u{1}').unwrap_or((props, ""));
+             s.push_str(&format!(
+-                "<style:style style:name=\"{n}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{master}><style:paragraph-properties{attrs}>{children}</style:paragraph-properties>{text}</style:style>"
++                "<style:style style:name=\"{n}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{list}{master}><style:paragraph-properties{attrs}>{children}</style:paragraph-properties>{text}</style:style>"
+             ));
+         }
+         for (i, kinds) in self.list_styles.iter().enumerate() {
+             s.push_str(&format!("<text:list-style style:name=\"{}L{}\">", self.prefix, i + 1));
+             for (l, out) in kinds.iter().enumerate() {
+-                let ordered = &out.ordered;
++                // (Leaf: a level without a label is a number of no format.)
++                let ordered = &(out.ordered || out.label.is_some_and(|l| l.format == craft_wordmodel::section::NumFormat::None));
+                 let lv = l + 1;
+                 // The level's own place, else WordCraft's default: 36 pt a level, hanging 18 pt.
+                 let (indent, hanging) = out.label.and_then(|lb| lb.position()).unwrap_or((36.0 * lv as f32, 18.0));
+@@ -1159,8 +1209,9 @@ impl Writer {
+                     Some(Align::Center) => " fo:text-align=\"center\"",
+                     _ => "",
+                 };
++                let follow = follow_name(out.label.map(|l| l.follow).unwrap_or_default());
+                 let props = format!(
+-                    "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"{align}><style:list-level-label-alignment text:label-followed-by=\"listtab\" text:list-tab-stop-position=\"{}\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
++                    "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"{align}><style:list-level-label-alignment text:label-followed-by=\"{follow}\" text:list-tab-stop-position=\"{}\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
+                     pt(indent),
+                     pt(-hanging),
+                     pt(indent)
+@@ -1206,10 +1257,13 @@ impl Writer {
+                 None => (String::new(), String::new()),
+             };
+             // Aligned, or narrower than the text: as wide as its columns, with its relative width.
+-            let (align, pct) = self.table_looks.get(i).copied().unwrap_or_default();
++            let (align, pct, left) = self.table_looks.get(i).copied().unwrap_or_default();
+             let brk = if self.table_breaks.get(i).copied().unwrap_or(false) { " fo:break-before=\"page\"" } else { "" };
+             let rtl = self.table_dirs.get(i).copied().unwrap_or(false);
+-            let align = tables::odf_align(align, pct.is_some(), rtl);
++            // Leaf: a table with a place of its own, unless it fills the text.
++            let model = if self.table_words.get(i) == Some(&true) { " table:border-model=\"collapsing\"" } else { "" };
++            let align = tables::odf_align(align, pct.is_some() || left.is_some(), rtl);
++            let left = left.filter(|v| v.is_finite() && *v != 0.0).map(|v| format!(" fo:margin-left=\"{}\"", pt(v.clamp(-1584.0, 1584.0)))).unwrap_or_default();
+             let rel = pct.map(|p| format!(" style:rel-width=\"{}%\"", (p * 100.0).round() / 100.0)).unwrap_or_default();
+             let space: String = ["fo:margin-top", "fo:margin-bottom"]
+                 .iter()
+@@ -1220,7 +1274,7 @@ impl Writer {
+             // turn a table written left to right.
+             let dir = if rtl { " style:writing-mode=\"rl-tb\"" } else { " style:writing-mode=\"lr-tb\"" };
+             s.push_str(&format!(
+-                "<style:style style:name=\"Table{tn}\" style:family=\"table\"{master}><style:table-properties style:width=\"{}\"{rel} table:align=\"{align}\"{space}{number}{brk}{dir}/></style:style>",
++                "<style:style style:name=\"Table{tn}\" style:family=\"table\"{master}><style:table-properties style:width=\"{}\"{rel} table:align=\"{align}\"{left}{model}{space}{number}{brk}{dir}/></style:style>",
+                 pt(total)
+             ));
+             for (c, w) in widths.iter().enumerate() {
+diff --git a/craft-odf/src/text/writer/drawing.rs b/craft-odf/src/text/writer/drawing.rs
+index 1cd1fe3..f436792 100644
+--- a/craft-odf/src/text/writer/drawing.rs
++++ b/craft-odf/src/text/writer/drawing.rs
+@@ -103,14 +103,13 @@ impl<'a> Place<'a> {
+ }
+ 
+ /// A cropped picture's `fo:clip` (§20.179: top, right, bottom, left, in lengths of its original
+-/// size, its pixels at 96 per inch); empty for one not cropped or whose size can't be read.
++/// size); empty for one not cropped or whose size can't be read.
+ fn clip_attr(img: &model::Img) -> String {
+     let [l, t, r, b] = img.crop.map(|c| if c.is_finite() { c.clamp(0.0, 0.99) } else { 0.0 });
+     if l + t + r + b <= 0.0 {
+         return String::new();
+     }
+-    let Some((pw, ph)) = model::image_px(&img.data).filter(|(w, h)| *w > 0 && *h > 0) else { return String::new() };
+-    let (w, h) = (pw as f32 * 0.75, ph as f32 * 0.75);
++    let Some((w, h)) = crate::text::body::drawing::original_size(&img.data) else { return String::new() };
+     format!(" fo:clip=\"rect({}, {}, {}, {})\"", pt(t * h), pt(r * w), pt(b * h), pt(l * w))
+ }
+ 
+@@ -177,7 +176,7 @@ pub(in crate::text) fn shape_look_attrs(look: &model::BoxLook, defs: &mut crate:
+     a.push_str(&fill_attrs(look.fill.as_ref(), false, defs, prefix));
+     // Its size is its own unless it resizes to fit its text (LibreOffice otherwise grows and
+     // shrinks a shape with text to it).
+-    a.push_str(&format!(" draw:auto-grow-height=\"{}\" draw:auto-grow-width=\"false\"", look.auto_fit));
++    a.push_str(&format!(" draw:auto-grow-height=\"{}\" draw:auto-grow-width=\"false\" fo:wrap-option=\"wrap\"", look.auto_fit));
+     if let Some(inset) = look.inset {
+         let [l, t, r, b] = inset.map(|v| if v.is_finite() { v.clamp(0.0, 1584.0) } else { 0.0 });
+         a.push_str(&format!(
+diff --git a/craft-odf/src/text/writer/props.rs b/craft-odf/src/text/writer/props.rs
+index 878e7e5..5b6da82 100644
+--- a/craft-odf/src/text/writer/props.rs
++++ b/craft-odf/src/text/writer/props.rs
+@@ -63,8 +63,13 @@ pub(in crate::text) fn extra_props(x: &craft_wordmodel::props::CharProps, size:
+ 
+ /// `style:text-properties` attributes for character properties `cp` (a style's look).
+ pub(in crate::text) fn props_text(cp: &craft_wordmodel::props::CharProps) -> String {
++    text_props(&props_fmt(cp))
++}
++
++/// Character properties `cp` as a run's formatting.
++pub(in crate::text) fn props_fmt(cp: &craft_wordmodel::props::CharProps) -> Fmt {
+     use craft_wordmodel::props::{TextColor, Underline, VertAlign};
+-    let f = Fmt {
++    Fmt {
+         bold: cp.bold == Some(true),
+         italic: cp.italic == Some(true),
+         underline: cp.underline.is_some_and(|u| u != Underline::None),
+@@ -82,8 +87,7 @@ pub(in crate::text) fn props_text(cp: &craft_wordmodel::props::CharProps) -> Str
+         // (storytold/wordcraft#5065).
+         extra: Some(Box::new(craft_wordmodel::props::CharProps { border: cp.border.map(|b| b.as_drawn()), ..cp.clone() })),
+         ..Default::default()
+-    };
+-    text_props(&f)
++    }
+ }
+ 
+ /// `fo:text-align` for `a` (ODF 1.3 §20.223).
+diff --git a/craft-odf/src/text/writer/tables.rs b/craft-odf/src/text/writer/tables.rs
+index 1dca820..c40e52f 100644
+--- a/craft-odf/src/text/writer/tables.rs
++++ b/craft-odf/src/text/writer/tables.rs
+@@ -60,7 +60,10 @@ pub(in crate::text) fn cell_props(t: &FTable, ri: usize, g0: usize, c: &model::C
+     let left = shared(line(c, |b| b.left), left_cell.and_then(|l| line(l, |b| b.right)));
+     let bottom = shared(line(c, |b| b.bottom), below.and_then(|b| line(b, |x| x.top)));
+     let top = if ri == 0 { line(c, |b| b.top) } else { None };
+-    let right = if g0 + c.colspan.clamp(1, 63) as usize >= cols { line(c, |b| b.right) } else { None };
++    // (Leaf: or the row ends before the table does.)
++    let end = g0 + c.colspan.clamp(1, 63) as usize;
++    let taken: usize = row.iter().map(|x| x.colspan.clamp(1, 63) as usize).sum();
++    let right = if end >= cols.min(taken) { line(c, |b| b.right) } else { None };
+     let mut m = c.margins.filter(|m| m.iter().all(|v| v.is_finite())).unwrap_or(WORD_CELL_MARGINS);
+     // A right-to-left table's cells have their sides by its direction; ODF's are the page's.
+     let (left, right) = if t.extra.as_ref().is_some_and(|x| x.rtl) {
+@@ -150,6 +153,53 @@ impl Writer {
+         format!("{}Cell{}", self.prefix, k + 1)
+     }
+ 
++    /// Leaf: floating table `t` in a frame that waits for the paragraph after it, which it is
++    /// anchored to; false when it can't be (no such paragraph in `rest`, or it starts a page).
++    pub(super) fn floating_table(&mut self, t: &FTable, rest: &[FBlock], depth: usize) -> bool {
++        let floats = |t: &FTable| t.extra.as_ref().is_some_and(|x| x.float.is_some());
++        let Some(at) = t.extra.as_ref().and_then(|x| x.float).filter(|_| depth == 0) else { return false };
++        let anchor = rest.iter().find(|b| !matches!(b, FBlock::Table(t) if floats(t)));
++        let starts_page = matches!(t.rows.first().and_then(|r| r.first()).and_then(|c| c.blocks.first()), Some(FBlock::Para(p)) if p.page_break);
++        if starts_page || !matches!(anchor, Some(FBlock::Para(p)) if p.kept.is_none() && p.index.is_none()) {
++            return false;
++        }
++        // The page its section starts is that paragraph's.
++        self.pending_start = self.master.take();
++        let earlier = std::mem::take(&mut self.floats);
++        let mut plain = t.clone();
++        if let Some(x) = &mut plain.extra {
++            (x.float, x.left, x.align) = (None, Some(0.0), Some(Align::Left));
++        }
++        let mut inner = String::new();
++        self.table(&plain, &mut inner, depth);
++        let width: f32 = self.tables.last().map_or(0.0, |w| w.iter().sum());
++        let [left, top, right, bottom] = at.dist_from_text();
++        let float = craft_wordmodel::para::Float {
++            wrap: craft_wordmodel::para::Wrap::Square,
++            h_rel: at.h_rel,
++            v_rel: at.v_rel,
++            x: at.x,
++            y: at.y,
++            h_align: at.h_align,
++            v_align: at.v_align,
++            dist: left.max(right),
++            dist_top: top,
++            dist_bottom: bottom,
++            ..Default::default()
++        };
++        let (_, props, xy) = crate::text::frames::frame_of(&float, width, 0.0);
++        // From the column's edge, whatever the paragraph's indents.
++        let props = props.replace("style:horizontal-rel=\"paragraph-content\"", "style:horizontal-rel=\"paragraph\"");
++        let style = self.graphic_style(format!("{}{props} draw:stroke=\"none\" draw:fill=\"none\" fo:padding=\"0pt\" fo:border=\"none\"", super::FRAME_PARENT));
++        self.floats = format!(
++            "{earlier}<draw:frame draw:style-name=\"{style}\" draw:name=\"Frame{}\" text:anchor-type=\"paragraph\"{xy} svg:width=\"{}\" draw:z-index=\"0\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{}</draw:text-box></draw:frame>",
++            self.tables.len(),
++            pt(width),
++            inner.trim_end()
++        );
++        true
++    }
++
+     pub(in crate::text) fn table(&mut self, t: &FTable, out: &mut String, depth: usize) {
+         // As read, while it is what was read.
+         if let Some(xml) = &t.kept
+@@ -168,7 +218,8 @@ impl Writer {
+             vec![468.0 / cols as f32; cols]
+         };
+         self.tables.push(widths);
+-        self.table_looks.push(t.extra.as_ref().map(|x| (x.align, x.width_pct.filter(|p| *p < 100.0))).unwrap_or_default());
++        self.table_words.push(t.extra.as_ref().is_some_and(|x| x.word));
++        self.table_looks.push(t.extra.as_ref().map(|x| (x.align, x.width_pct.filter(|p| *p < 100.0), x.left.filter(|_| x.width_pct.is_none_or(|p| p < 100.0)))).unwrap_or_default());
+         // Its first paragraph starting a page: the table does (§20.191).
+         let first = t.rows.first().and_then(|r| r.first()).and_then(|c| c.blocks.first());
+         self.table_spaces.push(t.extra.as_ref().map(|x| x.space).unwrap_or_default());

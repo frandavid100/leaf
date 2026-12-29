@@ -34,32 +34,10 @@ added. Margin balloons and any further Orca stage are not implemented.
 **DOCX:** check bookmark names/ranges, comments, replies, Unicode text and
 resolved state after saving/reopening.
 
-**ODT with the pinned WordCraft:** the interchange model reduces a bookmark to
-`Inline::Anchor`, written as `text:bookmark`; on import it is rebuilt as a
-point bookmark. It keeps the name and location but loses the original range.
-Comment objects have no representation in that model, and the ODT importer
-omits annotations. Do not claim ODT comment compatibility.
-
-Leaf refuses an ODT save if the session contains comments, before writing the
-file or clearing the modified state. Save suggests the DOCX extension. The
-same protected save serves direct autosave; when the ODT target is
-incompatible, native recovery is kept and a warning is shown once per error.
-The comments dialog warns that DOCX is needed.
-
-### Reproduction ready for upstream
-
-`tests/annotations.rs::odt_bookmark_locations_survive_but_comments_must_not_be_silently_saved`
-builds a small document, creates a bookmark on «Café», exports ODT and reopens
-it: the name remains, but the selection is now a point. It then adds a comment,
-checks that Leaf protects the original file, and deliberately uses
-`wordcraft_engine::io::save_bytes("upstream.odt", &session.doc)` to reproduce
-the comment being dropped outside Leaf's save path.
-
-Affected upstream code, revision `165d5725dc25b4a7887d8025c3b1fe506ccc3dcc`:
-`crates/formats/src/model/from_doc.rs`, `model/to_doc.rs`, `odt/writer.rs` and
-`odt/body.rs`. No engine, formats, patches, revisions or dependencies are
-modified. The reproduction is prepared; no upstream issue has been opened from
-here.
+**ODT:** comments are written as annotations and bookmarks with their range, which
+other applications can read. Leaf also adds a copy of the document to the file
+when OpenDocument can't say all of it, so nothing changes when Leaf opens it again.
+`tests/annotations.rs` and `tests/odt_saving.rs` check it.
 
 ## Checks
 
@@ -82,7 +60,7 @@ LANGUAGE=es GSK_RENDERER=cairo xvfb-run -a ./target/release/wordcraft-gnome --an
 ```
 
 Five headless regressions cover history, duplicate names, Unicode, navigation,
-editing restrictions, DOCX preservation and ODT protection.
+editing restrictions, DOCX and ODT preservation.
 The GTK check triggers the real Insert action, a context menu row, reply
 buttons and edit/resolve actions, undo/redo, search/panel switching and
 rejection of a stale dialog. It also checks that the editor is closed when the

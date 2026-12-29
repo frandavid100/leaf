@@ -256,16 +256,16 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         // the next user gesture. Resize must start from a drawn, pinned panel.
         settle().await;
         assert!(
-            style_menu.popover().unwrap().is_mapped(),
+            format_dock::shown(&style_menu.popover().unwrap()),
             "Edit Style must open its panel"
         );
         popover_pin(&style_menu.popover().unwrap()).set_active(true);
         settle().await;
         window.set_default_size(420, 800);
         settle().await;
-        until(|| style_menu.popover().unwrap().is_mapped()).await;
+        until(|| format_dock::shown(&style_menu.popover().unwrap())).await;
         assert!(ui.format_toolbar.is_mapped());
-        assert!(style_menu.popover().unwrap().is_mapped());
+        assert!(format_dock::shown(&style_menu.popover().unwrap()));
         // Adaptive tools now use spare width even in a narrow window. A
         // complete visible button must fit inside the actual toolbar viewport.
         if bold.is_mapped() {
@@ -290,8 +290,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         );
         window.set_default_size(1280, 850);
         settle().await;
-        until(|| style_menu.popover().unwrap().is_mapped()).await;
-        assert!(style_menu.popover().unwrap().is_mapped());
+        until(|| format_dock::shown(&style_menu.popover().unwrap())).await;
+        assert!(format_dock::shown(&style_menu.popover().unwrap()));
         popover_pin(&style_menu.popover().unwrap()).set_active(false);
         style_menu.popdown();
         let elements = ui.elements.borrow().as_ref().unwrap().clone();
@@ -305,7 +305,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             );
             click(&ui, &format!("format-quick-{name}"));
             assert!(elements.body_for(&origin).is_some());
-            assert!(elements.pop.is_visible());
+            assert!(format_dock::shown(&elements.pop));
             assert_eq!(
                 (
                     document_identity(&ui),

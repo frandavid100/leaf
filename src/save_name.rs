@@ -26,7 +26,7 @@ fn stem(text: &str) -> Option<String> {
 
 /// Existing files use a copy suffix; unnamed documents use metadata, then a heading.
 /// This never changes document metadata, selection or history.
-pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool) -> String {
+pub fn suggestion(session: &Session, source: Option<&Path>, docx: bool) -> String {
     let title = stem(&session.doc.core.title);
     let name = source
         .and_then(Path::file_stem)
@@ -39,21 +39,57 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
                 .find_map(|h| stem(&h.text))
         })
         .unwrap_or_else(|| crate::t!("Document").into());
-    let ext = if !requires_docx
-        && source
-            .and_then(Path::extension)
-            .is_some_and(|e| e.eq_ignore_ascii_case("odt"))
-    {
-        "odt"
+    let own = source.and_then(|path| {
+        let odt = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("odt"));
+        odt.then_some("odt")
+            .or_else(|| crate::simple_formats::format(path))
+    });
+    let ext = own.filter(|_| !docx).unwrap_or("docx");
+    // A Markdown or RTF file saved as a Word document is not a copy with the same name.
+    let same = !docx || source.is_some_and(|path| crate::simple_formats::format(path).is_none());
+    let name = if same && source.is_some_and(|path| !crate::is_imported(path)) {
+        copy_of(&name)
     } else {
-        "docx"
+        name
     };
-    let suffix = if source.is_some_and(|path| !crate::is_imported(path)) {
-        format!(" — {}", crate::t!("Copy"))
-    } else {
-        String::new()
-    };
-    format!("{name}{suffix}.{ext}")
+    format!("{name}.{ext}")
+}
+
+/// The name of a copy of this document.
+pub fn copy_of(name: &str) -> String {
+    crate::i18n::interpolate(crate::t!("{name} — Copy"), &[("name", name.to_owned())])
+}
+
+/// The document portal gives a sandboxed application one file on its own, without its folder.
+pub fn in_document_portal(path: &Path) -> bool {
+    path.starts_with("/run/flatpak/doc")
+        || (path.starts_with("/run/user")
+            && path
+                .components()
+                .nth(4)
+                .is_some_and(|c| c.as_os_str() == "doc"))
+}
+
+/// The file to write when the save dialog returned `chosen`. `offered` is the extension the
+/// suggested name had and `format` the one of the format picked from the list. Picking another
+/// format wins over the suggested name, and typing a known extension wins over the list.
+pub fn target(chosen: &Path, offered: &str, format: &str) -> std::path::PathBuf {
+    let typed = chosen
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .filter(|e| ["docx", "odt", "rtf", "md", "markdown"].contains(&e.as_str()));
+    match typed.as_deref() {
+        Some(typed) if format == offered || typed == format => chosen.to_path_buf(),
+        Some(_) => chosen.with_extension(format),
+        // "Report v1.2" has no extension: it only looks as if it had one.
+        None => {
+            let mut name = chosen.file_name().unwrap_or_default().to_os_string();
+            name.push(format!(".{format}"));
+            chosen.with_file_name(name)
+        }
+    }
 }
 
 /// Give a file another name in the same folder. The extension stays, because it says what
@@ -71,14 +107,8 @@ pub fn rename(path: &Path, name: &str) -> Result<std::path::PathBuf, String> {
     if name.is_empty() || name.starts_with('.') || name.contains(['/', '\0']) {
         return Err(crate::t!("This name cannot be used for a file.").into());
     }
-    // The document portal shows one file on its own; renaming it there can lose it.
-    if path.starts_with("/run/flatpak/doc")
-        || (path.starts_with("/run/user")
-            && path
-                .components()
-                .nth(4)
-                .is_some_and(|c| c.as_os_str() == "doc"))
-    {
+    // Renaming it there can lose it.
+    if in_document_portal(path) {
         return Err(crate::t!(
             "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
         )
@@ -151,10 +181,33 @@ mod tests {
             suggestion(&s, Some(Path::new("/tmp/Notes.txt")), false),
             "Notes.docx"
         );
+        let rtf = Some(Path::new("/tmp/Notes.rtf"));
+        assert_eq!(
+            suggestion(&s, rtf, false),
+            format!("{}.rtf", copy_of("Notes"))
+        );
+        assert_eq!(suggestion(&s, rtf, true), "Notes.docx");
         s.doc.core.title = "../\\\n..".into();
         assert_eq!(
             suggestion(&s, None, false),
             format!("{}.docx", crate::t!("Document"))
         );
+    }
+
+    #[test]
+    fn the_chosen_format_and_a_typed_extension_decide_the_file() {
+        let to = |chosen: &str, offered, format| {
+            target(Path::new(chosen), offered, format)
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(to("/a/Report.docx", "docx", "docx"), "/a/Report.docx");
+        assert_eq!(to("/a/Report.docx", "docx", "odt"), "/a/Report.odt");
+        assert_eq!(to("/a/Report.odt", "docx", "docx"), "/a/Report.odt");
+        assert_eq!(to("/a/Report", "docx", "odt"), "/a/Report.odt");
+        assert_eq!(to("/a/Report.docx", "docx", "md"), "/a/Report.md");
+        assert_eq!(to("/a/Report.markdown", "md", "md"), "/a/Report.markdown");
+        assert_eq!(to("/a/Report.md", "md", "docx"), "/a/Report.docx");
+        assert_eq!(to("/a/Report v1.2", "docx", "docx"), "/a/Report v1.2.docx");
     }
 }

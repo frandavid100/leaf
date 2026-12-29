@@ -59,7 +59,7 @@ fn delete_button(word: &str) -> gtk::Button {
 
 fn report(dialog: &glib::WeakRef<adw::PreferencesDialog>, error: &str) {
     if let Some(dialog) = dialog.upgrade() {
-        dialog.add_toast(Toast::new(error));
+        dialog.add_toast(toast(error));
     }
 }
 

@@ -45,7 +45,9 @@ fn native_equation_subset_edits_structured_math_and_preserves_docx_history() {
     let (_, text, _, _) = equations::target(&copy).unwrap();
     assert!(text.contains("x"));
     pdf_export::export(&mut copy, &path.with_extension("pdf")).unwrap();
-    assert!(saving::format_preservation_error(&copy, &path.with_extension("odt")).is_some());
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &copy.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, copy.doc);
     std::fs::remove_file(path.with_extension("pdf")).unwrap();
     std::fs::remove_file(path).unwrap();
 }

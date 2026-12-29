@@ -307,7 +307,7 @@ impl TextPalette {
                 true
             }
             Err(e) => {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 false
             }
         }

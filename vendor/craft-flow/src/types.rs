@@ -613,6 +613,8 @@ pub struct Label {
     pub indent: Option<i16>,
     pub hanging: Option<i16>,
     pub align: Option<super::Align>,
+    /// Leaf: what follows the label.
+    pub follow: craft_wordmodel::numbering::LevelSuffix,
 }
 
 impl Label {
@@ -628,6 +630,7 @@ impl Label {
             indent: None,
             hanging: None,
             align: None,
+            follow: Default::default(),
         }
     }
 
@@ -682,6 +685,7 @@ impl Label {
             indent: None,
             hanging: None,
             align: None,
+            follow: Default::default(),
         }
     }
 }
@@ -735,6 +739,9 @@ pub struct Para {
     /// whose drawings' runs take it too. A reader whose source gives it sets it too (HTML's
     /// `<p>&nbsp;</p>`).
     pub mark: Option<Box<craft_wordmodel::props::CharProps>>,
+    /// Leaf: the formatting of a list item's label beyond its style's (the paragraph mark's and
+    /// its level's own), for formats that keep it.
+    pub marker: Option<Box<craft_wordmodel::props::CharProps>>,
     /// The paragraph's markup in the file it came from, while it still is what was read
     /// ([`craft_wordmodel::kept`]): a format that keeps it (ODT) writes it as it was.
     pub kept: Option<std::sync::Arc<str>>,
@@ -1017,6 +1024,12 @@ pub struct TableExtra {
     pub align: Option<craft_wordmodel::Align>,
     /// Width, points.
     pub width: Option<f32>,
+    /// Leaf: where its left edge is from the margin's, points, for one laid out as Word's.
+    pub left: Option<f32>,
+    /// Leaf: laid out as Word's, whose neighbouring cells share one border (§20.408).
+    pub word: bool,
+    /// Leaf: where a floating table stands, `x` being its edge's place.
+    pub float: Option<craft_wordmodel::props::TableFloat>,
     /// Width, percent of the text width.
     pub width_pct: Option<f32>,
     /// Each row's height (points) and whether it is exact (else at least), by row.

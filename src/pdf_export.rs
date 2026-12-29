@@ -87,8 +87,12 @@ fn destination(path: &Path) -> Result<&str, String> {
     {
         return Err(wordcraft_gnome::t!("Include .pdf in the file name").into());
     }
-    path.to_str()
-        .ok_or_else(|| wordcraft_gnome::t!("The path is not UTF-8").to_owned())
+    path.to_str().ok_or_else(|| {
+        wordcraft_gnome::t!(
+            "The file name has characters that Leaf cannot use. Rename the file and try again."
+        )
+        .to_owned()
+    })
 }
 
 fn export_copy(s: &Session) -> Result<Session, String> {

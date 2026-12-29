@@ -373,7 +373,6 @@ fn custom_following_style_and_font_substitution_roundtrip_with_history() {
         );
     }
     let odt = dir.join("Styles.odt");
-    assert!(!saving::requires_docx(&s));
     let mut copy = Session::new(s.doc.clone());
     saving::save(&mut copy, &odt).unwrap();
     let reopened = open_document(&odt).unwrap();

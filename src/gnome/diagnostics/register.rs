@@ -70,6 +70,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--everyday47-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, everyday47_checks::run);
     }
+    if requested("--gnome145-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, gnome145_checks::run);
+    }
     if requested("--finding48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, finding48_checks::run);
     }
@@ -78,6 +81,9 @@ pub(in crate::gnome) fn install_diagnostics(
     }
     if requested("--writing48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, writing48_checks::run);
+    }
+    if requested("--simple49-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, simple49_checks::run);
     }
     if requested("--files48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, files48_checks::run);
@@ -125,6 +131,7 @@ pub(in crate::gnome) fn install_diagnostics(
             a.starts_with("--alpha43-")
                 || a.starts_with("--workflows40-")
                 || a.starts_with("--toolbar41-")
+                || a.starts_with("--gnome145-")
         });
     if legacy {
         for group in ["paragraph", "text", "elements"] {
@@ -156,6 +163,7 @@ pub(in crate::gnome) fn install_diagnostics(
             || arg == "--zoom278-ui-test"
             || arg.starts_with("--font279-")
             || arg.starts_with("--toolbar41-")
+            || arg.starts_with("--gnome145-")
             || arg.starts_with("--workflows36-")
             || arg.starts_with("--workflows37-")
             || arg.starts_with("--workflows38-")

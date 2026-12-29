@@ -19,9 +19,6 @@ msgstr "Aa Bb Cc · Texto de ejemplo"
 msgid "About Leaf"
 msgstr "Acerca de Leaf"
 
-msgid "Actual Size (100%)"
-msgstr "Tamaño real (100 %)"
-
 msgid "Add"
 msgstr "Añadir"
 
@@ -82,12 +79,6 @@ msgstr "Aplicar guía fonética"
 msgid "Apply RGB Color"
 msgstr "Aplicar color RGB"
 
-msgid "Apply Size"
-msgstr "Aplicar tamaño"
-
-msgid "Apply Spacing"
-msgstr "Aplicar separación"
-
 msgid "Apply Style {}"
 msgstr "Aplicar estilo {}"
 
@@ -108,9 +99,6 @@ msgstr "Color automático"
 
 msgid "Automatic Underline Color"
 msgstr "Color automático del subrayado"
-
-msgid "Autosave"
-msgstr "Guardar automáticamente"
 
 msgid "Background Color"
 msgstr "Color de fondo"
@@ -138,9 +126,6 @@ msgstr "Bordes"
 
 msgid "Bottom"
 msgstr "Inferior"
-
-msgid "Bottom (mm)"
-msgstr "Inferior (mm)"
 
 msgid "Bottom · Center"
 msgstr "Abajo · centro"
@@ -298,9 +283,6 @@ msgstr "No se pudo cargar la lista de recuperación"
 msgid "Could Not Open Document"
 msgstr "No se pudo abrir el documento"
 
-msgid "Could Not Open Save Dialog: {e}"
-msgstr "No se pudo abrir el guardado: {e}"
-
 msgid "Could Not Prepare Print PDF"
 msgstr "No se pudo preparar el PDF de impresión"
 
@@ -333,9 +315,6 @@ msgstr "Sección actual"
 
 msgid "Current Style"
 msgstr "Estilo actual"
-
-msgid "Current Table"
-msgstr "Tabla actual"
 
 msgid "Custom"
 msgstr "Personalizadas"
@@ -406,9 +385,6 @@ msgstr "Rombo"
 msgid "Direction and Formatting"
 msgstr "Dirección y formato"
 
-msgid "Disabled"
-msgstr "Desactivado"
-
 msgid "Distribute Columns Evenly"
 msgstr "Distribuir columnas uniformemente"
 
@@ -424,17 +400,11 @@ msgstr "Documento"
 msgid "Document Content"
 msgstr "Contenido del documento"
 
-msgid "Document File"
-msgstr "En el propio archivo"
-
 msgid "Document Properties"
 msgstr "Propiedades del documento"
 
 msgid "Document Properties…"
 msgstr "Propiedades del documento…"
-
-msgid "Document Saved"
-msgstr "Documento guardado"
 
 msgid "Document Sent to Printer"
 msgstr "Documento enviado a impresión"
@@ -496,9 +466,6 @@ msgstr "Expandir sección"
 msgid "Export to PDF"
 msgstr "Exportar a PDF"
 
-msgid "Export to PDF…"
-msgstr "Exportar a PDF…"
-
 msgid "Exporting PDF…"
 msgstr "Exportando PDF…"
 
@@ -516,9 +483,6 @@ msgstr "Ajustar ancho"
 
 msgid "Fixed Width"
 msgstr "Ancho fijo"
-
-msgid "Following Spacing (mm)"
-msgstr "Separación posterior (mm)"
 
 msgid "Font"
 msgstr "Fuente"
@@ -538,9 +502,6 @@ msgstr "Fuente y caracteres"
 msgid "Font size must be between 6 and 96 points"
 msgstr "Tamaño de fuente fuera del rango permitido (6–96 puntos)"
 
-msgid "Formatting changed. Save to keep your changes."
-msgstr "Formato modificado. Usa Guardar para conservar los cambios."
-
 msgid "From This Point Onwards"
 msgstr "Desde aquí en adelante"
 
@@ -549,9 +510,6 @@ msgstr "Verde"
 
 msgid "Headings"
 msgstr "Títulos"
-
-msgid "Height (mm)"
-msgstr "Altura (mm)"
 
 msgid "Help"
 msgstr "Ayuda"
@@ -576,9 +534,6 @@ msgstr "Si continúas sin guardar, se perderán los cambios del documento."
 
 msgid "Image"
 msgstr "Imagen"
-
-msgid "Image Size…"
-msgstr "Tamaño de la imagen…"
 
 msgid "Images (PNG, JPEG, GIF, WebP, BMP, TIFF)"
 msgstr "Imágenes (PNG, JPEG, GIF, WebP, BMP, TIFF)"
@@ -637,9 +592,6 @@ msgstr "Cursiva (Ctrl+I)"
 msgid "Justify"
 msgstr "Justificar"
 
-msgid "Keep Aspect Ratio"
-msgstr "Mantener proporción"
-
 msgid "Keep Lines Together"
 msgstr "Conservar líneas juntas"
 
@@ -663,9 +615,6 @@ msgstr "Proyecto Leaf"
 
 msgid "Left"
 msgstr "Izquierda"
-
-msgid "Left (mm)"
-msgstr "Izquierdo (mm)"
 
 msgid "Left Column"
 msgstr "Columna izquierda"
@@ -712,9 +661,6 @@ msgstr "Combinar celdas"
 msgid "Minimum Row Height"
 msgstr "Altura mínima de fila"
 
-msgid "More Paragraph Options…"
-msgstr "Más opciones de párrafo…"
-
 msgid "More Table Options…"
 msgstr "Más opciones de tabla…"
 
@@ -753,9 +699,6 @@ msgstr "Sin color de fondo"
 
 msgid "No Borders"
 msgstr "Sin bordes"
-
-msgid "No Headings in This Document"
-msgstr "No hay títulos en este documento"
 
 msgid "No Highlight"
 msgstr "Sin resaltado"
@@ -892,9 +835,6 @@ msgstr "Recuperar documentos…"
 msgid "Recovered Document"
 msgstr "Documento recuperado"
 
-msgid "Recovery File"
-msgstr "Archivo de recuperación"
-
 msgid "Recovery: a separate copy every 10 seconds. Document file: save every 30 seconds; unnamed documents use recovery until first saved."
 msgstr "Recuperación: copia separada cada 10 segundos. Archivo: guarda cada 30 segundos; sin nombre usa recuperación hasta el primer guardado."
 
@@ -967,9 +907,6 @@ msgstr "Restaurar tamaño original"
 msgid "Right"
 msgstr "Derecha"
 
-msgid "Right (mm)"
-msgstr "Derecho (mm)"
-
 msgid "Right Column"
 msgstr "Columna derecha"
 
@@ -999,9 +936,6 @@ msgstr "Guardar como…"
 
 msgid "Save Changes?"
 msgstr "¿Guardar los cambios?"
-
-msgid "Save a Copy — DOCX or ODT"
-msgstr "Guardar una copia — DOCX u ODT"
 
 msgid "Scale (%)"
 msgstr "Escala (%)"
@@ -1096,20 +1030,11 @@ msgstr "Versalitas"
 msgid "Sort Selected Paragraphs"
 msgstr "Ordenar párrafos seleccionados"
 
-msgid "Spacing (mm)"
-msgstr "Separación (mm)"
-
 msgid "Spacing (pt)"
 msgstr "Espaciado (pt)"
 
-msgid "Spacing After Column {} (mm)"
-msgstr "Separación tras columna {} (mm)"
-
 msgid "Split Cells"
 msgstr "Dividir celdas"
-
-msgid "Split Selected Cells"
-msgstr "Dividir celdas seleccionadas"
 
 msgid "Split Table"
 msgstr "Dividir tabla"
@@ -1219,9 +1144,6 @@ msgstr "El documento está vacío"
 msgid "The file does not exist or is not a regular file"
 msgstr "El archivo no existe o no es un fichero normal"
 
-msgid "The file path cannot be represented as UTF-8"
-msgstr "La ruta del archivo no se puede representar como UTF-8"
-
 msgid "The margins leave insufficient room for text"
 msgstr "Los márgenes no dejan espacio suficiente para el texto"
 
@@ -1252,9 +1174,6 @@ msgstr "Grueso"
 msgid "Top"
 msgstr "Superior"
 
-msgid "Top (mm)"
-msgstr "Superior (mm)"
-
 msgid "Top · Center"
 msgstr "Arriba · centro"
 
@@ -1269,9 +1188,6 @@ msgstr "Triángulo"
 
 msgid "Turquoise"
 msgstr "Turquesa"
-
-msgid "Type to Search"
-msgstr "Escribe para buscar"
 
 msgid "UPPERCASE"
 msgstr "MAYÚSCULAS"
@@ -1330,9 +1246,6 @@ msgstr "Todo el documento"
 msgid "Widow and Orphan Control"
 msgstr "Control de viudas y huérfanas"
 
-msgid "Width (mm)"
-msgstr "Anchura (mm)"
-
 msgid "Width (pt)"
 msgstr "Grosor (pt)"
 
@@ -1341,15 +1254,6 @@ msgstr "Anchura y separación posterior, en milímetros. La última columna no t
 
 msgid "Widths"
 msgstr "Anchuras"
-
-msgid "WordCraft Could Not Open the File: {e}"
-msgstr "WordCraft no pudo abrir el archivo: {e}"
-
-msgid "WordCraft did not confirm that the document was saved"
-msgstr "WordCraft no confirmó el guardado"
-
-msgid "WordCraft returned an incomplete image"
-msgstr "WordCraft devolvió una imagen incompleta"
 
 msgid "Words Only"
 msgstr "Solo palabras"
@@ -1389,12 +1293,6 @@ msgstr "○ Círculo"
 
 msgid "Choose another name to protect the original document."
 msgstr "Elige otro nombre para proteger el documento original."
-
-msgid "Documents (.docx, .odt)"
-msgstr "Documentos (.docx, .odt)"
-
-msgid "Include .docx or .odt in the file name"
-msgstr "Incluye .docx o .odt en el nombre del archivo"
 
 msgid "Document Editor"
 msgstr "Editor de documentos"
@@ -1534,9 +1432,6 @@ msgstr "Leaf utiliza el idioma del sistema en español e inglés. Se pueden apor
 msgid "Horizontal"
 msgstr "Horizontal"
 
-msgid "The path is not UTF-8"
-msgstr "La ruta no es UTF-8"
-
 msgid "The file name must end in .docx or .odt"
 msgstr "El nombre debe terminar en .docx o .odt"
 
@@ -1645,17 +1540,11 @@ msgstr "Primera sección"
 msgid "First-page settings, numbering and distances apply to the selected section. Odd/even headers apply to the whole document."
 msgstr "Las opciones de primera página, numeración y distancias se aplican a la sección seleccionada. Los encabezados pares e impares se aplican a todo el documento."
 
-msgid "Footer from Bottom (mm)"
-msgstr "Pie desde el borde inferior (mm)"
-
 msgid "Footers"
 msgstr "Pies de página"
 
 msgid "Header and Footer Options"
 msgstr "Opciones de encabezado y pie de página"
-
-msgid "Header from Top (mm)"
-msgstr "Encabezado desde el borde superior (mm)"
 
 msgid "Headers"
 msgstr "Encabezados"
@@ -1789,9 +1678,6 @@ msgstr "Marcadores y comentarios"
 msgid "Bookmarks can only be added to the editable document body."
 msgstr "Los marcadores solo se pueden añadir al cuerpo editable del documento."
 
-msgid "Bookmark…"
-msgstr "Marcador…"
-
 msgid "Comment Options"
 msgstr "Opciones del comentario"
 
@@ -1806,9 +1692,6 @@ msgstr "Comentario…"
 
 msgid "Delete Bookmark"
 msgstr "Eliminar marcador"
-
-msgid "Delete Comment?"
-msgstr "¿Eliminar comentario?"
 
 msgid "Delete Comment…"
 msgstr "Eliminar comentario…"
@@ -1861,9 +1744,6 @@ msgstr "El documento ha cambiado; vuelve a intentarlo."
 msgid "The selection has changed; open this dialog again."
 msgstr "La selección ha cambiado; vuelve a abrir este diálogo."
 
-msgid "This also deletes its replies. You can undo this change."
-msgstr "También se eliminarán sus respuestas. Puedes deshacer este cambio."
-
 msgid "This annotation cannot be added or changed here."
 msgstr "No se puede añadir ni modificar esta anotación aquí."
 
@@ -1914,12 +1794,6 @@ msgstr "Palabras clave"
 
 msgid "Category"
 msgstr "Categoría"
-
-msgid "Save as DOCX to preserve the category."
-msgstr "Guarda en DOCX para conservar la categoría."
-
-msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
-msgstr "Guarda en DOCX para conservar la categoría del documento. El exportador ODT actual no puede guardarla."
 
 msgid "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
 msgstr "Agrupa los marcadores bajo los títulos, reúne cada hilo de comentarios en una burbuja, simplifica la revisión lateral y permite editar título, asunto, autor, palabras clave y categoría del documento."
@@ -1996,9 +1870,6 @@ msgstr "Idioma predeterminado de los documentos nuevos"
 msgid "Review New Documents"
 msgstr "Revisar documentos nuevos"
 
-msgid "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
-msgstr "Guarda como DOCX para conservar la herencia de idioma y revisión. El exportador ODT actual pierde esa herencia."
-
 msgid "First line indent"
 msgstr "Sangría de primera línea"
 
@@ -2028,9 +1899,6 @@ msgstr "Repetir última acción"
 
 msgid "Ruler"
 msgstr "Regla"
-
-msgid "Ruler (cm). Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
-msgstr "Regla (cm). Arrastra sangrías o tabulaciones; pulsa para añadir una tabulación izquierda. Las flechas ajustan el marcador seleccionado, Arriba/Abajo eligen otro, Insertar añade una tabulación y Suprimir la elimina."
 
 msgid "Ruler: {marker}, {value} pt, page {page}"
 msgstr "Regla: {marker}, {value} pt, página {page}"
@@ -2191,9 +2059,6 @@ msgstr "Estilo normal"
 msgid "Page Setup"
 msgstr "Configuración de página"
 
-msgid "Pictures"
-msgstr "Imágenes"
-
 msgid "Properties"
 msgstr "Propiedades"
 
@@ -2260,12 +2125,6 @@ msgstr "Actualizar estilo a partir de la selección"
 msgid "Widow/Orphan Control"
 msgstr "Control de viudas y huérfanas"
 
-msgid "Focus ruler"
-msgstr "Enfocar la regla"
-
-msgid "Vertical ruler (cm)"
-msgstr "Regla vertical (cm)"
-
 msgid "Default language"
 msgstr "Idioma predeterminado"
 
@@ -2290,20 +2149,8 @@ msgstr "Salto de sección (página par)"
 msgid "Section Break (Odd Page)"
 msgstr "Salto de sección (página impar)"
 
-msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-msgstr "Guarda como DOCX para usar este salto. El exportador ODT actual no puede conservarlo."
-
-msgid "Breaks"
-msgstr "Saltos"
-
 msgid "Section {number}"
 msgstr "Sección {number}"
-
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr "Guarda como DOCX para conservar los saltos de columna y las secciones continuas, de página par o de página impar."
-
-msgid "Place the caret in the body of this even page before editing its header or footer."
-msgstr "Sitúa el cursor en el cuerpo de esta página par antes de editar su encabezado o pie."
 
 msgid "Install Additional Languages…"
 msgstr "Instalar idiomas adicionales…"
@@ -2347,17 +2194,8 @@ msgstr "Página impar"
 msgid "Next Column"
 msgstr "Columna siguiente"
 
-msgid "Gutter (mm)"
-msgstr "Encuadernación (mm)"
-
-msgid "Column Spacing (mm)"
-msgstr "Separación entre columnas (mm)"
-
 msgid "Column Separator"
 msgstr "Separador de columnas"
-
-msgid "WordCraft does not use a dictionary with this language or filename."
-msgstr "WordCraft no usa diccionarios con este idioma o nombre de archivo."
 
 msgid "Vertical Alignment"
 msgstr "Alineación vertical"
@@ -2386,9 +2224,6 @@ msgstr "Intervalo de numeración"
 msgid "Starting Line Number"
 msgstr "Número de línea inicial"
 
-msgid "Distance from Text (mm)"
-msgstr "Distancia al texto (mm)"
-
 msgid "Restart Line Numbers"
 msgstr "Reiniciar numeración de líneas"
 
@@ -2397,9 +2232,6 @@ msgstr "En cada página"
 
 msgid "Each Section"
 msgstr "En cada sección"
-
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr "Guarda como DOCX para conservar la encuadernación, la alineación, la dirección o la numeración de líneas de la sección."
 
 msgid "Custom Column Widths"
 msgstr "Anchuras de columna personalizadas"
@@ -2475,12 +2307,6 @@ msgstr "Nota al pie siguiente"
 
 msgid "No references of this type are available."
 msgstr "No hay referencias de este tipo disponibles."
-
-msgid "Place the caret in a footnote first."
-msgstr "Sitúa primero el cursor en una nota al pie."
-
-msgid "Place the caret in the document body to insert a footnote."
-msgstr "Sitúa el cursor en el cuerpo del documento para insertar una nota al pie."
 
 msgid "Reference Type"
 msgstr "Tipo de referencia"
@@ -2602,9 +2428,6 @@ msgstr "Alinear los números de página a la derecha"
 msgid "Save as DOCX to preserve automatic fields, cross-references and caption numbering. The current ODT exporter only keeps their text."
 msgstr "Guarda como DOCX para conservar los campos automáticos, las referencias cruzadas y la numeración de leyendas. El exportador ODT actual solo conserva su texto."
 
-msgid "Select an image or place the caret in a table to insert a caption."
-msgstr "Selecciona una imagen o sitúa el cursor en una tabla para insertar una leyenda."
-
 msgid "Show Page Number"
 msgstr "Mostrar número de página"
 
@@ -2634,9 +2457,6 @@ msgstr "{current} de {total}"
 
 msgid "Choose a destination inside the document."
 msgstr "Elige un destino dentro del documento."
-
-msgid "WordCraft cannot anchor this image on the destination page. Its original position has been kept."
-msgstr "WordCraft no puede anclar esta imagen en la página de destino. Se ha conservado su posición original."
 
 msgid "Accept"
 msgstr "Aceptar"
@@ -2722,9 +2542,6 @@ msgstr "Movido desde"
 msgid "Moved To"
 msgstr "Movido a"
 
-msgid "No Review Items"
-msgstr "No hay elementos para revisar"
-
 msgid "No Tracked Changes"
 msgstr "No hay cambios sugeridos"
 
@@ -2742,15 +2559,6 @@ msgstr "Eliminar"
 
 msgid "Review Filter"
 msgstr "Filtro de revisión"
-
-msgid "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
-msgstr "Guarda como DOCX para conservar los cambios de formato sugeridos. El exportador ODT actual no puede conservarlos."
-
-msgid "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
-msgstr "Guarda como DOCX para conservar los movimientos sugeridos. El exportador ODT actual no puede conservar su asociación."
-
-msgid "Selected Image"
-msgstr "Imagen seleccionada"
 
 msgid "Show or Hide Sidebar (F9)"
 msgstr "Mostrar u ocultar el panel lateral (F9)"
@@ -2860,15 +2668,6 @@ msgstr "Imágenes"
 msgid "Links"
 msgstr "Enlaces"
 
-msgid "No elements of this type in the document."
-msgstr "No hay elementos de este tipo en el documento."
-
-msgid "Place the caret in a table of contents."
-msgstr "Coloca el cursor en un índice."
-
-msgid "Place the caret in a table."
-msgstr "Coloca el cursor en una tabla."
-
 msgid "Table {number}"
 msgstr "Tabla {number}"
 
@@ -2905,20 +2704,8 @@ msgstr "Después (pt)"
 msgid "Language Data"
 msgstr "Datos lingüísticos"
 
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr "Guarda como DOCX para conservar las asociaciones de las leyendas y su texto oculto."
-
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr "Guarda como DOCX para conservar la estructura y el formato originales de las ecuaciones."
-
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr "Guarda como DOCX para conservar todas las opciones del índice y de los campos automáticos."
-
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr "Guarda como ODT para conservar los grupos de botones de opción. Los archivos DOCX no pueden mantenerlos editables."
-
-msgid "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
-msgstr "Guarda como DOCX para conservar los efectos de las imágenes. El exportador ODT actual no puede conservarlos."
 
 msgid "Use footnotes, comment threads, floating pictures and basic equations in DOCX and ODT documents. DOCX also preserves every Leaf caption association and the supported automatic contents and cross-reference options."
 msgstr "Utiliza notas al pie, hilos de comentarios, imágenes flotantes y ecuaciones básicas en documentos DOCX y ODT. DOCX conserva además todas las asociaciones de leyendas de Leaf y las opciones admitidas de índices automáticos y referencias cruzadas."
@@ -2973,9 +2760,6 @@ msgstr "Dejar de usar esta carpeta"
 
 msgid "System Language Settings…"
 msgstr "Ajustes de idioma del sistema…"
-
-msgid "The folder path cannot be represented as UTF-8."
-msgstr "La ruta de la carpeta no se puede representar en UTF-8."
 
 msgid "The selected folder is unavailable. Other dictionaries remain available."
 msgstr "La carpeta seleccionada no está disponible. Los demás diccionarios siguen disponibles."
@@ -3133,43 +2917,33 @@ msgstr "Guarda como DOCX para conservar el estilo del párrafo siguiente. El exp
 msgid "Use DOCX to preserve changes to the following paragraph style."
 msgstr "Usa DOCX para conservar los cambios en el estilo del párrafo siguiente."
 
-#: data/*.in
 msgid "Leaf is a free word processor with a simple interface that integrates with GNOME. Write from scratch, work with DOCX and ODT documents and export the result to PDF."
 msgstr "Leaf es un procesador de textos libre con una interfaz sencilla e integrada en GNOME. Escribe desde cero, trabaja con documentos DOCX y ODT y exporta el resultado a PDF."
 
-#: data/*.in
 msgid "Shape your documents with styles, tables, images and columns. Add headers, footers, footnotes and tables of contents, and find each section using page thumbnails and the document outline."
 msgstr "Da forma a tus documentos con estilos, tablas, imágenes y columnas. Añade encabezados, pies de página, notas al pie e índices de contenido, y encuentra cada apartado mediante las miniaturas y la estructura del documento."
 
-#: data/*.in
 msgid "Format text and paragraphs with native controls."
 msgstr "Aplica formato al texto y a los párrafos con controles nativos."
 
-#: data/*.in
 msgid "Insert images and adjust their size and position alongside text."
 msgstr "Inserta imágenes y ajusta su tamaño y su disposición junto al texto."
 
-#: data/*.in
 msgid "Check spelling and work with comments and tracked changes."
 msgstr "Revisa la ortografía y trabaja con comentarios y seguimiento de cambios."
 
-#: data/*.in
 msgid "Search and replace text throughout the document or within a selection."
 msgstr "Busca y reemplaza texto en todo el documento o en una selección."
 
-#: data/*.in
 msgid "Open several documents in tabs and use your own templates."
 msgstr "Abre varios documentos en pestañas y utiliza tus propias plantillas."
 
-#: data/*.in
 msgid "Leaf is under development and its current versions are alphas. DOCX and ODT compatibility continues to improve: some documents may have formatting differences or contain features that are not yet supported. Keep a copy of important files."
 msgstr "Leaf está en desarrollo y sus versiones actuales son alfa. La compatibilidad con DOCX y ODT sigue mejorando: algunos documentos pueden presentar diferencias de formato o contener funciones todavía no compatibles. Conserva una copia de los archivos importantes."
 
-#: data/*.in
 msgid "Leaf uses the WordCraft engine. Its development, documentation and artwork have used artificial intelligence assistance."
 msgstr "Leaf utiliza el motor WordCraft. Su desarrollo, documentación e ilustraciones han contado con asistencia de inteligencia artificial."
 
-#: data/*.in
 msgid "Create and edit documents in GNOME"
 msgstr "Crea y edita documentos en GNOME"
 
@@ -3239,12 +3013,6 @@ msgstr "La carpeta de plantillas debe permitir la lectura sin acceso de escritur
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Las carpetas de plantillas personalizadas no están disponibles en el entorno aislado. Usa la carpeta de plantillas del sistema."
 
-msgid "Save Document — DOCX or ODT"
-msgstr "Guardar documento — DOCX u ODT"
-
-msgid "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Pending recovery documents appear above the blank page in each new tab or window."
-msgstr "DOCUMENTOS\nAbre documentos DOCX/ODT desde el menú principal. Ctrl+S guarda; Ctrl+Mayús+S guarda una copia. Usa DOCX para notas, ecuaciones, referencias automáticas, comentarios y cambios sugeridos avanzados.\n\nNAVEGACIÓN Y REVISIÓN\nF9 muestra u oculta Páginas, Navegación y Revisión. Ctrl+F busca; Ctrl+H reemplaza. Revisión filtra correcciones, cambios sugeridos y comentarios. Aplica o ignora una aparición, acepta/rechaza cambios y responde o resuelve comentarios. F7 abre las correcciones. Editar/Sugerir controla si se registran las nuevas ediciones.\n\nFORMATO Y ELEMENTOS\nEstilo, Párrafo, Texto y Elementos están en la cabecera adaptable o la barra inferior. Las filas muestran valores actuales; las casillas mixtas activan la opción en toda la selección. Las flechas abren opciones internas con vuelta atrás. Reaplicar recuerda los ajustes aplicados de esa propiedad. La chincheta mantiene los paneles flotantes. Elementos comparte opciones de tabla, imagen e índice con el clic derecho y conserva Insertar. Ctrl+Z deshace; Ctrl+Mayús+Z rehace. Los arrastres de regla usan un imán de 0,5 cm; Escape cancela.\n\nAUTOGUARDADO\nPreferencias permite desactivar el autoguardado, usar copias de recuperación o guardar en el propio documento. Los documentos pendientes de recuperar aparecen sobre el folio en blanco de cada pestaña o ventana nueva."
-
 msgid "Documents to Recover"
 msgstr "Documentos pendientes de recuperar"
 
@@ -3292,12 +3060,6 @@ msgstr "La copia de recuperación de «{name}» se eliminará permanentemente. E
 
 msgid "Show {label} in toolbar"
 msgstr "Mostrar {label} en la barra"
-
-msgid "Move Up"
-msgstr "Subir"
-
-msgid "Move Down"
-msgstr "Bajar"
 
 msgid "Bottom Toolbar"
 msgstr "Barra inferior"
@@ -3359,29 +3121,8 @@ msgstr "WordCraft sigue en 0.17.0. Continúan pendientes de integración en el m
 msgid "The store description and new public screenshots (#185) are paused until David prepares captures after this alpha. New Windows packages are occasional."
 msgstr "La descripción de la tienda y las nuevas capturas públicas (#185) quedan en pausa hasta que David prepare capturas después de esta alpha. Las entregas para Windows son ocasionales."
 
-msgid "Always in Toolbar"
-msgstr "Siempre en la barra"
-
-msgid "In Toolbar When Space Allows"
-msgstr "En la barra si cabe"
-
-msgid "Only in More Options"
-msgstr "Solo en Más opciones"
-
-msgid "Placement of {label}"
-msgstr "Colocación de {label}"
-
 msgid "Choose where each tool appears. Pinned tools stay in the scrollable toolbar; other tools fill available space or remain in More Options. Drag rows or use Move Up and Move Down to reorder them."
 msgstr "Elige dónde aparece cada herramienta. Las ancladas permanecen en la barra desplazable; las demás ocupan el espacio disponible o quedan en Más opciones. Arrastra las filas o usa Subir y Bajar para ordenarlas."
-
-msgid "More Elements Options…"
-msgstr "Más opciones de elementos"
-
-msgid "More Formatting Options"
-msgstr "Más opciones de formato"
-
-msgid "Customize Toolbar"
-msgstr "Personalizar la barra de herramientas"
 
 msgid "About paragraph spacing"
 msgstr "Sobre el espaciado entre párrafos"
@@ -3443,9 +3184,6 @@ msgstr "Eliminar filas o columnas"
 msgid "Dictionary not installed"
 msgstr "Diccionario no instalado"
 
-msgid "Distance (cm)"
-msgstr "Distancia (cm)"
-
 msgid "Distance in points"
 msgstr "Distancia en puntos"
 
@@ -3476,9 +3214,6 @@ msgstr "Alemán"
 msgid "Hanging"
 msgstr "Francesa"
 
-msgid "Height (cm)"
-msgstr "Altura (cm)"
-
 msgid "Image Caption"
 msgstr "Leyenda de imagen"
 
@@ -3499,9 +3234,6 @@ msgstr "Justifica las líneas; conserva la anchura natural de la última."
 
 msgid "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
 msgstr "Puedes asignar el idioma sin diccionario. Instala la revisión desde Configurar diccionarios."
-
-msgid "Left (cm)"
-msgstr "Izquierda (cm)"
 
 msgid "Line Style"
 msgstr "Estilo de línea"
@@ -3542,9 +3274,6 @@ msgstr "Polaco"
 msgid "Portuguese (Brazil)"
 msgstr "Portugués (Brasil)"
 
-msgid "Position (cm)"
-msgstr "Posición (cm)"
-
 msgid "Positions are measured from the left text indent, as on the ruler. Style tab stops are inherited; removing one adds an explicit override."
 msgstr "Las posiciones se miden desde la sangría izquierda, como en la regla. Las tabulaciones del estilo se heredan; al quitar una se anula expresamente."
 
@@ -3563,9 +3292,6 @@ msgstr "Historial de repetición"
 msgid "Repeat {count} actions"
 msgstr "Repetir {count} acciones"
 
-msgid "Right (cm)"
-msgstr "Derecha (cm)"
-
 msgid "Russian"
 msgstr "Ruso"
 
@@ -3583,9 +3309,6 @@ msgstr "Ordena los párrafos seleccionados. Selecciona al menos dos párrafos."
 
 msgid "Space Around Image"
 msgstr "Espacio alrededor de la imagen"
-
-msgid "Space Around Image (cm)"
-msgstr "Espacio alrededor (cm)"
 
 msgid "Spacing"
 msgstr "Espaciado"
@@ -3625,9 +3348,6 @@ msgstr "Dos"
 
 msgid "Value"
 msgstr "Valor"
-
-msgid "Width (cm)"
-msgstr "Anchura (cm)"
 
 msgid "{name} ({number})"
 msgstr "{name} ({number})"
@@ -3752,48 +3472,30 @@ msgstr "Altura de fila"
 msgid "Row Height Rule"
 msgstr "Modo de altura de fila"
 
-msgid "Selected Columns and Rows (cm)"
-msgstr "Columnas y filas seleccionadas (cm)"
-
-msgid "Table Indent (cm)"
-msgstr "Sangría de tabla (cm)"
-
-msgid "Table Width (cm)"
-msgstr "Anchura de tabla (cm)"
-
-#: data/*.in
 msgid "Leaf brings advanced word processing to a simple, native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them."
 msgstr "Leaf reúne herramientas avanzadas de edición en una interfaz sencilla e integrada en GNOME. Crea informes con una maquetación cuidada, recorre documentos largos y revisa los cambios, con las herramientas habituales a mano y las opciones detalladas disponibles cuando las necesitas."
 
-#: data/*.in
 msgid "Create and edit DOCX and ODT documents with styles, tables, images and columns."
 msgstr "Crea y edita documentos DOCX y ODT con estilos, tablas, imágenes y columnas."
 
-#: data/*.in
 msgid "Find your way through long documents with page thumbnails, headings and bookmarks."
 msgstr "Recorre documentos largos mediante miniaturas de páginas, títulos y marcadores."
 
-#: data/*.in
 msgid "Add footnotes, and build automatic contents, numbered captions and cross-references in DOCX."
 msgstr "Añade notas al pie y crea índices automáticos, leyendas numeradas y referencias cruzadas en DOCX."
 
-#: data/*.in
 msgid "Review spelling, grammar, comments and tracked changes in a dedicated sidebar."
 msgstr "Revisa la ortografía, la gramática, los comentarios y el seguimiento de cambios desde un panel lateral."
 
-#: data/*.in
 msgid "Choose the tools on your toolbar, work across tabs and start from your own templates."
 msgstr "Elige las herramientas de tu barra, trabaja con varios documentos en pestañas y utiliza tus propias plantillas."
 
-#: data/*.in
 msgid "Use autosave and recovery, then export to PDF or print."
 msgstr "Utiliza el autoguardado y la recuperación, y exporta el resultado a PDF o imprímelo."
 
-#: data/*.in
 msgid "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve."
 msgstr "Leaf está en fase alfa. Pruébalo con copias de los documentos importantes: la compatibilidad sigue mejorando y algunas funciones avanzadas requieren DOCX. Leaf bloquea el guardado en ODT cuando detecta estructuras que todavía no puede conservar."
 
-#: data/*.in
 msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
 msgstr "Leaf utiliza el motor de documentos WordCraft. Buena parte de su interfaz nativa, pruebas y empaquetado se ha producido mediante vibe coding con ChatGPT/Codex; el icono también se ha creado con asistencia de IA."
 
@@ -3820,9 +3522,6 @@ msgstr "Columna {n}"
 
 msgid "Complete the column values before applying them."
 msgstr "Completa los valores de las columnas antes de aplicarlos."
-
-msgid "Continue with Substitutes"
-msgstr "Continuar con las sustitutas"
 
 msgid "Could Not Open the Font Viewer"
 msgstr "No se ha podido abrir el visor de fuentes"
@@ -3902,9 +3601,6 @@ msgstr "Guardar archivo de fuente"
 msgid "Save Font File…"
 msgstr "Guardar archivo de fuente…"
 
-msgid "Some Fonts Are Unavailable"
-msgstr "Faltan algunas fuentes"
-
 msgid "Still unavailable:"
 msgstr "Siguen sin estar disponibles:"
 
@@ -3926,20 +3622,11 @@ msgstr "El archivo de fuente está vacío o es demasiado grande."
 msgid "The font license could not be verified."
 msgstr "No se ha podido verificar la licencia de la fuente."
 
-msgid "This document uses fonts that are not available. Substitutions can change its appearance and pagination. The original font names have been preserved."
-msgstr "Este documento utiliza fuentes que no están disponibles. Las sustituciones pueden cambiar su aspecto y paginación. Se han conservado los nombres de las fuentes originales."
-
 msgid "This font is not in the download catalog. Choose a local font file."
 msgstr "Esta fuente no está en el catálogo de descargas. Elige un archivo de fuente local."
 
 msgid "This is not a usable font file."
 msgstr "Este archivo de fuente no es válido."
-
-msgid "Unequal widths are preserved in DOCX. In ODT, the engine saves them as equal-width columns. The preview shows column geometry; unequal-column text flow is limited by the current engine."
-msgstr "Las anchuras desiguales se conservan en DOCX. En ODT, el motor las guarda como columnas de igual anchura. La vista previa muestra la geometría de las columnas; el motor actual limita el flujo de texto en columnas desiguales."
-
-msgid "Width of Column {n} (mm)"
-msgstr "Anchura de la columna {n} (mm)"
 
 msgid "This Flatpak package does not permit font downloads. Download the font outside Leaf and open its local file here."
 msgstr "Este paquete Flatpak no permite descargar fuentes. Descarga la fuente fuera de Leaf y abre aquí el archivo local."
@@ -3949,9 +3636,6 @@ msgstr "Faltará contenido en el PDF"
 
 msgid "Characters that the installed fonts cannot display: {n}"
 msgstr "Caracteres que las fuentes instaladas no pueden mostrar: {n}"
-
-msgid "Pictures that could not be found or opened: {n}"
-msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
 
 msgid "Export Anyway"
 msgstr "Exportar de todos modos"
@@ -4001,9 +3685,6 @@ msgstr "Todas estas celdas siguen los de la tabla."
 msgid "The selection has its own margins."
 msgstr "La selección tiene márgenes propios."
 
-msgid "Cell Margins (cm)"
-msgstr "Márgenes de celda (cm)"
-
 msgid "Use the Table's Margins"
 msgstr "Usar los márgenes de la tabla"
 
@@ -4016,17 +3697,11 @@ msgstr "Contenido de las celdas"
 msgid "Cell, Shifting the Rest Left"
 msgstr "Celda, desplazando el resto a la izquierda"
 
-msgid "Table Description…"
-msgstr "Descripción de la tabla…"
-
 msgid "Select a rectangle of two or more whole cells."
 msgstr "Selecciona un rectángulo de dos o más celdas completas."
 
 msgid "Only one unmerged cell can be deleted, and its row must have others."
 msgstr "Solo se puede eliminar una celda sin combinar, y su fila debe tener otras."
-
-msgid "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
-msgstr "Guarda como DOCX para conservar las descripciones de las tablas. El exportador ODT actual no puede mantenerlas."
 
 msgid "Clear Cell Contents"
 msgstr "Vaciar celdas"
@@ -4048,9 +3723,6 @@ msgstr "El documento está protegido."
 
 msgid "Accept or reject the tracked changes first."
 msgstr "Acepta o rechaza antes los cambios registrados."
-
-msgid "Place the caret in the first table, without selecting cells."
-msgstr "Coloca el cursor en la primera tabla, sin seleccionar celdas."
 
 msgid "There is no table right after this one."
 msgstr "No hay ninguna tabla justo después de esta."
@@ -4136,9 +3808,6 @@ msgstr "Imagen sin descripción"
 msgid "Enter a width for each column."
 msgstr "Indica una anchura para cada columna."
 
-msgid "Open Recent"
-msgstr "Abrir reciente"
-
 msgid "Word Count"
 msgstr "Recuento de palabras"
 
@@ -4189,12 +3858,6 @@ msgstr "Selección"
 
 msgid "Includes notes and text boxes, but not headers and footers."
 msgstr "Incluye las notas y los cuadros de texto, pero no los encabezados ni los pies de página."
-
-msgid "Could Not Autosave: {e}"
-msgstr "No se pudo guardar automáticamente: {e}"
-
-msgid "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
-msgstr "Guarda como DOCX para conservar las imágenes enlazadas a otro archivo. El exportador ODT actual no puede mantenerlas."
 
 msgid "Include .pdf in the file name"
 msgstr "Incluye .pdf en el nombre del archivo"
@@ -4258,9 +3921,6 @@ msgstr "Ir"
 
 msgid "No Closed Tabs to Reopen"
 msgstr "No hay pestañas cerradas que reabrir"
-
-msgid "document;word;docx;odt;txt;write;"
-msgstr "documento;texto;docx;odt;txt;escribir;"
 
 msgid "Save Image As…"
 msgstr "Guardar imagen como…"
@@ -4370,15 +4030,6 @@ msgstr "No hay espacios de más ni párrafos vacíos"
 msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
 msgstr "Quitado: {spaces} espacios y {paragraphs} párrafos vacíos"
 
-msgid "Footnotes to Endnotes"
-msgstr "Notas al pie en notas al final"
-
-msgid "Endnotes to Footnotes"
-msgstr "Notas al final en notas al pie"
-
-msgid "Convert Notes"
-msgstr "Convertir notas"
-
 msgid "Accept Changes"
 msgstr "Aceptar cambios"
 
@@ -4487,9 +4138,6 @@ msgstr "Archivo"
 msgid "Another Document…"
 msgstr "Otro documento…"
 
-msgid "Text to Table"
-msgstr "Texto a tabla"
-
 msgid "Table to Text"
 msgstr "Tabla a texto"
 
@@ -4538,14 +4186,8 @@ msgstr "Ordenar y convertir"
 msgid "Brightness and contrast must be between -100 and 100 percent."
 msgstr "El brillo y el contraste deben estar entre -100 y 100 por ciento."
 
-msgid "Reduce Picture Size"
-msgstr "Reducir el peso de las imágenes"
-
 msgid "Page Background"
 msgstr "Fondo de página"
-
-msgid "Page Background…"
-msgstr "Fondo de página…"
 
 msgid "Drop caps cannot be used in a table."
 msgstr "No se puede poner una letra capital en una tabla."
@@ -4601,12 +4243,6 @@ msgstr "Confidencial"
 msgid "Sample"
 msgstr "Muestra"
 
-msgid "The pictures already have the size they need"
-msgstr "Las imágenes ya tienen el tamaño que necesitan"
-
-msgid "Pictures reduced: {count}. Space saved: {size}"
-msgstr "Imágenes reducidas: {count}. Espacio ahorrado: {size}"
-
 msgid "Always Show the Words"
 msgstr "Mostrar siempre las palabras"
 
@@ -4631,8 +4267,8 @@ msgstr "Las plantillas no pueden tener contraseña. Quítala antes del documento
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr "Incluye .rtf, .md, .html o .txt en el nombre del archivo"
 
-msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
-msgstr "Solo se admiten archivos DOCX, DOC, ODT, TXT, RTF, Markdown y HTML"
+msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Solo se admiten archivos DOCX, ODT, TXT, RTF, Markdown y HTML"
 
 msgid "That is not the password of “{name}”. Try again."
 msgstr "Esa no es la contraseña de «{name}». Inténtalo de nuevo."
@@ -4669,12 +4305,6 @@ msgstr "Guarda el documento para proteger el archivo"
 
 msgid "Save the document to remove the password"
 msgstr "Guarda el documento para quitar la contraseña"
-
-msgid "Export to Another Format"
-msgstr "Exportar a otro formato"
-
-msgid "Export to Another Format…"
-msgstr "Exportar a otro formato…"
 
 msgid "Rich Text (.rtf)"
 msgstr "Texto enriquecido (.rtf)"
@@ -4727,17 +4357,8 @@ msgstr "Opciones de la forma…"
 msgid "Fill"
 msgstr "Relleno"
 
-msgid "Thickness (points)"
-msgstr "Grosor (puntos)"
-
 msgid "Size and Position"
 msgstr "Tamaño y posición"
-
-msgid "Width (points)"
-msgstr "Anchura (puntos)"
-
-msgid "Height (points)"
-msgstr "Altura (puntos)"
 
 msgid "Rotation (degrees)"
 msgstr "Rotación (grados)"
@@ -4775,14 +4396,20 @@ msgstr "Comparar con una versión anterior…"
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr "Los documentos con contraseña no se pueden comparar. Quita antes la contraseña."
 
-msgid "More Elements"
-msgstr "Más elementos"
-
 msgid "Text Box or Shape"
 msgstr "Cuadro de texto o forma"
 
 msgid "Delete Word"
 msgstr "Borrar palabra"
+
+msgid "Language, font and templates"
+msgstr "Idioma, tipo de letra y plantillas"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Comillas, mayúsculas, listas y sustituciones"
+
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Solo se admiten archivos DOCX, DOC, ODT, TXT, RTF, Markdown y HTML"
 
 msgid "This document is read-only."
 msgstr "Este documento es de solo lectura."
@@ -4859,62 +4486,500 @@ msgstr "Espacio entre las celdas de las tablas"
 msgid "Text stretched to fit its cell"
 msgstr "Texto ajustado al ancho de su celda"
 
-msgid "Bullets that are pictures"
-msgstr "Viñetas con imagen"
-
 msgid "Shadows, 3D and other effects"
 msgstr "Sombras, 3D y otros efectos"
 
 msgid "Shapes filled with a pattern"
 msgstr "Formas rellenas con una trama"
 
-msgid "Color changes in pictures"
-msgstr "Cambios de color en las imágenes"
-
 msgid "Files embedded in the document"
 msgstr "Archivos incrustados en el documento"
+
+msgid "Bullets that are images"
+msgstr "Viñetas con imagen"
+
+msgid "Choose Suggest in the document menu to keep your changes for review"
+msgstr "Elige Sugerir en el menú del documento para que tus cambios queden pendientes de revisión"
+
+msgid "Close Other Tabs"
+msgstr "Cerrar las demás pestañas"
+
+msgid "Color changes in images"
+msgstr "Cambios de color en las imágenes"
+
+msgid "Column Spacing"
+msgstr "Espacio entre columnas"
+
+msgid "Comment Deleted"
+msgstr "Comentario eliminado"
+
+msgid "Convert Endnotes to Footnotes"
+msgstr "Convertir notas al final en notas al pie"
+
+msgid "Convert Footnotes to Endnotes"
+msgstr "Convertir notas al pie en notas al final"
+
+msgid "Corrections, tracked changes and comments appear here"
+msgstr "Aquí aparecen las correcciones, los cambios y los comentarios"
+
+msgid "Could Not Open “{name}”"
+msgstr "No se ha podido abrir «{name}»"
+
+msgid "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
+msgstr "Los archivos DOCX conservan las columnas de distinto ancho. Los ODT las igualan. La vista previa muestra las columnas, no cómo se repartirá el texto."
+
+msgid "Deselect"
+msgstr "Quitar la selección"
+
+msgid "Distance"
+msgstr "Distancia"
+
+msgid "Distance from Text"
+msgstr "Distancia al texto"
+
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgid "Every place where the text appears is listed here"
+msgstr "Aquí se ven todos los sitios donde aparece el texto"
+
+msgid "Focus Ruler"
+msgstr "Enfocar la regla"
+
+msgid "Following Spacing"
+msgstr "Espacio siguiente"
+
+msgid "Footer from Bottom"
+msgstr "Pie desde abajo"
+
+msgid "Give a paragraph a heading style and it appears here."
+msgstr "Da a un párrafo un estilo de título y aparecerá aquí."
+
+msgid "Gutter"
+msgstr "Encuadernación"
+
+msgid "Header from Top"
+msgstr "Encabezado desde arriba"
+
+msgid "Height"
+msgstr "Alto"
+
+msgid "Images reduced: {count}. Space saved: {size}"
+msgstr "Imágenes reducidas: {count}. Espacio ahorrado: {size}"
+
+msgid "Images that could not be found or opened: {n}"
+msgstr "Imágenes que no se han podido encontrar o abrir: {n}"
+
+msgid "Insert in the Cell"
+msgstr "Insertar en la celda"
+
+msgid "It is not certain that the document was saved. Save a copy to be sure."
+msgstr "No es seguro que el documento se haya guardado. Guarda una copia para asegurarte."
+
+msgid "Leaf always keeps a copy to recover your work after a problem"
+msgstr "Leaf guarda siempre una copia para recuperar tu trabajo si hay un problema"
+
+msgid "Leaf cannot use a dictionary with this language or file name."
+msgstr "Leaf no puede usar un diccionario con este idioma o nombre de archivo."
+
+msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
+msgstr "Leaf solo abre archivos de este equipo o de una carpeta que Archivos mantenga disponible"
 
 msgid "Mark Changes in Text"
 msgstr "Marcar los cambios en el texto"
 
+msgid "Move to New Window"
+msgstr "Mover a una ventana nueva"
+
+msgid "No Corrections"
+msgstr "Ninguna corrección"
+
+msgid "No Headings"
+msgstr "No hay títulos"
+
+msgid "No Results Found"
+msgstr "No se han encontrado resultados"
+
+msgid "No application could open the PDF"
+msgstr "Ninguna aplicación ha podido abrir el PDF"
+
+msgid "Nothing to Review"
+msgstr "Nada que revisar"
+
+msgid "Nothing to Show"
+msgstr "Nada que mostrar"
+
+msgid "OpenDocument Text (.odt)"
+msgstr "Texto OpenDocument (.odt)"
+
+msgid "Opening “{name}”…"
+msgstr "Abriendo «{name}»…"
+
+msgid "Place the cursor in a footnote first."
+msgstr "Sitúa primero el cursor en una nota al pie."
+
+msgid "Place the cursor in a table."
+msgstr "Coloca el cursor en una tabla."
+
+msgid "Place the cursor in the body of this even page before editing its header or footer."
+msgstr "Sitúa el cursor en el cuerpo de esta página par antes de editar su encabezado o pie."
+
+msgid "Place the cursor in the document body to insert a footnote."
+msgstr "Sitúa el cursor en el cuerpo del documento para insertar una nota al pie."
+
+msgid "Place the cursor in the first table, without selecting cells."
+msgstr "Coloca el cursor en la primera tabla, sin seleccionar celdas."
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "Reduce Image Size"
+msgstr "Reducir el peso de las imágenes"
+
+msgid "Reducing pictures…"
+msgstr "Reduciendo las imágenes…"
+
+msgid "Replace File?"
+msgstr "¿Sustituir el archivo?"
+
+msgid "Review Fonts…"
+msgstr "Revisar los tipos de letra…"
+
+msgid "Ruler. Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
+msgstr "Regla. Arrastra las sangrías o los tabuladores; haz clic para añadir un tabulador a la izquierda. Las flechas ajustan el marcador seleccionado, Arriba/Abajo eligen un marcador, Insertar añade un tabulador y Suprimir lo quita."
+
+msgid "Save Automatically"
+msgstr "Guardar automáticamente"
+
+msgid "Save Changes to “{name}”?"
+msgstr "¿Guardar los cambios de «{name}»?"
+
+msgid "Save Document"
+msgstr "Guardar documento"
+
+msgid "Save Elsewhere…"
+msgstr "Guardar en otro sitio…"
+
+msgid "Save a Copy"
+msgstr "Guardar una copia"
+
+msgid "Search the Document"
+msgstr "Buscar en el documento"
+
+msgid "Section {number} of {count}"
+msgstr "Sección {number} de {count}"
+
+msgid "Select an image or place the cursor in a table to insert a caption."
+msgstr "Selecciona una imagen o sitúa el cursor en una tabla para insertar una leyenda."
+
+msgid "Select some text and press Ctrl+Alt+M to add one"
+msgstr "Selecciona un texto y pulsa Ctrl+Alt+M para añadir uno"
+
+msgid "Selected Columns and Rows"
+msgstr "Columnas y filas seleccionadas"
+
+msgid "Spacing After Column {}"
+msgstr "Espacio tras la columna {}"
+
+msgid "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
+msgstr "Aquí aparecen las faltas de ortografía y gramática, en los idiomas que Leaf puede revisar"
+
+msgid "Split Cells…"
+msgstr "Dividir celdas…"
+
+msgid "Suggesting"
+msgstr "Sugiriendo"
+
+msgid "Table Indent"
+msgstr "Sangría de la tabla"
+
+msgid "Table Width"
+msgstr "Ancho de la tabla"
+
+msgid "The document has no elements of this type."
+msgstr "El documento no tiene elementos de este tipo."
+
+msgid "The file is damaged or has content that Leaf cannot read."
+msgstr "El archivo está dañado o tiene contenido que Leaf no puede leer."
+
+msgid "The file is damaged or has content that Leaf cannot read. Details: {e}"
+msgstr "El archivo está dañado o tiene contenido que Leaf no puede leer. Detalles: {e}"
+
+msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
+msgstr "La ruta del archivo no se puede representar como UTF-8"
+
+msgid "The folder name has characters that Leaf cannot use. Choose another folder."
+msgstr "El nombre de la carpeta tiene caracteres que Leaf no puede usar. Elige otra."
+
+msgid "The font {name} is not installed. A similar one is shown."
+msgstr "El tipo de letra {name} no está instalado. Se muestra uno parecido."
+
+msgid "The image cannot be placed on that page. It stays where it was."
+msgstr "La imagen no se puede colocar en esa página. Se queda donde estaba."
+
+msgid "The images already have the size they need"
+msgstr "Las imágenes ya tienen el tamaño que necesitan"
+
+msgid "The page could not be drawn"
+msgstr "No se ha podido dibujar la página"
+
+msgid "Try a different search"
+msgstr "Prueba con otra búsqueda"
+
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr "Desactívalo para leer el texto como quedaría con todos los cambios aceptados"
+
+msgid "Unsaved Changes"
+msgstr "Cambios sin guardar"
+
+msgid "Vertical ruler"
+msgstr "Regla vertical"
+
+msgid "Width"
+msgstr "Ancho"
+
+msgid "Width of Column {n}"
+msgstr "Ancho de la columna {n}"
+
+msgid "Word Document (.docx)"
+msgstr "Documento de Word (.docx)"
 
 msgid "Word documents can't have comments here. Add it in the text."
 msgstr "Los documentos de Word no admiten comentarios aquí. Añádelo en el texto."
 
-msgid "Update Indexes"
-msgstr "Actualizar índices"
+msgid "Your changes are kept as suggestions"
+msgstr "Tus cambios quedan como sugerencias"
 
-msgid "Nothing is kept until you save"
-msgstr "No se guarda nada hasta que tú guardes"
+msgid "Your changes are not being saved: {e}"
+msgstr "Tus cambios no se están guardando: {e}"
 
-msgid "A separate copy every 10 seconds"
-msgstr "Una copia aparte cada 10 segundos"
+msgid "cm"
+msgstr "cm"
 
-msgid "Your document is saved every 30 seconds"
-msgstr "Tu documento se guarda cada 30 segundos"
+msgid "document;word;docx;odt;rtf;txt;write;letter;report;"
+msgstr "documento;texto;docx;odt;rtf;txt;escribir;carta;informe;"
 
-msgid "Language, font and templates"
-msgstr "Idioma, tipo de letra y plantillas"
+msgid "in"
+msgstr "pulg."
 
-msgid "Quotes, capitals, lists and replacements"
-msgstr "Comillas, mayúsculas, listas y sustituciones"
+msgid "{col} columns × {row} rows"
+msgstr "{col} columnas × {row} filas"
 
-msgid "Add More Tools"
-msgstr "Añadir más herramientas"
+msgid "{count} fonts are not installed. Similar ones are shown."
+msgstr "{count} tipos de letra no están instalados. Se muestran otros parecidos."
 
-msgid "These are the tools in the toolbar, in order. Drag them to change it."
-msgstr "Estas son las herramientas de la barra, en orden. Arrástralas para cambiarlo."
+msgid "“{name}” Was Not Saved"
+msgstr "«{name}» no se ha guardado"
 
-msgid "Split or Join"
-msgstr "Dividir o unir"
+msgid "“{name}” already exists. Its content will be replaced."
+msgstr "«{name}» ya existe. Se sustituirá su contenido."
 
-msgid "Sort and Calculate"
-msgstr "Ordenar y calcular"
+msgid "Break"
+msgstr "Salto"
+
+msgid "Columns for the Selected Text"
+msgstr "Columnas del texto seleccionado"
+
+msgid "Date and Fields"
+msgstr "Fecha y datos"
+
+msgid "Export"
+msgstr "Exportar"
 
 msgid "Export…"
 msgstr "Exportar…"
 
-msgid "Leaf writes a copy, and this document stays as it is. To change the document's own format, use Save As with DOCX or ODT."
-msgstr "Leaf guarda una copia y este documento queda como está. Para cambiar el formato del propio documento, usa Guardar como con DOCX u ODT."
+msgid "Format"
+msgstr "Formato"
+
+msgid "Go to Its Place in the Text"
+msgstr "Ir a su lugar en el texto"
+
+msgid "Insert Another Image…"
+msgstr "Insertar otra imagen…"
+
+msgid "Insert Another Table of Contents…"
+msgstr "Insertar otro índice…"
+
+msgid "Insert Another Table…"
+msgstr "Insertar otra tabla…"
+
+msgid "Insert Footnote"
+msgstr "Insertar nota al pie"
+
+msgid "Note"
+msgstr "Nota"
+
+msgid "Number the Pages…"
+msgstr "Numerar las páginas…"
+
+msgid "Size and Layout…"
+msgstr "Tamaño y ajuste…"
+
+msgid "Table Properties…"
+msgstr "Propiedades de la tabla…"
+
+msgid "Table or Image Title"
+msgstr "Título de la tabla o imagen"
+
+msgid "Turn the Selected Text into a Table"
+msgstr "Convertir el texto seleccionado en tabla"
+
+msgid "Update Indexes"
+msgstr "Actualizar índices"
+
+msgid "Could Not Open Save Dialog: {e}"
+msgstr "No se pudo abrir el guardado: {e}"
+
+msgid "Alternative Text…"
+msgstr "Texto alternativo…"
+
+msgid "Always in the Toolbar"
+msgstr "Siempre en la barra"
+
+msgid "Border"
+msgstr "Borde"
+
+msgid "Breaks and Lines Together"
+msgstr "Saltos y líneas juntas"
+
+msgid "Choose the Zoom"
+msgstr "Elegir el zoom"
+
+msgid "Customize Toolbar…"
+msgstr "Personalizar la barra…"
+
+msgid "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
+msgstr "DOCUMENTOS\nEl menú principal abre documentos y muestra los recientes. Ctrl+S guarda; Ctrl+Mayús+S guarda una copia. Usa DOCX para notas, ecuaciones, referencias automáticas, comentarios y control de cambios avanzado.\n\nNAVEGACIÓN Y REVISIÓN\nF9 muestra u oculta el panel con Páginas, Estructura y Revisión. Ctrl+F busca; Ctrl+H reemplaza. Revisión filtra correcciones, cambios y comentarios. Puedes aplicar o ignorar una corrección, aceptar o rechazar cambios, y responder a los comentarios o resolverlos. F7 abre las correcciones. El menú del documento permite elegir entre editar y sugerir; mientras sugieres, la cabecera lo indica.\n\nFORMATO Y ELEMENTOS\nLa barra inferior tiene las herramientas de cada día y muestra las propias de una imagen o una tabla cuando la seleccionas. Cada elemento tiene un solo menú, para insertarlo y para cambiarlo; lo que ahora no se puede usar aparece en gris. El último botón tiene los elementos que no están en la barra y el resto de las opciones de texto y párrafo. Los botones de alineación mueven también la imagen seleccionada. Las filas de formato muestran el valor actual; una casilla mixta se activa para toda la selección. Las flechas abren opciones internas, con Atrás. Reaplicar recuerda los ajustes aplicados de esa función. La chincheta mantiene abierto un panel; en una ventana estrecha los paneles se abren abajo. Ctrl+Z deshace; Ctrl+Mayús+Z rehace. Escape cancela un arrastre en la regla.\n\nGUARDADO AUTOMÁTICO\nEn Preferencias se decide si los cambios se guardan en el documento mientras trabajas. Leaf guarda siempre una copia de recuperación de lo que no está guardado. Los documentos por recuperar aparecen sobre la página en blanco en cada pestaña o ventana nueva."
+
+msgid "Data"
+msgstr "Datos"
+
+msgid "Drag, or press Alt+Up or Alt+Down, to change the order"
+msgstr "Arrastra, o pulsa Alt+Arriba o Alt+Abajo, para cambiar el orden"
+
+msgid "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+msgstr "Cada herramienta está siempre en la barra, solo si hay sitio, o en más opciones. Arrástralas para cambiar el orden."
+
+msgid "Elements and More Formatting"
+msgstr "Elementos y más formato"
+
+msgid "Flip"
+msgstr "Voltear"
+
+msgid "If There Is Room"
+msgstr "Si hay sitio"
+
+msgid "In More Options"
+msgstr "En más opciones"
+
+msgid "More Element Options"
+msgstr "Más opciones de elementos"
+
+msgid "More Text Options"
+msgstr "Más opciones de texto"
+
+msgid "Open Recent"
+msgstr "Abrir reciente"
+
+msgid "Placement of {label}"
+msgstr "Posición de {label}"
+
+msgid "Rotate"
+msgstr "Girar"
+
+msgid "Rows and Columns"
+msgstr "Filas y columnas"
+
+msgid "Size, Cells and Borders…"
+msgstr "Tamaño, celdas y bordes…"
+
+msgid "Split at This Row"
+msgstr "Dividir por esta fila"
+
+msgid "Title and Description…"
+msgstr "Título y descripción…"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Fields that update by themselves"
+msgstr "Campos que se actualizan solos"
+
+msgid "Form fields"
+msgstr "Campos de formulario"
+
+msgid "Indexes"
+msgstr "Índices"
+
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
+msgstr "Leaf no muestra estas partes por completo, y al cambiar el texto que las rodea pueden perderse:"
+
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr "Leaf guarda estas partes en el archivo, pero otras aplicaciones no las mostrarán, o las mostrarán como texto normal:"
+
+msgid "Page setup of some sections"
+msgstr "Configuración de página de algunas secciones"
+
+msgid "Pictures linked to other files"
+msgstr "Imágenes vinculadas a otros archivos"
+
+msgid "Protected, hidden or linked sections"
+msgstr "Secciones protegidas, ocultas o vinculadas"
+
+msgid "Shown Only in Leaf"
+msgstr "Solo se ve en Leaf"
+
+msgid "Tracked moves and formatting changes"
+msgstr "Movimientos y cambios de formato registrados"
+
+msgid "Footnotes and endnotes"
+msgstr "Notas al pie y al final"
+
+msgid "Headers and footers"
+msgstr "Encabezados y pies de página"
+
+msgid "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:"
+msgstr "Leaf no puede escribir estas partes del documento en un archivo RTF, así que el archivo no las tendrá:"
+
+msgid "Markdown has no place for these parts of the document, and the file will not have them:"
+msgstr "Markdown no admite estas partes del documento, así que el archivo no las tendrá:"
+
+msgid "Merged or colored cells"
+msgstr "Celdas combinadas o con color"
+
+msgid "Page breaks"
+msgstr "Saltos de página"
+
+msgid "Save Anyway"
+msgstr "Guardar de todos modos"
+
+msgid "Save as Word Document…"
+msgstr "Guardar como documento de Word…"
+
+msgid "Save “{name}” Without Some Parts?"
+msgstr "¿Guardar «{name}» sin algunas partes?"
+
+msgid "Some alignment, indents, spacing and borders of paragraphs"
+msgstr "Parte de la alineación, las sangrías, el espaciado y los bordes de los párrafos"
+
+msgid "Some fonts, sizes, colors and underlines of the text"
+msgstr "Algunas fuentes, tamaños, colores y subrayados del texto"
+
+msgid "Text boxes and shapes"
+msgstr "Cuadros de texto y formas"
+
+msgid "Text of the file that Leaf does not show"
+msgstr "Texto del archivo que Leaf no muestra"
+
+msgid "The password: anyone can read the file"
+msgstr "La contraseña: cualquiera podrá leer el archivo"
+
+msgid "This format cannot keep all of the document. Save it to see what would be left out."
+msgstr "Este formato no puede conservar todo el documento. Guárdalo para ver qué quedaría fuera."
+
+msgid "Tracked changes"
+msgstr "Control de cambios"
+
+msgid "{name} — Copy"
+msgstr "{name} — copia"

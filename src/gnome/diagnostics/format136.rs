@@ -1,22 +1,6 @@
 use super::*;
 use serde_json::json;
 
-fn editable_child(root: &gtk::Widget) -> Option<gtk::Widget> {
-    if let Some(entry) = root.downcast_ref::<gtk::Entry>() {
-        let value = entry.text();
-        if value.trim_start_matches('#').len() == 6 {
-            return Some(root.clone());
-        }
-    }
-    let mut child = root.first_child();
-    while let Some(w) = child {
-        child = w.next_sibling();
-        if let Some(found) = editable_child(&w) {
-            return Some(found);
-        }
-    }
-    None
-}
 fn scroll_to_control(widget: &gtk::Widget) {
     let mut parent = widget.parent();
     while let Some(w) = parent {
@@ -39,24 +23,6 @@ fn scroll_to_control(widget: &gtk::Widget) {
         }
     }
 }
-fn action_widget(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
-    if root
-        .clone()
-        .dynamic_cast::<gtk::Actionable>()
-        .ok()
-        .is_some_and(|w| w.action_name().as_deref() == Some(name))
-    {
-        return Some(root.clone());
-    }
-    let mut child = root.first_child();
-    while let Some(w) = child {
-        child = w.next_sibling();
-        if let Some(found) = action_widget(&w, name) {
-            return Some(found);
-        }
-    }
-    None
-}
 #[allow(deprecated)]
 pub(in crate::gnome) fn format136_ui_test(
     ui: &Rc<Ui>,
@@ -68,8 +34,9 @@ pub(in crate::gnome) fn format136_ui_test(
     style: &Rc<StylePopover>,
 ) {
     let compact = std::env::var("GDK_SCALE").as_deref() == Ok("2");
+    // Low, but wide enough for the panels to float: a narrower window docks them.
     window.set_default_size(
-        if compact { 480 } else { 1250 },
+        if compact { 700 } else { 1250 },
         if compact { 540 } else { 950 },
     );
     if compact {
@@ -107,7 +74,7 @@ pub(in crate::gnome) fn format136_ui_test(
         (1, "paragraph-more-spacing", wordcraft_gnome::t!("Spacing")),
         (1, "paragraph-more-borders", wordcraft_gnome::t!("Borders")),
         (1, "paragraph-more-shading", wordcraft_gnome::t!("Shading")),
-        (1, "paragraph-columns", wordcraft_gnome::t!("Columns")),
+        (1, "paragraph-drop-cap", wordcraft_gnome::t!("Drop Cap")),
         (2, "style-new", wordcraft_gnome::t!("New Style")),
         (3, "table", wordcraft_gnome::t!("Table")),
         (3, "image", wordcraft_gnome::t!("Image")),
@@ -191,7 +158,8 @@ pub(in crate::gnome) fn format136_ui_test(
                     u.current.borrow().as_ref().unwrap().session.sel.clone(),
                 ));
                 page_wait.set(0);
-                header.pin.set_active(index.get() % 2 == 1);
+                // Pinned panels are beside the page: --gnome145-ui-test checks them.
+                header.pin.set_active(false);
                 match family {
                     0 => {
                         tools.home();
@@ -205,25 +173,33 @@ pub(in crate::gnome) fn format136_ui_test(
                         styles.main();
                         styles_menu.popup();
                     }
+                    // Its "More Options" lists the elements that are only there.
                     _ => {
-                        elements.home();
                         format_bar::open_group(&u, "elements", None);
                     }
                 }
                 phase.set(1);
             }
-            1 if pop.is_mapped() => {
+            1 if family == 3 || pop.is_mapped() => {
+                let pop = if family == 3 {
+                    let tools = u.quick_tools.borrow().as_ref().unwrap().clone();
+                    tools.overflow.popover().unwrap()
+                } else {
+                    pop
+                };
+                if !pop.is_mapped() {
+                    return glib::ControlFlow::Continue;
+                }
                 let target = if family == 3 {
-                    let target = action_widget(pop.upcast_ref(), &format!("win.elements-{row}"));
-                    if let Some(target) = target.filter(|t| t.is_sensitive()) {
-                        target
-                    } else {
-                        // Existing no-target actions remain disabled; inspect
-                        // their shared contained body without inventing a target.
+                    let target = find_widget(&pop, &format!("more-tool-elements-{row}"));
+                    let Some(target) = target else {
+                        // Table and Image have their own buttons; inspect their body.
+                        pop.popdown();
                         elements.show(row);
                         phase.set(3);
                         return glib::ControlFlow::Continue;
-                    }
+                    };
+                    target
                 } else {
                     find_widget(&pop, row).unwrap()
                 };
@@ -333,33 +309,30 @@ pub(in crate::gnome) fn format136_ui_test(
                     // The new page is mapped, but its long list has not yet
                     // received an allocation. Scroll only after that layout.
                     phase.set(6);
+                } else if family == 3 && !header.arrow.is_visible() {
+                    // From its own button there is no list to go back to.
+                    pop.popdown();
+                    index.set(index.get() + 1);
+                    phase.set(0);
                 } else {
                     phase.set(7);
                 }
             }
             4 => {
-                let picker = find_widget(
-                    &pop,
-                    match row {
-                        "text-ink" => "text-ink-chooser",
-                        "text-highlight" => "text-highlight-chooser",
-                        _ => "paragraph-shading-chooser",
-                    },
-                )
-                .unwrap();
-                if let Some(entry) = editable_child(&picker) {
-                    scroll_to_control(&entry);
-                    if text_pointer_target(
-                        &format!("FORMAT136_READY {} hex", ticket.get()),
-                        &pop,
-                        &entry,
-                    ) {
-                        phase.set(5);
-                    }
+                // "Custom" opens the colour dialog that the rest of Leaf uses.
+                #[allow(deprecated)]
+                let dialog = gtk::Window::list_toplevels()
+                    .into_iter()
+                    .filter(|window| window.is_mapped())
+                    .find_map(|window| window.downcast::<gtk::ColorChooserDialog>().ok());
+                #[allow(deprecated)]
+                if let Some(dialog) = dialog {
+                    dialog.set_rgba(&gdk::RGBA::parse("#234567").unwrap());
+                    dialog.response(gtk::ResponseType::Ok);
+                    phase.set(5);
                 }
             }
-            5 if ack.exists() => {
-                ticket.set(ticket.get() + 1);
+            5 => {
                 let state = selection_character(&u);
                 if row == "text-ink" {
                     assert_eq!(state["color"], json!({"Rgb":[35,69,103]}));
@@ -381,7 +354,9 @@ pub(in crate::gnome) fn format136_ui_test(
                     u.current.borrow().as_ref().unwrap().session.doc,
                     *original.borrow().as_ref().unwrap()
                 );
-                phase.set(7);
+                // The panel closed when the dialog opened: there is nothing to go back from.
+                index.set(index.get() + 1);
+                phase.set(0);
             }
             6 => {
                 let footer = find_widget(&pop, "install-dictionaries").unwrap();
@@ -427,16 +402,23 @@ pub(in crate::gnome) fn format136_ui_test(
             8 if ack.exists() => {
                 ticket.set(ticket.get() + 1);
                 let expected = match family {
-                    0 => wordcraft_gnome::t!("Text"),
-                    1 => wordcraft_gnome::t!("Paragraph"),
-                    2 => wordcraft_gnome::t!("Style"),
-                    _ => wordcraft_gnome::t!("Elements"),
+                    0 => Some(wordcraft_gnome::t!("More Text Options")),
+                    1 => Some(wordcraft_gnome::t!("More Paragraph Options")),
+                    2 => Some(wordcraft_gnome::t!("Style")),
+                    _ => None,
                 };
-                assert_eq!(
-                    header.label.text(),
-                    expected,
-                    "Back returns to the actual family home"
-                );
+                if let Some(expected) = expected {
+                    assert_eq!(
+                        header.label.text(),
+                        expected,
+                        "Back returns to the actual family home"
+                    );
+                } else {
+                    let list = find_widget(&w, &format!("more-tool-elements-{row}"));
+                    assert!(list.unwrap().is_mapped(), "Back returns to the list");
+                    let tools = u.quick_tools.borrow().as_ref().unwrap().clone();
+                    tools.overflow.popdown();
+                }
                 assert_eq!(
                     u.current.borrow().as_ref().unwrap().session.doc,
                     *original.borrow().as_ref().unwrap()

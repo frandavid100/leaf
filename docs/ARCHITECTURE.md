@@ -66,6 +66,9 @@ session while inspecting it.
 | Viewport ruler | [ruler.rs](../src/gnome/ruler.rs) | [ruler.rs](../src/ruler.rs); public placed-line geometry and indent/tab commands, selection leases, ruler tests and real pointer/keyboard checks. |
 | Edit/format refresh | [commands.rs](../src/gnome/commands.rs), [selection_view.rs](../src/gnome/selection_view.rs) | [formatting.rs](../src/formatting.rs); advanced_formatting tests. |
 | Open/save/close confirmation | [files.rs](../src/gnome/files.rs), [workspace.rs](../src/gnome/workspace.rs) | [saving.rs](../src/saving.rs); saving/recovery_search tests. |
+| Windows, tabs, quitting, full screen | [windows.rs](../src/gnome/windows.rs), [application.rs](../src/gnome/application.rs) | One process owns every window; a tab moves to another window with its `Ui`. Only the test builds start apart. |
+| Notices | [notices.rs](../src/gnome/notices.rs) | One banner per tab shows the most serious notice; the others wait for it to go. |
+| Long work | [progress.rs](../src/gnome/progress.rs) | Nothing at first, then what is happening and Cancel. |
 | Recent documents, word count | [recent.rs](../src/gnome/recent.rs), [word_count.rs](../src/gnome/word_count.rs) | GTK's recent list, limited to Leaf's own entries; [statistics.rs](../src/statistics.rs) and `tools/everyday47-key-test.sh`. |
 | Resuming and reopening | [places.rs](../src/places.rs), [reopen.rs](../src/gnome/reopen.rs) | Caret places live in Leaf's state folder, not in the documents. `tools/finding48-pointer-test.sh`. |
 | Dates, symbols, PDF pages | [dates.rs](../src/dates.rs), [insert_text.rs](../src/gnome/insert_text.rs), [pdf_export.rs](../src/pdf_export.rs) | Leaf writes Spanish dates itself: the engine has no Spanish names. `tests/insert_and_export.rs`, `tools/insert48-key-test.sh`. |
@@ -74,7 +77,7 @@ session while inspecting it.
 | Comparing versions | [comparison.rs](../src/comparison.rs), [comparison.rs](../src/gnome/comparison.rs) | The engine's `review.compare` on a disposable session; the current text passes through a private temporary folder. |
 | Text boxes and shapes | [drawings.rs](../src/drawings.rs), [drawings.rs](../src/gnome/drawings.rs) | Selection, dragging and the frame are shared with pictures in [picture_pointer.rs](../src/gnome/picture_pointer.rs). `tests/drawings.rs`, `tools/drawings48-key-test.sh`. |
 | Forms and restricted editing | [forms.rs](../src/forms.rs), [forms.rs](../src/gnome/forms.rs) | The first finds the fields and says what the protection allows; the second handles pointer, keyboard, popovers and the notice. `tests/forms.rs`, `tools/forms53-key-test.sh`. |
-| Parts a file would lose | [losses.rs](../src/losses.rs), [losses.rs](../src/gnome/losses.rs) | After opening a DOCX, a worker compares the file with what saving would write, and a button in the header names what would go. A part stops being named when the engine keeps it. `tests/losses.rs`, `tools/losses62-key-test.sh`. |
+| Parts a file would lose | [losses.rs](../src/losses.rs), [losses.rs](../src/gnome/losses.rs) | After opening a DOCX or ODT, a worker compares the file with what saving would write, and a button in the header names what would go. After saving an ODT, it names what only Leaf will show. A part stops being named when the engine keeps it. `tests/losses.rs`, `tests/odt_saving.rs`, `tools/losses62-key-test.sh`. |
 | Table data | [table_data.rs](../src/table_data.rs), [table_data.rs](../src/gnome/table_data.rs) | Sorting, calculations and conversion. `tests/files_and_table_data.rs`. |
 | Page background and view | [page_background.rs](../src/page_background.rs), [view_modes.rs](../src/gnome/view_modes.rs) | Watermark, page color, drop caps, whole pages. `tests/page_design.rs`, `tools/design48-key-test.sh`. |
 | Cleaning text | [cleaning.rs](../src/cleaning.rs) | Public engine deletions in one undo step. |
@@ -88,6 +91,11 @@ session while inspecting it.
 | Paragraph/text panels | [paragraph.rs](../src/gnome/paragraph.rs), [format_controls.rs](../src/gnome/format_controls.rs), [adaptive.rs](../src/gnome/adaptive.rs), [text_palette.rs](../src/gnome/text_palette.rs) | [formatting.rs](../src/formatting.rs); formatting tests, `--paragraph-ui-test`. |
 | Clipboard | [clipboard.rs](../src/gnome/clipboard.rs) | Public engine fragments plus HTML/RTF/plain text; one cancellable read per tab, weak ownership and identity/revision/selection leases. `--clipboard-ui-test` checks external providers, one-step Undo and stale reads. |
 | Context, pinning and contained pages | [context.rs](../src/gnome/context.rs), [popovers.rs](../src/gnome/popovers.rs) | Context pointer, `--pin-ui-test`, `--adaptive-ui-test` in CI. |
+| Menus with submenus | [subject_menu.rs](../src/gnome/subject_menu.rs) | Images and tables: one page for each subject, inside the same popover. |
+| Format panels | [format_dock.rs](../src/gnome/format_dock.rs) | In narrow windows the body of a popover goes below the page. Use `shown`, `body` and `dismiss`, never `pop.child()`: a docked popover has none. `--gnome145-ui-test`. |
+| Toolbar and what is selected | [format_bar.rs](../src/gnome/format_bar.rs) | [toolbar.rs](../src/toolbar.rs) adds the tools of a table or a picture without changing the saved ones. `tests/toolbar_preferences.rs`. |
+| Units of measure | [units.rs](../src/gnome/units.rs) | Centimetres or inches from the region. Every length field goes through `units::input`. |
+| About, news and shortcuts | [about.rs](../src/gnome/about.rs) | News come from `data/releases/news.json`; the native shortcuts dialog where the installed libadwaita has it. |
 | Tables | [tables.rs](../src/gnome/tables.rs), [table_borders.rs](../src/gnome/table_borders.rs), [table_margins.rs](../src/gnome/table_margins.rs), [table_description.rs](../src/gnome/table_description.rs), [table_pointer.rs](../src/gnome/table_pointer.rs) | [tables.rs](../src/tables.rs), [cell_borders.rs](../src/cell_borders.rs), [cell_margins.rs](../src/cell_margins.rs) (`--cells265-ui-test`); tables tests, real Tab/Shift+Tab input and tools/table-pointer-test.sh (public engine hit targets, one edit per drag). |
 | Footnotes, contents, captions and cross-references | [references.rs](../src/gnome/references.rs) and [adapter](../src/references.rs) | Canonical engine stories/fields, section-aware note options, note/reference navigation and DOCX/history regressions. |
 | Images, page properties/metadata, PDF | [picture_controls.rs](../src/gnome/picture_controls.rs), [document_properties_dialog.rs](../src/gnome/document_properties_dialog.rs), [pdf_dialog.rs](../src/gnome/pdf_dialog.rs); [shared operations](../src/gnome/document_tools.rs) | [pictures.rs](../src/pictures.rs), [document_properties.rs](../src/document_properties.rs), [pdf_export.rs](../src/pdf_export.rs); document_tools tests. |
@@ -120,7 +128,7 @@ purpose: CI runs them against the installed Flatpak that is published.
 
 | Workflow | Native controls | Document operation |
 | --- | --- | --- |
-| Following style | `src/gnome/styles.rs` | `src/styles.rs`; public `styles.modify`, plus the ODT preservation guard in `src/saving.rs`. |
+| Following style | `src/gnome/styles.rs` | `src/styles.rs`; public `styles.modify`. |
 | Personal templates | `src/gnome/templates.rs` | `src/templates.rs`; public `file.newFromTemplate`, untitled copy and read-only source access. |
 | Advanced search | `src/gnome/search.rs` | `src/search.rs`; public pattern compiler/matcher, original-paragraph capture expansion and revision-bound selected ranges. |
 | Format painter | `src/gnome/format_painter.rs` | `src/format_painter.rs`; transient engine painter payload and public `edit.pasteFormat`. |

@@ -1,5 +1,29 @@
 # Current state of Leaf
 
+## 29/12/2026 — Markdown and RTF files are saved in place, after alpha.48
+
+Save writes the same `.md`, `.markdown` or `.rtf` file, and Save As offers both formats. If the
+format would leave out part of the document, Leaf says which and asks first.
+[Decisions](docs/DECISIONS.md). Code: `src/simple_formats.rs` and `src/gnome/simple_format.rs`.
+Tests: `tests/other_formats.rs` and `tools/simple49-key-test.sh`. RTF files lose headers,
+footers, equations, text boxes, highlighting and some indents and line spacing; that is the
+engine's writer. In a Markdown file, naming the language of a block of code is lost too.
+
+## 29/12/2026 — long editing sessions, for the release after alpha.48
+
+David hardly uses word processors, so long use is simulated: real documents are opened, edited at
+random, undone and redone, saved and reopened many times, and stopped without warning. How, and
+what is left as it is: [long sessions](docs/LONG_SESSIONS.md). No crash in 100,000 edits, Undo
+always gives back the same document, and the recovery copy too. Fixed:
+
+- Replace All and Clean Up Text with more than 500 changes could not be undone whole, and took
+  the earlier Undo steps with them.
+- Replace All with thousands of matches stopped Leaf for up to 40 seconds; now about one.
+- A paragraph of up to 16 letters with a drop cap was joined to the next one on opening a file.
+  Patch `patches/craft-libs-0.22-short-drop-cap.patch`.
+
+Tests: `tests/long_sessions.rs`.
+
 ## 29/12/2026 — lists from Word's styles, for the release after alpha.48
 
 Tab before an item of a "List Bullet" list moved it down a little, because Word's list styles
@@ -8,6 +32,40 @@ takes the list of the next one, unless an item beside it already has that style.
 probably changes the style instead, but that was not checked. Tests: `tests/typing_keys.rs`
 and `tools/retest48-key-test.sh`.
 
+## 29/12/2026 — menus by element and three places for every tool, after alpha.48
+
+Reviewed and approved by David. Each element has one menu, to insert it and to change it, and any
+of them can be in the toolbar. Every tool is always in the toolbar, there if it fits, or in the
+"More Options" of its section of the menu at the end. The menus of images and tables have one
+submenu for each subject, and the alignment buttons move floating images. No function was removed.
+[Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test` (places,
+submenus and menus of the elements), `tests/toolbar_preferences.rs`, `tests/image_properties.rs`
+and the earlier interface checks with the new places.
+
+## 28/12/2026 — 45 improvements towards GNOME's design, after alpha.48
+
+Items 101 to 145, chosen by David. One Leaf process for all its windows, tabs that become
+windows, clear save failures, notices over the document instead of dialogs, format panels below
+the page in narrow windows, a toolbar that follows the selection, one unit of
+measure, native shortcuts window and news in About. [Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test`, `tests/toolbar_preferences.rs`; the
+earlier interface checks were adapted. Not tried in the installed Flatpak nor in GNOME 51.
+
+## 28/12/2026 — shorter menus and preferences, after alpha.48
+
+Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
+level down.
+
+- Document menu: word count and go to page are under Tools.
+- Table context menu: Split or Join, and Sort and Calculate.
+- The formatting menu lists Text and Paragraph directly when every tool fits.
+- Preferences: one short page. New Documents and Corrections While Typing open their own.
+  Bottom Toolbar lists the tools in use; the others are under In More Options.
+- The toolbar shows font size and text color by default. A toolbar that was already
+  customized keeps its tools.
+- New documents use A4 except in regions where Letter is usual, and the language of the
+  computer with its region. Without a region they keep Letter and en-US.
+
+Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
 ## 28/12/2026 — ten thousand real documents, after alpha.48
 
 Item 61 of the second list. 5,000 DOCX and 5,000 DOC public documents were opened, laid
@@ -35,7 +93,16 @@ lets you change and offers to allow editing, asking for the password if it has o
 
 Item 62, a discreet notice: when a DOCX has parts that Leaf neither shows nor keeps, a button
 appears in the header, names them and offers to save a copy. It appears in 190 of the 5,000
-documents. ODT files are not checked. Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+documents, and in ODT files too (below). Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+
+Items 63 to 66, saving as ODT without losses: comments, notes, indexes, equations, floating
+pictures, columns and everything else that Leaf has come back from an ODT file, and none is refused
+(964 of the 5,000 were). What OpenDocument can't say goes in a copy of the document inside the
+file, which other applications ignore; once one of them saves the file, only what it shows is left.
+The same header button says which parts only Leaf will show, and which parts of an ODT made elsewhere can
+be lost. LibreOffice also shows Word documents saved as ODT more like the original. An ODT file
+is about a quarter larger than without the copy.
+Tests: `tests/odt_saving.rs`, `tools/losses62-key-test.sh`.
 
 Item 51, older Word files: `.doc` opens as a new document, to be saved as DOCX or ODT, and the
 original is never written over. Tables whose rows have different cells are no longer broken
@@ -80,25 +147,6 @@ right click on any index offers Update Indexes. Engine `29d641c88`, patch
 Item 59, ink drawn in Word: only 5 of the 5,000 documents have any. It was kept, but drawn without
 the width of the pen, so dots vanished, and saving shrank the picture that other programs show.
 Patch `patches/craft-libs-0.22-ink-size.patch`; test: `tests/word_ink.rs`.
-
-## 28/12/2026 — shorter menus and preferences, after alpha.48
-
-Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
-level down.
-
-- Document menu: word count, go to page and page background are under Tools. Main menu:
-  Reopen Closed Tab is under Open Recent.
-- Elements: contents, equations, bookmarks, fields, symbols and dates are under More
-  Elements. Table context menu: Split or Join, and Sort and Calculate.
-- The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
-- Preferences: one short page. New Documents and Corrections While Typing open their own.
-  Bottom Toolbar lists the tools in use; the others are under Add More Tools.
-- The toolbar shows font size and text color by default. They leave it first when space runs
-  out. A toolbar that was already customized keeps its tools.
-- New documents use A4 except in regions where Letter is usual, and the language of the
-  computer with its region. Without a region they keep Letter and en-US.
-
-Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
 
 ## 28/12/2026 — files, versions, tables and drawings, in alpha.48
 

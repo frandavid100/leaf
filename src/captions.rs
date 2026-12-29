@@ -195,12 +195,6 @@ pub fn text(doc: &Document, caption: &Caption) -> String {
         })
         .unwrap_or_default()
 }
-pub fn requires_docx(doc: &Document) -> bool {
-    doc.bookmarks()
-        .iter()
-        .any(|(name, _)| identifier(name, CAPTION).is_some() || identifier(name, OBJECT).is_some())
-        || doc.custom_props.iter().any(|p| p.name.starts_with(HIDDEN))
-}
 fn next_id(doc: &Document) -> Result<String, CmdError> {
     let mut largest = 0u64;
     for (name, _) in doc.bookmarks() {
@@ -676,7 +670,7 @@ pub fn cues(s: &mut Session) -> Vec<Cue> {
 }
 pub fn set_visible(s: &mut Session, show: bool) -> Result<(), String> {
     let owner = target(s).ok_or_else(|| {
-        wordcraft_gnome::t!("Select an image or place the caret in a table to insert a caption.")
+        wordcraft_gnome::t!("Select an image or place the cursor in a table to insert a caption.")
             .to_string()
     })?;
     if let Some(c) = for_target(&s.doc, &owner) {

@@ -46,7 +46,7 @@ pub(in crate::gnome) fn columns_ui_test(
             ui.current.borrow().as_ref().unwrap().session.undo_depth(),
             depth + 1
         );
-        dialog.controls.gap.set_value(7.0);
+        dialog.controls.gap.set_value(0.7);
         settle().await;
         assert_eq!(
             ui.current.borrow().as_ref().unwrap().session.undo_depth(),

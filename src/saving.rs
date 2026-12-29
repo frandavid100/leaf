@@ -1,149 +1,20 @@
-//! Save through WordCraft; only DOCX and ODT are exposed by this prototype.
+//! Save through WordCraft: DOCX and ODT, and Markdown and RTF, which keep less of a document.
 use serde_json::json;
 use std::path::Path;
 use wordcraft_engine::Session;
 
-/// Prevent silent loss through the pinned upstream ODT exporter. The recovery
-/// copy is engine-native; this guard applies to document files and autosave.
-pub fn requires_docx(session: &Session) -> bool {
-    !session.doc.core.category.is_empty()
-        || crate::proofing_defaults::odt_loses_inheritance(session)
-        || odt_structure_error(session).is_some()
-}
-
+/// Why the document can't be saved with this name. An ODT file carries what OpenDocument has
+/// no form for, so only DOCX has something to refuse.
 pub fn format_preservation_error(session: &Session, path: &Path) -> Option<&'static str> {
-    let is = |ext: &str| {
-        path.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(ext))
-    };
     // The engine refuses these; say why in the user's language, before autosave tries.
-    if is("docx") && session.doc.has_radio_controls() {
-        return Some(wordcraft_gnome::t!(
+    let docx = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"));
+    (docx && session.doc.has_radio_controls()).then(|| {
+        wordcraft_gnome::t!(
             "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
-        ));
-    }
-    if !is("odt") {
-        return None;
-    }
-    if crate::proofing_defaults::odt_loses_inheritance(session) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve inherited language and review settings. The current ODT exporter flattens them."
-        ));
-    }
-    if let Some(error) = odt_structure_error(session) {
-        return Some(error);
-    }
-    (!session.doc.core.category.is_empty()).then(|| wordcraft_gnome::t!("Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."))
-}
-
-fn odt_structure_error(session: &Session) -> Option<&'static str> {
-    use wordcraft_doc::{InlineObject, StoryRef, para::COLUMN_BREAK, section::SectionStart};
-    if crate::captions::requires_docx(&session.doc) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve caption associations and hidden caption text."
-        ));
-    }
-    if crate::pictures::has_linked(&session.doc) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve pictures linked to another file. The current ODT exporter cannot keep them."
-        ));
-    }
-    if crate::tables::has_descriptions(&session.doc) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve table descriptions. The current ODT exporter cannot keep them."
-        ));
-    }
-    if session.doc.sections().iter().any(|(_, section)| {
-        section.gutter != 0.0
-            || section.valign != wordcraft_doc::section::PageVAlign::Top
-            || section.rtl
-            || section.text_direction != wordcraft_doc::props::TextDirection::Horizontal
-            || section.line_numbers.is_some()
-    }) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-        ));
-    }
-    if session.doc.sections().iter().skip(1).any(|(_, section)| {
-        matches!(
-            section.start,
-            SectionStart::Continuous
-                | SectionStart::EvenPage
-                | SectionStart::OddPage
-                | SectionStart::NextColumn
         )
-    }) || session
-        .doc
-        .plain_text(StoryRef::Body)
-        .contains(COLUMN_BREAK)
-    {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-        ));
-    }
-    if wordcraft_engine::cmd::review::has_format_changes(&session.doc) {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve tracked formatting changes. The current ODT exporter cannot keep them."
-        ));
-    }
-    if !wordcraft_engine::cmd::review::move_changes(session).is_empty() {
-        return Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve tracked moves. The current ODT exporter cannot keep their association."
-        ));
-    }
-    let (mut equation, mut effects, mut reference, mut toc) = (false, false, false, false);
-    for story in
-        std::iter::once(StoryRef::Body).chain(session.doc.parts.keys().copied().map(StoryRef::Part))
-    {
-        for path in session.doc.para_paths(story) {
-            for o in &session.doc.para(story, &path).unwrap().objects {
-                match o {
-                    InlineObject::Equation { linear, math, .. } => {
-                        let text = if math.nodes.is_empty() {
-                            linear.clone()
-                        } else {
-                            wordcraft_doc::math::to_linear(&math.nodes)
-                        };
-                        equation |= !math.omml.is_empty()
-                            || math.linear
-                            || (!math.nodes.is_empty()
-                                && wordcraft_doc::math::parse_linear(&text) != math.nodes);
-                    }
-                    InlineObject::FieldStart { instr, .. } | InlineObject::Field { instr, .. } => {
-                        toc |= instr
-                            .split_whitespace()
-                            .next()
-                            .is_some_and(|name| name.eq_ignore_ascii_case("TOC"));
-                        reference |= instr.split_whitespace().next().is_some_and(|s| {
-                            [
-                                "REF", "PAGEREF", "SEQ", "AUTHOR", "TITLE", "FILENAME", "DATE",
-                                "TIME",
-                            ]
-                            .iter()
-                            .any(|name| s.eq_ignore_ascii_case(name))
-                        });
-                    }
-                    InlineObject::Image { fx, .. } => effects |= *fx != Default::default(),
-                    _ => {}
-                }
-            }
-        }
-    }
-    if equation {
-        Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve the original equation structure and formatting."
-        ))
-    } else if reference || toc {
-        Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve all table of contents and automatic field options."
-        ))
-    } else if effects {
-        Some(wordcraft_gnome::t!(
-            "Save as DOCX to preserve picture effects. The current ODT exporter cannot keep them."
-        ))
-    } else {
-        None
-    }
+    })
 }
 
 pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
@@ -151,12 +22,13 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         return Err(error.into());
     }
     let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-    if !["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x)) {
+    let whole = ["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x));
+    if !whole && crate::simple_formats::format(path).is_none() {
         return Err(wordcraft_gnome::t!("Use a .docx or .odt extension").into());
     }
-    let path = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     // Prepare derived values in a disposable session. A failed write leaves the
     // live document, source history and revision exactly as they were.
     let mut prepared = Session::new(session.doc.clone());
@@ -192,9 +64,10 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         session.dirty = false;
     }
     if result["saved"] != true {
-        return Err(
-            wordcraft_gnome::t!("WordCraft did not confirm that the document was saved").into(),
-        );
+        return Err(wordcraft_gnome::t!(
+            "It is not certain that the document was saved. Save a copy to be sure."
+        )
+        .into());
     }
     Ok(())
 }
@@ -217,9 +90,9 @@ pub fn export(session: &Session, path: &Path) -> Result<(), String> {
             wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
         );
     }
-    let path = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     let mut copy = Session::new(session.doc.clone());
     crate::references::refresh_derived(&mut copy)?;
     copy.run("file.save", &json!({"path": path, "copy": true}))
@@ -239,8 +112,8 @@ pub fn export_as(session: &Session, path: &Path, format: &str) -> Result<(), Str
             wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
         );
     }
-    let folder = crate::comparison::Private::new()?;
-    let copy = folder.0.join("copy").with_extension(format);
+    let folder = crate::private_folder::PrivateFolder::new()?;
+    let copy = folder.path().join("copy").with_extension(format);
     export(session, &copy)?;
     std::fs::copy(&copy, path)
         .map(|_| ())

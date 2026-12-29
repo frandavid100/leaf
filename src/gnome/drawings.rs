@@ -14,7 +14,15 @@ fn shape_name(id: &str) -> &'static str {
     }
 }
 
-pub(super) fn append_menu(menu: &gio::Menu) {
+/// What can be done with the selected shape, for every menu that offers it.
+pub(super) const EDIT: [(fn() -> &'static str, &str); 4] = [
+    (|| wordcraft_gnome::t!("Shape Options…"), "shape-options"),
+    (|| wordcraft_gnome::t!("Flip Horizontally"), "shape-flip-h"),
+    (|| wordcraft_gnome::t!("Flip Vertically"), "shape-flip-v"),
+    (|| wordcraft_gnome::t!("Delete Shape"), "shape-delete"),
+];
+
+pub(super) fn shapes_menu() -> gio::Menu {
     let shapes = gio::Menu::new();
     menu_item(
         &shapes,
@@ -25,10 +33,11 @@ pub(super) fn append_menu(menu: &gio::Menu) {
     for id in drawings::SHAPES {
         menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
     }
-    menu.append_submenu(Some(wordcraft_gnome::t!("Text Box or Shape")), &shapes);
+    shapes
 }
 
 /// A switch that turns a color on, and the color itself.
+#[derive(Clone)]
 struct ColorRows {
     on: adw::SwitchRow,
     color: gtk::ColorDialogButton,
@@ -64,6 +73,13 @@ impl ColorRows {
             .build();
         group.add(&row);
         Self { on, color: button }
+    }
+
+    fn connect(&self, change: &Rc<dyn Fn()>) {
+        let request = change.clone();
+        self.on.connect_active_notify(move |_| request());
+        let request = change.clone();
+        self.color.connect_rgba_notify(move |_| request());
     }
 
     fn value(&self) -> Option<String> {
@@ -122,7 +138,7 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     );
     let thickness = number(
         &group,
-        wordcraft_gnome::t!("Thickness (points)"),
+        wordcraft_gnome::t!("Thickness (pt)"),
         "shape-thickness",
         (0.5, 72., 0.5),
         old.stroke_width,
@@ -130,18 +146,21 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let group = panel_group(&page, wordcraft_gnome::t!("Size and Position"));
     let width = number(
         &group,
-        wordcraft_gnome::t!("Width (points)"),
+        &units::label(wordcraft_gnome::t!("Width")),
         "shape-width",
-        (1., 2000., 1.),
-        old.width,
+        (1. / units::points(), 2000. / units::points(), 0.1),
+        old.width / units::points() as f32,
     );
+    width.set_digits(2);
+    let least = if old.height < 1. { 0. } else { 1. };
     let height = number(
         &group,
-        wordcraft_gnome::t!("Height (points)"),
+        &units::label(wordcraft_gnome::t!("Height")),
         "shape-height",
-        (if old.height < 1. { 0. } else { 1. }, 2000., 1.),
-        old.height,
+        (least / units::points(), 2000. / units::points(), 0.1),
+        old.height / units::points() as f32,
     );
+    height.set_digits(2);
     let rotation = number(
         &group,
         wordcraft_gnome::t!("Rotation (degrees)"),
@@ -171,45 +190,58 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     wrap.set_selected(chosen);
     group.add(&wrap);
 
-    let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
-    apply.set_widget_name("shape-apply");
-    apply.add_css_class("suggested-action");
-    panel_group(&page, "").add(&apply);
-    let valid = panel_target(ui, &dialog);
-    let (weak, weak_dialog) = (Rc::downgrade(ui), dialog.downgrade());
-    apply.connect_clicked(move |_| {
-        let (Some(ui), Some(dialog)) = (weak.upgrade(), weak_dialog.upgrade()) else {
-            return;
-        };
-        if !valid() {
-            return;
-        }
-        // The rows round what they show, so only what was really moved changes.
-        let value = |row: &adw::SpinRow, old: f32| {
-            let new = row.value() as f32;
-            if (new - old).abs() < 0.06 { old } else { new }
-        };
-        let new = Look {
-            fill: match &fill {
-                Some(fill) => fill.value(),
-                None => old.fill.clone(),
-            },
-            stroke: stroke.value(),
-            stroke_width: value(&thickness, old.stroke_width),
-            width: value(&width, old.width),
-            height: value(&height, old.height),
-            rotation: value(&rotation, old.rotation),
-            wrap: if wrap.selected() == chosen {
-                old.wrap
-            } else {
-                wraps[wrap.selected() as usize].0
-            },
-        };
-        dialog.close();
-        tools_change(&ui, |s| drawings::set_look(s, &new).map(|_| ()));
-        ui.document_box.grab_focus();
-    });
+    let change = {
+        let (fill, stroke) = (fill.clone(), stroke.clone());
+        let (thickness, rotation) = (thickness.clone(), rotation.clone());
+        let (width, height, wrap) = (width.clone(), height.clone(), wrap.clone());
+        dialogs::live(ui, &dialog, move |ui| {
+            // The rows round what they show, so only what was really moved changes.
+            let value = |row: &adw::SpinRow, old: f32, unit: f64| {
+                let new = (row.value() * unit) as f32;
+                let shown = 0.6 * unit as f32 * 10f32.powi(-(row.digits() as i32));
+                if (new - old).abs() < shown { old } else { new }
+            };
+            let new = Look {
+                fill: match &fill {
+                    Some(fill) => fill.value(),
+                    None => old.fill.clone(),
+                },
+                stroke: stroke.value(),
+                stroke_width: value(&thickness, old.stroke_width, 1.),
+                width: value(&width, old.width, units::points()),
+                height: value(&height, old.height, units::points()),
+                rotation: value(&rotation, old.rotation, 1.),
+                wrap: if wrap.selected() == chosen {
+                    old.wrap
+                } else {
+                    wraps[wrap.selected() as usize].0
+                },
+            };
+            tools_change(ui, |s| drawings::set_look(s, &new).map(|_| ()));
+        })
+    };
+    if let Some(fill) = &fill {
+        fill.connect(&change);
+    }
+    stroke.connect(&change);
+    for row in [&thickness, &width, &height, &rotation] {
+        let request = change.clone();
+        row.connect_value_notify(move |_| request());
+    }
+    wrap.connect_selected_notify(move |_| change());
     dialog.present(Some(parent));
+}
+
+fn edit(ui: &Rc<Ui>, parent: &ApplicationWindow, action: &str) {
+    match action {
+        "shape-options" => show_options(ui, parent),
+        "shape-delete" => {
+            tools_change(ui, drawings::delete);
+        }
+        _ => {
+            tools_change(ui, |s| drawings::flip(s, action == "shape-flip-v"));
+        }
+    }
 }
 
 pub(super) fn context_items(
@@ -219,48 +251,24 @@ pub(super) fn context_items(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
 ) {
-    let p = parent.downgrade();
-    context_item(
-        menu,
-        group,
-        pop,
-        ui,
-        wordcraft_gnome::t!("Shape Options…"),
-        "shape-options",
-        true,
-        move |u| {
-            if let Some(p) = p.upgrade() {
-                show_options(u, &p);
+    for (label, action) in EDIT {
+        let parent = parent.downgrade();
+        context_item(menu, group, pop, ui, label(), action, true, move |ui| {
+            if let Some(parent) = parent.upgrade() {
+                edit(ui, &parent, action);
             }
-        },
-    );
-    for (label, id, vertical) in [
-        (
-            wordcraft_gnome::t!("Flip Horizontally"),
-            "shape-flip-h",
-            false,
-        ),
-        (wordcraft_gnome::t!("Flip Vertically"), "shape-flip-v", true),
-    ] {
-        context_item(menu, group, pop, ui, label, id, true, move |u| {
-            tools_change(u, |s| drawings::flip(s, vertical));
         });
     }
-    context_item(
-        menu,
-        group,
-        pop,
-        ui,
-        wordcraft_gnome::t!("Delete Shape"),
-        "shape-delete",
-        true,
-        |u| {
-            tools_change(u, drawings::delete);
-        },
-    );
 }
 
 pub(super) fn install(host: &Rc<Workspace>) {
+    for (_, action) in EDIT {
+        window_action(host, action, move |h| {
+            if let Some(ui) = selected_ui(h) {
+                edit(&ui, &h.window, action);
+            }
+        });
+    }
     window_action(host, "insert-text-box", |h| {
         if let Some(ui) = selected_ui(h) {
             tools_change(&ui, drawings::insert_text_box);

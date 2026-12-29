@@ -40,7 +40,17 @@ pub(super) fn build_tab(
     side_header.pack_end(&app_menu);
     let header = HeaderBar::new();
     let title = WindowTitle::new("Leaf", "");
-    header.set_title_widget(Some(&title));
+    let modified = gtk::Label::new(Some("•"));
+    modified.set_widget_name("unsaved-changes");
+    modified.add_css_class("title");
+    modified.set_tooltip_text(Some(wordcraft_gnome::t!("Unsaved Changes")));
+    accessible_name(&modified, wordcraft_gnome::t!("Unsaved Changes"));
+    modified.set_visible(false);
+    let title_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    title_box.set_halign(gtk::Align::Center);
+    title_box.append(&modified);
+    title_box.append(&title);
+    header.set_title_widget(Some(&title_box));
 
     let sidebar_button = gtk::ToggleButton::new();
     sidebar_button.set_icon_name("sidebar-show-symbolic");
@@ -60,8 +70,6 @@ pub(super) fn build_tab(
     zoom_in.set_tooltip_text(Some(wordcraft_gnome::t!("Zoom In (Ctrl++)")));
     let zoom_label = gtk::Label::new(Some("100 %"));
     zoom_label.add_css_class("zoom-value");
-    let fit_button = gtk::Button::with_label(wordcraft_gnome::t!("Fit Width"));
-    let normal_zoom = gtk::Button::with_label(wordcraft_gnome::t!("Actual Size (100%)"));
     // Si el panel lateral está cerrado, su menú de aplicación debe seguir
     // accesible desde la cabecera principal.
     let compact_app_menu = gtk::MenuButton::new();
@@ -76,6 +84,8 @@ pub(super) fn build_tab(
     header.pack_end(&menu_button);
     let losses = losses::Losses::new();
     header.pack_end(losses.button());
+    let suggesting = menus::suggesting_button();
+    header.pack_end(&suggesting);
     let top_history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     // History keeps its natural width on ordinary windows, but must not make
     // the whole split view wider than a narrow document viewport.
@@ -253,7 +263,9 @@ pub(super) fn build_tab(
     let editor = gtk::Box::new(gtk::Orientation::Vertical, 0);
     canvas_overlay.set_vexpand(true);
     let restriction = forms::banner();
+    let notices = notices::Notices::new();
     editor.append(&restriction);
+    editor.append(notices.banner());
     editor.append(&canvas_overlay);
     stack.add_named(&editor, Some("pages"));
     stack.set_visible_child_name("empty");
@@ -306,7 +318,7 @@ pub(super) fn build_tab(
     let text_header = format_popover_header(
         &text_popover,
         &text_options,
-        wordcraft_gnome::t!("Text"),
+        wordcraft_gnome::t!("More Text Options"),
         &format_group,
     );
     text_options.append(&inline_buttons);
@@ -392,7 +404,11 @@ pub(super) fn build_tab(
         }
     });
     document_toolbar.add_bottom_bar(&format_toolbar);
-    document_toolbar.set_content(Some(&toasts));
+    document_toolbar.set_content(Some(&format_dock::FormatDock::install(
+        &format_group,
+        &toasts,
+        &document_box,
+    )));
 
     let sidebar = adw::OverlaySplitView::new();
     sidebar.set_sidebar(Some(&sidebar_toolbar));
@@ -469,6 +485,7 @@ pub(super) fn build_tab(
         pending_tab_close: RefCell::new(None),
         disk_stamp: Cell::new(None),
         save_path: RefCell::new(None),
+        simple: Default::default(),
         source_path: RefCell::new(None),
         spelling: RefCell::new(None),
         format_toolbar,
@@ -530,10 +547,13 @@ pub(super) fn build_tab(
         font_install_dialog: RefCell::new(None),
         host: Rc::downgrade(host),
         open_button: open_button.clone(),
+        suggesting,
+        undo_offer: RefCell::default(),
         search: RefCell::new(None),
         paragraph: RefCell::new(None),
         picture: RefCell::new(None),
         table_popover: RefCell::new(None),
+        subject_menus: RefCell::default(),
         context_popovers: RefCell::new(Vec::new()),
         outside_controller: RefCell::new(None),
         tab_bar: tab_bar.clone(),
@@ -550,6 +570,10 @@ pub(super) fn build_tab(
         zoom_in,
         stack,
         title,
+        folder: RefCell::default(),
+        modified,
+        bars: document_toolbar,
+        notices,
         toasts,
     });
     for stack in [&ui.sidebar_pages, &ui.navigation_pages] {
@@ -568,56 +592,27 @@ pub(super) fn build_tab(
                 templates::finish_transition(&ui);
             }
         });
+    if let Some(dock) = ui.format_group.dock.borrow().as_ref() {
+        dock.ui.replace(Rc::downgrade(&ui));
+    }
     refresh_sidebar_title(&ui);
     ui.history_controls
         .replace(Some(install_history_controls(&ui, &history_tools)));
     ui.ruler.replace(Some(install_ruler(&ui, &canvas_overlay)));
     word_count::install(&ui, &canvas_overlay);
     forms::install(&ui, &restriction);
+    notices::install(&ui);
+    windows::install_fullscreen(&ui, &window, &document_bars);
     install_document_menu(&menu_button, &ui);
 
     {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        row.set_margin_top(6);
-        row.set_margin_bottom(6);
-        row.set_widget_name("zoom-controls");
-        let whole_page = view_modes::button(&ui, viewer_layout::Fit::Page);
-        let two_pages = view_modes::button(&ui, viewer_layout::Fit::Spread);
-        for b in [
-            &ui.zoom_out,
-            &normal_zoom,
-            &fit_button,
-            &whole_page,
-            &two_pages,
-            &ui.zoom_in,
-        ] {
-            b.add_css_class("flat");
-        }
-        ui.zoom_out
-            .set_child(Some(&gtk::Image::from_icon_name("list-remove-symbolic")));
-        ui.zoom_in
-            .set_child(Some(&gtk::Image::from_icon_name("list-add-symbolic")));
-        row.set_halign(gtk::Align::Center);
-        ui.zoom_out.set_widget_name("zoom-out");
-        ui.zoom_in.set_widget_name("zoom-in");
-        normal_zoom.set_widget_name("zoom-reset");
-        normal_zoom.set_child(Some(&ui.zoom_label));
-        accessible_name(&normal_zoom, wordcraft_gnome::t!("Actual Size (100%)"));
-        normal_zoom.set_tooltip_text(Some(wordcraft_gnome::t!("Actual Size (100%)")));
-        fit_button.set_widget_name("zoom-fit-width");
-        fit_button.set_child(Some(&gtk::Image::from_icon_name("zoom-fit-best-symbolic")));
-        accessible_name(&fit_button, wordcraft_gnome::t!("Fit Width"));
-        fit_button.set_tooltip_text(Some(wordcraft_gnome::t!("Fit Width")));
-        row.append(&ui.zoom_out);
-        row.append(&normal_zoom);
-        row.append(&fit_button);
-        row.append(&whole_page);
-        row.append(&two_pages);
-        row.append(&ui.zoom_in);
+        let row = view_modes::controls(&ui);
         if let Some(pop) = menu_button
             .popover()
             .and_then(|p| p.downcast::<gtk::PopoverMenu>().ok())
         {
+            // Choosing a zoom closes its list, not the menu around it.
+            pop.set_cascade_popdown(false);
             pop.add_child(&row, "zoom-controls");
         }
     }
@@ -779,7 +774,7 @@ pub(super) fn build_tab(
                         _ => "format.underline",
                     };
                     if let Err(e) = format_execute(&ui, command, serde_json::json!({"value":on})) {
-                        ui.toasts.add_toast(Toast::new(&e));
+                        ui.toasts.add_toast(toast(&e));
                     }
                 }
             }
@@ -800,30 +795,6 @@ pub(super) fn build_tab(
     }
 
     install_pointer_and_view_input(&ui, &compact_app_menu, &compact_search);
-    {
-        let ui = ui.clone();
-        fit_button.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            move |_| {
-                view_modes::choose(&ui, viewer_layout::Fit::Width);
-            }
-        ));
-    }
-    {
-        let ui = ui.clone();
-        normal_zoom.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            move |_| {
-                if let Some(doc) = ui.current.borrow_mut().as_mut() {
-                    doc.fit_to_width = false;
-                }
-                zoom_to(&ui, 1.0);
-                view_modes::remember(&ui);
-            }
-        ));
-    }
     install_keyboard_input(&ui, &window, host, app, &open_button);
     {
         let ui = ui.clone();
@@ -841,7 +812,7 @@ pub(super) fn build_tab(
                 dialog.set_title(wordcraft_gnome::t!("Open Document"));
                 let filter = gtk::FileFilter::new();
                 filter.set_name(Some(wordcraft_gnome::t!("Documents")));
-                for extension in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+                for extension in wordcraft_gnome::OPENED {
                     filter.add_suffix(extension);
                 }
                 let filters = gio::ListStore::new::<gtk::FileFilter>();
@@ -860,15 +831,8 @@ pub(super) fn build_tab(
                                 return;
                             }
                             let Ok(files) = result else { return };
-                            for file in files.iter::<gio::File>().flatten() {
-                                let Some(path) = file.path() else {
-                                    ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                                        "Only local files are supported"
-                                    )));
-                                    continue;
-                                };
-                                open_path(&host, &path);
-                            }
+                            let files: Vec<_> = files.iter::<gio::File>().flatten().collect();
+                            open_files(&host, &files);
                         }
                     ),
                 );

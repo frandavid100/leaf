@@ -311,6 +311,8 @@ struct StyleInfo {
     table_rel_width: Option<f32>,
     /// A table style's own space above and below (`fo:margin-top`, `fo:margin-bottom`), points.
     table_space: [Option<f32>; 2],
+    /// A table style's `fo:margin-left`, points: where a table at the left stands.
+    table_left: Option<f32>,
     /// A table style's direction (§20.404.7 `style:writing-mode` of `style:table-properties`):
     /// its columns run right to left (`rl-tb`) or left to right (`lr-tb`).
     table_rtl: Option<bool>,
@@ -731,6 +733,9 @@ fn style_child(name: &str, q: &str, a: &Attrs, s: &mut StyleInfo) -> bool {
             {
                 s.table_rel_width = Some(p.min(100.0));
             }
+            if let Some(v) = get(a, "fo:margin-left").and_then(length).filter(|v| v.is_finite()) {
+                s.table_left = Some(v.clamp(-MAX_LEN, MAX_LEN));
+            }
             for (i, k) in ["fo:margin-top", "fo:margin-bottom"].iter().enumerate() {
                 if let (Some(v), Some(slot)) = (get(a, k).and_then(length).filter(|v| v.is_finite()), s.table_space.get_mut(i)) {
                     *slot = Some(v.clamp(0.0, MAX_LEN));
@@ -1103,6 +1108,12 @@ fn level_position(slot: &mut ListLevel, local: &str, a: &Attrs) {
         };
         return;
     }
+    // Leaf: what follows the label (§19.828).
+    label.follow = match get(a, "text:label-followed-by").map(str::trim) {
+        Some("space") => craft_wordmodel::numbering::LevelSuffix::Space,
+        Some("nothing") => craft_wordmodel::numbering::LevelSuffix::Nothing,
+        _ => craft_wordmodel::numbering::LevelSuffix::Tab,
+    };
     let len = |k: &str| get(a, k).and_then(length).filter(|v| v.is_finite());
     if let Some(m) = len("fo:margin-left") {
         label.indent = model::Label::twips(m.clamp(-MAX_LEN, MAX_LEN));
@@ -1127,6 +1138,7 @@ fn list_level(local: &str, a: &Attrs) -> ListLevel {
                 indent: None,
                 hanging: None,
                 align: None,
+                follow: Default::default(),
             };
             ListLevel { ordered, label: ordered.then_some(label), start }
         }
@@ -1598,6 +1610,11 @@ impl Styles {
             chain.iter().find_map(|(_, s)| s.table_width),
             chain.iter().find_map(|(_, s)| s.table_rel_width),
         )
+    }
+
+    /// Where a table at the left stands from the margin (`fo:margin-left`), points.
+    pub(super) fn table_left(&self, name: &str) -> Option<f32> {
+        self.chain(name).iter().find_map(|(_, s)| s.table_left)
     }
 
     /// A table style's own space above and below (points; each side from the nearest style in

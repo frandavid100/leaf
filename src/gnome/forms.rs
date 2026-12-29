@@ -474,7 +474,7 @@ fn lift(ui: &Rc<Ui>, password: &str) {
             after_content_change(ui);
             ui.document_box.grab_focus();
             ui.toasts
-                .add_toast(Toast::new(t!("The whole document can be changed now")));
+                .add_toast(toast(t!("The whole document can be changed now")));
         }
         Err(error) => ask_password(ui, &error),
     }
@@ -511,13 +511,13 @@ pub(super) fn show_error(ui: &Rc<Ui>, error: &str) {
         .as_ref()
         .and_then(|d| forms::refusal(&d.session.doc));
     let Some(text) = refusal else {
-        ui.toasts.add_toast(Toast::new(error));
+        ui.toasts.add_toast(toast(error));
         return;
     };
     if ui.forms.refusal.borrow().is_some() {
         return;
     }
-    let toast = Toast::new(text);
+    let toast = toast(text);
     let shown = Rc::downgrade(&ui.forms.refusal);
     toast.connect_dismissed(move |_| {
         if let Some(shown) = shown.upgrade() {

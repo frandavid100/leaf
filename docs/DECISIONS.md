@@ -1,5 +1,59 @@
 # Current decisions
 
+## 29/12/2026 — Markdown and RTF files are saved in place
+
+David asked why Leaf only exported formats it can open. Save now writes the same `.md` or `.rtf`
+file, and Save As offers both.
+
+- Nobody is asked when nothing is lost. Before writing, Leaf writes the document in that format,
+  reads it back and compares, so nothing lists what a format supports. Then it says which parts
+  would be left out, and Word's format is the suggested answer.
+- The answer lasts while the document is open: only another kind of loss asks again.
+- Automatic saving never leaves anything out without that answer; a notice says so.
+- What the file has and Leaf does not show, such as a comment in Markdown, counts as a loss.
+  A Markdown file whose document has not changed is written byte for byte.
+- Web pages, plain text and older Word files stay as before: they are opened as new documents.
+
+## 29/12/2026 — three places for every tool, and menus by subject
+
+David reviewed the menus by element and chose this. It replaces the parts of the entries of 28/12
+that say otherwise.
+
+- Every tool, elements included, has one of three places that the person chooses: always in the
+  toolbar, which scrolls rather than lose it; in the toolbar if there is room, and otherwise in the
+  menu at its end; or only in "More Options", for what most people almost never use.
+- That menu has three sections, text, paragraph and elements, each with its own "More Options". A
+  section with nothing else is one row without a title.
+- There is no Insert menu and no Elements button: each element has its insertion and its editing
+  in one menu, at the same level as Image and Table.
+- What cannot be used now is greyed out, not hidden.
+- A menu does not repeat what another tool does: simplify, do not compress. The alignment buttons
+  move a floating image, so its menu has no alignment.
+- Image and Table have one submenu for each subject. Their insertion entries stay at the bottom.
+- Undo and Redo are also in the document menu, Open and the recent documents are in the main
+  menu, Page Setup and Document Properties are one window, and Pages and Structure share a list.
+- A pinned panel floats. It does not take width from the document; in a narrow window it goes
+  below.
+- The zoom is one list, with the steps inside.
+- A right click has only what is about the thing under the pointer. Export is one entry, with the
+  format in its window.
+- Menus have 3 to 12 entries and one level of submenus, as GNOME's guidelines ask.
+
+## 28/12/2026 — GNOME's design (items 101 to 145)
+
+David approved the 45 proposals, including the ones that change designs he had asked for:
+
+- With a table or a picture selected, the toolbar adds its tools. The saved toolbar does not
+  change (127).
+- The sidebar keeps its fixed width of 240, so a long translation is shortened (140).
+
+On 29/12, after seeing them, he took back 126, 130, 132 and the three buttons of 140.
+
+Rules that follow: a problem that needs an answer is a dialog, a lasting state is a notice over
+the document and a finished action is a message only if it offers something to do. Deleting
+offers Undo instead of asking. Dialogs apply changes at once unless they need several values
+together. The recovery copy is always on.
+
 ## Published and verified automatically: 0.1.0-alpha.48
 
 The candidate's exact bytes are published after passing every native and
@@ -497,7 +551,6 @@ precedence over historical proposals; a roadmap does not by itself authorize new
 | Testing with people | Wait until users are available. | Distinguish automated success from human testing; do not block independent work. |
 | Screenshots | Use real public screenshots provided by David; the main one is already included in the README. | Keep provenance; do not replace them with CI screenshots. Internal screenshots are for validation only. |
 | Translations | English/Spanish available; collaboration through PO files. Weblate prepared for `main`; registration/authorization pending from David. | Do not repeat the remote access; keep messages/placeholders and gettext tools. |
-| Indexes read from a file | Saving updates their page numbers and leaves their entries; Update rebuilds them. | Authors edit the entries by hand: rebuilding on every save lost that in 4.9% of real documents. |
 | Corpus | Extensive manual checks when justified. | Do not impose the full corpus per version; use small regression tests for specific failures. |
 | FlatPark | Publish the `/app` tree in `Leaf-<version>-flatpark-x86_64.tar.xz`, without a containing folder. | Resources relative to the executable; validate extraction under `/app/extra/leaf` with GNOME 51 before publishing. Notify FlatPark of desktop/icon/metainfo changes and new runtime requirements. Confirm publication in its catalog separately. |
 | Distribution | Experimental GitHub Flatpak, GNOME 49, minimal permissions and portals. | A new release requires identifiable sources and installed tests. Do not start Flathub automatically. |

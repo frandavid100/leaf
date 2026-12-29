@@ -111,9 +111,12 @@ pub fn list(folder: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 pub fn open(path: &Path) -> Result<Session, String> {
-    let path = path
-        .to_str()
-        .ok_or_else(|| wordcraft_gnome::t!("The path is not UTF-8").to_owned())?;
+    let path = path.to_str().ok_or_else(|| {
+        wordcraft_gnome::t!(
+            "The file name has characters that Leaf cannot use. Rename the file and try again."
+        )
+        .to_owned()
+    })?;
     let mut session = Session::new(wordcraft_doc::Document::new());
     session
         .run("file.newFromTemplate", &serde_json::json!({"path":path}))
@@ -142,9 +145,12 @@ pub fn save(session: &Session, path: &Path) -> Result<(), String> {
     if let Some(error) = crate::saving::format_preservation_error(session, Path::new("x.docx")) {
         return Err(error.into());
     }
-    let path = path
-        .to_str()
-        .ok_or_else(|| wordcraft_gnome::t!("The path is not UTF-8").to_owned())?;
+    let path = path.to_str().ok_or_else(|| {
+        wordcraft_gnome::t!(
+            "The file name has characters that Leaf cannot use. Rename the file and try again."
+        )
+        .to_owned()
+    })?;
     let mut copy = Session::new(session.doc.clone());
     crate::references::refresh_derived(&mut copy)?;
     copy.run("file.saveTemplate", &serde_json::json!({"path": path}))

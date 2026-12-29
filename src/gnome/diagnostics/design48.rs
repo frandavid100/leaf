@@ -83,13 +83,13 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appli
         pause(900).await;
         eprintln!("DESIGN48_READY background");
         pause(1500).await;
-        click(&dialog, "page-background-apply");
         until("the background", || {
             let current = ui.current.borrow();
             let background = page_background::current(&current.as_ref().unwrap().session);
             background.watermark == "BORRADOR" && background.color.is_some()
         })
         .await;
+        dialog.close();
         act(&window, "drop-cap-dropped");
         until("the dialog to close", || window.visible_dialog().is_none()).await;
         pause(700).await;

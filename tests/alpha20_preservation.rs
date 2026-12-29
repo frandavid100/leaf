@@ -40,16 +40,6 @@ fn check(kind: &str) {
     let mut s = fixture(kind);
     let odt = dir.join("existing.odt");
     std::fs::write(&odt, b"original bytes").unwrap();
-    if kind == "toc" {
-        assert!(saving::requires_docx(&s));
-        let before = s.doc.clone();
-        assert!(saving::save(&mut s, &odt).unwrap_err().contains("DOCX"));
-        assert_eq!(s.doc, before);
-        assert_eq!(std::fs::read(&odt).unwrap(), b"original bytes");
-        std::fs::remove_dir_all(dir).unwrap();
-        return;
-    }
-    assert!(!saving::requires_docx(&s));
     let before = (
         s.doc.clone(),
         s.sel.clone(),
@@ -82,7 +72,6 @@ fn check(kind: &str) {
     let docx = dir.join("safe.docx");
     saving::save(&mut s, &docx).unwrap();
     let copy = wordcraft_gnome::open_document(&docx).unwrap();
-    assert_eq!(saving::requires_docx(&copy), kind == "math");
     if kind == "note" {
         assert!(
             copy.doc
@@ -119,19 +108,20 @@ fn floating_pictures_are_not_silently_saved_as_inline_odt_images() {
 }
 
 #[test]
-fn incompatible_breaks_preserve_docx_and_are_blocked_for_odt() {
+fn breaks_come_back_from_docx_and_odt() {
     for kind in ["column", "continuous", "evenPage", "oddPage"] {
         let mut s = Session::new(Document::from_text("Before\nAfter"));
         s.run("layout.break", &json!({"kind": kind})).unwrap();
-        assert!(saving::requires_docx(&s), "{kind}");
-        let name = "breaks.docx";
-        let bytes = wordcraft_engine::io::save_bytes(name, &s.doc).unwrap();
-        let reopened = Session::new(wordcraft_engine::io::open_bytes(name, &bytes).unwrap());
-        assert!(saving::requires_docx(&reopened), "{kind}");
-        if kind != "column" {
+        for name in ["breaks.docx", "breaks.odt"] {
+            let bytes = wordcraft_engine::io::save_bytes(name, &s.doc).unwrap();
+            let reopened = wordcraft_engine::io::open_bytes(name, &bytes).unwrap();
+            let starts = |doc: &Document| -> Vec<_> {
+                doc.sections().iter().map(|(_, s)| s.start).collect()
+            };
+            assert_eq!(starts(&reopened), starts(&s.doc), "{kind} in {name}");
             assert_eq!(
-                wordcraft_gnome::navigation::section_starts(&reopened.doc).len(),
-                1
+                wordcraft_gnome::navigation::section_starts(&reopened).len(),
+                usize::from(kind != "column")
             );
         }
     }

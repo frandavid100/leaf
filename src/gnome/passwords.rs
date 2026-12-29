@@ -52,7 +52,7 @@ fn ask_again(host: &Rc<Workspace>, path: &Path, wrong: bool) {
             }
             Err(error) => {
                 if let Some(ui) = selected_ui(&host) {
-                    ui.toasts.add_toast(Toast::new(&error));
+                    ui.toasts.add_toast(toast(&error));
                 }
             }
         }
@@ -131,7 +131,7 @@ pub(super) fn protect(ui: &Rc<Ui>, parent: &ApplicationWindow) {
             Err(error) => error,
         };
         show_unsaved_changes(&ui);
-        ui.toasts.add_toast(Toast::new(&text));
+        ui.toasts.add_toast(toast(&text));
     });
     dialog.present(Some(parent));
 }

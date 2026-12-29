@@ -127,16 +127,13 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             .and_downcast::<adw::SpinRow>()
             .unwrap()
             .set_value(4.);
-        find_widget(&dialog, "shape-apply")
-            .and_downcast::<gtk::Button>()
-            .unwrap()
-            .emit_clicked();
         until("the new look", || {
             let current = ui.current.borrow();
             drawings::look(&current.as_ref().unwrap().session)
                 .is_some_and(|look| look.fill.is_none() && look.stroke_width == 4.)
         })
         .await;
+        dialog.close();
         until("the options to close", || window.visible_dialog().is_none()).await;
 
         to(&ui, 4);

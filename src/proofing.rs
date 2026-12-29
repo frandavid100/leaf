@@ -316,7 +316,7 @@ pub fn install_dictionary(files: &[std::path::PathBuf]) -> Result<(), String> {
             Ok(())
         } else {
             Err(wordcraft_gnome::t!(
-                "WordCraft does not use a dictionary with this language or filename."
+                "Leaf cannot use a dictionary with this language or file name."
             )
             .into())
         }

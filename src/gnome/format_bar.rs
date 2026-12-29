@@ -1,21 +1,61 @@
 //! Native toolbar placement derived from persistent application preferences.
 //! Existing panels and Session commands own every action in either location.
 use super::*;
-use wordcraft_gnome::toolbar::Placement;
+use wordcraft_gnome::toolbar::{ELEMENTS, Placement, Subject};
 
 pub(super) struct QuickTools {
     style_name: gtk::Label,
     alignment: gtk::Button,
     ui: std::rc::Weak<Ui>,
     width: Cell<i32>,
+    left_out: RefCell<Vec<Vec<String>>>,
+    subject: Cell<Subject>,
+    separators: Vec<gtk::Separator>,
     opening: Cell<bool>,
     groups: Vec<(&'static str, gtk::Box, Vec<(String, gtk::Widget)>)>,
     toggles: Vec<(gtk::Button, gtk::Label, &'static str)>,
     pub(super) overflow: gtk::MenuButton,
     overflow_pop: gtk::Popover,
     overflow_main: gtk::Box,
+    overflow_header: Rc<FormatHeader>,
+    /// The first page of the menu and, beside it, the lists of its "More Options".
+    overflow_stack: gtk::Stack,
     origins: Vec<(&'static str, gtk::Popover)>,
     swatches: Vec<(&'static str, gtk::DrawingArea)>,
+}
+
+/// Paragraph tools that repeat, for the toolbar, part of the pages of List and Indents.
+const IN_ANOTHER_PAGE: [&str; 9] = [
+    "bullets",
+    "numbering",
+    "multilevel",
+    "list-remove",
+    "list-level",
+    "list-continue",
+    "list-restart",
+    "indent",
+    "outdent",
+];
+
+/// A row of the menu at the end of the toolbar.
+fn menu_row(icon: &str, label: &str, leads: bool) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.add_css_class("flat");
+    button.add_css_class("menu-row");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    row.append(&gtk::Image::from_icon_name(icon));
+    let name = gtk::Label::new(Some(label));
+    name.set_xalign(0.);
+    name.set_hexpand(true);
+    row.append(&name);
+    if leads {
+        row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+    } else {
+        row.append(&gtk::Label::new(None));
+    }
+    button.set_child(Some(&row));
+    accessible_name(&button, label);
+    button
 }
 
 fn icon_button(icon: &str, label: &str, name: &str) -> gtk::Button {
@@ -83,7 +123,7 @@ fn shortcut(
             serde_json::json!({"value": !active})
         };
         if let Err(error) = format_execute(&ui, command, args) {
-            ui.toasts.add_toast(Toast::new(&error));
+            ui.toasts.add_toast(toast(&error));
         }
         ui.document_box.grab_focus();
         caret_ensure_visible(&ui);
@@ -98,37 +138,94 @@ impl QuickTools {
         }
     }
 
+    /// The saved tools and those of what is selected.
+    fn placements(&self, group: &str) -> Vec<(String, Placement)> {
+        wordcraft_gnome::toolbar::for_subject(
+            group,
+            wordcraft_gnome::preferences::toolbar_placements(group),
+            self.subject.get(),
+        )
+    }
+
+    /// Follow the selection: a picture or a table brings its own tools.
+    pub(super) fn follow(&self, ui: &Rc<Ui>) {
+        let subject = ui.current.borrow().as_ref().map_or(Subject::Text, |d| {
+            if picture_properties_target(&d.session).is_some() {
+                Subject::Picture
+            } else if wordcraft_gnome::tables::in_table(&d.session) {
+                Subject::Table
+            } else {
+                Subject::Text
+            }
+        });
+        if self.subject.replace(subject) != subject {
+            self.layout();
+            self.follow_subject();
+        }
+    }
+
+    /// The text tools stay where they are, but do nothing to a picture.
+    fn follow_subject(&self) {
+        let usable = self.subject.get() != Subject::Picture;
+        for (group, container, _) in &self.groups {
+            if *group == "text" {
+                container.set_sensitive(usable);
+            }
+        }
+        if let Some(section) = find_widget(&self.overflow_main, "overflow-group-text") {
+            section.set_sensitive(usable);
+        }
+    }
+
     pub(super) fn layout(&self) {
+        let own = wordcraft_gnome::toolbar::own_tools(self.subject.get());
         let mut measured = Vec::new();
-        let mut pinned = 0;
+        // The order in which the tools that can wait in the menu get their room: those of the
+        // selection, then the first ones of every group, then the second ones.
+        let mut turns = Vec::new();
+        // Style, fixed overflow, group separators and normal native spacing.
+        let mut available = self.width.get() - 270;
         for (group, _, tools) in &self.groups {
-            for (id, mode) in wordcraft_gnome::preferences::toolbar_placements(group) {
+            let mut turn = 0;
+            for (id, mode) in self.placements(group) {
                 let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
                 widget.set_visible(true);
                 let cost = widget.measure(gtk::Orientation::Horizontal, -1).1.max(34) + 6;
-                if mode == Placement::Pinned {
-                    pinned += cost;
+                match mode {
+                    Placement::Always => available -= cost,
+                    Placement::IfRoom => {
+                        let own = own.contains(&id.as_str());
+                        turns.push(((!own, turn), measured.len()));
+                        turn += i32::from(!own);
+                    }
+                    Placement::More => {}
                 }
                 measured.push((*group, id, mode, cost));
             }
         }
-        // Style, fixed overflow, group separators and normal native spacing.
-        let mut available = (self.width.get() - 270 - pinned).max(0);
-        let mut fits = vec![false; measured.len()];
-        for yielding in [false, true] {
-            for (fits, (group, id, mode, cost)) in fits.iter_mut().zip(&measured) {
-                if wordcraft_gnome::toolbar::yields_space(group, id) != yielding {
-                    continue;
-                }
-                *fits = *mode == Placement::Pinned
-                    || (*mode == Placement::Adaptive && *cost <= available);
-                if *fits && *mode == Placement::Adaptive {
-                    available -= cost;
-                }
+        let mut fits: Vec<_> = measured
+            .iter()
+            .map(|(_, _, mode, _)| *mode == Placement::Always)
+            .collect();
+        turns.sort_by_key(|(turn, _)| *turn);
+        for (_, index) in turns {
+            let cost = measured[index].3;
+            if cost > available {
+                // The ones after it wait too, so that the toolbar always fills in one order.
+                break;
             }
+            available -= cost;
+            fits[index] = true;
         }
-        for (group, container, tools) in &self.groups {
+        for ((group, container, tools), separator) in self.groups.iter().zip(&self.separators) {
             let mut previous: Option<gtk::Widget> = None;
+            // A group with nothing to show takes its line with it.
+            separator.set_visible(
+                measured
+                    .iter()
+                    .zip(&fits)
+                    .any(|((key, _, _, _), visible)| key == group && *visible),
+            );
             for ((_, id, _, _), visible) in measured
                 .iter()
                 .zip(&fits)
@@ -144,112 +241,266 @@ impl QuickTools {
         self.rebuild_overflow();
     }
 
-    fn rebuild_overflow(&self) {
-        clear_box(&self.overflow_main);
-        let mut above: Option<(gtk::Separator, bool)> = None;
-        for (group, _, tools) in &self.groups {
-            let label = match *group {
-                "text" => wordcraft_gnome::t!("Text"),
-                "paragraph" => wordcraft_gnome::t!("Paragraph"),
-                _ => wordcraft_gnome::t!("Elements"),
+    /// The tools of a group that wait in the menu because they do not fit.
+    fn left_out(&self, group: &str, tools: &[(String, gtk::Widget)]) -> Vec<String> {
+        let mut placements = self.placements(group);
+        placements.retain(|(id, mode)| {
+            let widget = &tools.iter().find(|(key, _)| key == id).unwrap().1;
+            *mode == Placement::IfRoom && !widget.get_visible()
+        });
+        placements.into_iter().map(|(id, _)| id).collect()
+    }
+
+    /// The tools of a group that are only in "More Options". Those that belong to another tool
+    /// of the group are in its page.
+    fn only_more(&self, group: &str) -> Vec<String> {
+        let mut placements = self.placements(group);
+        placements.retain(|(id, mode)| {
+            let listed = match group {
+                "elements" => ELEMENTS.contains(&id.as_str()),
+                "paragraph" => !IN_ANOTHER_PAGE.contains(&id.as_str()),
+                _ => true,
             };
-            let title = gtk::Label::new(Some(label));
-            title.set_xalign(0.);
-            title.add_css_class("heading");
-            title.set_widget_name(&format!("overflow-section-{group}"));
-            self.overflow_main.append(&title);
-            // Without tools that did not fit, the section is only its own entry.
-            let mut listed = false;
-            let catalog = wordcraft_gnome::toolbar::tools(group);
-            for (id, mode) in wordcraft_gnome::preferences::toolbar_placements(group) {
-                let widget = &tools.iter().find(|(key, _)| key == &id).unwrap().1;
-                if mode != Placement::Adaptive || widget.get_visible() {
-                    continue;
-                }
-                listed = true;
-                let tool = catalog.iter().find(|t| t.id == id).unwrap();
-                if tool_actions::split_tool(group, &id) {
-                    let apply = style_menu_button(tool.label);
-                    apply.set_widget_name(&format!("overflow-tool-{group}-{id}"));
-                    let open = gtk::Button::from_icon_name("go-next-symbolic");
-                    let (weak, g, key) = (self.ui.clone(), *group, id.clone());
-                    apply.connect_clicked(move |_| {
-                        if let Some(ui) = weak.upgrade() {
-                            tool_actions::activate(&ui, g, &key);
-                        }
-                    });
-                    let (weak, g, key) = (self.ui.clone(), *group, id.clone());
-                    open.connect_clicked(move |_| {
-                        if let Some(ui) = weak.upgrade() {
-                            if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                                tools.open_group(g, Some(&key));
-                            }
-                        }
-                    });
-                    let split = property_split(&apply, &open);
-                    split
-                        .last_child()
-                        .unwrap()
-                        .downcast::<gtk::MenuButton>()
-                        .unwrap()
-                        .set_icon_name("go-next-symbolic");
-                    self.overflow_main.append(&split);
-                    continue;
-                }
-                let button = style_menu_button(tool.label);
-                button.set_widget_name(&format!("overflow-tool-{group}-{id}"));
-                let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-                row.append(&gtk::Image::from_icon_name(tool.icon));
-                let label = gtk::Label::new(Some(tool.label));
-                label.set_hexpand(true);
-                label.set_xalign(0.);
-                row.append(&label);
-                let state = gtk::Label::new(None);
-                state.set_widget_name(&format!("overflow-state-{group}-{id}"));
-                row.append(&state);
-                button.set_child(Some(&row));
-                let (weak, group, id, widget) = (self.ui.clone(), *group, id, widget.clone());
-                button.connect_clicked(move |_| {
-                    let Some(ui) = weak.upgrade() else { return };
-                    if let Some(button) = widget.downcast_ref::<gtk::Button>() {
-                        button.emit_clicked();
-                        if !ui.format_group.pinned.get() {
-                            if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                                tools.overflow.popdown();
-                            }
-                        }
-                    } else if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                        tools.open_group(group, Some(&id));
-                    }
-                });
-                self.overflow_main.append(&button);
+            *mode == Placement::More && listed
+        });
+        placements.into_iter().map(|(id, _)| id).collect()
+    }
+
+    /// Show one page of the menu: the first one, or a list of "More Options".
+    fn list(&self, page: &str) {
+        self.overflow_stack.set_visible_child_name(page);
+        let (title, parent) = match page {
+            "text" => (wordcraft_gnome::t!("More Text Options"), "main"),
+            "paragraph" => (wordcraft_gnome::t!("More Paragraph Options"), "main"),
+            "elements" => (wordcraft_gnome::t!("More Element Options"), "main"),
+            "effects" => (wordcraft_gnome::t!("Effects"), "text"),
+            "pagination" => (
+                wordcraft_gnome::t!("Breaks and Lines Together"),
+                "paragraph",
+            ),
+            _ => {
+                self.overflow_header.home();
+                self.overflow_header.hide_floating();
+                return;
             }
-            title.set_visible(listed);
-            if let Some((separator, listed_above)) = above.take() {
-                separator.set_visible(listed || listed_above);
+        };
+        self.overflow_header.show_floating();
+        let weak = self.ui.clone();
+        self.overflow_header.back(title, move || {
+            if let Some(ui) = weak.upgrade()
+                && let Some(tools) = ui.quick_tools.borrow().as_ref()
+            {
+                tools.list(parent);
             }
-            let label = match *group {
-                _ if !listed => label,
-                "text" => wordcraft_gnome::t!("More Text Options…"),
-                "paragraph" => wordcraft_gnome::t!("More Paragraph Options…"),
-                _ => wordcraft_gnome::t!("More Elements Options…"),
-            };
-            let more = style_menu_button(label);
-            more.set_widget_name(&format!("overflow-more-{group}"));
-            let (weak, group) = (self.ui.clone(), *group);
-            more.connect_clicked(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                        tools.open_group(group, None);
-                    }
-                }
+        });
+    }
+
+    /// A row that leads to a list.
+    fn list_row(&self, icon: &str, label: &str, page: &'static str) -> gtk::Button {
+        let row = menu_row(icon, label, true);
+        row.set_widget_name(&format!("overflow-more-{page}"));
+        let weak = self.ui.clone();
+        row.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade()
+                && let Some(tools) = ui.quick_tools.borrow().as_ref()
+            {
+                tools.list(page);
+            }
+        });
+        row
+    }
+
+    fn fill_list(&self, page: &str, rows: impl Iterator<Item = gtk::Button>) {
+        let list = self
+            .overflow_stack
+            .child_by_name(page)
+            .and_downcast::<gtk::Box>()
+            .unwrap_or_else(|| {
+                let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+                self.overflow_stack.add_named(&list, Some(page));
+                list
             });
-            self.overflow_main.append(&more);
-            let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
-            self.overflow_main.append(&separator);
-            above = Some((separator, listed));
+        clear_box(&list);
+        for row in rows {
+            list.append(&row);
         }
-        let customize = style_menu_button(wordcraft_gnome::t!("Customize Toolbar"));
+    }
+
+    /// The list of a group. Tools of the same kind share one row.
+    fn more_list(&self, group: &'static str, ids: &[String]) {
+        let (kind, page, icon, label): (&[&str], _, _, _) = match group {
+            "text" => (
+                &["outline", "shadow", "emboss", "engrave"],
+                "effects",
+                "font-outline-symbolic",
+                wordcraft_gnome::t!("Effects"),
+            ),
+            "paragraph" => (
+                &["keepNext", "keepLines", "pageBreakBefore", "widowControl"],
+                "pagination",
+                "view-continuous-symbolic",
+                wordcraft_gnome::t!("Breaks and Lines Together"),
+            ),
+            _ => (&[], "", "", ""),
+        };
+        let (same, _): (Vec<_>, Vec<_>) = ids.iter().partition(|id| kind.contains(&id.as_str()));
+        let joined = same.len() > 1;
+        let tool = |id: &String| self.tool_row(group, id, "more-tool");
+        let mut rows = Vec::new();
+        for id in ids {
+            if joined && same.contains(&id) {
+                if same.first() == Some(&id) {
+                    rows.push(self.list_row(icon, label, page));
+                }
+            } else {
+                rows.push(tool(id));
+            }
+        }
+        self.fill_list(group, rows.into_iter());
+        if joined {
+            self.fill_list(page, same.into_iter().map(tool));
+        }
+    }
+
+    /// GTK does not open a popover that is taller than the space it has.
+    fn fit_height(&self) {
+        let host = self.ui.upgrade().and_then(|ui| ui.host.upgrade());
+        let height = host.map_or(850, |host| host.window.height());
+        if let Some(scroll) = self
+            .overflow_main
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        {
+            scroll.set_max_content_height((height - 130).clamp(200, 640));
+        }
+    }
+
+    /// A tool that is not in the toolbar: it does the same, or opens the same page.
+    fn tool_row(&self, group: &'static str, id: &str, name: &str) -> gtk::Button {
+        let tool = wordcraft_gnome::toolbar::tools(group)
+            .into_iter()
+            .find(|tool| tool.id == id)
+            .unwrap();
+        let (_, _, tools) = self
+            .groups
+            .iter()
+            .find(|(key, _, _)| *key == group)
+            .unwrap();
+        let widget = tools.iter().find(|(key, _)| key == id).unwrap().1.clone();
+        let button = menu_row(tool.icon, tool.label, !widget.is::<gtk::Button>());
+        button.set_widget_name(&format!("{name}-{group}-{id}"));
+        if let Some(state) = button.child().and_then(|row| row.last_child())
+            && widget.is::<gtk::Button>()
+        {
+            state.set_widget_name(&format!("overflow-state-{group}-{id}"));
+        }
+        widget
+            .bind_property("sensitive", &button, "sensitive")
+            .sync_create()
+            .build();
+        let (weak, id) = (self.ui.clone(), id.to_owned());
+        button.connect_clicked(move |button| {
+            let Some(ui) = weak.upgrade() else { return };
+            if let Some(tool) = widget.downcast_ref::<gtk::Button>() {
+                tool.emit_clicked();
+                if let Some(pop) = button
+                    .ancestor(gtk::Popover::static_type())
+                    .and_downcast::<gtk::Popover>()
+                    .filter(|_| !ui.format_group.pinned.get())
+                {
+                    pop.popdown();
+                }
+                return;
+            }
+            if let Some(tools) = ui.quick_tools.borrow().as_ref() {
+                tools.open_group(group, Some(&id));
+            }
+        });
+        button
+    }
+
+    /// The menu has a section for each group: first the tools that did not fit, then its own
+    /// "More Options". A section with nothing else is one more row, without a title.
+    fn rebuild_overflow(&self) {
+        let mut left_out: Vec<_> = self
+            .groups
+            .iter()
+            .map(|(group, _, tools)| self.left_out(group, tools))
+            .collect();
+        let more: Vec<_> = self
+            .groups
+            .iter()
+            .map(|(group, _, _)| self.only_more(group))
+            .collect();
+        left_out.extend(more.iter().cloned());
+        // While the window changes its size this runs for every width. Rows that would be the
+        // same stay: GTK 4.14 can fail if an icon goes away while it is still being loaded.
+        if self.overflow_main.first_child().is_some() && *self.left_out.borrow() == left_out {
+            return;
+        }
+        self.left_out.replace(left_out.clone());
+        clear_box(&self.overflow_main);
+        for ((group, _, _), ids) in self.groups.iter().zip(&more) {
+            self.more_list(group, ids);
+        }
+        let mut listed_above = None;
+        for (((group, _, _), left_out), only_more) in self.groups.iter().zip(left_out).zip(&more) {
+            let (title, more, icon) = match *group {
+                "text" => (
+                    wordcraft_gnome::t!("Text"),
+                    wordcraft_gnome::t!("More Text Options"),
+                    "font-symbolic",
+                ),
+                "paragraph" => (
+                    wordcraft_gnome::t!("Paragraph"),
+                    wordcraft_gnome::t!("More Paragraph Options"),
+                    "paragraph-symbolic",
+                ),
+                _ => (
+                    wordcraft_gnome::t!("Elements"),
+                    wordcraft_gnome::t!("More Element Options"),
+                    "list-add-symbolic",
+                ),
+            };
+            let listed = !left_out.is_empty();
+            let more = (!only_more.is_empty()).then(|| self.list_row(icon, more, group));
+            if !listed && more.is_none() {
+                continue;
+            }
+            // Rows of "More Options" that follow each other are one list.
+            if listed_above.is_some_and(|above| above || listed) {
+                self.overflow_main
+                    .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            }
+            listed_above = Some(listed);
+            let section = gtk::Box::new(gtk::Orientation::Vertical, 2);
+            section.set_widget_name(&format!("overflow-group-{group}"));
+            if listed {
+                let label = gtk::Label::new(Some(title));
+                label.set_xalign(0.);
+                label.set_margin_start(10);
+                label.set_margin_top(4);
+                label.add_css_class("dim-label");
+                label.add_css_class("caption-heading");
+                label.set_widget_name(&format!("overflow-section-{group}"));
+                section.append(&label);
+            }
+            for id in left_out {
+                section.append(&self.tool_row(group, &id, "overflow-tool"));
+            }
+            if let Some(more) = more {
+                section.append(&more);
+            }
+            self.overflow_main.append(&section);
+        }
+        self.overflow_main
+            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        self.follow_subject();
+        let customize = menu_row(
+            "emblem-system-symbolic",
+            wordcraft_gnome::t!("Customize Toolbar…"),
+            false,
+        );
         customize.set_widget_name("overflow-customize-toolbar");
         let weak = self.ui.clone();
         customize.connect_clicked(move |_| {
@@ -268,6 +519,11 @@ impl QuickTools {
     }
 
     pub(super) fn root(&self) {
+        self.root_at("main");
+    }
+    fn root_at(&self, page: &str) {
+        self.list(page);
+        self.fit_height();
         if let Some(pop) = self.overflow.popover() {
             pop.set_visible(false);
         }
@@ -275,7 +531,10 @@ impl QuickTools {
             owner.set_popover(None::<&gtk::Popover>);
         }
         self.overflow.set_popover(Some(&self.overflow_pop));
+        // The page is already chosen.
+        self.opening.set(true);
         self.overflow.popup();
+        self.opening.set(false);
     }
     pub(super) fn open_group(&self, group: &str, page: Option<&str>) {
         let Some(ui) = self.ui.upgrade().filter(|u| !u.closed.get()) else {
@@ -284,6 +543,17 @@ impl QuickTools {
         let Some((_, pop)) = self.origins.iter().find(|(key, _)| *key == group) else {
             return;
         };
+        if group == "elements" && page.is_none() {
+            self.root_at(group);
+            return;
+        }
+        // Its Back button returns to the list it was opened from.
+        let from_menu = format_dock::shown(&self.overflow_pop);
+        let list = self
+            .overflow_stack
+            .visible_child_name()
+            .filter(|_| from_menu)
+            .unwrap_or_else(|| "main".into());
         if let Some(current) = self.overflow.popover() {
             current.set_visible(false);
         }
@@ -302,16 +572,21 @@ impl QuickTools {
             .map(|(_, h)| h.clone())
             .unwrap();
         header.entry_page.replace(page.map(str::to_owned));
-        let weak = self.ui.clone();
-        header.parent_back.replace(Some(Rc::new(move || {
-            if let Some(ui) = weak.upgrade() {
-                if let Some(tools) = ui.quick_tools.borrow().as_ref() {
-                    tools.root();
+        let anchor = &self.overflow;
+        if group == "elements" && !from_menu {
+            header.parent_back.borrow_mut().take();
+        } else {
+            let weak = self.ui.clone();
+            header.parent_back.replace(Some(Rc::new(move || {
+                if let Some(ui) = weak.upgrade() {
+                    if let Some(tools) = ui.quick_tools.borrow().as_ref() {
+                        tools.root_at(&list);
+                    }
                 }
-            }
-        })));
+            })));
+        }
         pop.set_pointing_to(None::<&gdk::Rectangle>);
-        self.overflow.set_popover(Some(pop));
+        anchor.set_popover(Some(pop));
         match group {
             "text" => {
                 let panel = ui.text_tools.borrow().as_ref().unwrap().clone();
@@ -359,7 +634,7 @@ impl QuickTools {
         }
         self.filter_menus();
         self.opening.set(true);
-        self.overflow.popup();
+        anchor.popup();
         self.opening.set(false);
     }
 
@@ -367,27 +642,9 @@ impl QuickTools {
         let Some(ui) = self.ui.upgrade() else { return };
         for (group, _, tools) in &self.groups {
             let placements = wordcraft_gnome::preferences::toolbar_placements(group);
+            // The menu of an element is always whole.
             if *group == "elements" {
-                for (id, _) in tools {
-                    let row = ui
-                        .picture
-                        .borrow()
-                        .as_ref()
-                        .and_then(|p| find_widget(&p.context, &format!("format-row-elements-{id}")))
-                        .or_else(|| {
-                            ui.table_popover
-                                .borrow()
-                                .as_ref()
-                                .and_then(|p| p.child())
-                                .and_then(|w| find_widget(&w, &format!("format-row-elements-{id}")))
-                        });
-                    if let Some(row) = row {
-                        row.set_visible(
-                            placements.iter().find(|(key, _)| key == id).unwrap().1
-                                == Placement::More,
-                        );
-                    }
-                }
+                continue;
             }
             let root = match *group {
                 "paragraph" => ui
@@ -400,10 +657,10 @@ impl QuickTools {
                     .borrow()
                     .as_ref()
                     .map(|t| t.stack.clone().upcast::<gtk::Widget>()),
-                _ => ui.elements.borrow().as_ref().and_then(|p| p.pop.child()),
+                _ => None,
             };
             if let Some(root) = root {
-                for (id, _widget) in tools {
+                for (id, _) in tools {
                     if let Some(row) = find_widget(&root, &format!("format-row-{group}-{id}")) {
                         let mode = placements.iter().find(|(key, _)| key == id).unwrap().1;
                         row.set_visible(mode == Placement::More);
@@ -414,6 +671,7 @@ impl QuickTools {
     }
 
     pub(super) fn sync(&self, ui: &Rc<Ui>, character: &serde_json::Value) {
+        self.follow(ui);
         let current = ui.current.borrow();
         let style = current
             .as_ref()
@@ -515,7 +773,7 @@ impl QuickTools {
                         widget.set_tooltip_text(Some(if id.starts_with("image-") {
                             wordcraft_gnome::t!("Select an image in the document to edit it.")
                         } else {
-                            wordcraft_gnome::t!("Place the caret in a table.")
+                            wordcraft_gnome::t!("Place the cursor in a table.")
                         }));
                     }
                 }
@@ -672,28 +930,33 @@ impl QuickTools {
                     split.remove_css_class("split-active");
                 }
             }
-            if let Some(status) =
-                find_widget(&self.overflow_main, &format!("overflow-state-text-{key}"))
-                    .and_downcast::<gtk::Label>()
-            {
-                status.set_text(if mixed {
-                    "−"
-                } else if active {
-                    "✓"
-                } else {
-                    ""
-                });
-            }
-            if let Some(proxy) =
-                find_widget(&self.overflow_main, &format!("overflow-tool-text-{key}"))
-            {
-                proxy.update_state(&[gtk::accessible::State::Pressed(if mixed {
-                    gtk::AccessibleTristate::Mixed
-                } else if active {
-                    gtk::AccessibleTristate::True
-                } else {
-                    gtk::AccessibleTristate::False
-                })]);
+            for group in ["text", "paragraph"] {
+                if let Some(status) = find_widget(
+                    &self.overflow_stack,
+                    &format!("overflow-state-{group}-{key}"),
+                )
+                .and_downcast::<gtk::Label>()
+                {
+                    status.set_text(if mixed {
+                        "−"
+                    } else if active {
+                        "✓"
+                    } else {
+                        ""
+                    });
+                }
+                for list in ["overflow", "more"] {
+                    let name = format!("{list}-tool-{group}-{key}");
+                    if let Some(proxy) = find_widget(&self.overflow_stack, &name) {
+                        proxy.update_state(&[gtk::accessible::State::Pressed(if mixed {
+                            gtk::AccessibleTristate::Mixed
+                        } else if active {
+                            gtk::AccessibleTristate::True
+                        } else {
+                            gtk::AccessibleTristate::False
+                        })]);
+                    }
+                }
             }
             button.update_state(&[gtk::accessible::State::Pressed(if mixed {
                 gtk::AccessibleTristate::Mixed
@@ -738,12 +1001,15 @@ pub(super) fn install_quick_tools(
     let paragraph_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let text_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let elements_group = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let mut separators = Vec::new();
     for (group, name) in [
         (&text_group, "text"),
         (&paragraph_group, "paragraph"),
         (&elements_group, "elements"),
     ] {
-        formats.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        let separator = gtk::Separator::new(gtk::Orientation::Vertical);
+        formats.append(&separator);
+        separators.push(separator);
         group.set_widget_name(&format!("format-{name}-group"));
         formats.append(group);
     }
@@ -1000,9 +1266,13 @@ pub(super) fn install_quick_tools(
     overflow.set_icon_name("view-more-symbolic");
     overflow.set_direction(gtk::ArrowType::Up);
     overflow.add_css_class("flat");
-    accessible_name(&overflow, wordcraft_gnome::t!("More Formatting Options"));
+    accessible_name(
+        &overflow,
+        wordcraft_gnome::t!("Elements and More Formatting"),
+    );
     let pop = gtk::Popover::new();
     let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    pop.add_css_class("plain-rows");
     let header = format_popover_header(
         &pop,
         &root,
@@ -1010,13 +1280,17 @@ pub(super) fn install_quick_tools(
         &ui.format_group,
     );
     header.home();
+    header.hide_floating();
     let main = gtk::Box::new(gtk::Orientation::Vertical, 6);
     main.set_width_request(290);
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    scroll.set_max_content_height(480);
     scroll.set_propagate_natural_height(true);
-    scroll.set_child(Some(&main));
+    let stack = gtk::Stack::new();
+    stack.set_vhomogeneous(false);
+    stack.set_hhomogeneous(false);
+    stack.add_named(&main, Some("main"));
+    scroll.set_child(Some(&stack));
     root.append(&scroll);
     pop.set_child(Some(&root));
     overflow.set_popover(Some(&pop));
@@ -1041,6 +1315,21 @@ pub(super) fn install_quick_tools(
     ui.format_toolbar.set_propagate_natural_width(false);
     ui.format_toolbar.set_child(None::<&gtk::Widget>);
     scroll_bar.set_child(Some(&formats.parent().unwrap()));
+    // An ordinary wheel moves the tools too: there is nothing to scroll up or down.
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let weak = scroll_bar.downgrade();
+    wheel.connect_scroll(move |_, _, dy| {
+        let Some(place) = weak.upgrade().map(|bar| bar.hadjustment()) else {
+            return glib::Propagation::Proceed;
+        };
+        if place.upper() <= place.page_size() {
+            return glib::Propagation::Proceed;
+        }
+        place.set_value(place.value() + dy * 40.);
+        glib::Propagation::Stop
+    });
+    scroll_bar.add_controller(wheel);
     fixed.append(&scroll_bar);
     fixed.append(&overflow);
     ui.format_toolbar
@@ -1067,12 +1356,17 @@ pub(super) fn install_quick_tools(
         } else {
             button.set_popover(Some(&tools.overflow_pop));
         }
+        tools.list("main");
+        tools.fit_height();
     });
     Rc::new(QuickTools {
         style_name,
         alignment: alignment.unwrap(),
         ui: Rc::downgrade(ui),
         width: Cell::new(0),
+        left_out: RefCell::default(),
+        subject: Cell::default(),
+        separators,
         opening: Cell::new(false),
         groups,
         toggles,
@@ -1080,6 +1374,8 @@ pub(super) fn install_quick_tools(
         overflow,
         overflow_pop: pop,
         overflow_main: main,
+        overflow_header: header,
+        overflow_stack: stack,
         origins,
     })
 }
@@ -1124,6 +1420,15 @@ fn connect_picker(
         else {
             return;
         };
+        // The panel is already prepared, at the page that was asked for.
+        if ui
+            .quick_tools
+            .borrow()
+            .as_ref()
+            .is_some_and(|tools| tools.opening.get())
+        {
+            return;
+        }
         if let Some(owner) = pop.parent().and_downcast::<gtk::MenuButton>() {
             if owner != *button {
                 pop.set_visible(false);

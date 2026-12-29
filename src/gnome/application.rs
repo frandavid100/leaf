@@ -31,10 +31,17 @@ pub(super) fn run() {
     let selection_demo = diagnostics::flag("--select-demo");
     let editing_demo = diagnostics::flag("--edit-demo");
     let formatting_demo = diagnostics::flag("--format-demo");
-    // Permite probar versiones simultáneas sin activar una ventana anterior por D-Bus.
+    // Files opened from the file manager reach the Leaf that is already running. Diagnostics
+    // keep their own process, so several of them and a normal Leaf can run at once.
+    let new_window = diagnostics::flag(NEW_WINDOW);
+    let shared = !diagnostics::any_flag(|flag| flag.starts_with("--") && flag != NEW_WINDOW);
     let app = Application::builder()
         .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .flags(if shared {
+            gio::ApplicationFlags::HANDLES_COMMAND_LINE
+        } else {
+            gio::ApplicationFlags::NON_UNIQUE
+        })
         .build();
     app.connect_startup(|_| {
         if let Some(display) = gdk::Display::default() {
@@ -156,5 +163,68 @@ pub(super) fn run() {
         shutdown_workspaces();
         wordcraft_gnome::dictionaries::shutdown();
     });
-    app.run_with_args(&["wordcraft-gnome"]);
+    if !shared {
+        app.run_with_args(&["wordcraft-gnome"]);
+        return;
+    }
+    let mut arguments = vec!["wordcraft-gnome".to_owned()];
+    if new_window {
+        arguments.push(NEW_WINDOW.into());
+    }
+    // A URI keeps relative paths and any file name intact on the way to the other process.
+    arguments.extend(
+        std::env::args_os()
+            .skip(1)
+            .filter(|argument| argument.to_str() != Some(NEW_WINDOW))
+            .map(|argument| gio::File::for_commandline_arg(argument).uri().into()),
+    );
+    app.connect_command_line(|app, line| {
+        let arguments = line.arguments();
+        let new_window = arguments.iter().any(|a| a.to_str() == Some(NEW_WINDOW));
+        let files: Vec<_> = arguments
+            .iter()
+            .skip(1)
+            .filter(|argument| argument.to_str() != Some(NEW_WINDOW))
+            .map(gio::File::for_commandline_arg)
+            .collect();
+        receive(app, new_window, &files);
+        glib::ExitCode::SUCCESS
+    });
+    app.run_with_args(&arguments);
+}
+
+const NEW_WINDOW: &str = "--new-window";
+
+/// Show what was asked for, from this process or from another one that already ended.
+fn receive(app: &Application, new_window: bool, files: &[gio::File]) {
+    let current = app.active_window();
+    let open = WORKSPACES.with(|hosts| {
+        let hosts = hosts.borrow();
+        let active = hosts
+            .iter()
+            .find(|host| Some(host.window.upcast_ref::<gtk::Window>()) == current.as_ref());
+        active.or_else(|| hosts.last()).cloned()
+    });
+    let host = match open {
+        Some(host) if !new_window => host,
+        _ => {
+            let window = make_window(
+                app,
+                false,
+                files.is_empty(),
+                false,
+                false,
+                false,
+                false,
+                false,
+                None,
+            );
+            match window_document(&window).and_then(|ui| ui.host.upgrade()) {
+                Some(host) => host,
+                None => return,
+            }
+        }
+    };
+    host.window.present();
+    open_files(&host, files);
 }

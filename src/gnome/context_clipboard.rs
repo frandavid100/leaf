@@ -27,6 +27,7 @@ pub(super) fn append(
     let split = adw::SplitButton::new();
     split.set_widget_name(&format!("context-{name}-split"));
     split.add_css_class("flat");
+    split.add_css_class("context-split");
     split.set_hexpand(true);
     split.set_dropdown_tooltip(help);
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 18);

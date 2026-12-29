@@ -29,7 +29,7 @@ pub(super) struct ParagraphPopover {
 impl ParagraphPopover {
     pub(super) fn sync_selection(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let Some(pop) = self.popover.upgrade().filter(|p| p.is_visible()) else {
+        let Some(pop) = self.popover.upgrade().filter(format_dock::shown) else {
             return;
         };
         let mut state = paragraph_options::selection_state(&ui);
@@ -45,12 +45,7 @@ impl ParagraphPopover {
         if *self.displayed.borrow() == state {
             return;
         }
-        if ui
-            .host
-            .upgrade()
-            .and_then(|h| gtk::prelude::GtkWindowExt::focus(&h.window))
-            .is_some_and(|w| w.is_ancestor(&pop))
-        {
+        if format_dock::has_focus(&ui, &pop) {
             return;
         }
         self.displayed.replace(state);
@@ -362,6 +357,16 @@ impl ParagraphPopover {
                 if page == "borders" && paragraph_options::repeat_borders(self, &ui, &args) {
                     return;
                 }
+                if page == "alignment"
+                    && let Some(align) = args["props"]["align"].as_str()
+                    && ui.current.borrow().as_ref().is_some_and(|d| {
+                        wordcraft_gnome::pictures::layout(&d.session)
+                            .is_some_and(|f| f.wrap != wordcraft_doc::para::Wrap::Inline)
+                    })
+                {
+                    self.execute("para.align", serde_json::json!({"value":align}));
+                    return;
+                }
                 let clear = args["clearShading"] == true;
                 if tools_change(&ui, |s| {
                     let snapshot = s.edit_snapshot();
@@ -553,11 +558,6 @@ impl ParagraphPopover {
             .unwrap_or_else(|| wordcraft_gnome::t!("List").into());
         self.option_row(&label, "paragraph-list", "list");
         self.option_row(
-            wordcraft_gnome::t!("Columns"),
-            "paragraph-columns",
-            "columns",
-        );
-        self.option_row(
             wordcraft_gnome::t!("Indents"),
             "paragraph-more-indents",
             "indents",
@@ -703,6 +703,18 @@ impl ParagraphPopover {
             self.main.append(&row);
         }
 
+        let drop_cap = style_menu_button(wordcraft_gnome::t!("Drop Cap"));
+        let (content, _) = property_content(wordcraft_gnome::t!("Drop Cap"), "drop-cap-symbolic");
+        drop_cap.set_child(Some(&content));
+        drop_cap.set_widget_name("paragraph-drop-cap");
+        accessible_name(&drop_cap, wordcraft_gnome::t!("Drop Cap"));
+        let weak = Rc::downgrade(self);
+        drop_cap.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.page("drop-cap");
+            }
+        });
+        self.main.append(&drop_cap);
         self.option_row(
             wordcraft_gnome::t!("More Paragraph Options"),
             "paragraph-more-options",
@@ -816,6 +828,7 @@ impl ParagraphPopover {
             "border-color" => wordcraft_gnome::t!("Color"),
             "shading" => wordcraft_gnome::t!("Shading"),
             "columns" => wordcraft_gnome::t!("Columns"),
+            "drop-cap" => wordcraft_gnome::t!("Drop Cap"),
             _ => wordcraft_gnome::t!("More Paragraph Options"),
         };
         let nested = matches!(
@@ -838,6 +851,30 @@ impl ParagraphPopover {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
+        if page == "drop-cap" {
+            for (label, action) in [
+                (wordcraft_gnome::t!("Beside the Text"), "dropped"),
+                (wordcraft_gnome::t!("In the Margin"), "margin"),
+                (wordcraft_gnome::t!("None"), "none"),
+            ] {
+                let button = style_menu_button(label);
+                button.set_widget_name(&format!("paragraph-drop-cap-{action}"));
+                button.set_action_name(Some(&format!("win.drop-cap-{action}")));
+                let pop = self.popover.clone();
+                button.connect_clicked(move |_| {
+                    // The action itself runs after this handler.
+                    let pop = pop.clone();
+                    glib::idle_add_local_once(move || {
+                        if let Some(pop) = pop.upgrade() {
+                            close_format_popover(&pop);
+                        }
+                    });
+                });
+                self.detail.append(&button);
+            }
+            self.stack.set_visible_child_name("detail");
+            return;
+        }
         let state = paragraph_options::selection_state(&ui);
         if paragraph_options::build(self, &ui, page, &state) {
             self.stack.set_visible_child_name("detail");
@@ -1367,7 +1404,7 @@ pub(super) fn install_paragraph_popover(
     let header = format_popover_header(
         &pop,
         &root,
-        wordcraft_gnome::t!("Paragraph"),
+        wordcraft_gnome::t!("More Paragraph Options"),
         &ui.format_group,
     );
     header.button.set_widget_name("paragraph-back");

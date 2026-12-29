@@ -363,7 +363,7 @@ impl Gallery {
                 return;
             };
             let Some(path) = path.as_ref().filter(|p| p.is_dir()) else {
-                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                     "The Templates folder is unavailable."
                 )));
                 return;
@@ -377,7 +377,7 @@ impl Gallery {
                 }
                 if let (Some(ui), Err(error)) = (weak.upgrade().filter(|u| !u.closed.get()), result)
                 {
-                    ui.toasts.add_toast(Toast::new(&error.to_string()));
+                    ui.toasts.add_toast(toast(&error.to_string()));
                 }
             });
         });
@@ -450,7 +450,7 @@ impl Gallery {
             return;
         }
         if let (Some(ui), Some(message)) = (self.valid_ui(), message.as_ref()) {
-            ui.toasts.add_toast(Toast::new(message));
+            ui.toasts.add_toast(toast(message));
         }
         self.warning.replace(message);
     }
@@ -833,7 +833,7 @@ pub(super) fn preferences(parent: &adw::PreferencesDialog) -> adw::PreferencesGr
                     }
                     refresh_folders();
                 }
-                Err(e) => parent.add_toast(Toast::new(&e)),
+                Err(e) => parent.add_toast(toast(&e)),
             }
         });
     });
@@ -854,7 +854,7 @@ pub(super) fn preferences(parent: &adw::PreferencesDialog) -> adw::PreferencesGr
             }
             Err(e) => {
                 if let Some(parent) = weak.upgrade() {
-                    parent.add_toast(Toast::new(&e));
+                    parent.add_toast(toast(&e));
                 }
             }
         }

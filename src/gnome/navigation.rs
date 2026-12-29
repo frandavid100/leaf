@@ -532,9 +532,11 @@ impl OutlinePanel {
         }
         self.elements.replace(elements);
         if filter > 0 {
-            self.status.set_text(wordcraft_gnome::t!(
-                "No elements of this type in the document."
-            ));
+            set_empty(
+                &self.status,
+                wordcraft_gnome::t!("Nothing to Show"),
+                wordcraft_gnome::t!("The document has no elements of this type."),
+            );
             self.status.set_visible(if filter < 3 {
                 matches.is_empty()
             } else {
@@ -973,7 +975,7 @@ impl OutlinePanel {
             })
         };
         if let Some(Err(e)) = result {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
             return;
         }
         if ui.sidebar.is_collapsed() {
@@ -1028,12 +1030,12 @@ pub(super) fn install_outline(
 ) -> Rc<OutlinePanel> {
     let box_ = gtk::Box::new(gtk::Orientation::Vertical, 6);
     box_.append(&navigation_choice(ui));
-    let status = gtk::Label::new(Some(wordcraft_gnome::t!("No Headings in This Document")));
-    status.set_wrap(true);
-    status.set_margin_start(12);
-    status.set_margin_end(12);
-    status.set_margin_top(18);
-    status.add_css_class("dim-label");
+    let status = empty_state();
+    set_empty(
+        &status,
+        wordcraft_gnome::t!("No Headings"),
+        wordcraft_gnome::t!("Give a paragraph a heading style and it appears here."),
+    );
     let filter = gtk::DropDown::from_strings(&[
         wordcraft_gnome::t!("All"),
         wordcraft_gnome::t!("Headings"),

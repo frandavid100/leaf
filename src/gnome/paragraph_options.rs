@@ -315,11 +315,11 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
                 s.detail.append(&b);
             }
             // The current ruler is centimetres, without a separate unit preference.
-            let cm = 72. / 2.54;
+            let cm = units::points();
             number(
                 s,
                 ui,
-                wordcraft_gnome::t!("Left (cm)"),
+                &units::label(wordcraft_gnome::t!("Left")),
                 "paragraph-indentLeft",
                 state["indentLeft"].as_f64(),
                 -1584.,
@@ -331,7 +331,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
             number(
                 s,
                 ui,
-                wordcraft_gnome::t!("Right (cm)"),
+                &units::label(wordcraft_gnome::t!("Right")),
                 "paragraph-indentRight",
                 state["indentRight"].as_f64(),
                 -1584.,
@@ -364,7 +364,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
             row.append(&mode);
             s.detail.append(&row);
             let distance = s.number(
-                wordcraft_gnome::t!("Distance (cm)"),
+                &units::label(wordcraft_gnome::t!("Distance")),
                 first.unwrap_or(0.).abs() / cm,
                 0.,
                 1584. / cm,
@@ -629,7 +629,7 @@ fn tabs(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
             "Positions are measured from the left text indent, as on the ruler. Style tab stops are inherited; removing one adds an explicit override."
         ),
     );
-    let cm = 72. / 2.54;
+    let cm = units::points();
     let current = state["tabs"].as_array().cloned().unwrap_or_default();
     if state["tabs"].is_null() {
         note(s, wordcraft_gnome::t!("Mixed"));
@@ -669,7 +669,7 @@ fn tabs(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         list.append(&l);
     }
     let pos = s.number(
-        wordcraft_gnome::t!("Position (cm)"),
+        &units::label(wordcraft_gnome::t!("Position")),
         1.27,
         -1584. / cm,
         1584. / cm,

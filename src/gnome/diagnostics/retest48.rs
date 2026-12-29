@@ -57,24 +57,28 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         let before = body(&ui);
 
         // The format is chosen first and the file chooser proposes its name.
-        act("export-format");
+        act("export");
         until("the formats", || {
             window
                 .visible_dialog()
-                .is_some_and(|d| d.widget_name() == "export-format")
+                .is_some_and(|d| d.widget_name() == "export-dialog")
         })
         .await;
+        let format = find_widget(&window.visible_dialog().unwrap(), "export-format")
+            .and_downcast::<gtk::DropDown>()
+            .unwrap();
+        format.set_selected(1);
         pause(700).await;
         eprintln!("RETEST48_READY format");
         let copy = folder.join("word-edits.rtf");
         until("the exported RTF", || is_rtf(&copy)).await;
-        // Save As also writes them, and the document keeps its own file.
+        // Save As also writes RTF, and the document is that file from then on.
         pause(700).await;
         act("save-as");
         eprintln!("RETEST48_READY save-as");
         let typed = folder.join("typed.rtf");
         until("the RTF of Save As", || is_rtf(&typed)).await;
-        assert_eq!(document_path(&ui), Some(source));
+        assert_eq!(document_path(&ui), Some(typed));
         assert_eq!(body(&ui), before);
         pause(700).await;
 

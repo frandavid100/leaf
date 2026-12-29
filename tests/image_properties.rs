@@ -132,11 +132,9 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
         Some(0.)
     );
 
-    assert!(
-        wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("a.odt"))
-            .is_some(),
-        "ODT cannot keep it, so saving there must not drop it silently"
-    );
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &s.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, s.doc, "what ODF cannot say goes beside it");
     s.run("edit.undo", &json!({})).unwrap();
     assert_eq!(s.doc, before);
 }
@@ -183,10 +181,9 @@ fn borders_are_drawn_separately_and_round_trip_docx() {
     }
     assert_eq!(s.doc.media, before.media, "the picture itself is untouched");
     assert_eq!(pictures::layout(&s).unwrap().effect, [1.5; 4]);
-    assert!(
-        wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("a.odt"))
-            .is_some()
-    );
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &s.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, s.doc);
     let valid = s.doc.clone();
     for bad in [
         json!({"width":0}),
@@ -441,4 +438,29 @@ fn imported_placement_survives_until_its_own_control_is_used() {
         (5., 5., 5.)
     );
     assert_eq!(pictures::alignment(&spaced), Some("center"));
+}
+
+#[test]
+fn the_alignment_buttons_move_a_floating_picture() {
+    use wordcraft_gnome::{formatting, shading_padding};
+    let mut s = Session::new(Document::new());
+    let data =
+        wordcraft_engine::cmd::insert::base64_decode(include_str!("fixtures/picture.b64")).unwrap();
+    pictures::insert_data(&mut s, &data).unwrap();
+    // In the text, its paragraph moves it.
+    assert!(pictures::align_floating(&mut s, "center").is_none());
+    pictures::arrange(&mut s, &json!({"wrap":"square"})).unwrap();
+    let position = |s: &Session| pictures::alignment(&pictures::layout(s).unwrap());
+    let paragraph = |s: &Session| {
+        let p = s.doc.para_at(&s.sel.focus).unwrap();
+        s.doc.styles.resolve_para(&p.props).align
+    };
+    let before = paragraph(&s);
+    shading_padding::format(&mut s, "para.align", &json!({"value":"center"})).unwrap();
+    assert_eq!(position(&s), Some("center"));
+    formatting::apply(&mut s, formatting::Format::AlignRight).unwrap();
+    assert_eq!(position(&s), Some("right"));
+    assert_eq!(paragraph(&s), before, "its paragraph stays as it was");
+    s.undo();
+    assert_eq!(position(&s), Some("center"), "each change is one step");
 }

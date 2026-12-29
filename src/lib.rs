@@ -33,11 +33,15 @@ pub fn sample_session() -> Session {
 
 /// Utiliza el comando file.open, el mismo que emplea WordCraft.
 /// Files of other formats are opened as new documents: writing over them would lose what
-/// the format cannot keep. `saving::export` writes a copy in them, except for older Word files.
+/// the format cannot keep. Markdown and RTF are not among them: see [`simple_formats`].
 pub fn is_imported(path: &Path) -> bool {
     IMPORTED.iter().any(|kind| has_extension(path, kind))
 }
-pub const IMPORTED: [&str; 7] = ["doc", "txt", "rtf", "md", "markdown", "html", "htm"];
+const IMPORTED: [&str; 4] = ["doc", "txt", "html", "htm"];
+/// The extensions of the files that Leaf opens.
+pub const OPENED: [&str; 9] = [
+    "docx", "odt", "doc", "txt", "rtf", "md", "markdown", "html", "htm",
+];
 
 fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension()
@@ -46,7 +50,7 @@ fn has_extension(path: &Path, extension: &str) -> bool {
 
 /// Whether Leaf opens files with this extension.
 pub fn can_open(path: &Path) -> bool {
-    is_imported(path) || ["docx", "odt"].iter().any(|kind| has_extension(path, kind))
+    OPENED.iter().any(|kind| has_extension(path, kind))
 }
 
 pub fn open_document(path: &Path) -> Result<Session, String> {
@@ -66,7 +70,7 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
         .into());
     }
     let name = path.to_str().ok_or(wordcraft_gnome::t!(
-        "The file path cannot be represented as UTF-8"
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
     ))?;
     let mut session = Session::new(Document::new());
     session
@@ -76,7 +80,9 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
         )
         .map_err(|e| {
             wordcraft_gnome::i18n::interpolate(
-                wordcraft_gnome::t!("WordCraft Could Not Open the File: {e}"),
+                wordcraft_gnome::t!(
+                    "The file is damaged or has content that Leaf cannot read. Details: {e}"
+                ),
                 &[("e", format!("{}", e))],
             )
         })?;
@@ -155,7 +161,7 @@ fn render_page_pixels(
         || output.height == 0
         || rgba.len() != output.width as usize * output.height as usize * 4
     {
-        return Err(wordcraft_gnome::t!("WordCraft returned an incomplete image").into());
+        return Err(wordcraft_gnome::t!("The page could not be drawn").into());
     }
     Ok(PageImage {
         width: output.width,
@@ -207,6 +213,7 @@ pub mod accessible_text;
 pub mod annotations;
 pub mod links;
 pub mod printing;
+pub mod private_folder;
 pub mod text_properties;
 
 pub mod selection_ink;
@@ -237,6 +244,7 @@ pub mod toolbar;
 
 pub mod paragraph_borders;
 pub mod shading_padding;
+pub mod simple_formats;
 
 pub mod list_design;
 pub mod list_levels;

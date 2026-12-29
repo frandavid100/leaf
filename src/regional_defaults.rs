@@ -75,6 +75,19 @@ pub fn paper() -> Option<(f32, f32)> {
     paper_from(&variable)
 }
 
+/// Whether people measure in inches there.
+pub fn inches() -> bool {
+    inches_from(&variable)
+}
+
+fn inches_from(get: Lookup) -> bool {
+    ["LC_ALL", "LC_MEASUREMENT", "LANG"]
+        .iter()
+        .find_map(|name| get(name))
+        .and_then(|value| parse(&value)?.1)
+        .is_some_and(|region| matches!(region.as_str(), "US" | "LR" | "MM" | "PR"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +134,17 @@ mod tests {
         // Leaf in English on a computer with Spanish formats.
         let mixed = [("LANG", "en_US.UTF-8"), ("LC_PAPER", "es_ES.UTF-8")];
         assert_eq!(paper(&mixed), Some(A4));
+    }
+
+    #[test]
+    fn only_some_regions_measure_in_inches() {
+        let inches = |values: &[(&str, &str)]| with(values, inches_from);
+        assert!(!inches(&[]) && !inches(&[("LANG", "C.UTF-8")]));
+        assert!(!inches(&[("LANG", "es_ES.UTF-8")]) && !inches(&[("LANG", "en_CA.UTF-8")]));
+        assert!(inches(&[("LANG", "en_US.UTF-8")]));
+        assert!(!inches(&[
+            ("LANG", "en_US.UTF-8"),
+            ("LC_MEASUREMENT", "es_ES.UTF-8")
+        ]));
     }
 }
