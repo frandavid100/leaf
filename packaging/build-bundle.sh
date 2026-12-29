@@ -3,7 +3,7 @@
 set -euo pipefail
 app_id=io.github.frandavid100.leaf
 runtime_version=49
-version=0.1.0-alpha.48
+version=0.1.0-alpha.49
 # The Rust binary, the runtime and the package all follow the machine that builds.
 arch=$(uname -m)
 binary=${1:?Usage: build-bundle.sh TESTED_BINARY}

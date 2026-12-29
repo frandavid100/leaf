@@ -78,7 +78,9 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         eprintln!("RETEST48_READY save-as");
         let typed = folder.join("typed.rtf");
         until("the RTF of Save As", || is_rtf(&typed)).await;
-        assert_eq!(document_path(&ui), Some(typed));
+        // In the Flatpak the portal gives the same file another folder.
+        let name = document_path(&ui).and_then(|p| p.file_name().map(|n| n.to_owned()));
+        assert_eq!(name.as_deref(), typed.file_name());
         assert_eq!(body(&ui), before);
         pause(700).await;
 

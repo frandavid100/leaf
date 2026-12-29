@@ -1,7 +1,7 @@
 # Leaf roadmap
 
 
-## 28/12/2026 — GNOME's design, for the version after alpha.48
+## 28/12/2026 — GNOME's design, in alpha.49
 
 The improvements 101 to 145, the menus organized by element and the three places of the toolbar's tools are done. See
 [PROJECT_STATUS](PROJECT_STATUS.md).
