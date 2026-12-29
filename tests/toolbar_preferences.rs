@@ -119,6 +119,7 @@ fn the_toolbar_brings_the_tools_of_the_selected_object_and_takes_none_away() {
         .unwrap()
         .1 = Always;
     let now = for_subject("elements", saved, Subject::Picture);
-    assert_eq!(now[0], ("image-size".into(), IfRoom));
+    assert_eq!(now[0], ("image".into(), IfRoom));
+    assert_eq!(now[1], ("image-size".into(), IfRoom));
     assert!(now.contains(&("image-crop".into(), Always)));
 }

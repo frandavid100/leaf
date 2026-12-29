@@ -703,13 +703,16 @@ pub enum Subject {
 pub fn own_tools(subject: Subject) -> &'static [&'static str] {
     match subject {
         Subject::Text => &[],
+        // The menu with everything goes first, before the tools used most.
         Subject::Table => &[
+            "table",
             "table-add",
             "table-delete",
             "table-merge",
             "table-properties",
         ],
         Subject::Picture => &[
+            "image",
             "image-size",
             "image-wrap",
             "image-crop",
