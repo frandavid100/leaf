@@ -647,3 +647,27 @@ fn columns_word_laid_out_are_kept_after_saving() {
     // A table made here isn't Word's.
     assert_eq!(laid(&reopened(two_rows(), "own-columns")), [false; 4]);
 }
+
+/// A tab goes to a stop set in the margin and keeps its text on the line, in files older than
+/// Word 2013: an answer beside each question took a line of its own.
+#[test]
+fn text_after_a_tab_stop_in_the_margin_stays_on_its_line() {
+    use wordcraft_doc::props::{TabAlign, TabLeader, TabStop};
+    let height = |mode: u32| {
+        let mut doc = Document::from_text("Work at heights\tNO\nEnd");
+        doc.settings.compat_mode = Some(mode);
+        let stop = doc.last_section.text_width() + 8.0;
+        doc.format_paragraphs(&Pos::body(0, 0), &Pos::body(0, 0), &|p| {
+            p.tabs = Some(vec![TabStop {
+                pos: stop,
+                align: TabAlign::Left,
+                leader: TabLeader::None,
+            }]);
+        })
+        .unwrap();
+        let places =
+            text_places(&reopened(doc, &format!("margin-tab-{mode}")).layout().pages[0].items);
+        places[1].1 - places[0].1
+    };
+    assert!(height(11) < height(15) - 5.0, "one line, not two");
+}

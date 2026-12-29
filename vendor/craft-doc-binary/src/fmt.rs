@@ -2,7 +2,8 @@
 
 use craft_wordmodel::Rgb;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, Underline, VertAlign,
+    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
+    VertAlign,
 };
 use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
 
@@ -28,6 +29,26 @@ const C_FTC0: u16 = 0x4A4F; // font index (ASCII)
 const C_FTC1: u16 = 0x4A50; // East Asian font index (sprmCRgFtc1)
 const C_FTC_BI: u16 = 0x4A5E; // complex-script font index (sprmCFtcBi)
 const C_HIGHLIGHT: u16 = 0x2A0C;
+const C_EMBOSS: u16 = 0x0858;
+const C_RTL: u16 = 0x085A;
+const C_BOLD_BI: u16 = 0x085C;
+const C_ITALIC_BI: u16 = 0x085D;
+const C_NO_PROOF: u16 = 0x0875;
+const C_COMPLEX: u16 = 0x0882;
+const C_DSTRIKE: u16 = 0x2A53;
+const C_HPS_BI: u16 = 0x4A61;
+const C_CV_UL: u16 = 0x6877; // underline colour
+// Languages, as Windows names them: of the text, of its East Asian and of its complex-script part.
+const C_LID0_80: u16 = 0x486D;
+const C_LID1_80: u16 = 0x486E;
+const C_LID0: u16 = 0x4873;
+const C_LID1: u16 = 0x4874;
+const C_LID_BI: u16 = 0x485F;
+// Background and border, by palette and exact.
+const C_SHD_80: u16 = 0x4866;
+const C_SHD: u16 = 0xCA71;
+const C_BRC_80: u16 = 0x6865;
+const C_BRC: u16 = 0xCA72;
 const C_ISTD: u16 = 0x4A30; // character style
 
 // Paragraph sprms ([MS-DOC] §2.6.2).
@@ -49,6 +70,28 @@ const P_DYA_LINE: u16 = 0x6412;
 const P_KEEP: u16 = 0x2405; // keep lines together
 const P_KEEP_FOLLOW: u16 = 0x2406; // keep with next
 const P_PAGE_BREAK_BEFORE: u16 = 0x2407;
+/// The automatic space of web pages, before and after.
+const P_BEFORE_AUTO: u16 = 0x245B;
+const P_AFTER_AUTO: u16 = 0x245C;
+/// No space between paragraphs of the same style.
+const P_CONTEXTUAL_SPACING: u16 = 0x246D;
+const P_WIDOW_CONTROL: u16 = 0x2431;
+const P_NO_LINE_NUMB: u16 = 0x240C;
+const P_NO_AUTO_HYPH: u16 = 0x242A;
+const P_BIDI: u16 = 0x2441;
+const P_MIRROR_INDENTS: u16 = 0x2470;
+const P_SHD_80: u16 = 0x442D;
+const P_SHD: u16 = 0xC64D;
+// A text frame: what its place is measured from, its place, its size, its wrapping and how far
+// the text stays.
+const P_PC: u16 = 0x261B;
+const P_DXA_ABS: u16 = 0x8418;
+const P_DYA_ABS: u16 = 0x8419;
+const P_DXA_WIDTH: u16 = 0x841A;
+const P_W_HEIGHT_ABS: u16 = 0x442B;
+const P_WR: u16 = 0x2423;
+const P_DXA_FROM_TEXT: u16 = 0x842F;
+const P_DYA_FROM_TEXT: u16 = 0x842E;
 const P_OUTLVL: u16 = 0x2640;
 // Paragraph borders ([MS-DOC] §2.6.2). The 80 forms carry a Brc80 (palette colour), the
 // newer ones a BrcOperand: cb(1) + Brc(8, with a full COLORREF).
@@ -156,7 +199,7 @@ pub(crate) fn brc80(op: &[u8]) -> Option<Border> {
 }
 
 /// One border from a `BrcOperand` ([MS-DOC] §2.9.21): cb(1, MUST be 8) + Brc(8).
-fn brc(op: &[u8]) -> Option<Border> {
+pub(crate) fn brc(op: &[u8]) -> Option<Border> {
     if op.first() != Some(&8) {
         return None;
     }
@@ -195,6 +238,11 @@ fn u16_of(p: &Prl) -> Option<u16> {
 
 fn s16_of(p: &Prl) -> Option<i16> {
     u16_of(p).map(|v| v as i16)
+}
+
+/// A paragraph's yes or no: off is an answer too, against a style that says on.
+fn flag(p: &Prl) -> Option<bool> {
+    p.operand.first().map(|v| *v != 0)
 }
 
 fn set(props: &mut Option<bool>, t: Toggle, base: bool) {
@@ -305,6 +353,31 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
                 p.highlight = Some(*h);
             }
         }
+        C_EMBOSS => set(&mut p.emboss, sprm::toggle(prl), base.emboss.unwrap_or(false)),
+        C_BOLD_BI => set(&mut p.bold_cs, sprm::toggle(prl), base.bold_cs.unwrap_or(false)),
+        C_ITALIC_BI => set(&mut p.italic_cs, sprm::toggle(prl), base.italic_cs.unwrap_or(false)),
+        C_NO_PROOF => p.no_proof = flag(prl).or(p.no_proof),
+        C_RTL => p.rtl = flag(prl).or(p.rtl),
+        C_COMPLEX => p.cs = flag(prl).or(p.cs),
+        C_DSTRIKE => p.double_strike = flag(prl).or(p.double_strike),
+        C_HPS_BI => {
+            if let Some(hps) = u16_of(prl) {
+                p.size_cs = Some((f32::from(hps) / 2.0).clamp(1.0, 1638.0));
+            }
+        }
+        C_CV_UL => {
+            if let [r, g, b, auto, ..] = *prl.operand {
+                p.underline_color = (auto != 0xFF).then_some(Rgb(r, g, b));
+            }
+        }
+        // Word writes "no language" (0x0400) in the older sprm of text it does not proof.
+        C_LID0_80 | C_LID0 => p.lang = language(prl).or(p.lang.take()),
+        C_LID1_80 | C_LID1 => p.lang_ea = language(prl).or(p.lang_ea.take()),
+        C_LID_BI => p.lang_bidi = language(prl).or(p.lang_bidi.take()),
+        C_SHD_80 => p.shading = shd80_rgb(prl.operand),
+        C_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
+        C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
+        C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
         C_ISTD => {} // resolved separately through the style table
         _ => {}
     }
@@ -359,6 +432,156 @@ fn change_tabs(p: &mut ParaProps, prl: &Prl) {
     }
     tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
     p.tabs = Some(tabs);
+}
+
+/// What a place is measured from across and down, as OOXML names it, from a `PositionCodeOperand`.
+pub(crate) fn anchors(pc: u8) -> (&'static str, &'static str) {
+    let across = match pc >> 6 {
+        1 => "margin",
+        2 => "page",
+        _ => "text",
+    };
+    let down = match pc >> 4 & 3 {
+        0 => "margin",
+        1 => "page",
+        _ => "text",
+    };
+    (across, down)
+}
+
+/// A place across (`XAS_plusOne`): an alignment, or points. Word stores one twip more, because
+/// 0, -4, -8… are the alignments.
+pub(crate) fn place_across(v: i16) -> Result<f32, &'static str> {
+    match v {
+        0 => Err("left"),
+        -4 => Err("center"),
+        -8 => Err("right"),
+        -12 => Err("inside"),
+        -16 => Err("outside"),
+        v => Ok((f32::from(v) - 1.0) / 20.0),
+    }
+}
+
+/// A place down (`YAS_plusOne`), as [`place_across`]; 0 is where the text stands.
+pub(crate) fn place_down(v: i16) -> Result<f32, &'static str> {
+    match v {
+        0 => Ok(0.0),
+        -4 => Err("top"),
+        -8 => Err("center"),
+        -12 => Err("bottom"),
+        -16 => Err("inside"),
+        -20 => Err("outside"),
+        v => Ok((f32::from(v) - 1.0) / 20.0),
+    }
+}
+
+/// Apply one of a text frame's sprms. A paragraph is in a frame once one of them says anything.
+fn change_frame(p: &mut ParaProps, prl: &Prl) {
+    let Some(&first) = prl.operand.first() else { return };
+    let value = u16_of(prl).unwrap_or(u16::from(first));
+    if value == 0 && p.frame.is_none() {
+        return;
+    }
+    let frame = p.frame.get_or_insert_with(|| TextFrame {
+        h_anchor: "text".into(),
+        v_anchor: "margin".into(),
+        wrap: "auto".into(),
+        x_align: Some("left".into()),
+        ..Default::default()
+    });
+    let points = f32::from(value as i16) / 20.0;
+    match prl.op {
+        P_PC => {
+            let (across, down) = anchors(first);
+            (frame.h_anchor, frame.v_anchor) = (across.into(), down.into());
+        }
+        P_DXA_ABS => match place_across(value as i16) {
+            Ok(x) => (frame.x, frame.x_align) = (x, None),
+            Err(side) => (frame.x, frame.x_align) = (0.0, Some(side.into())),
+        },
+        P_DYA_ABS => match place_down(value as i16) {
+            Ok(y) => (frame.y, frame.y_align) = (y, None),
+            Err(side) => (frame.y, frame.y_align) = (0.0, Some(side.into())),
+        },
+        P_DXA_WIDTH => frame.w = (value != 0).then_some(points.max(0.0)),
+        // The high bit asks for at least the height, not exactly it.
+        P_W_HEIGHT_ABS => {
+            let height = f32::from(value & 0x7FFF) / 20.0;
+            frame.h = (height > 0.0).then_some(height);
+            frame.h_exact = value & 0x8000 == 0;
+        }
+        P_WR => {
+            frame.wrap = match first {
+                1 => "notBeside",
+                2 => "around",
+                3 => "none",
+                4 => "tight",
+                5 => "through",
+                _ => "auto",
+            }
+            .into();
+        }
+        P_DXA_FROM_TEXT => frame.h_space = points.max(0.0),
+        _ => frame.v_space = points.max(0.0),
+    }
+}
+
+/// How much of an area a pattern (`Ipat`, [MS-DOC] 2.9.121) covers in its own colour, in percent.
+/// The stripes and crosses give `None`.
+fn pattern_cover(ipat: u16) -> Option<f32> {
+    const LIGHT: [u8; 12] = [5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90];
+    const FINE: [f32; 28] = [
+        2.5, 7.5, 12.5, 15.0, 17.5, 22.5, 27.5, 32.5, 35.0, 37.5, 42.5, 45.0, 47.5, 52.5, 55.0, 57.5, 62.5, 65.0, 67.5, 72.5, 77.5, 82.5, 85.0, 87.5,
+        92.5, 95.0, 97.5, 97.0,
+    ];
+    match ipat {
+        1 => Some(100.0),
+        2..=13 => LIGHT.get(usize::from(ipat) - 2).map(|v| f32::from(*v)),
+        0x23.. => FINE.get(usize::from(ipat) - 0x23).copied(),
+        _ => None,
+    }
+}
+
+/// The flat colour a pattern averages to, as Word draws it: `ink` (black when automatic) over
+/// `paper` (white). Clear shows the paper, and so do the stripes and crosses.
+fn pattern_colour(ink: Option<Rgb>, paper: Option<Rgb>, ipat: u16) -> Option<Rgb> {
+    let Some(cover) = pattern_cover(ipat) else { return paper };
+    if ipat == 1 && ink.is_none() {
+        return None;
+    }
+    let (ink, paper) = (ink.unwrap_or(Rgb(0, 0, 0)), paper.unwrap_or(Rgb(255, 255, 255)));
+    let mix = |i: u8, p: u8| (f32::from(p) + (cover / 100.0 * (f32::from(i) - f32::from(p))).round()) as u8;
+    Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
+}
+
+/// The fill a 10-byte `Shd` draws: cvFore, cvBack (COLORREFs), ipat. Nil (0xFFFF) and automatic
+/// colours are no fill.
+pub(crate) fn shd_rgb(b: &[u8]) -> Option<Rgb> {
+    let cv = |b: &[u8]| -> Option<Rgb> {
+        match b {
+            [_, _, _, 0xFF] => None, // fAuto
+            [r, g, bl, _] => Some(Rgb(*r, *g, *bl)),
+            _ => None,
+        }
+    };
+    let ipat = b.get(8..10).map(|x| u16::from_le_bytes([x[0], x[1]]))?;
+    pattern_colour(cv(b.get(0..4)?), cv(b.get(4..8)?), ipat).filter(|_| ipat != 0xFFFF)
+}
+
+/// The fill a 2-byte `Shd80` draws (icoFore, icoBack, ipat bit-fields), by palette; ico 0 is
+/// automatic.
+pub(crate) fn shd80_rgb(b: &[u8]) -> Option<Rgb> {
+    let v = u16::from_le_bytes([*b.first()?, *b.get(1)?]);
+    let (fore, back) = (v & 0x1F, v >> 5 & 0x1F);
+    if fore == 0x1F && back == 0x1F {
+        return None;
+    }
+    pattern_colour(ico(fore as u8), ico(back as u8), v >> 10)
+}
+
+/// The language a sprm names; `None` for none, and for one we have no name for.
+fn language(prl: &Prl) -> Option<String> {
+    u16_of(prl).and_then(crate::lang::tag).map(str::to_string)
 }
 
 /// Apply a paragraph-property sprm.
@@ -427,21 +650,20 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
                 });
             }
         }
-        P_KEEP => {
-            if matches!(sprm::toggle(prl), Toggle::On) {
-                p.keep_lines = Some(true);
-            }
-        }
-        P_KEEP_FOLLOW => {
-            if matches!(sprm::toggle(prl), Toggle::On) {
-                p.keep_next = Some(true);
-            }
-        }
-        P_PAGE_BREAK_BEFORE => {
-            if matches!(sprm::toggle(prl), Toggle::On) {
-                p.page_break_before = Some(true);
-            }
-        }
+        P_KEEP => p.keep_lines = flag(prl).or(p.keep_lines),
+        P_KEEP_FOLLOW => p.keep_next = flag(prl).or(p.keep_next),
+        P_PAGE_BREAK_BEFORE => p.page_break_before = flag(prl).or(p.page_break_before),
+        P_WIDOW_CONTROL => p.widow_control = flag(prl).or(p.widow_control),
+        P_BEFORE_AUTO => p.space_before_auto = flag(prl).or(p.space_before_auto),
+        P_AFTER_AUTO => p.space_after_auto = flag(prl).or(p.space_after_auto),
+        P_CONTEXTUAL_SPACING => p.contextual_spacing = flag(prl).or(p.contextual_spacing),
+        P_NO_LINE_NUMB => p.suppress_line_numbers = flag(prl).or(p.suppress_line_numbers),
+        P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
+        P_BIDI => p.bidi = flag(prl).or(p.bidi),
+        P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
+        P_SHD_80 => p.shading = shd80_rgb(prl.operand),
+        P_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
+        P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
         P_OUTLVL => {
             if let Some(&l) = prl.operand.first() {
                 p.outline_level = Some(l.min(8));

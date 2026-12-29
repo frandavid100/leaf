@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `5a66c4365c88cf80554827218e2eddd226059fd9` of
+- Engine/doc/render: `0a996914bf406f57b7ff8ff48a4875ea2b9e01e9` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -67,6 +67,9 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Columns as Word laid them out | Own, not proposed upstream yet | The columns of a table that Word laid out stay as its grid says, even where a word measures wider here, until the cell is edited, its columns are narrowed or other widths are asked for. Text turned in its cell asks for its lines' height, not their length. It goes with the laid columns patch in the vendored crates: change both together. | `tests/engine_changes.rs` |
 | British words its dictionary leaves out | Own; the list belongs in storytold/craft-i18n | British and Australian English take *among*, *inquiry*, *yogurt* and some 50 words more, whose dictionaries only have the other spelling. | `tests/proofing.rs` |
 | Breaks inside a heading | Own, not proposed upstream yet | A column break in a heading or a caption is a space in the table of contents, lists of figures, references and PDF bookmarks. | `src/navigation.rs` |
+| Page break of Word 2003 | Own, not proposed upstream yet | With `w:splitPgBreakAndParaMark`, and in every DOC, the paragraph mark after a page break is an empty line of the new page, and a break that doesn't fit stays at the foot of a full page instead of taking one of its own. With `w:doNotUseHTMLParagraphAutoSpacing`, automatic spacing is a fixed 5 pt. It goes with the DOC formatting patch in the vendored crates: change both together. | `tests/other_formats.rs` and the engine's layout tests |
+| Tab stops in the margin | Own, not proposed upstream yet | Before Word 2013 mode, a left tab goes to a stop the paragraph sets past its right indent and its text stays on the line. Default stops there still wrap. | `tests/engine_changes.rs` |
+| Cells ending with a table | Own, not proposed upstream yet | The empty paragraph a cell must have after a table inside it takes no line, unless it shows a number, shading or a border. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

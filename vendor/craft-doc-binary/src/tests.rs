@@ -9,6 +9,7 @@ use super::read;
 
 mod drawing;
 mod encrypted;
+mod formatting;
 mod metadata;
 mod section_page_numbers;
 mod word6;
@@ -2298,10 +2299,7 @@ fn a_table_of_contents_keeps_its_entries_as_paragraphs() {
 #[test]
 fn a_field_over_several_paragraphs_keeps_them() {
     use craft_wordmodel::para::InlineObject;
-    let text = concat!(
-        "\u{13} FORMTEXT \u{14}First\rSecond\u{15} after\r",
-        "\u{13} HYPERLINK \"http://x\" \u{14}Third\rFourth\u{15}\rBody\r",
-    );
+    let text = concat!("\u{13} FORMTEXT \u{14}First\rSecond\u{15} after\r", "\u{13} HYPERLINK \"http://x\" \u{14}Third\rFourth\u{15}\rBody\r",);
     let doc = read(&text_doc(&[Piece { compressed: false, text: text.into() }], &[], 0)).expect("opens");
     let paras: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).collect();
     let texts: Vec<String> = paras.iter().map(|p| p.text.replace('\u{FFFC}', "")).collect();
@@ -3122,6 +3120,23 @@ fn style_inherits_its_declared_base() {
     }
 }
 
+/// A toggle of 0x81 is the opposite of the paragraph style's, which only the paragraph's mark
+/// names: the same run is regular in a bold style and bold in a regular one.
+#[test]
+fn an_inverted_toggle_is_the_opposite_of_the_paragraph_style() {
+    let spec = RichSpec {
+        text: "Heading\rText\r",
+        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Title", Vec::new(), grpprl(&[(0x0835, &[0x01])]))],
+        fonts: vec!["Times New Roman"],
+        chpx_runs: vec![(0, grpprl(&[(0x0835, &[0x81])]))],
+        papx_entries: vec![(0, 1, Vec::new()), (8, 0, Vec::new())],
+    };
+    let doc = read(&rich_doc(&spec)).expect("opens");
+    let bold = |i: usize| doc.body[i].as_para().map(|p| (p.runs[0].props.bold, p.mark.bold)).unwrap();
+    assert_eq!(bold(0), (Some(false), Some(false)), "in a bold style");
+    assert_eq!(bold(1), (Some(true), Some(true)), "in a regular style");
+}
+
 #[test]
 fn alternate_font_name_keeps_later_entries() {
     // #463. An STTB entry's length is its cchData ([MS-DOC] §2.2.4), which covers the FFN's
@@ -3506,7 +3521,7 @@ fn second_table_gets_its_own_grid() {
     assert!(tables[0].props.borders.is_some() && tables[0].props.align.is_some() && tables[0].props.indent.is_some());
     assert_eq!(tables[1].props.borders, None, "borders reset");
     assert_eq!(tables[1].props.align, None, "alignment reset");
-    assert_eq!(tables[1].props.indent, None, "indent reset");
+    assert_eq!(tables[1].props.indent, Some(0.0), "its own first edge, not the first table's");
 }
 
 #[test]

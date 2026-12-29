@@ -1,8 +1,8 @@
 //! Sections and headers/footers: `PlcfSed` → `Sed` → `Sepx` (grpprls of section sprms) and
 //! the `Plcfhdd` stories of the header subdocument ([MS-DOC] §2.8.25, §2.9.244).
 
-use craft_wordmodel::props::PropChange;
-use craft_wordmodel::section::{Columns, SectionProps, SectionStart};
+use craft_wordmodel::props::{BorderStyle, Borders, PropChange};
+use craft_wordmodel::section::{SectionProps, SectionStart};
 
 use crate::fib::{Fib, pair};
 use crate::rmark::{self, PropRMark, Revisions};
@@ -15,6 +15,15 @@ const MAX_SECTIONS: usize = 1024;
 const S_BKC: u16 = 0x3009;
 const S_TITLE_PAGE: u16 = 0x300A; // sprmSFTitlePage
 const S_CCOLUMNS: u16 = 0x500B;
+/// The space between columns, and a column's own width and space where they differ.
+const S_DXA_COLUMNS: u16 = 0x900C;
+const S_EVENLY_SPACED: u16 = 0x3005;
+const S_DXA_COL_WIDTH: u16 = 0xF203;
+const S_DXA_COL_SPACING: u16 = 0xF204;
+const S_LINE_BETWEEN: u16 = 0x3019;
+/// Page borders (top, left, bottom, right), by palette and exact.
+const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
+const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
 const S_NFC_PGN: u16 = 0x300E; // sprmSNfcPgn
 const S_PGN_RESTART: u16 = 0x3011; // sprmSFPgnRestart
 const S_PGN_START97: u16 = 0x501C; // sprmSPgnStart97
@@ -106,6 +115,11 @@ pub(crate) fn parse(word: &[u8], table: &[u8], fib: &Fib, revs: &Revisions) -> V
             }
         }
         props.page_num_start = restart.then_some(page_num_start);
+        // Widths only count when every column has one; borders, when one is drawn.
+        if props.columns.widths.len() != props.columns.count as usize || props.columns.widths.iter().any(|w| w.0 <= 0.0) {
+            props.columns.widths.clear();
+        }
+        props.page_borders = props.page_borders.filter(|b| *b != Borders::default());
         let infer_orient = |p: &mut SectionProps, explicit: bool| {
             if !explicit {
                 if p.page_w < p.page_h {
@@ -155,7 +169,43 @@ fn apply_section(s: &mut SectionProps, prl: &Prl) {
         S_TITLE_PAGE => s.title_page = prl.operand.first().is_some_and(|&v| v != 0),
         S_CCOLUMNS => {
             if let Some(c) = s16(prl) {
-                s.columns = Columns { count: (c as u32).saturating_add(1).min(44), ..Default::default() };
+                s.columns.count = u32::try_from(c).unwrap_or(0).saturating_add(1).min(44);
+            }
+        }
+        S_DXA_COLUMNS => {
+            if let Some(v) = s16(prl) {
+                s.columns.space = tw(v as i32);
+            }
+        }
+        S_LINE_BETWEEN => s.columns.separator = prl.operand.first().is_some_and(|&v| v != 0),
+        S_EVENLY_SPACED => {
+            if prl.operand.first() != Some(&0) {
+                s.columns.widths.clear();
+            }
+        }
+        S_DXA_COL_WIDTH | S_DXA_COL_SPACING => {
+            if let [column, a, b, ..] = *prl.operand
+                && column < 44
+            {
+                let at = usize::from(column);
+                if s.columns.widths.len() <= at {
+                    s.columns.widths.resize(at + 1, (0.0, 0.0));
+                }
+                if let Some(own) = s.columns.widths.get_mut(at) {
+                    let points = tw(i32::from(i16::from_le_bytes([a, b])));
+                    *(if prl.op == S_DXA_COL_WIDTH { &mut own.0 } else { &mut own.1 }) = points;
+                }
+            }
+        }
+        op if S_BRC_80.contains(&op) || S_BRC.contains(&op) => {
+            let border = if S_BRC.contains(&op) { crate::fmt::brc(prl.operand) } else { crate::fmt::brc80(prl.operand) };
+            let borders = s.page_borders.get_or_insert_default();
+            let border = border.filter(|b| b.style != BorderStyle::None);
+            match S_BRC.iter().position(|o| *o == op).or_else(|| S_BRC_80.iter().position(|o| *o == op)) {
+                Some(0) => borders.top = border,
+                Some(1) => borders.left = border,
+                Some(2) => borders.bottom = border,
+                _ => borders.right = border,
             }
         }
         S_NFC_PGN => {

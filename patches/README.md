@@ -236,7 +236,30 @@ of the document inside the file ("Copy inside an ODT" in
 
 Its tests are in `tests_more/word_documents.rs`. Nothing of it has been proposed upstream yet.
 
-With all fourteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Formatting of older Word files
+
+[craft-libs-0.22-doc-formatting.patch](craft-libs-0.22-doc-formatting.patch) changes
+craft-doc-binary, craft-docx and craft-wordmodel. **Apply it after the laid columns patch.** The DOC
+reader skipped much of what a file says, so it was lost on opening. Now it reads:
+
+- Tables: their place, cell margins, floating tables and tables inside cells. The mark of a cell
+  ends a paragraph also when it is empty, so the last line of a cell and the size of an empty
+  one stay. Only the current mark (`sprmTFCantSplit`) keeps a row on one page: Word ignores the
+  one of Word 97 alone.
+- Paragraphs: shading, text frames (page numbers, mostly), automatic and contextual spacing, widow
+  control, hyphenation, direction, and *off* where the style says *on*.
+- Text: a toggle that inverts the paragraph's style, which came out bold where a bold style is
+  turned off (the style was only known at the paragraph's end); language, no proofing, shading, border, double strikethrough, underline color and the
+  complex script properties.
+- Sections: space between columns, columns of their own widths, and page borders.
+- Settings, from the `Dop`: default tab stops, headers of even pages, mirrored margins, hyphenation,
+  tracked changes and the space between paragraphs.
+
+`Settings::split_page_break_mark` is `w:splitPgBreakAndParaMark`, read and written in DOCX and on for
+every DOC. The engine has the same field in its `doc` crate and lays it out: change both together.
+Its tests are in craft-doc-binary's `tests/formatting.rs`. Not proposed upstream yet.
+
+With all fifteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

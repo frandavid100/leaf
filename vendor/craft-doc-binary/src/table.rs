@@ -4,20 +4,22 @@
 use std::sync::Arc;
 
 use craft_wordmodel::Rgb;
-use craft_wordmodel::para::Paragraph;
-use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableProps, VAlign, VMerge};
+use craft_wordmodel::para::{Anchor, FloatAlign, Paragraph};
+use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableFloat, TableProps, VAlign, VMerge};
 use craft_wordmodel::table::{Cell, Row, Table};
 use craft_wordmodel::{Block, Blocks, para_block};
 
-use crate::fmt;
+use crate::fmt::{self, shd_rgb, shd80_rgb};
 use crate::rmark::{self, PropRMark, Revisions};
 use crate::sprm::{self, Prl};
 
 // Paragraph sprms for table membership.
 const P_IN_TABLE: u16 = 0x2416;
 const P_TTP: u16 = 0x2417;
-/// `sprmPItap`: table depth (we only model depth 1; deeper rows fall back to paragraphs).
+/// `sprmPItap`: table depth, 1 for a table in the text.
 const P_ITAP: u16 = 0x6649;
+const P_INNER_TABLE_CELL: u16 = 0x244B;
+const P_INNER_TTP: u16 = 0x244C;
 
 // Table sprms ([MS-DOC] §2.6.3).
 const T_JC: u16 = 0x5400;
@@ -38,7 +40,6 @@ const T_DEF_TABLE_SHD_3RD: u16 = 0xD60C;
 const T_DEF_TABLE_SHD_RAW: u16 = 0xD670;
 const T_DEF_TABLE_SHD_RAW_2ND: u16 = 0xD671;
 const T_DEF_TABLE_SHD_RAW_3RD: u16 = 0xD672;
-const T_CANT_SPLIT_90: u16 = 0x3403;
 const T_MERGE: u16 = 0x5624;
 /// `sprmTDelete`, `sprmTInsert` and `sprmTDxaCol`: a row's cells removed, added and resized.
 const T_DELETE: u16 = 0x5622;
@@ -49,6 +50,19 @@ const T_VERT_ALIGN: u16 = 0xD62C;
 const T_SET_SHD: u16 = 0xD62D;
 const T_CANT_SPLIT: u16 = 0x3466;
 const T_CELL_WIDTH: u16 = 0xD635;
+/// `sprmTCellPadding` and `sprmTCellPaddingDefault`: the cell margins of some cells and of all.
+const T_CELL_PADDING: u16 = 0xD632;
+const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
+
+// A floating table: what its place is measured from, its place, and how far the text stays.
+const T_PC: u16 = 0x360D;
+const T_DXA_ABS: u16 = 0x940E;
+const T_DYA_ABS: u16 = 0x940F;
+const T_DXA_FROM_TEXT: u16 = 0x9410;
+const T_DYA_FROM_TEXT: u16 = 0x9411;
+const T_DXA_FROM_TEXT_RIGHT: u16 = 0x941E;
+const T_DYA_FROM_TEXT_BOTTOM: u16 = 0x941F;
+const T_NO_ALLOW_OVERLAP: u16 = 0x3465;
 
 /// Most grid columns we build from a `sprmTDefTable` (the model's own cap is 63; one more
 /// edge is fine but merged rows can sum spans slightly over, so clamp when assembling).
@@ -61,7 +75,11 @@ pub(crate) struct RowInfo {
     pub(crate) ttp: bool,
     /// The mark itself was 0x07 (a cell end), set by the walker.
     pub(crate) cell_mark: bool,
-    /// Table depth from `sprmPItap` (0 or 1 supported; deeper tables degrade to paragraphs).
+    /// `sprmPFInnerTableCell` and `sprmPFInnerTtp`: a paragraph mark that ends a cell or a row of
+    /// a table inside another.
+    pub(crate) inner_cell: bool,
+    pub(crate) inner_ttp: bool,
+    /// Table depth from `sprmPItap`: 1 for a table in the text.
     pub(crate) depth: u32,
     /// Cell-edge positions (points) from `sprmTDefTable` — [MS-DOC] defines them per row,
     /// so each row keeps its own; ascending in well-formed rows, the first edge usually 0
@@ -70,9 +88,15 @@ pub(crate) struct RowInfo {
     height: Option<f32>,
     height_rule: HeightRule,
     header: bool,
-    cant_split: bool,
+    pub(crate) cant_split: bool,
     align: Option<Align>,
+    /// Where the row's first text stands (points from the margin), as the model's indent says in
+    /// these files: its first edge and its first cell's left margin.
     indent: Option<f32>,
+    /// The margins (top, left, bottom, right) of every cell, and the sides some cells change.
+    margins: Option<[f32; 4]>,
+    paddings: Vec<(u8, [Option<f32>; 4])>,
+    float: Option<TableFloat>,
     borders: Option<Borders>,
     /// Horizontal merges: (itcFirst, itcLim) cell-index ranges.
     merges: Vec<(u8, u8)>,
@@ -121,6 +145,24 @@ impl RowInfo {
             edge += width;
             self.edges.push(edge);
         }
+    }
+
+    /// Take the row's cell margins and, from them, its indent. Half the gap between cells is the
+    /// left and right margin, unless a `sprmTCellPaddingDefault` says other.
+    fn place(&mut self, padding: [Option<f32>; 4], dxa_left: Option<i16>, gap_half: Option<i16>) {
+        let gap = f32::from(gap_half.unwrap_or(0).max(0)) / 20.0;
+        let margins = [padding[0].unwrap_or(0.0), padding[1].unwrap_or(gap), padding[2].unwrap_or(0.0), padding[3].unwrap_or(gap)];
+        let known = gap_half.is_some() || padding.iter().any(Option::is_some) || !self.edges.is_empty();
+        self.margins = known.then_some(margins);
+        let edge = match dxa_left {
+            Some(l) => f32::from(l) / 20.0 - gap,
+            None => match self.edges.first() {
+                Some(e) => *e,
+                None => return,
+            },
+        };
+        let own = self.paddings.iter().find(|(k, _)| *k == 0).and_then(|(_, p)| p[1]);
+        self.indent = Some((edge + own.unwrap_or(margins[1])).clamp(-1584.0, 1584.0));
     }
 
     /// Does the mark belong to a table: inside one, ending a row, or ending a cell?
@@ -193,6 +235,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
     let mut prop_rmark = PropRMark::default();
     let mut tc_flags: Vec<TcFlags> = Vec::new();
     let mut columns: Option<Vec<f32>> = None;
+    let mut padding: [Option<f32>; 4] = [None; 4];
+    let mut floats = false;
     for prl in sprm::iter(papx) {
         // The membership sprms are paragraph sprms (sgc 1); the rest here are table sprms
         // (sgc 5), so match opcodes directly.
@@ -200,10 +244,7 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
             rmark::T_WALL => {
                 old_snap = if rmark::wall_on(prl.operand) {
                     let mut snap = r.clone();
-                    if let Some(l) = dxa_left {
-                        let gap = gap_half.unwrap_or(0) as f32 / 20.0;
-                        snap.indent = Some(((l as f32 / 20.0) - gap).clamp(-1584.0, 1584.0));
-                    }
+                    snap.place(padding, dxa_left, gap_half);
                     Some(Box::new(snap))
                 } else {
                     None
@@ -212,6 +253,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
             rmark::T_PROP_RMARK => prop_rmark.apply(prl.operand),
             P_IN_TABLE => r.in_table = prl.operand.first().copied().unwrap_or(0) != 0,
             P_TTP => r.ttp = prl.operand.first().copied().unwrap_or(0) != 0,
+            P_INNER_TABLE_CELL => r.inner_cell = prl.operand.first().copied().unwrap_or(0) != 0,
+            P_INNER_TTP => r.inner_ttp = prl.operand.first().copied().unwrap_or(0) != 0,
             P_ITAP => r.depth = i32_of(&prl).unwrap_or(0).max(0) as u32,
             T_DEF_TABLE => {
                 r.edges = def_table_edges(prl.operand);
@@ -223,7 +266,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
                 change_columns(columns, &prl);
             }
             T_TABLE_HEADER => r.header = prl.operand.first().copied().unwrap_or(0) != 0,
-            T_CANT_SPLIT | T_CANT_SPLIT_90 => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
+            // Word 97's own mark for it (0x3403), alone, doesn't keep a row whole: Word splits it.
+            T_CANT_SPLIT => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
             T_ROW_HEIGHT => {
                 if let Some(v) = s16(&prl) {
                     if v < 0 {
@@ -244,6 +288,31 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
             }
             T_DXA_LEFT => dxa_left = s16(&prl),
             T_DXA_GAP_HALF => gap_half = s16(&prl),
+            T_PC
+            | T_DXA_ABS
+            | T_DYA_ABS
+            | T_DXA_FROM_TEXT
+            | T_DYA_FROM_TEXT
+            | T_DXA_FROM_TEXT_RIGHT
+            | T_DYA_FROM_TEXT_BOTTOM
+            | T_NO_ALLOW_OVERLAP => {
+                change_float(&mut r.float, &prl);
+                floats |= matches!(prl.op, T_PC | T_DXA_ABS | T_DYA_ABS) && r.float.is_some();
+            }
+            T_CELL_PADDING_DEFAULT => {
+                if let Some((_, p)) = cell_padding(prl.operand) {
+                    merge_padding(&mut padding, p);
+                }
+            }
+            T_CELL_PADDING => {
+                if let Some((cells, p)) = cell_padding(prl.operand) {
+                    for c in cells {
+                        let mut own = r.paddings.iter().find(|(k, _)| *k == c).map_or([None; 4], |(_, p)| *p);
+                        merge_padding(&mut own, p);
+                        set(&mut r.paddings, c, own);
+                    }
+                }
+            }
             T_TABLE_BORDERS_80 => r.borders = table_borders(prl.operand),
             T_MERGE => {
                 // Rows apply only the first MAX_COLS merges.
@@ -339,11 +408,9 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
     }
     r.resize(columns, dxa_left, gap_half);
     r.start_from(tc_flags);
-    // The table indent is the row origin minus half the cell gap.
-    if let Some(l) = dxa_left {
-        let gap = gap_half.unwrap_or(0) as f32 / 20.0;
-        r.indent = Some(((l as f32 / 20.0) - gap).clamp(-1584.0, 1584.0));
-    }
+    r.place(padding, dxa_left, gap_half);
+    // Distances from the text alone don't make a table float.
+    r.float = r.float.filter(|_| floats);
     if r.is_table()
         && let Some(snap) = old_snap
         && let Some(revs) = revs
@@ -364,10 +431,63 @@ pub(crate) struct ParaOut {
     pub(crate) row: Option<Box<RowInfo>>,
 }
 
-/// Group consecutive in-table paragraphs into [`Table`] blocks; the rest pass through.
-/// Rows that never close (or tables nested deeper than we model) degrade to paragraphs so
-/// no text is lost.
+/// Tables inside one another, at most; one deeper joins the last.
+const MAX_DEPTH: u32 = 16;
+
+/// What a table is put together from: a paragraph, or a table already put together inside a cell.
+enum Item {
+    Para(Box<ParaOut>),
+    Inner(Blocks),
+}
+
+/// Group consecutive in-table paragraphs into [`Table`] blocks, the innermost tables first; the
+/// rest pass through. A row that never closes ends with the table, so no text is lost.
 pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+    let depth = |p: &ParaOut| p.row.as_ref().map_or(0, |r| r.depth.min(MAX_DEPTH));
+    let deepest = paras.iter().map(depth).max().unwrap_or(0);
+    let mut items: Vec<Item> = paras.into_iter().map(|p| Item::Para(Box::new(p))).collect();
+    for level in (2..=deepest).rev() {
+        let mut out = Vec::with_capacity(items.len());
+        let mut inner: Vec<Item> = Vec::new();
+        for item in items {
+            match item {
+                Item::Para(p) if depth(&p) < level => {
+                    if !inner.is_empty() {
+                        out.push(Item::Inner(assemble_level(std::mem::take(&mut inner))));
+                    }
+                    out.push(Item::Para(p));
+                }
+                Item::Para(mut p) => {
+                    // Inside another table a paragraph mark ends the cell or the row, and its sprms
+                    // say so.
+                    if let Some(row) = p.row.as_mut() {
+                        row.cell_mark = row.inner_cell || row.inner_ttp;
+                        row.ttp = row.inner_ttp;
+                    }
+                    inner.push(Item::Para(p));
+                }
+                Item::Inner(blocks) => inner.push(Item::Inner(blocks)),
+            }
+        }
+        if !inner.is_empty() {
+            out.push(Item::Inner(assemble_level(inner)));
+        }
+        items = out;
+    }
+    assemble_level(items)
+}
+
+/// A cell's own margins: all four, or the sides that differ from the table's.
+fn set_margins(props: &mut CellProps, sides: [Option<f32>; 4]) {
+    if sides.iter().all(Option::is_some) {
+        props.margins = Some(sides.map(Option::unwrap_or_default));
+    } else {
+        props.partial_margins = Some(sides);
+    }
+}
+
+/// Put together the tables of one level, those inside their cells being ready.
+fn assemble_level(items: Vec<Item>) -> Blocks {
     let mut out: Blocks = Vec::new();
     let mut rows: Vec<Row> = Vec::new();
     let mut cells: Vec<Cell> = Vec::new();
@@ -381,7 +501,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
     let mut old_align: Option<Option<Align>> = None;
     let mut old_indent: Option<Option<f32>> = None;
     let mut open = false;
-    let mut depth_seen = 0u32;
 
     /// Close the open cell: its blocks (an empty paragraph when it has none) go onto the row's cells.
     fn flush_cell(cells: &mut Vec<Cell>, cell: &mut Blocks) {
@@ -406,6 +525,9 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
         }
         if let Some((_, v)) = info.valign.iter().rfind(|(k, _)| *k == i) {
             props.valign = Some(*v);
+        }
+        if let Some((_, sides)) = info.paddings.iter().find(|(k, _)| *k == i) {
+            set_margins(props, *sides);
         }
     }
     fn row_props_of(info: &RowInfo) -> RowProps {
@@ -507,8 +629,7 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
         Row { props: row_props, cells, controls: Default::default() }
     }
     /// Close the open table: the pending cell and row first, then the rows go out as a [`Table`]
-    /// block (or as plain paragraphs when the table is nested deeper than the model goes). The rows
-    /// come with each one's own `sprmTDefTable` edges.
+    /// block. The rows come with each one's own `sprmTDefTable` edges.
     fn flush_table(
         out: &mut Blocks,
         (rows, row_edges): (&mut Vec<Row>, &mut Vec<Vec<f32>>),
@@ -516,7 +637,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
         cell: &mut Blocks,
         grid: &[f32],
         props: &TableProps,
-        nested: bool,
     ) {
         if !cells.is_empty() || !cell.is_empty() {
             flush_cell(cells, cell);
@@ -533,34 +653,35 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
         if rows.is_empty() {
             return;
         }
-        if nested {
-            // Unclosed or nested deeper than we model: keep the text, drop the table shape.
-            for r in rows.iter() {
-                for c in &r.cells {
-                    out.extend(c.blocks.iter().cloned());
-                }
-            }
-        } else {
-            let aligned = align_rows(rows, row_edges);
-            let mut table = Table {
-                props: props.clone(),
-                grid: aligned.unwrap_or_else(|| grid.to_vec()),
-                rows: std::mem::take(rows),
-                controls: Default::default(),
-            };
-            // The edges are those of the last layout, autofit included.
-            table.mark_laid(|_| true);
-            out.push(Arc::new(Block::Table(table)));
+        let aligned = align_rows(rows, row_edges);
+        let mut props = props.clone();
+        // The indent is the first row's; the grid starts at the row furthest out.
+        if let (true, Some(indent), Some(edges)) = (aligned.is_some(), props.indent.as_mut(), row_edges.first()) {
+            let first = |e: &Vec<f32>| e.first().copied();
+            let out = row_edges.iter().filter_map(first).fold(f32::INFINITY, f32::min);
+            *indent += first(edges).map_or(0.0, |own| out - own).clamp(-1584.0, 0.0);
         }
+        let mut table = Table { props, grid: aligned.unwrap_or_else(|| grid.to_vec()), rows: std::mem::take(rows), controls: Default::default() };
+        // The edges are those of the last layout, autofit included.
+        table.mark_laid(|_| true);
+        out.push(Arc::new(Block::Table(table)));
         rows.clear();
         row_edges.clear();
     }
 
-    for p in paras {
+    for item in items {
+        let p = match item {
+            Item::Para(p) => *p,
+            Item::Inner(blocks) => {
+                open = true;
+                cell.extend(blocks);
+                continue;
+            }
+        };
         let Some(info) = p.row else {
             if open {
                 finalize_table_change(&mut props, tbl_rev.take(), old_borders.take(), old_align.take(), old_indent.take());
-                flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
+                flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props);
                 grid.clear();
                 // Table props are per-table (first row carrying the sprm wins within the
                 // table): reset the accumulator so one table's borders, align, indent and
@@ -569,7 +690,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
                 // change history with its own 40-twip gap — inherited 5.4 pt margins).
                 props = TableProps::default();
                 open = false;
-                depth_seen = 0;
             }
             out.push(para_block(p.para));
             continue;
@@ -577,7 +697,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
         if !open {
             open = true;
         }
-        depth_seen = depth_seen.max(info.depth);
         if grid.is_empty() {
             // Column widths from the table's first `sprmTDefTable`.
             grid = info.edges.windows(2).take(MAX_COLS).map(|w| (w[1] - w[0]).max(0.0)).collect();
@@ -609,6 +728,10 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
                 old_indent.get_or_insert(old_info.indent);
             }
         }
+        if info.ttp && props.cell_margins.is_none() {
+            props.cell_margins = info.margins;
+            props.float = info.float;
+        }
         if info.cell_mark {
             // A row-end (TTP) mark terminates the row. Word writes rows as N content
             // cells each ended by their own cell mark, followed by an empty row-end mark
@@ -623,14 +746,35 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
             let row_end_only = info.ttp && p.para.text.is_empty() && cell.is_empty() && !info.edges.is_empty() && cells.len() + 1 >= info.edges.len();
             // ...but a row-end mark with no cells before it still makes a (one-cell) row.
             let row_end_only = row_end_only && !cells.is_empty();
-            if !p.para.text.is_empty() {
-                cell.push(para_block(p.para));
-            }
+            // The mark ends the cell's last paragraph, which stays also when it is empty: a line of
+            // its own size below the text, or all an empty cell has.
             if !row_end_only {
+                cell.push(para_block(p.para));
                 flush_cell(&mut cells, &mut cell);
             }
             if info.ttp {
-                let row = build_row(std::mem::take(&mut cells), &info);
+                let mut row = build_row(std::mem::take(&mut cells), &info);
+                // Word repeats a floating table's place in its paragraphs: they aren't in frames.
+                if info.float.is_some() {
+                    for c in &mut row.cells {
+                        for b in &mut c.blocks {
+                            if b.as_para().is_some_and(|p| p.props.frame.is_some())
+                                && let Block::Para(p) = Arc::make_mut(b)
+                            {
+                                p.props.frame = None;
+                            }
+                        }
+                    }
+                }
+                // A row may have other margins than the table's.
+                if let Some(own) = info.margins.filter(|m| props.cell_margins != Some(*m)) {
+                    for c in &mut row.cells {
+                        if c.props.margins.is_none() {
+                            let sides = c.props.partial_margins.take().unwrap_or_default();
+                            c.props.margins = Some(std::array::from_fn(|i| sides[i].unwrap_or(own[i])));
+                        }
+                    }
+                }
                 rows.push(row);
                 row_edges.push(info.edges.clone());
             }
@@ -640,9 +784,80 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
     }
     if open {
         finalize_table_change(&mut props, tbl_rev, old_borders, old_align, old_indent);
-        flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
+        flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props);
     }
     out
+}
+
+/// Apply one of a floating table's sprms. One that says nothing doesn't make the table float.
+fn change_float(float: &mut Option<TableFloat>, prl: &Prl) {
+    let Some(&first) = prl.operand.first() else { return };
+    let value = s16(prl).unwrap_or(i16::from(first));
+    if float.is_none() && value == 0 {
+        return;
+    }
+    let float = float.get_or_insert_with(|| TableFloat {
+        h_rel: Anchor::Column,
+        v_rel: Anchor::Margin,
+        x: 0.0,
+        y: 0.0,
+        h_align: Some(FloatAlign::Start),
+        v_align: None,
+        dist: [0.0; 4],
+        overlap: true,
+    });
+    let side = |name: &str| match name {
+        "center" => FloatAlign::Center,
+        "right" | "bottom" => FloatAlign::End,
+        "inside" => FloatAlign::Inside,
+        "outside" => FloatAlign::Outside,
+        _ => FloatAlign::Start,
+    };
+    let points = (f32::from(value) / 20.0).max(0.0);
+    match prl.op {
+        T_PC => {
+            let rel = |name: &str, text: Anchor| match name {
+                "margin" => Anchor::Margin,
+                "page" => Anchor::Page,
+                _ => text,
+            };
+            let (across, down) = fmt::anchors(first);
+            (float.h_rel, float.v_rel) = (rel(across, Anchor::Column), rel(down, Anchor::Paragraph));
+        }
+        T_DXA_ABS => match fmt::place_across(value) {
+            Ok(x) => (float.x, float.h_align) = (x, None),
+            Err(name) => (float.x, float.h_align) = (0.0, Some(side(name))),
+        },
+        T_DYA_ABS => match fmt::place_down(value) {
+            Ok(y) => (float.y, float.v_align) = (y, None),
+            Err(name) => (float.y, float.v_align) = (0.0, Some(side(name))),
+        },
+        T_DXA_FROM_TEXT => float.dist[0] = points,
+        T_DYA_FROM_TEXT => float.dist[1] = points,
+        T_DXA_FROM_TEXT_RIGHT => float.dist[2] = points,
+        T_DYA_FROM_TEXT_BOTTOM => float.dist[3] = points,
+        _ => float.overlap = value == 0,
+    }
+}
+
+/// The cells and the sides (top, left, bottom, right; points) a cell padding operand
+/// (`CSSAOperand`) sets: size, first cell, cell after the last, sides, unit, width.
+fn cell_padding(operand: &[u8]) -> Option<(std::ops::Range<u8>, [Option<f32>; 4])> {
+    let [_, first, lim, sides, unit, a, b, ..] = *operand else { return None };
+    let width = match unit {
+        0 => 0.0,
+        3 => (f32::from(u16::from_le_bytes([a, b])) / 20.0).min(1584.0),
+        _ => return None,
+    };
+    let side = |bit: u8| (sides & bit != 0).then_some(width);
+    Some((first..lim.min(MAX_COLS as u8), [side(1), side(2), side(4), side(8)]))
+}
+
+/// Set the sides `new` names in `old`.
+fn merge_padding(old: &mut [Option<f32>; 4], new: [Option<f32>; 4]) {
+    for (o, n) in old.iter_mut().zip(new) {
+        *o = n.or(*o);
+    }
 }
 
 /// Apply a `sprmTInsert`, `sprmTDelete` or `sprmTDxaCol` to a row's column widths (points). Word
@@ -812,39 +1027,6 @@ fn def_table_cell_flags(operand: &[u8]) -> Vec<TcFlags> {
 fn table_borders(operand: &[u8]) -> Option<Borders> {
     let b = |i: usize| operand.get(1 + i * 4..1 + i * 4 + 4).and_then(fmt::brc80);
     Some(Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: b(4), inside_v: b(5) })
-}
-
-/// Background colour from a 10-byte `Shd`: cvFore, cvBack (COLORREFs), ipat. Solid patterns
-/// show the foreground; clear (0) and the other patterns show the background (Word writes a
-/// plain cell fill as clear with cvBack); nil (0xFFFF) and automatic colours are no fill.
-fn shd_rgb(b: &[u8]) -> Option<Rgb> {
-    let cv = |b: &[u8]| -> Option<Rgb> {
-        match b {
-            [_, _, _, 0xFF] => None, // fAuto
-            [r, g, bl, _] => Some(Rgb(*r, *g, *bl)),
-            _ => None,
-        }
-    };
-    let ipat = b.get(8..10).map(|x| u16::from_le_bytes([x[0], x[1]]))?;
-    match ipat {
-        0xFFFF => None,
-        1 => cv(b.get(0..4)?),
-        _ => cv(b.get(4..8)?),
-    }
-}
-
-/// Background colour from a 2-byte `Shd80` (icoFore, icoBack, ipat bit-fields). As in
-/// [`shd_rgb`], solid shows the foreground and clear (0) the background, which is how Word
-/// 97 writes a plain fill; ico 0 is automatic (no fill).
-fn shd80_rgb(b: &[u8]) -> Option<Rgb> {
-    let v = u16::from_le_bytes([*b.first()?, *b.get(1)?]);
-    let fore = v & 0x1F;
-    let back = (v >> 5) & 0x1F;
-    let ipat = v >> 10;
-    if fore == 0x1F && back == 0x1F {
-        return None;
-    }
-    fmt::ico(if ipat == 1 { fore as u8 } else { back as u8 })
 }
 
 fn u16_of(p: &Prl) -> Option<u16> {

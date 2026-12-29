@@ -19,10 +19,12 @@
 struct ReadmeExamples;
 
 mod crypt;
+mod dop;
 mod drawing;
 mod fib;
 mod fkp;
 mod fmt;
+mod lang;
 mod list;
 mod media;
 mod metadata;
@@ -331,6 +333,11 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
     // Word opens Word 97-2003 files in compatibility mode 11 (Word 2003); the model's default
     // 15 would apply Word 2013+ justification and line-breaking rules to them.
     doc.settings.compat_mode = Some(11);
+    doc.settings.split_page_break_mark = true;
+    if let Some((f, l)) = fib.pair(fib::pair::DOP) {
+        let from = f as usize;
+        dop::read(table.get(from..from.saturating_add(l as usize)).unwrap_or_default(), &mut doc.settings);
+    }
     if let Some(core) = metadata::read(&comp) {
         doc.core = core;
     }
@@ -503,6 +510,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     let mut doc = Document::new();
     // Word opens these files in compatibility mode 11 too.
     doc.settings.compat_mode = Some(11);
+    doc.settings.split_page_break_mark = true;
     if let Some(core) = metadata::read(comp) {
         doc.core = core;
     }
@@ -957,7 +965,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 apply_para_sprms(&mut pb.props, papx, ctx.revs);
                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
-                pb.mark = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
+                let mark_prm = ctx.pieces.piece_prm(cp);
+                let base = if inverts(chpx, mark_prm) { style_chars(ctx, istd) } else { None };
+                pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
                 let done = std::mem::take(&mut pb);
                 out.push(ParaOut {
                     para: Paragraph {
@@ -1141,11 +1151,15 @@ fn keep_whole_ranges(out: &mut [ParaOut], open: Vec<Marker>, closed: Vec<(Marker
     let mut cells = Vec::with_capacity(out.len() + 1);
     let mut plain = Vec::with_capacity(out.len() + 1);
     let (mut c, mut n) = (0usize, 0usize);
+    let mut depth = 0;
     for p in out.iter() {
+        // A table inside a cell has cells of its own.
+        let own = p.row.as_ref().map_or(0, |r| r.depth);
+        c += usize::from(own.max(1) != std::mem::replace(&mut depth, own).max(1));
         cells.push(c);
         plain.push(n);
         match &p.row {
-            Some(r) => c += usize::from(r.cell_mark),
+            Some(r) => c += usize::from(r.cell_mark || r.inner_cell || r.inner_ttp),
             None => n += 1,
         }
     }
@@ -1400,20 +1414,18 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
     };
     let grpprl = run.grpprl;
     let prm = span.map_or(0, |s| s.prm());
-    let style = pb.props.style.as_deref();
-    let hit = st.memo.as_ref().is_some_and(|m| std::ptr::eq(m.chpx, grpprl) && m.prm == prm && m.style.as_deref() == style);
+    let hit = st.memo.as_ref().is_some_and(|m| std::ptr::eq(m.chpx, grpprl) && m.prm == prm && m.until.is_none_or(|end| cp <= end));
     if !hit {
-        let default;
-        let base = match style.and_then(|id| ctx.sheet.get(id)) {
-            Some(sty) => &sty.chr,
-            None => {
-                default = CharProps::default();
-                &default
-            }
-        };
         let piece_prm = ctx.pieces.piece_prm(cp);
-        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base, ctx.work, ctx.revs);
-        st.memo = Some(FmtMemo { chpx: grpprl, prm, style: style.map(str::to_owned), props });
+        // Only an inverted toggle needs the paragraph's style, which its mark carries.
+        let (base, until) = if inverts(grpprl, piece_prm) {
+            let (istd, mark) = paragraph_style(ctx, cp);
+            (istd.and_then(|i| style_chars(ctx, i)), Some(mark))
+        } else {
+            (None, None)
+        };
+        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+        st.memo = Some(FmtMemo { chpx: grpprl, prm, until, props });
         st.generation += 1;
     }
     let Some(m) = st.memo.as_ref() else { return };
@@ -1458,16 +1470,51 @@ struct FmtState<'a> {
     generation: u64,
 }
 
-/// The last character formatting resolved, reused while the CHPX, the piece's Prm and the
-/// paragraph style stay the same, so a Prm grpprl (up to 64 KB) is interpreted once per
+/// The last character formatting resolved, reused while the CHPX, the piece's Prm and, if
+/// it matters, the paragraph stay the same, so a Prm grpprl (up to 64 KB) is interpreted once per
 /// formatting change, not once per character (#3692).
 struct FmtMemo<'a> {
     /// The CHPX grpprl, compared by address: a slice of the WordDocument stream, or of a Word 6.0/95
     /// file's translated runs, both of which stay put for the walk.
     chpx: &'a [u8],
     prm: u16,
-    style: Option<String>,
+    /// The mark of the paragraph whose style the formatting inverts: the next one may have another.
+    until: Option<u32>,
     props: CharProps,
+}
+
+/// Whether some character formatting may be the opposite of the paragraph style's (a toggle of
+/// 0x81, [MS-DOC] §2.9.327).
+fn inverts(grpprl: &[u8], prm: PrmRef<'_>) -> bool {
+    let any = |g: &[u8]| g.contains(&0x81);
+    any(grpprl)
+        || match prm {
+            PrmRef::Sprm0 { val, .. } => val == 0x81,
+            PrmRef::Grpprl { grpprl: Some(g), .. } => any(g),
+            _ => false,
+        }
+}
+
+/// The character formatting of a style, with that of the styles it is based on.
+fn style_chars<'c>(ctx: &'c WalkCtx<'_>, istd: u16) -> Option<&'c CharProps> {
+    let name = &ctx.raw_styles.get(istd as usize)?.name;
+    ctx.sheet.get(&fmt::style_id(name)).map(|s| &s.chr)
+}
+
+/// The style of the paragraph `cp` is in, and the CP of its mark.
+fn paragraph_style(ctx: &WalkCtx<'_>, mut cp: u32) -> (Option<u16>, u32) {
+    let end = ctx.pieces.cp_end();
+    while cp < end {
+        match ctx.pieces.char_at(ctx.word, cp) {
+            Ok(('\r' | '\u{7}', _)) => break,
+            Ok(('\u{C}', _)) if ctx.sect_ends.binary_search(&cp.saturating_add(1)).is_ok() => break,
+            Ok((_, units)) => cp = cp.saturating_add(units.max(1)),
+            Err(next) => cp = next.max(cp.saturating_add(1)),
+        }
+    }
+    let Some(fc) = ctx.pieces.fc_of_cp(cp) else { return (None, cp) };
+    let (istd, papx) = ctx.papx_bins.papx(ctx.word, fc);
+    (Some(expand_papx(ctx.data, papx, ctx.work).and_then(papx_istd).unwrap_or(istd)), cp)
 }
 
 /// The paragraph and table sprms (sgc 1 and 5) of a piece's Prm, as Prls to append to a
@@ -1543,9 +1590,10 @@ fn apply_para_sprms(props: &mut craft_wordmodel::props::ParaProps, papx: &[u8], 
 }
 
 /// Character props from a CHPX grpprl and a piece's Prm, including tracked insertions,
-/// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`).
+/// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`). `base` is the
+/// paragraph style's formatting, which toggles may invert.
 fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: &CharProps, work: &Work, revs: &rmark::Revisions) -> CharProps {
-    let mut p = base.clone();
+    let mut p = CharProps::default();
     let mut old: Option<CharProps> = None;
     let mut prop_rmark = rmark::PropRMark::default();
     let mut apply = |prl: &Prl<'_>| {

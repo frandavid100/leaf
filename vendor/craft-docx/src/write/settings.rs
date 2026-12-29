@@ -157,6 +157,7 @@ fn write_compatibility_settings(w: &mut W, doc: &Document) {
         || doc.settings.adjust_line_height_in_table
         || doc.settings.sum_paragraph_spacing
         || doc.settings.allow_space_of_same_style_in_table
+        || doc.settings.split_page_break_mark
         || doc.settings.compat_mode.is_some();
     if !has_compat {
         return;
@@ -174,6 +175,9 @@ fn write_compatibility_settings(w: &mut W, doc: &Document) {
     }
     if doc.settings.allow_space_of_same_style_in_table {
         w.empty("w:allowSpaceOfSameStyleInTable", &[]);
+    }
+    if doc.settings.split_page_break_mark {
+        w.empty("w:splitPgBreakAndParaMark", &[]);
     }
     if let Some(mode) = doc.settings.compat_mode {
         let mode = mode.clamp(11, 15).to_string();

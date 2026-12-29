@@ -170,5 +170,31 @@ some and 1 (0012, whose fonts are missing) lost some. The page count in the summ
 measure: of 3,354 with two pages or more, 2,489 have Word's number, 57 more documents than before and
 11 fewer. The rest of what is saved and reopened came out as before.
 
+## What DOC files say about their formatting, 29/12/2026
+
+The reader of older Word files skipped much of their formatting, so it was missing on screen and in
+the DOCX saved from it. Tables inside a cell lost their grid in about 220 of the 5,000, with the
+text kept as loose paragraphs. Shading, languages, text frames, floating tables, cell margins,
+column widths, page borders and the document's own settings were left out too. They are read now.
+
+A page break in a DOC no longer leaves a blank page when the text before it fills the page: files
+older than Word 2007 keep the break at the foot. Text that turns off its style's bold came out bold
+instead. In files older than Word 2013, text after a tab stop set past the right margin went to the
+next line. The empty paragraph that ends a cell after a table inside it took a line, which Word
+doesn't give it. A row that only has Word 97's mark against splitting is split between pages, as in
+Word. With all of it, 2,861 of the 3,354 DOC whose page count Word saved have Word's number: 2,489
+before.
+
+All 10,000 were opened, saved and reopened again without failures. Of the DOC, 249 change something
+when saved as DOCX and read back, 3,401 before. In DOCX, 23 changed their number of pages: 13 now have
+Word's, and 0837, 0974, 0975 and 3076 had it and lost it. Counting where each page starts, in the
+3,833 DOCX that record it, 22 are nearer to Word and 16 further.
+
+Word also records a page start at the beginning of a continuous section, where there is none: leave
+those out when comparing.
+
+Fonts embedded in a document serve every document open in the same process. When only the letters
+used were embedded (13 of the 5,000 DOCX), another document in that font mixes two faces.
+
 Build `examples/real_documents` with the language data (`CRAFT_I18N_DIR`): without it, documents
 with automatic hyphenation come out with other pages.

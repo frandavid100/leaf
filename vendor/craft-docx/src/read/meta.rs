@@ -52,6 +52,7 @@ impl Reader<'_> {
                     }
                     s.sum_paragraph_spacing = k.children("w:doNotUseHTMLParagraphAutoSpacing").any(on_off);
                     s.do_not_expand_shift_return = k.children("w:doNotExpandShiftReturn").any(on_off);
+                    s.split_page_break_mark = k.children("w:splitPgBreakAndParaMark").any(on_off);
                     s.adjust_line_height_in_table = k.children("w:adjustLineHeightInTable").any(on_off);
                 }
                 "w:trackRevisions" => s.track_changes = on_off(k),
@@ -189,7 +190,8 @@ impl Reader<'_> {
         let Some(path) = root_rels.by_type(crate::read::rt::APP).filter(|x| !x.external).map(|x| x.target.clone()) else { return false };
         let Ok(Some(root)) = self.xml(&path) else { return false };
         let value = |name: &str| root.els().find(|e| e.local() == name).map(|e| e.text());
-        value("Application").is_some_and(|a| a.starts_with("Microsoft ")) && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
+        value("Application").is_some_and(|a| a.starts_with("Microsoft "))
+            && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
     }
 
     /// The extended properties a save carries over ([`crate::package::APP_KEPT_PROPS`]).
