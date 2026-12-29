@@ -1,5 +1,5 @@
 diff --git a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
-index 577449d839..3488ca064c 100644
+index 577449d..b4779ab 100644
 --- a/craft-doc-binary/src/lib.rs
 +++ b/craft-doc-binary/src/lib.rs
 @@ -78,10 +78,11 @@ const MAX_TOTAL_CHARS: u64 = 64 << 20;
@@ -106,7 +106,25 @@ index 577449d839..3488ca064c 100644
  /// Everything the walker needs besides its CP range.
  struct WalkCtx<'a> {
      word: &'a [u8],
-@@ -863,6 +919,12 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+@@ -837,6 +893,12 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+     // Field assembly state: instruction characters are swallowed, the result is kept until
+     // the end character, then emitted as one object (hyperlinks keep their result text).
+     let mut field: Option<FieldBuild> = None;
++    // Range fields (a table of contents) whose `FieldStart` was emitted and whose result flows
++    // as ordinary paragraphs until their end character. A field being assembled is always
++    // nested inside these, so an end character with no `field` closes the innermost range.
++    let mut ranges: Vec<Marker> = Vec::new();
++    // Closed ranges, as (start, end); [`keep_whole_ranges`] checks them once the walk is done.
++    let mut closed: Vec<(Marker, Marker)> = Vec::new();
+     let mut fmt = FmtState::default();
+     while cp < cp_end {
+         marks.emit_through(cp, &mut pb);
+@@ -859,10 +921,17 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                 if !ctx.paragraphs.spend() {
+                     break;
+                 }
++                field = field.and_then(|f| split_field(&mut pb, f, ctx.work, (out.len(), &mut ranges)));
+                 // Paragraph mark: its PAPX covers the FC range of the paragraph it ends, so
                  // querying at the mark's own FC finds that paragraph's properties.
                  let fc_mark = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
                  let (istd, papx) = ctx.papx_bins.papx(ctx.word, fc_mark);
@@ -119,8 +137,269 @@ index 577449d839..3488ca064c 100644
                  // The Prm of the piece holding the mark adds its paragraph sprms after the PAPX's
                  // ([MS-DOC] §2.4.6.1, step 5), as Word 6/95's fast saves record a paragraph change.
                  let extra = prm_paragraph_sprms(ctx.pieces.piece_prm(cp), ctx.work);
+@@ -908,29 +977,58 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                 match field.as_mut() {
+                     Some(f) => {
+                         f.depth = f.depth.saturating_add(1);
++                        // A field nested in the result shows only its own result: hide its code.
++                        if f.sep.is_some() && f.hide_from.is_none() {
++                            f.hide_from = Some(f.depth);
++                        }
+                     }
+-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, anchor: anchor_props(ctx, cp) }),
++                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: anchor_props(ctx, cp) }),
+                 }
+                 cp = cp.saturating_add(1);
+                 continue;
+             }
+             '\u{14}' => {
+-                if let Some(f) = field.as_mut()
+-                    && f.depth == 1
+-                    && f.sep.is_none()
+-                {
+-                    f.sep = Some(FieldResult::default());
++                match field.take() {
++                    // A range field's result is ordinary content: mark its start and let it flow.
++                    Some(f) if f.depth == 1 && f.sep.is_none() && is_range_instr(&f.instr) => {
++                        ranges.push(Marker::at(out.len(), &pb));
++                        pb.push('\u{FFFC}', f.anchor);
++                        pb.objects.push(InlineObject::FieldStart {
++                            instr: f.instr.trim().to_string(),
++                            locked: false,
++                            dirty: false,
++                            form: String::new(),
++                        });
++                    }
++                    Some(mut f) => {
++                        if f.depth == 1 && f.sep.is_none() {
++                            f.sep = Some(FieldResult::default());
++                        } else if f.hide_from == Some(f.depth) {
++                            f.hide_from = None;
++                        }
++                        field = Some(f);
++                    }
++                    None => {}
+                 }
+                 cp = cp.saturating_add(1);
+                 continue;
+             }
+             '\u{15}' => {
+-                if let Some(mut f) = field.take() {
+-                    if f.depth > 1 {
++                match field.take() {
++                    Some(mut f) if f.depth > 1 => {
++                        if f.hide_from == Some(f.depth) {
++                            f.hide_from = None;
++                        }
+                         f.depth -= 1;
+                         field = Some(f);
+-                    } else {
+-                        finish_field(&mut pb, f, ctx.work);
++                    }
++                    Some(f) => finish_field(&mut pb, f, ctx.work),
++                    None => {
++                        if let Some(start) = ranges.pop() {
++                            closed.push((start, Marker::at(out.len(), &pb)));
++                            pb.push('\u{FFFC}', anchor_props(ctx, cp));
++                            pb.objects.push(InlineObject::FieldEnd);
++                        }
+                     }
+                 }
+                 cp = cp.saturating_add(1);
+@@ -997,7 +1095,8 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+         cp = cp.saturating_add(units);
+     }
+     marks.close_open(&mut pb, &mut out);
+-    if !pb.text.is_empty() {
++    let tail = !pb.text.is_empty();
++    if tail {
+         let done = pb;
+         out.push(ParaOut {
+             para: Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() },
+@@ -1005,19 +1104,131 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+             row: None,
+         });
+     }
++    keep_whole_ranges(&mut out, ranges, closed);
++    // A last paragraph that held nothing but a dropped marker goes with it.
++    if tail && out.last().is_some_and(|p| p.para.text.is_empty()) {
++        out.pop();
++    }
+     out
+ }
+ 
++/// Where a range-field marker was pushed: the paragraph (its index in the walk's output, which
++/// the paragraph being built gets when it ends), its byte offset there and its object index.
++/// Text and objects are only appended after it, so the place stays valid.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
++struct Marker {
++    para: usize,
++    off: usize,
++    obj: usize,
++}
++
++impl Marker {
++    fn at(para: usize, pb: &ParaBuild) -> Self {
++        Marker { para, off: pb.text.len(), obj: pb.objects.len() }
++    }
++}
++
++/// Keeps only the range fields the model can hold, as whole pairs. Its pairs never cross a block
++/// list (a pair opened in a table cell closes in that cell), and a range whose end never came
++/// would be closed or dropped differently by each writer. Such a range loses both markers and
++/// its result stays ordinary content: a start with no end (the story ended first), and a pair
++/// whose start and end land in different block lists once [`table::assemble`] builds the
++/// tables. Pairs in the stream nest like brackets, so when every pair kept is in one block list,
++/// each block list pairs its markers exactly as the stream did.
++fn keep_whole_ranges(out: &mut [ParaOut], open: Vec<Marker>, closed: Vec<(Marker, Marker)>) {
++    // Per paragraph, how many cell marks and how many paragraphs outside a table come before it:
++    // a cell's paragraphs are consecutive table paragraphs with no cell mark before the last.
++    let mut cells = Vec::with_capacity(out.len() + 1);
++    let mut plain = Vec::with_capacity(out.len() + 1);
++    let (mut c, mut n) = (0usize, 0usize);
++    for p in out.iter() {
++        cells.push(c);
++        plain.push(n);
++        match &p.row {
++            Some(r) => c += usize::from(r.cell_mark),
++            None => n += 1,
++        }
++    }
++    cells.push(c);
++    plain.push(n);
++    let in_table = |i: usize| out.get(i).is_some_and(|p| p.row.is_some());
++    let one_list = |s: usize, e: usize| {
++        s == e
++            || match (in_table(s), in_table(e)) {
++                (false, false) => true,
++                // One cell: no cell mark before the end's paragraph, no paragraph leaving the table.
++                (true, true) => cells.get(e) == cells.get(s) && plain.get(e + 1) == plain.get(s),
++                _ => false,
++            }
++    };
++    let mut drop: Vec<Marker> = open;
++    for (s, e) in closed {
++        if !one_list(s.para, e.para) {
++            drop.extend([s, e]);
++        }
++    }
++    if drop.is_empty() {
++        return;
++    }
++    drop.sort_unstable();
++    for group in drop.chunk_by(|a, b| a.para == b.para) {
++        if let Some(p) = group.first().and_then(|m| out.get_mut(m.para)) {
++            drop_objects(&mut p.para, group);
++        }
++    }
++}
++
++/// Removes the objects at `at` (one paragraph's markers, in order) in one pass over the text.
++fn drop_objects(p: &mut Paragraph, at: &[Marker]) {
++    let len = '\u{FFFC}'.len_utf8();
++    let at: Vec<&Marker> = at.iter().filter(|m| p.text.get(m.off..).is_some_and(|t| t.starts_with('\u{FFFC}'))).collect();
++    let mut text = String::with_capacity(p.text.len());
++    let mut from = 0;
++    for m in &at {
++        text.push_str(p.text.get(from..m.off).unwrap_or_default());
++        from = m.off + len;
++    }
++    text.push_str(p.text.get(from..).unwrap_or_default());
++    p.text = text;
++    let mut start = 0;
++    let mut cut = at.iter().map(|m| m.off).peekable();
++    for r in &mut p.runs {
++        let end = start + r.len;
++        while cut.next_if(|off| *off < end).is_some() {
++            r.len = r.len.saturating_sub(len);
++        }
++        start = end;
++    }
++    let mut i = 0;
++    let mut gone = at.iter().map(|m| m.obj).peekable();
++    p.objects.retain(|_| {
++        let keep = gone.next_if_eq(&i).is_none();
++        i += 1;
++        keep
++    });
++    p.normalize();
++}
++
+ /// Field assembly: `instr` collects everything before the separator (nested fields
+ /// flattened), `sep` holds the cached result once the separator was seen.
+ struct FieldBuild {
+     depth: u32,
+     instr: String,
+     sep: Option<FieldResult>,
++    /// The depth of the outermost field nested in the result that is still in its code: while
++    /// set, characters belong to that code and are not part of the result.
++    hide_from: Option<u32>,
+     /// The begin character's revision marks, for the field object's anchor.
+     anchor: CharProps,
+ }
+ 
++/// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
++/// writes, with formatting and often several paragraphs (TOCs and citation managers' `ADDIN`
++/// fields).
++fn is_range_instr(instr: &str) -> bool {
++    instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC") || k.eq_ignore_ascii_case("ADDIN"))
++}
++
+ /// A field's cached result: its text and, as runs, the formatting of that text. A run is added
+ /// only when the formatting changes, so a result of millions of equally formatted characters
+ /// costs one `CharProps`, not one per character (365 bytes each).
+@@ -1092,6 +1303,41 @@ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
+     pb.objects.push(InlineObject::Field { instr, result: result.text, locked: false, dirty: false, code: false, form: String::new() });
+ }
+ 
++/// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
++/// this paragraph's text, and the rest belongs to the paragraphs after it. A HYPERLINK goes on
++/// being assembled, for the link of their text. Any other field becomes one of the `ranges`,
++/// begun here, and is no longer assembled: `None`. A field whose instruction, or a field nested in
++/// it, goes over the paragraph's end is left as it is.
++fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges): (usize, &mut Vec<Marker>)) -> Option<FieldBuild> {
++    if f.depth > 1 {
++        return Some(f);
++    }
++    let Some(result) = f.sep.take() else { return Some(f) };
++    let instr = f.instr.trim().to_string();
++    if hyperlink_target(&instr).is_some() {
++        if !work.charge(instr.len() as u64, Cost::LinkTarget) {
++            f.sep = Some(result);
++            return Some(f);
++        }
++        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default() }, work);
++        f.sep = Some(FieldResult::default());
++        return Some(f);
++    }
++    ranges.push(Marker::at(para, pb));
++    pb.push('\u{FFFC}', f.anchor);
++    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
++    let mut text = result.text.chars();
++    for (len, props) in result.runs {
++        let mut left = len;
++        while left > 0 {
++            let Some(c) = text.next() else { break };
++            left = left.saturating_sub(c.len_utf8());
++            pb.push(c, props.clone());
++        }
++    }
++    None
++}
++
+ /// `sprmCPicLocation` from a CHPX grpprl: the fc of the picture in the Data stream.
+ fn pic_location(chpx: &[u8]) -> Option<u32> {
+     for prl in sprm::iter(chpx) {
+@@ -1192,6 +1438,7 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
+         Some(f) => match f.sep.as_mut() {
+             // Inside a field, characters are recorded for the field object instead of shown;
+             // `finish_field` emits the visible text (hyperlink runs or one object anchor).
++            Some(_) if f.hide_from.is_some() => {}
+             Some(result) => result.push(c, props),
+             None => f.instr.push(c),
+         },
 diff --git a/craft-doc-binary/src/table.rs b/craft-doc-binary/src/table.rs
-index 086cb96390..7178bcc557 100644
+index 086cb96..7178bcc 100644
 --- a/craft-doc-binary/src/table.rs
 +++ b/craft-doc-binary/src/table.rs
 @@ -40,6 +40,10 @@ const T_DEF_TABLE_SHD_RAW_2ND: u16 = 0xD671;
@@ -553,7 +832,7 @@ index 086cb96390..7178bcc557 100644
 +    }
 +}
 diff --git a/craft-doc-binary/src/tests.rs b/craft-doc-binary/src/tests.rs
-index 90eb4c95a8..6a6d0ead26 100644
+index 90eb4c9..67f6078 100644
 --- a/craft-doc-binary/src/tests.rs
 +++ b/craft-doc-binary/src/tests.rs
 @@ -1146,7 +1146,8 @@ fn struct_doc(spec: &StructSpec) -> Vec<u8> {
@@ -1022,7 +1301,132 @@ index 90eb4c95a8..6a6d0ead26 100644
      let borders = {
          // sprmTTableBorders80: cb = 0x18, then 6 × Brc80 (width 4/8pt, single, ico 1, space 0).
          let brc = [4u8, 1, 1, 0];
-@@ -3743,3 +4172,52 @@ fn invalid_prop_rmark_flag_is_ignored_and_cell_width_override_keeps_old_edge_wid
+@@ -1834,6 +2263,99 @@ fn fields_and_hyperlinks() {
+     assert_eq!(result, "3");
+ }
+ 
++/// A table of contents as Word saves it (wordcraft#10541): a `TOC` field whose result holds one
++/// entry per paragraph, each with a nested `PAGEREF` field, the first also wrapped in a
++/// `HYPERLINK` field. The codes stay hidden and each entry stays a paragraph of its own.
++#[test]
++fn a_table_of_contents_keeps_its_entries_as_paragraphs() {
++    use craft_wordmodel::para::InlineObject;
++    let text = concat!(
++        "Contents\r",
++        "\u{13} TOC \\o \"1-3\" \\h \\z \\u \u{14}",
++        "\u{13} HYPERLINK \\l \"_Toc1\" \u{14}1 Introduction\t\u{13} PAGEREF _Toc1 \\h \u{14}1\u{15}\u{15}\r",
++        "2 Usage\t\u{13} PAGEREF _Toc2 \\h \u{14}2\u{15}\r",
++        "\u{15}\r",
++        "Body\r",
++    );
++    let doc = read(&text_doc(&[Piece { compressed: false, text: text.into() }], &[], 0)).expect("opens");
++    let plain = doc.plain_text(craft_wordmodel::StoryRef::Body);
++    for code in ["TOC", "PAGEREF", "_Toc", "HYPERLINK"] {
++        assert!(!plain.contains(code), "field code {code:?} shows as text: {plain:?}");
++    }
++    let lines: Vec<&str> = plain.split('\n').collect();
++    let intro = lines.iter().position(|l| *l == "1 Introduction\t1");
++    let usage = lines.iter().position(|l| *l == "2 Usage\t2");
++    assert!(intro.is_some_and(|i| usage.is_some_and(|u| u > i)), "entries are not paragraphs of their own: {lines:?}");
++    // The TOC stays a field around its entries, and the first entry keeps its link.
++    let objects: Vec<&InlineObject> = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| p.objects.iter()).collect();
++    assert!(objects.iter().any(|o| matches!(o, InlineObject::FieldStart { instr, .. } if instr.starts_with("TOC"))), "{objects:?}");
++    assert!(objects.iter().any(|o| matches!(o, InlineObject::FieldEnd)), "{objects:?}");
++    let first = doc.body.iter().filter_map(|b| b.as_para()).find(|p| p.text.contains("Introduction")).expect("first entry");
++    assert!(first.runs.iter().any(|r| r.props.link.as_deref() == Some("#_Toc1")), "{:?}", first.runs);
++}
++
++/// Any other field with a result of several paragraphs keeps them, and a link stays a link.
++#[test]
++fn a_field_over_several_paragraphs_keeps_them() {
++    use craft_wordmodel::para::InlineObject;
++    let text = concat!(
++        "\u{13} FORMTEXT \u{14}First\rSecond\u{15} after\r",
++        "\u{13} HYPERLINK \"http://x\" \u{14}Third\rFourth\u{15}\rBody\r",
++    );
++    let doc = read(&text_doc(&[Piece { compressed: false, text: text.into() }], &[], 0)).expect("opens");
++    let paras: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).collect();
++    let texts: Vec<String> = paras.iter().map(|p| p.text.replace('\u{FFFC}', "")).collect();
++    assert_eq!(texts[..5], ["First", "Second after", "Third", "Fourth", "Body"]);
++    assert!(paras[2..4].iter().all(|p| p.runs.iter().all(|r| r.props.link.as_deref() == Some("http://x"))));
++    assert!(matches!(paras[0].objects[..], [InlineObject::FieldStart { .. }]) && matches!(paras[1].objects[..], [InlineObject::FieldEnd]));
++    assert!(!doc.has_unbalanced_field_ranges());
++}
++
++/// A table of contents whose end character is missing reads as its entries alone: no field start
++/// is left without its end, so every writer saves the same content.
++#[test]
++fn a_table_of_contents_without_an_end_keeps_its_entries_and_no_lone_start() {
++    let text = "Contents\r\u{13} TOC \\o \"1-3\" \u{14}1 Introduction\t1\rBody\r";
++    let doc = read(&text_doc(&[Piece { compressed: false, text: text.into() }], &[], 0)).expect("opens");
++    let objects: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| p.objects.iter()).collect();
++    assert!(!doc.has_unbalanced_field_ranges(), "{objects:?}");
++    let plain = doc.plain_text(craft_wordmodel::StoryRef::Body);
++    assert!(plain.contains("1 Introduction\t1") && plain.contains("Body") && !plain.contains("TOC"), "{plain:?}");
++}
++
++/// A table of contents that starts in one table cell and ends in the next can't be a range in the
++/// model, whose ranges never leave their cell: its result stays as the cells' text, with no lone
++/// marker, and a table of contents inside one cell stays a range.
++#[test]
++fn a_table_of_contents_across_table_cells_keeps_the_text_and_no_lone_marker() {
++    let text = "\u{13} TOC \u{14}a\u{7}b\u{15}\u{13} TOC \\o \u{14}c\u{15}\u{7}tail\r";
++    let cp_after =
++        |n: usize| text.char_indices().filter(|(_, c)| *c == '\u{7}').nth(n).map(|(i, _)| text[..=i].chars().count() as u32).expect("cell mark");
++    let in_tbl = grpprl(&[(0x2416, &[0x01])]);
++    let ttp: Vec<u8> = [grpprl(&[(0x2416, &[0x01]), (0x2417, &[0x01])]), t_def_table(&[0, 2880, 5760])].concat();
++    let spec = StructSpec {
++        text,
++        header_stories: vec![],
++        sections: vec![(text.chars().count() as u32, Vec::new())],
++        chpx_runs: vec![(0, Vec::new())],
++        papx_entries: vec![(0, 0, in_tbl), (cp_after(0), 0, ttp), (cp_after(1), 0, Vec::new())],
++        plf_lst: Vec::new(),
++        plf_lfo: Vec::new(),
++        note_stories: vec![],
++        endnote_stories: vec![],
++        extra_pairs: Vec::new(),
++        data_stream: Vec::new(),
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let tbl = doc.body.iter().find_map(|b| b.as_table()).expect("table");
++    let cell_text = |c: usize| tbl.rows[0].cells[c].blocks.iter().filter_map(|b| b.as_para()).map(|p| p.plain_text()).collect::<String>();
++    assert_eq!((cell_text(0), cell_text(1)), ("a".to_string(), "bc".to_string()));
++    let objects = |c: usize| tbl.rows[0].cells[c].blocks.iter().filter_map(|b| b.as_para()).flat_map(|p| p.objects.iter()).collect::<Vec<_>>();
++    assert!(!doc.has_unbalanced_field_ranges(), "{:?} | {:?}", objects(0), objects(1));
++    let ranges = doc.field_ranges(craft_wordmodel::StoryRef::Body);
++    assert!(ranges.len() == 1 && ranges[0].instr == "TOC \\o" && ranges[0].start.path == ranges[0].end.path, "{ranges:?}");
++}
++
+ #[test]
+ fn hyperlink_target_sublocation_and_quotes() {
+     assert_eq!(super::hyperlink_target(r#"HYPERLINK "http://example.com" \l "heading""#), Some("http://example.com#heading".into()));
+@@ -3182,6 +3704,7 @@ fn a_long_hyperlink_over_a_long_result_is_one_linked_run() {
+         depth: 1,
+         instr: format!("HYPERLINK \"http://{target}\""),
+         sep: Some(result),
++        hide_from: None,
+         anchor: craft_wordmodel::props::CharProps::default(),
+     };
+     let work = super::Work::new(u64::MAX);
+@@ -3201,6 +3724,7 @@ fn hyperlink_target_copies_are_charged_to_the_work_budget() {
+         depth: 1,
+         instr: format!("HYPERLINK \"{}\"", "u".repeat(100)),
+         sep: Some(result),
++        hide_from: None,
+         anchor: craft_wordmodel::props::CharProps::default(),
+     };
+     let mut pb = super::ParaBuild::default();
+@@ -3341,7 +3865,7 @@ fn field_results_keep_their_text_and_runs() {
+     {
+         result.push(c, p);
+     }
+-    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), anchor: CharProps::default() };
++    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default() };
+     let mut pb = super::ParaBuild::default();
+     super::finish_field(&mut pb, f, &super::Work::new(u64::MAX));
+     assert_eq!(pb.text, "a\u{e9}\u{20ac}bc");
+@@ -3743,3 +4267,52 @@ fn invalid_prop_rmark_flag_is_ignored_and_cell_width_override_keeps_old_edge_wid
      assert_eq!(tbl.rows[0].cells[0].props.width, Some(90.0));
      assert_eq!(tbl.rows[0].cells[0].props.fmt_change.as_deref().and_then(|c| c.old.width), Some(72.0));
  }
