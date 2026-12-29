@@ -67,7 +67,7 @@ session while inspecting it.
 | Edit/format refresh | [commands.rs](../src/gnome/commands.rs), [selection_view.rs](../src/gnome/selection_view.rs) | [formatting.rs](../src/formatting.rs); advanced_formatting tests. |
 | Open/save/close confirmation | [files.rs](../src/gnome/files.rs), [workspace.rs](../src/gnome/workspace.rs) | [saving.rs](../src/saving.rs); saving/recovery_search tests. |
 | Windows, tabs, quitting, full screen | [windows.rs](../src/gnome/windows.rs), [application.rs](../src/gnome/application.rs) | One process owns every window; a tab moves to another window with its `Ui`. Only the test builds start apart. |
-| Open button and notices | [open_menu.rs](../src/gnome/open_menu.rs), [notices.rs](../src/gnome/notices.rs) | One banner per tab shows the most serious notice; the others wait for it to go. |
+| Notices | [notices.rs](../src/gnome/notices.rs) | One banner per tab shows the most serious notice; the others wait for it to go. |
 | Long work | [progress.rs](../src/gnome/progress.rs) | Nothing at first, then what is happening and Cancel. |
 | Recent documents, word count | [recent.rs](../src/gnome/recent.rs), [word_count.rs](../src/gnome/word_count.rs) | GTK's recent list, limited to Leaf's own entries; [statistics.rs](../src/statistics.rs) and `tools/everyday47-key-test.sh`. |
 | Resuming and reopening | [places.rs](../src/places.rs), [reopen.rs](../src/gnome/reopen.rs) | Caret places live in Leaf's state folder, not in the documents. `tools/finding48-pointer-test.sh`. |
@@ -91,7 +91,8 @@ session while inspecting it.
 | Paragraph/text panels | [paragraph.rs](../src/gnome/paragraph.rs), [format_controls.rs](../src/gnome/format_controls.rs), [adaptive.rs](../src/gnome/adaptive.rs), [text_palette.rs](../src/gnome/text_palette.rs) | [formatting.rs](../src/formatting.rs); formatting tests, `--paragraph-ui-test`. |
 | Clipboard | [clipboard.rs](../src/gnome/clipboard.rs) | Public engine fragments plus HTML/RTF/plain text; one cancellable read per tab, weak ownership and identity/revision/selection leases. `--clipboard-ui-test` checks external providers, one-step Undo and stale reads. |
 | Context, pinning and contained pages | [context.rs](../src/gnome/context.rs), [popovers.rs](../src/gnome/popovers.rs) | Context pointer, `--pin-ui-test`, `--adaptive-ui-test` in CI. |
-| Pinned format panels | [format_dock.rs](../src/gnome/format_dock.rs) | Pinning moves the body of a popover beside the page, or below it in narrow windows. Use `shown`, `body` and `dismiss`, never `pop.child()`: a docked popover has none. `--gnome145-ui-test`. |
+| Menus with submenus | [subject_menu.rs](../src/gnome/subject_menu.rs) | Images and tables: one page for each subject, inside the same popover. |
+| Format panels | [format_dock.rs](../src/gnome/format_dock.rs) | In narrow windows the body of a popover goes below the page. Use `shown`, `body` and `dismiss`, never `pop.child()`: a docked popover has none. `--gnome145-ui-test`. |
 | Toolbar and what is selected | [format_bar.rs](../src/gnome/format_bar.rs) | [toolbar.rs](../src/toolbar.rs) adds the tools of a table or a picture without changing the saved ones. `tests/toolbar_preferences.rs`. |
 | Units of measure | [units.rs](../src/gnome/units.rs) | Centimetres or inches from the region. Every length field goes through `units::input`. |
 | About, news and shortcuts | [about.rs](../src/gnome/about.rs) | News come from `data/releases/news.json`; the native shortcuts dialog where the installed libadwaita has it. |
