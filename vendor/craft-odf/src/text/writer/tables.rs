@@ -60,7 +60,10 @@ pub(in crate::text) fn cell_props(t: &FTable, ri: usize, g0: usize, c: &model::C
     let left = shared(line(c, |b| b.left), left_cell.and_then(|l| line(l, |b| b.right)));
     let bottom = shared(line(c, |b| b.bottom), below.and_then(|b| line(b, |x| x.top)));
     let top = if ri == 0 { line(c, |b| b.top) } else { None };
-    let right = if g0 + c.colspan.clamp(1, 63) as usize >= cols { line(c, |b| b.right) } else { None };
+    // (Leaf: or the row ends before the table does.)
+    let end = g0 + c.colspan.clamp(1, 63) as usize;
+    let taken: usize = row.iter().map(|x| x.colspan.clamp(1, 63) as usize).sum();
+    let right = if end >= cols.min(taken) { line(c, |b| b.right) } else { None };
     let mut m = c.margins.filter(|m| m.iter().all(|v| v.is_finite())).unwrap_or(WORD_CELL_MARGINS);
     // A right-to-left table's cells have their sides by its direction; ODF's are the page's.
     let (left, right) = if t.extra.as_ref().is_some_and(|x| x.rtl) {
@@ -150,6 +153,53 @@ impl Writer {
         format!("{}Cell{}", self.prefix, k + 1)
     }
 
+    /// Leaf: floating table `t` in a frame that waits for the paragraph after it, which it is
+    /// anchored to; false when it can't be (no such paragraph in `rest`, or it starts a page).
+    pub(super) fn floating_table(&mut self, t: &FTable, rest: &[FBlock], depth: usize) -> bool {
+        let floats = |t: &FTable| t.extra.as_ref().is_some_and(|x| x.float.is_some());
+        let Some(at) = t.extra.as_ref().and_then(|x| x.float).filter(|_| depth == 0) else { return false };
+        let anchor = rest.iter().find(|b| !matches!(b, FBlock::Table(t) if floats(t)));
+        let starts_page = matches!(t.rows.first().and_then(|r| r.first()).and_then(|c| c.blocks.first()), Some(FBlock::Para(p)) if p.page_break);
+        if starts_page || !matches!(anchor, Some(FBlock::Para(p)) if p.kept.is_none() && p.index.is_none()) {
+            return false;
+        }
+        // The page its section starts is that paragraph's.
+        self.pending_start = self.master.take();
+        let earlier = std::mem::take(&mut self.floats);
+        let mut plain = t.clone();
+        if let Some(x) = &mut plain.extra {
+            (x.float, x.left, x.align) = (None, Some(0.0), Some(Align::Left));
+        }
+        let mut inner = String::new();
+        self.table(&plain, &mut inner, depth);
+        let width: f32 = self.tables.last().map_or(0.0, |w| w.iter().sum());
+        let [left, top, right, bottom] = at.dist_from_text();
+        let float = craft_wordmodel::para::Float {
+            wrap: craft_wordmodel::para::Wrap::Square,
+            h_rel: at.h_rel,
+            v_rel: at.v_rel,
+            x: at.x,
+            y: at.y,
+            h_align: at.h_align,
+            v_align: at.v_align,
+            dist: left.max(right),
+            dist_top: top,
+            dist_bottom: bottom,
+            ..Default::default()
+        };
+        let (_, props, xy) = crate::text::frames::frame_of(&float, width, 0.0);
+        // From the column's edge, whatever the paragraph's indents.
+        let props = props.replace("style:horizontal-rel=\"paragraph-content\"", "style:horizontal-rel=\"paragraph\"");
+        let style = self.graphic_style(format!("{}{props} draw:stroke=\"none\" draw:fill=\"none\" fo:padding=\"0pt\" fo:border=\"none\"", super::FRAME_PARENT));
+        self.floats = format!(
+            "{earlier}<draw:frame draw:style-name=\"{style}\" draw:name=\"Frame{}\" text:anchor-type=\"paragraph\"{xy} svg:width=\"{}\" draw:z-index=\"0\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{}</draw:text-box></draw:frame>",
+            self.tables.len(),
+            pt(width),
+            inner.trim_end()
+        );
+        true
+    }
+
     pub(in crate::text) fn table(&mut self, t: &FTable, out: &mut String, depth: usize) {
         // As read, while it is what was read.
         if let Some(xml) = &t.kept
@@ -168,7 +218,8 @@ impl Writer {
             vec![468.0 / cols as f32; cols]
         };
         self.tables.push(widths);
-        self.table_looks.push(t.extra.as_ref().map(|x| (x.align, x.width_pct.filter(|p| *p < 100.0))).unwrap_or_default());
+        self.table_words.push(t.extra.as_ref().is_some_and(|x| x.word));
+        self.table_looks.push(t.extra.as_ref().map(|x| (x.align, x.width_pct.filter(|p| *p < 100.0), x.left.filter(|_| x.width_pct.is_none_or(|p| p < 100.0)))).unwrap_or_default());
         // Its first paragraph starting a page: the table does (§20.191).
         let first = t.rows.first().and_then(|r| r.first()).and_then(|c| c.blocks.first());
         self.table_spaces.push(t.extra.as_ref().map(|x| x.space).unwrap_or_default());

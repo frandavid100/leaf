@@ -12,6 +12,52 @@ async fn until(what: &str, done: impl Fn() -> bool) {
     panic!("timed out waiting for {what}");
 }
 
+/// An ODT file with a list to choose from, which Leaf reads as its text.
+fn foreign(folder: &Path) -> PathBuf {
+    let doc = wordcraft_doc::Document::from_text("Prices");
+    let bytes = wordcraft_formats::odt::export(&doc).unwrap();
+    let mut package = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let path = folder.join("foreign.odt");
+    let mut out = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for i in 0..package.len() {
+        let mut part = package.by_index(i).unwrap();
+        let name = part.name().unwrap().into_owned();
+        let mut content = Vec::new();
+        part.read_to_end(&mut content).unwrap();
+        if name == "content.xml" {
+            let xml = String::from_utf8(content).unwrap();
+            let list = r#"<text:drop-down text:name="d"><text:label text:value="Prices"/>Prices</text:drop-down>"#;
+            assert!(xml.contains(">Prices<"));
+            content = xml.replace(">Prices<", &format!(">{list}<")).into_bytes();
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        out.write_all(&content).unwrap();
+    }
+    out.finish().unwrap();
+    path
+}
+
+/// An ODT file that Leaf wrote with line numbers and a field of a mailing.
+fn only_for_leaf(folder: &Path) -> PathBuf {
+    let mut session = Session::new(wordcraft_doc::Document::from_text("Prices"));
+    for (command, args) in [
+        (
+            "layout.lineNumbers",
+            serde_json::json!({"mode": "continuous"}),
+        ),
+        (
+            "insert.field",
+            serde_json::json!({"instr": "MERGEFIELD Name", "result": "Ana"}),
+        ),
+    ] {
+        session.run(command, &args).unwrap();
+    }
+    let path = folder.join("own.odt");
+    wordcraft_gnome::saving::save(&mut session, &path).unwrap();
+    path
+}
+
 /// A document with a table, with or without space between its cells.
 fn file(folder: &Path, name: &str, spaced: bool) -> PathBuf {
     let mut session = Session::new(wordcraft_doc::Document::from_text("Prices"));
@@ -93,6 +139,23 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         eprintln!("LOSSES62_READY save");
         until("the notice to go", || !button.is_visible()).await;
         assert!(!ui.dirty.get());
+
+        // ODT files: what Leaf may lose of another application's, and what only Leaf shows.
+        for (name, path, icon) in [
+            ("foreign", foreign(&folder), "dialog-warning-symbolic"),
+            ("own", only_for_leaf(&folder), "dialog-information-symbolic"),
+        ] {
+            open(&path);
+            until(name, || {
+                button.is_visible() && button.icon_name().as_deref() == Some(icon)
+            })
+            .await;
+            glib::timeout_future(std::time::Duration::from_millis(500)).await;
+            eprintln!("LOSSES62_READY {name}-closed");
+            until("the explanation", || popover.is_visible()).await;
+            eprintln!("LOSSES62_READY {name}-open");
+            until("Escape", || !popover.is_visible()).await;
+        }
         std::fs::remove_dir_all(&folder).unwrap();
         eprintln!("LOSSES62_UI_OK");
         std::process::exit(0);

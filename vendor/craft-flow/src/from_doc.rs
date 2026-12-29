@@ -286,7 +286,8 @@ pub fn is_custom_style(doc: &Document, id: &str) -> bool {
     // The styles the kinds stand for, and the names formats write fixed styles under.
     let kinds =
         ["Normal", "Title", "Quote", super::types::CODE_STYLE, "FootnoteText", "EndnoteText", "Standard", "Footnote", "Endnote", "Quotations"];
-    let heading = id.strip_prefix("Heading").is_some_and(|n| n.len() == 1 && n.chars().all(|c| c.is_ascii_digit()));
+    // (Leaf: the kinds stop at Heading 6, and Heading 7 to 9 are styles of their own.)
+    let heading = id.strip_prefix("Heading").is_some_and(|n| matches!(n, "0" | "1" | "2" | "3" | "4" | "5" | "6"));
     !heading && !kinds.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == craft_wordmodel::styles::StyleKind::Paragraph)
 }
 
@@ -320,7 +321,9 @@ fn para_extra(doc: &Document, p: &craft_wordmodel::props::ParaProps) -> Option<B
         }
         tabs
     });
-    let style = p.style.clone().filter(|id| is_custom_style(doc, id));
+    // Leaf: an outline level of its own doesn't give a paragraph a heading's look.
+    let plain = p.outline_level.is_some() && p.style.as_deref().is_none_or(|id| id == "Normal");
+    let style = if plain { Some("Normal".into()) } else { p.style.clone().filter(|id| is_custom_style(doc, id)) };
     // Its own, else its custom style's: the kind doesn't say (it stops at Heading 6, and is the
     // heading style's where the style is based on one).
     let outline_level = p.outline_level.or_else(|| style.as_ref().and_then(|_| doc.styles.resolve_para(p).outline_level));
@@ -396,10 +399,43 @@ fn props_kind(doc: &Document, props: &ParaProps, blank: bool) -> (Kind, Option<L
                 .map_or(lv.start, |(_, s)| *s),
             list: n.num,
             num: n.num,
-            label: Some(super::types::Label::of_level(lv.format, &lv.text).placed(lv.indent, lv.hanging, lv.align)),
+            label: Some(level_label(lv)),
         })
     });
     (kind, list)
+}
+
+/// The label of list level `lv`. Leaf: a bullet that is a glyph of a symbol font is the
+/// character it stands for, and one without a character is no label.
+fn level_label(lv: &craft_wordmodel::numbering::Level) -> super::types::Label {
+    let text = match lv.chr.font.as_deref() {
+        Some(font) if lv.format == NumFormat::Bullet => craft_wordmodel::symbol_fonts::map_text(font, &lv.text),
+        _ => lv.text.clone(),
+    };
+    let format = if lv.format == NumFormat::Bullet && text.is_empty() { NumFormat::None } else { lv.format };
+    let mut label = super::types::Label::of_level(format, &text).placed(lv.indent, lv.hanging, lv.align);
+    label.follow = lv.suffix;
+    label
+}
+
+/// A column break in a paragraph's text.
+const COLUMN_BREAK: char = '\u{E}';
+
+/// Leaf: how the label of list item `p` is formatted beyond its paragraph's style: as its
+/// paragraph mark and, over it, as its level says.
+fn marker_props(doc: &Document, p: &Paragraph) -> Option<Box<CharProps>> {
+    let at = doc.styles.resolve_para(&p.props).numbering?;
+    let level = doc.numbering.level(at.num, at.level)?;
+    let mut own = CharProps { ins: None, del: None, fmt_change: None, ..p.mark.clone() };
+    let mut of_level = level.chr.clone();
+    if level.format == NumFormat::Bullet {
+        // Its bullet is a character of any font (see [`level_label`]).
+        // It takes the font of the item's text, so that it makes the line no taller.
+        let text = p.runs.first().and_then(|r| r.props.font.clone());
+        (own.font, of_level.font) = (text, None);
+    }
+    own.overlay(&of_level);
+    (!own.is_empty()).then(|| Box::new(own))
 }
 
 fn media_ext(key: &str, data: &[u8]) -> String {
@@ -505,6 +541,13 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts, links
             }
             vec![inline]
         }
+        // Leaf: a check box of an older form has no text of its own: the box it shows.
+        InlineObject::FieldStart { instr, form, .. } if opts.fields && opts.paras && check_box(form).is_some() => {
+            vec![Inline::FieldStart(instr.clone()), Inline::Text(check_box(form)?.into(), f.clone())]
+        }
+        InlineObject::Field { form, .. } if opts.paras && check_box(form).is_some() => {
+            vec![Inline::Text(check_box(form)?.into(), f.clone())]
+        }
         InlineObject::FieldStart { instr, .. } if opts.fields => vec![Inline::FieldStart(instr.clone())],
         InlineObject::FieldEnd if opts.fields => vec![Inline::FieldEnd],
         // Where a bookmark ends, so it covers its text (Word's `_GoBack` is the last edit's spot).
@@ -514,6 +557,19 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts, links
         }
         _ => return None,
     })
+}
+
+/// What the check box of an older form with definition `form` shows.
+fn check_box(form: &str) -> Option<&'static str> {
+    use craft_wordmodel::legacy_form::LegacyForm;
+    if form.is_empty() {
+        return None;
+    }
+    match LegacyForm::parse(form)? {
+        LegacyForm::CheckBox { checked: true, .. } => Some("\u{2612}"),
+        LegacyForm::CheckBox { .. } => Some("\u{2610}"),
+        _ => None,
+    }
 }
 
 /// The freeform a `w` × `h` frame shape with border `corner` (see
@@ -676,9 +732,11 @@ fn list_identity(doc: &Document, num: u32) -> u32 {
 
 /// The spacing and indents a paragraph sets itself (its style's are not included).
 fn direct_spacing(p: &craft_wordmodel::props::ParaProps) -> Spacing {
+    // Leaf: automatic spacing is what Word shows for it, not the number kept beside it.
+    let shown = |auto: Option<bool>, own: Option<f32>| if auto == Some(true) { Some(craft_wordmodel::resolve::AUTO_SPACING) } else { own };
     Spacing {
-        before: p.space_before,
-        after: p.space_after,
+        before: shown(p.space_before_auto, p.space_before),
+        after: shown(p.space_after_auto, p.space_after),
         line: p.line_spacing,
         left: p.indent_left,
         right: p.indent_right,
@@ -728,6 +786,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
         fmt_change: None,
         extra: None,
         mark: None,
+        marker: None,
         kept: None,
         wrap: None,
         index: None,
@@ -767,7 +826,13 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
         }
         let mut buf = String::new();
         for c in text.chars() {
-            if c == PAGE_BREAK {
+            // Leaf: a paragraph with text before a column break goes on in another one.
+            let turns = c == COLUMN_BREAK
+                && !hidden
+                && opts.paras
+                && doc.settings.odf.is_none()
+                && (!buf.is_empty() || !out.inlines.is_empty());
+            if c == PAGE_BREAK || turns {
                 if !hidden {
                     out.push_text(&std::mem::take(&mut buf), &f);
                     let extra = out.extra.as_ref().and_then(|x| {
@@ -781,7 +846,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
                         list: None,
                         align: p.props.align,
                         rtl: out.rtl,
-                        page_break: true,
+                        page_break: !turns,
                         keep_next: p.props.keep_next.unwrap_or(false),
                         inlines: Vec::new(),
                         spacing: direct_spacing(&p.props),
@@ -792,6 +857,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
                         fmt_change: None,
                         extra,
                         mark: None,
+                        marker: None,
                         kept: None,
                         wrap: None,
                         index: None,
@@ -806,6 +872,10 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
                     } else {
                         done.push(prev);
                     }
+                }
+                if turns {
+                    // Its first character says what it starts.
+                    buf.push(c);
                 }
                 continue;
             }
@@ -931,6 +1001,9 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
     // The paragraph that ends a section carries its properties (the last piece of it does).
     out.section.clone_from(&p.section);
     out.mark = empty_mark(&out, p, opts);
+    if opts.paras && out.list.is_some() {
+        out.marker = marker_props(doc, p);
+    }
     // Still what the file it came from had (a whole paragraph): its markup, for its format. Not
     // for one starting a page: the break may be its element's or the one before's (a break after
     // it), and only the model says which is written where.
@@ -1221,15 +1294,35 @@ fn flow_paras_at(doc: &Document, p: &Paragraph, opts: FlowOpts, at: &mut ItemTex
     paras
 }
 
+/// Leaf: whether the automatic space before and after paragraph `p`, block `i` of `bl`, isn't
+/// shown: Word leaves none above the first block, nor between two list items.
+fn unseen_auto_spacing(doc: &Document, bl: &Blocks, i: usize, p: &Paragraph) -> [bool; 2] {
+    let shown = doc.styles.resolve_para(&p.props);
+    if !shown.before_auto && !shown.after_auto {
+        return [false; 2];
+    }
+    let listed = |k: Option<usize>| {
+        k.and_then(|k| bl.get(k)).is_some_and(|b| match &**b {
+            Block::Para(q) => doc.styles.resolve_para(&q.props).numbering.is_some_and(|n| n.num != 0),
+            Block::Table(_) => false,
+        })
+    };
+    let item = listed(Some(i));
+    [shown.before_auto && (i == 0 || (item && listed(i.checked_sub(1)))), shown.after_auto && item && listed(Some(i + 1))]
+}
+
 fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, links: &mut DrawingLinks) -> Vec<FBlock> {
     let mut out = Vec::new();
     let mut skip = 0usize;
     let mut at: ItemText = [None; 9];
+    // Leaf: the block after a paragraph that ends with a page break starts the page.
+    let mut turn = false;
     for (i, b) in bl.iter().enumerate() {
         if skip > 0 {
             skip -= 1;
             continue;
         }
+        let (starts, first) = (std::mem::take(&mut turn), out.len());
         // An index kept as read, while every paragraph it takes still is what was read: its
         // flow paragraphs, the first carrying its markup and how many there are.
         if tracked.paras
@@ -1250,7 +1343,22 @@ fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, lin
             continue;
         }
         match &**b {
-            Block::Para(p) => out.extend(flow_paras_at(doc, p, tracked, &mut at, links).into_iter().map(FBlock::Para)),
+            Block::Para(p) => {
+                let from = out.len();
+                out.extend(flow_paras_at(doc, p, tracked, &mut at, links).into_iter().map(FBlock::Para));
+                if tracked.paras {
+                    if depth == 0 && doc.settings.odf.is_none() {
+                        turn = mark_stays(&mut out, from, p, bl.get(i + 1).is_some());
+                    }
+                    let [before, after] = unseen_auto_spacing(doc, bl, i, p);
+                    if before && let Some(FBlock::Para(first)) = out.get_mut(from..).and_then(<[_]>::first_mut) {
+                        first.spacing.before = Some(0.0);
+                    }
+                    if after && let Some(FBlock::Para(last)) = out.get_mut(from..).and_then(<[_]>::last_mut) {
+                        last.spacing.after = Some(0.0);
+                    }
+                }
+            }
             Block::Table(t) if depth < MAX_DEPTH => out.push(FBlock::Table(flow_table(doc, t, depth, tracked, links))),
             Block::Table(t) => {
                 for r in &t.rows {
@@ -1260,8 +1368,36 @@ fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts, lin
                 }
             }
         }
+        if starts {
+            let at = match out.get_mut(first) {
+                Some(FBlock::Table(t)) => t.rows.first_mut().and_then(|r| r.first_mut()).and_then(|c| c.blocks.first_mut()),
+                other => other,
+            };
+            if let Some(FBlock::Para(p)) = at {
+                p.page_break = true;
+            }
+        }
     }
     out
+}
+
+/// Leaf: paragraph `p`, whose flow paragraphs are those of `out` from `from` on, ends with a page
+/// break and `more` follows it: in Word its mark stays with the break, and what follows starts the
+/// page. Its empty last piece is left out, or stays where it is when it is the only one.
+fn mark_stays(out: &mut Vec<FBlock>, from: usize, p: &Paragraph, more: bool) -> bool {
+    let pieces = out.len() - from;
+    let Some(FBlock::Para(last)) = out.last_mut().filter(|_| more && pieces > 0 && p.text.ends_with(PAGE_BREAK) && p.section.is_none()) else {
+        return false;
+    };
+    if !last.page_break || !last.inlines.is_empty() {
+        return false;
+    }
+    if pieces > 1 {
+        out.pop();
+    } else {
+        last.page_break = false;
+    }
+    true
 }
 
 /// Word's default cell margins (top, left, bottom, right), points.
@@ -1396,6 +1532,17 @@ fn with_cell_text(doc: &Document, blocks: &Blocks, styled: &StyledCell, margins:
         .collect()
 }
 
+/// Leaf: how far past its indent a table's edge stands from the text around it: up to Word 2010
+/// a table outside others lines its first cell's text up with that, when it has an indent of its
+/// own or a style (as the engine lays it out).
+pub(super) fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
+    if depth > 0 || doc.settings.effective_compat_mode() >= 15 || (t.props.indent.is_none() && t.props.style.is_none()) {
+        return 0.0;
+    }
+    let own = t.props.cell_margins.unwrap_or(WORD_CELL_MARGINS);
+    t.rows.first().and_then(|r| r.cells.first()).map_or(own, |c| c.props.resolved_margins(own))[1]
+}
+
 fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links: &mut DrawingLinks) -> FTable {
     let mut rows = Vec::new();
     // Formats that keep cell formatting get the table style's and the table's borders cell by cell.
@@ -1483,6 +1630,18 @@ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links:
         super::types::TableExtra {
             align: t.props.align,
             width: t.props.width,
+            word: doc.settings.odf.is_none(),
+            float: t.props.float.filter(|_| depth == 0 && doc.settings.odf.is_none()).map(|f| {
+                // Up to Word 2010 its first cell's text stands at `x`, as with an indent.
+                let mut placed = t.clone();
+                placed.props.indent = Some(0.0);
+                craft_wordmodel::props::TableFloat { x: f.x - table_outdent(doc, &placed, 0), ..f }
+            }),
+            // Leaf: one laid out as Word's (in a document that isn't ODF's, or moved in one).
+            left: ((doc.settings.odf.is_none() || t.props.indent.is_some())
+                && !t.props.bidi_visual
+                && matches!(t.props.align, None | Some(craft_wordmodel::props::Align::Left)))
+            .then(|| t.props.indent.unwrap_or(0.0) - table_outdent(doc, t, depth)),
             width_pct: t.props.width_pct,
             heights,
             keep_rows: t.rows.iter().map(|r| r.props.cant_split).collect(),

@@ -35,7 +35,16 @@ lets you change and offers to allow editing, asking for the password if it has o
 
 Item 62, a discreet notice: when a DOCX has parts that Leaf neither shows nor keeps, a button
 appears in the header, names them and offers to save a copy. It appears in 190 of the 5,000
-documents. ODT files are not checked. Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+documents, and in ODT files too (below). Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+
+Items 63 to 66, saving as ODT without losses: comments, notes, indexes, equations, floating
+pictures, columns and everything else that Leaf has come back from an ODT file, and none is refused
+(964 of the 5,000 were). What OpenDocument can't say goes in a copy of the document inside the
+file, which other applications ignore; once one of them saves the file, only what it shows is left.
+The same header button says which parts only Leaf will show, and which parts of an ODT made elsewhere can
+be lost. LibreOffice also shows Word documents saved as ODT more like the original. An ODT file
+is about a quarter larger than without the copy.
+Tests: `tests/odt_saving.rs`, `tools/losses62-key-test.sh`.
 
 Item 51, older Word files: `.doc` opens as a new document, to be saved as DOCX or ODT, and the
 original is never written over. Tables whose rows have different cells are no longer broken

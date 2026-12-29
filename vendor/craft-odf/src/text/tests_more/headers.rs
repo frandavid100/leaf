@@ -365,8 +365,8 @@ fn different_odd_and_even_pages_changed_in_a_file_is_saved() {
     d.settings.even_odd_headers = false;
     let saved = export(&d).unwrap();
     let s = crate::text::tests::entry(&saved, "styles.xml");
-    // Leaf keeps the header out of use, hidden, so it can be turned on again.
-    assert!(s.contains(r#"<style:header-left style:display="false">"#) && s.contains("Right head"), "off: {s}");
+    // Written hidden, LibreOffice would leave the left pages without any.
+    assert!(!s.contains("<style:header-left") && s.contains("Right head"), "off: {s}");
     assert!(!import(&saved).unwrap().settings.even_odd_headers);
 
     // Off in the file, and turned on: left pages have their own header, an empty one so far.

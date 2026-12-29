@@ -253,9 +253,13 @@ pub(super) struct Writer {
     /// Table styles: (name, column widths).
     tables: Vec<Vec<f32>>,
     /// Each table's alignment and relative width (percent), by table.
-    table_looks: Vec<(Option<Align>, Option<f32>)>,
+    table_looks: Vec<(Option<Align>, Option<f32>, Option<f32>)>,
     /// Each table's whether it starts a page (its first paragraph does).
     table_breaks: Vec<bool>,
+    /// Leaf: which are laid out as Word's (see `TableExtra::word`).
+    table_words: Vec<bool>,
+    /// Leaf: the frames of the floating tables read, until the paragraph they are anchored to.
+    floats: String,
     /// Each table's own space above and below, points.
     table_spaces: Vec<[Option<f32>; 2]>,
     /// Whether each table's columns run right to left (`style:writing-mode`, §20.404.7).
@@ -350,6 +354,19 @@ pub(super) struct Writer {
     part: usize,
 }
 
+/// Leaf: `text:label-followed-by` (§19.828) for what follows a list's label.
+pub(in crate::text) fn follow_name(follow: craft_wordmodel::numbering::LevelSuffix) -> &'static str {
+    use craft_wordmodel::numbering::LevelSuffix as L;
+    match follow {
+        L::Tab => "listtab",
+        L::Space => "space",
+        L::Nothing => "nothing",
+    }
+}
+
+/// Leaf: what starts the properties of a paragraph that belongs to no list.
+const NO_LIST: char = '\u{3}';
+
 impl Writer {
     /// A writer whose names all start with `prefix`.
     pub(super) fn with_prefix(prefix: &'static str) -> Self {
@@ -385,6 +402,7 @@ impl Writer {
     fn para_style_at(&mut self, p: &Para, start: Option<&SecStart>) -> String {
         let named = p.extra.as_ref().and_then(|x| x.style.as_deref());
         let parent = match (p.kind, self.note_parent, named) {
+            (_, _, Some("Normal")) => "Standard".to_string(),
             // A custom style: written as a common style of the same name (see `custom_styles`).
             (_, _, Some(id)) => {
                 self.named.insert(id.to_string());
@@ -395,6 +413,11 @@ impl Writer {
             _ => parent_style(p.kind).to_string(),
         };
         let mut props = String::new();
+        // Leaf: one with an outline level of its own isn't in the headings' list, which would
+        // give it a label's room in LibreOffice, and take the number of an item of another list.
+        if matches!(p.kind, Kind::Heading(_)) && named.is_some() && (named == Some("Normal") || p.list.is_some()) {
+            props.push(NO_LIST);
+        }
         match p.align {
             Some(Align::Center) => props.push_str(" fo:text-align=\"center\""),
             Some(Align::Right) => props.push_str(" fo:text-align=\"end\""),
@@ -441,11 +464,12 @@ impl Writer {
             props.push_str(" style:writing-mode=\"rl-tb\"");
         }
         // How its lines break across pages (§20.247, §20.251, §20.250).
-        if p.extra.as_ref().and_then(|x| x.keep_lines) == Some(true) {
-            props.push_str(" fo:keep-together=\"always\"");
+        // (Leaf: stated either way, since the styles state theirs.)
+        if let Some(on) = p.extra.as_ref().and_then(|x| x.keep_lines) {
+            props.push_str(if on { " fo:keep-together=\"always\"" } else { " fo:keep-together=\"auto\"" });
         }
-        if p.extra.as_ref().and_then(|x| x.widow_control) == Some(false) {
-            props.push_str(" fo:widows=\"0\" fo:orphans=\"0\"");
+        if let Some(on) = p.extra.as_ref().and_then(|x| x.widow_control) {
+            props.push_str(if on { " fo:widows=\"2\" fo:orphans=\"2\"" } else { " fo:widows=\"0\" fo:orphans=\"0\"" });
         }
         // The children go after a separator in the key; text properties (hyphenation, a text
         // property in ODF, §20.217) after another.
@@ -654,6 +678,13 @@ impl Writer {
                         prev_space = text.ends_with(' ');
                     }
                 }
+                // Leaf: a control of the text, not of a form.
+                Inline::Control { control, text, fmt } if super::forms::in_text(control) => {
+                    let mut inner = String::new();
+                    self.plain_inlines(&[Inline::Text(text.clone(), fmt.clone())], &mut inner);
+                    out.push_str(&super::forms::content_control(control, &inner));
+                    prev_space = text.ends_with(' ');
+                }
                 Inline::Control { control, text, fmt } => {
                     let id = format!("control{}", self.forms.len() + 1);
                     match super::forms::form_xml(control, text, &id, self.forms.len() + 1).filter(|_| self.forms_allowed) {
@@ -782,18 +813,27 @@ impl Writer {
         self.part = 0;
         let style = self.para_style_at(p, start.as_ref());
         self.cur_style = style.clone();
+        // Leaf: how a list item's label looks, where LibreOffice keeps it.
+        let marker = p
+            .marker
+            .as_deref()
+            .filter(|_| p.list.is_some())
+            .and_then(|m| self.text_style(&props::props_fmt(m)))
+            .map(|n| format!(" loext:marker-style-name=\"{n}\""))
+            .unwrap_or_default();
         let tag = match p.kind {
             Kind::Heading(n) => {
                 // Its own outline level when it sets one apart from its style's.
                 let level = p.extra.as_ref().and_then(|x| x.outline_level).map_or(n.into(), |l| u32::from(l) + 1);
-                out.push_str(&format!("<text:h text:style-name=\"{style}\" text:outline-level=\"{}\">", level.clamp(1, 10)));
+                out.push_str(&format!("<text:h text:style-name=\"{style}\" text:outline-level=\"{}\"{marker}>", level.clamp(1, 10)));
                 "</text:h>"
             }
             _ => {
-                out.push_str(&format!("<text:p text:style-name=\"{style}\">"));
+                out.push_str(&format!("<text:p text:style-name=\"{style}\"{marker}>"));
                 "</text:p>"
             }
         };
+        out.push_str(&std::mem::take(&mut self.floats));
         let tracked = paras.len() > 1
             || p.inlines.iter().any(|i| matches!(i, Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. } if f.ins.is_some() || f.del.is_some()));
         if tracked {
@@ -980,6 +1020,10 @@ impl Writer {
             }
             match b {
                 FBlock::Table(t) => {
+                    if self.floating_table(t, blocks.get(i + 1..).unwrap_or(&[]), depth) {
+                        i += 1;
+                        continue;
+                    }
                     if depth < model::MAX_DEPTH {
                         let wrap = t.wrap.as_deref().filter(|_| self.wraps_at(depth));
                         let skipped = self.open_wrap(wrap, out);
@@ -1139,18 +1183,24 @@ impl Writer {
             s.push_str(&format!("<style:style style:name=\"{n}\" style:family=\"text\"{parent}><style:text-properties{props}/></style:style>"));
         }
         for ((parent, props, master), n) in &self.para_styles {
+            // Leaf: a paragraph with an outline level of its own (see [`Writer::para_style_at`]).
+            let (list, props) = match props.strip_prefix(NO_LIST) {
+                Some(rest) => (" style:list-style-name=\"\"", rest),
+                None => ("", props.as_str()),
+            };
             let master = if master.is_empty() { String::new() } else { format!(" style:master-page-name=\"{}\"", x(master)) };
             let (props, text) =
-                props.split_once('\u{2}').map_or((props.as_str(), String::new()), |(p, t)| (p, format!("<style:text-properties{t}/>")));
+                props.split_once('\u{2}').map_or((props, String::new()), |(p, t)| (p, format!("<style:text-properties{t}/>")));
             let (attrs, children) = props.split_once('\u{1}').unwrap_or((props, ""));
             s.push_str(&format!(
-                "<style:style style:name=\"{n}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{master}><style:paragraph-properties{attrs}>{children}</style:paragraph-properties>{text}</style:style>"
+                "<style:style style:name=\"{n}\" style:family=\"paragraph\" style:parent-style-name=\"{parent}\"{list}{master}><style:paragraph-properties{attrs}>{children}</style:paragraph-properties>{text}</style:style>"
             ));
         }
         for (i, kinds) in self.list_styles.iter().enumerate() {
             s.push_str(&format!("<text:list-style style:name=\"{}L{}\">", self.prefix, i + 1));
             for (l, out) in kinds.iter().enumerate() {
-                let ordered = &out.ordered;
+                // (Leaf: a level without a label is a number of no format.)
+                let ordered = &(out.ordered || out.label.is_some_and(|l| l.format == craft_wordmodel::section::NumFormat::None));
                 let lv = l + 1;
                 // The level's own place, else WordCraft's default: 36 pt a level, hanging 18 pt.
                 let (indent, hanging) = out.label.and_then(|lb| lb.position()).unwrap_or((36.0 * lv as f32, 18.0));
@@ -1159,8 +1209,9 @@ impl Writer {
                     Some(Align::Center) => " fo:text-align=\"center\"",
                     _ => "",
                 };
+                let follow = follow_name(out.label.map(|l| l.follow).unwrap_or_default());
                 let props = format!(
-                    "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"{align}><style:list-level-label-alignment text:label-followed-by=\"listtab\" text:list-tab-stop-position=\"{}\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
+                    "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"{align}><style:list-level-label-alignment text:label-followed-by=\"{follow}\" text:list-tab-stop-position=\"{}\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
                     pt(indent),
                     pt(-hanging),
                     pt(indent)
@@ -1206,10 +1257,13 @@ impl Writer {
                 None => (String::new(), String::new()),
             };
             // Aligned, or narrower than the text: as wide as its columns, with its relative width.
-            let (align, pct) = self.table_looks.get(i).copied().unwrap_or_default();
+            let (align, pct, left) = self.table_looks.get(i).copied().unwrap_or_default();
             let brk = if self.table_breaks.get(i).copied().unwrap_or(false) { " fo:break-before=\"page\"" } else { "" };
             let rtl = self.table_dirs.get(i).copied().unwrap_or(false);
-            let align = tables::odf_align(align, pct.is_some(), rtl);
+            // Leaf: a table with a place of its own, unless it fills the text.
+            let model = if self.table_words.get(i) == Some(&true) { " table:border-model=\"collapsing\"" } else { "" };
+            let align = tables::odf_align(align, pct.is_some() || left.is_some(), rtl);
+            let left = left.filter(|v| v.is_finite() && *v != 0.0).map(|v| format!(" fo:margin-left=\"{}\"", pt(v.clamp(-1584.0, 1584.0)))).unwrap_or_default();
             let rel = pct.map(|p| format!(" style:rel-width=\"{}%\"", (p * 100.0).round() / 100.0)).unwrap_or_default();
             let space: String = ["fo:margin-top", "fo:margin-bottom"]
                 .iter()
@@ -1220,7 +1274,7 @@ impl Writer {
             // turn a table written left to right.
             let dir = if rtl { " style:writing-mode=\"rl-tb\"" } else { " style:writing-mode=\"lr-tb\"" };
             s.push_str(&format!(
-                "<style:style style:name=\"Table{tn}\" style:family=\"table\"{master}><style:table-properties style:width=\"{}\"{rel} table:align=\"{align}\"{space}{number}{brk}{dir}/></style:style>",
+                "<style:style style:name=\"Table{tn}\" style:family=\"table\"{master}><style:table-properties style:width=\"{}\"{rel} table:align=\"{align}\"{left}{model}{space}{number}{brk}{dir}/></style:style>",
                 pt(total)
             ));
             for (c, w) in widths.iter().enumerate() {

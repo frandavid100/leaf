@@ -232,7 +232,7 @@ fn hidden_controls_are_kept() {
     // A hidden control (a value the form sends, not shown) has no place in the text.
     let hidden = r#"<form:hidden form:name="Source" xml:id="control1" form:id="control1" form:value="web &amp; mail"><form:properties><form:property form:property-name="Tag" office:value-type="string" office:string-value="t"/></form:properties></form:hidden>"#;
     let content = format!(
-        r#"<office:document-content {NS_T} {NS_F}><office:body><office:text><office:forms><form:form form:name="Form">{hidden}<form:text form:name="Name" form:id="control2"/></form:form></office:forms><text:p>Name <draw:control draw:control="control2"/></text:p></office:text></office:body></office:document-content>"#
+        r#"<office:document-content {NS_T} {NS_F}><office:body><office:text><office:forms><form:form form:name="Form">{hidden}<form:text form:name="Name" form:id="control2"/></form:form></office:forms><text:p>Name <draw:control draw:control="control2" svg:width="2cm" svg:height="0.5cm"/></text:p></office:text></office:body></office:document-content>"#
     );
     let saved = export(&import(&package(&content, None)).unwrap()).unwrap();
     let c = entry(&saved, "content.xml");

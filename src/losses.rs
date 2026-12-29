@@ -1,4 +1,5 @@
-//! What a Word file contains that Leaf neither shows nor keeps when it saves.
+//! What a file contains that Leaf neither shows nor keeps when it saves, and what an ODT file
+//! that Leaf saves has only for Leaf.
 //!
 //! Nothing here lists what the engine supports: the file is compared with what would be
 //! written in its place, so a part stops being reported as soon as the engine keeps it.
@@ -6,7 +7,7 @@ use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Cursor, Read, Seek};
 use std::path::Path;
-use wordcraft_doc::Document;
+use wordcraft_doc::{Document, InlineObject, control::ControlKind, section::SectionStart};
 use wordcraft_gnome::t;
 
 /// More than any part of a real document; a damaged or hostile file stops here.
@@ -21,6 +22,13 @@ pub enum Part {
     Patterns,
     PictureColors,
     EmbeddedFiles,
+    LinkedPictures,
+    FormFields,
+    Fields,
+    Indexes,
+    Sections,
+    PageSetup,
+    Changes,
 }
 
 impl Part {
@@ -33,30 +41,55 @@ impl Part {
             Self::Patterns => t!("Shapes filled with a pattern"),
             Self::PictureColors => t!("Color changes in pictures"),
             Self::EmbeddedFiles => t!("Files embedded in the document"),
+            Self::LinkedPictures => t!("Pictures linked to other files"),
+            Self::FormFields => t!("Form fields"),
+            Self::Fields => t!("Fields that update by themselves"),
+            Self::Indexes => t!("Indexes"),
+            Self::Sections => t!("Protected, hidden or linked sections"),
+            Self::PageSetup => t!("Page setup of some sections"),
+            Self::Changes => t!("Tracked moves and formatting changes"),
         }
     }
 }
 
 pub type Parts = BTreeMap<Part, usize>;
 
-/// The parts of a DOCX file that may be lost, and how many of each it has.
+/// Whether the file is an ODT file, by its name.
+pub fn is_odt(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("odt"))
+}
+
+/// The parts of a DOCX or ODT file that may be lost, and how many of each it has.
 pub fn in_file(path: &Path) -> Parts {
-    if !path
+    let docx = path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
-    {
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"));
+    if !docx && !is_odt(path) {
         return Parts::new();
     }
     // A file with a password isn't a ZIP package, so nothing is said about it.
     std::fs::File::open(path).map_or_else(|_| Parts::new(), count)
 }
 
-/// The parts of `file` that saving `doc` as DOCX would leave out.
-pub fn lost(file: &Parts, doc: &Document) -> Vec<Part> {
+/// The key under which the ODT reader leaves the source markup of what isn't edited.
+const SOURCE_MARKUP: &str = "leaf-odf-kept";
+
+/// The parts of `file` that saving `doc` in its format would leave out. An ODT file keeps
+/// them until the text around them is edited, so they are looked for as if all of it was.
+pub fn lost(file: &Parts, doc: &Document, odt: bool) -> Vec<Part> {
     if file.is_empty() {
         return Vec::new();
     }
-    let Ok(bytes) = wordcraft_engine::io::save_bytes("copy.docx", doc) else {
+    let bytes = if odt {
+        let mut edited = doc.clone();
+        edited.kept = Default::default();
+        edited.passthrough.remove(SOURCE_MARKUP);
+        wordcraft_formats::odt::export(&edited)
+    } else {
+        wordcraft_engine::io::save_bytes("copy.docx", doc)
+    };
+    let Ok(bytes) = bytes else {
         return Vec::new();
     };
     let kept = count(Cursor::new(bytes));
@@ -64,6 +97,121 @@ pub fn lost(file: &Parts, doc: &Document) -> Vec<Part> {
         .filter(|(part, n)| kept.get(part).unwrap_or(&0) < n)
         .map(|(part, _)| *part)
         .collect()
+}
+
+/// The parts of `doc` that other applications won't find in it once it is saved as ODT. Leaf
+/// does: the file carries what OpenDocument has no form for.
+pub fn only_for_leaf(doc: &Document) -> Vec<Part> {
+    let Ok(standard) = wordcraft_formats::odt::export(doc)
+        .and_then(|bytes| wordcraft_formats::odt::import(&bytes).map_err(|e| e.to_string()))
+    else {
+        return Vec::new();
+    };
+    let standard = contents(&standard);
+    let mut parts: Vec<Part> = contents(doc)
+        .into_iter()
+        .filter(|(what, n)| standard.get(what).unwrap_or(&0) < n)
+        .map(|((part, _), _)| part)
+        .collect();
+    parts.dedup();
+    parts
+}
+
+/// What the document shows that a format may have no form for, by its kind and name.
+fn contents(doc: &Document) -> BTreeMap<(Part, String), usize> {
+    let mut found = BTreeMap::new();
+    let mut add = |part, name: &str| *found.entry((part, name.to_owned())).or_insert(0) += 1;
+    for story in doc.shown_stories() {
+        for path in doc.para_paths(story) {
+            let Some(p) = doc.para(story, &path) else {
+                continue;
+            };
+            p.objects.iter().for_each(|o| object(o, &mut add));
+        }
+    }
+    let sections = doc.sections();
+    for (_, section) in &sections {
+        for (name, on) in [
+            ("lines", section.line_numbers.is_some()),
+            ("alignment", section.valign != Default::default()),
+            ("direction", section.text_direction != Default::default()),
+            ("gutter", section.gutter != 0.),
+        ] {
+            if on {
+                add(Part::PageSetup, name);
+            }
+        }
+    }
+    // The first one starts where the document does.
+    for (_, section) in sections.iter().skip(1) {
+        if matches!(
+            section.start,
+            SectionStart::EvenPage | SectionStart::OddPage
+        ) {
+            add(Part::PageSetup, "start");
+        }
+    }
+    if wordcraft_engine::cmd::review::has_format_changes(doc) {
+        add(Part::Changes, "format");
+    }
+    if doc.revisions.iter().any(|r| r.move_name.is_some()) {
+        add(Part::Changes, "move");
+    }
+    // How often a field appears says little: the standard text repeats headers and footers.
+    for ((part, _), n) in &mut found {
+        if *part == Part::Fields {
+            *n = 1;
+        }
+    }
+    found
+}
+
+fn object(object: &InlineObject, add: &mut impl FnMut(Part, &str)) {
+    match object {
+        InlineObject::Image { media, fx, ole, .. } => {
+            if media.starts_with("linked:") {
+                add(Part::LinkedPictures, "");
+            }
+            if ole.is_some() {
+                add(Part::EmbeddedFiles, "");
+            }
+            if fx.bright != 0 || fx.contrast != 0 || fx.transparency != 0 {
+                add(Part::PictureColors, "");
+            }
+            if fx.outline.is_some() {
+                add(Part::Effects, "outline");
+            }
+        }
+        InlineObject::Shape { effects, .. } if *effects != Default::default() => {
+            add(Part::Effects, "");
+        }
+        InlineObject::Group { children, .. } => {
+            children.iter().for_each(|c| self::object(&c.obj, add));
+        }
+        InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. } => {
+            let name = instr.split_whitespace().next().unwrap_or_default();
+            let name = name.to_ascii_uppercase();
+            match name.as_str() {
+                // These show nothing, or a link whose text says it all.
+                "" | "HYPERLINK" | "PRIVATE" | "TC" | "XE" => {}
+                _ if name.starts_with("FORM") => add(Part::FormFields, &name),
+                _ if name.starts_with('=') => add(Part::Fields, "="),
+                _ => add(Part::Fields, &name),
+            }
+        }
+        InlineObject::ControlStart { control } => {
+            let kind = match &control.kind {
+                ControlKind::Text { .. } => "text",
+                ControlKind::CheckBox { .. } => "check",
+                ControlKind::ComboBox { .. } | ControlKind::DropDown { .. } => "list",
+                ControlKind::Date { .. } => "date",
+                // The rest only surround text that is there without them.
+                _ => return,
+            };
+            add(Part::FormFields, kind);
+        }
+        _ => {}
+    }
 }
 
 fn count(file: impl Read + Seek) -> Parts {
@@ -76,6 +224,15 @@ fn count(file: impl Read + Seek) -> Parts {
         .filter_map(|name| Some(name.ok()?.into_owned()))
         .collect();
     for name in names {
+        if ["content.xml", "styles.xml"].contains(&name.as_str()) {
+            let mut xml = Vec::new();
+            if let Ok(file) = package.by_name(&name)
+                && file.take(LARGEST_PART).read_to_end(&mut xml).is_ok()
+            {
+                scan.read_odf(name == "content.xml", &xml);
+            }
+            continue;
+        }
         let Some(part) = name
             .strip_prefix("word/")
             .and_then(|name| name.strip_suffix(".xml"))
@@ -201,6 +358,21 @@ impl Scan {
         }
     }
 
+    fn read_odf(&mut self, content: bool, xml: &[u8]) {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        loop {
+            match reader.read_event() {
+                Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                    if let Some(found) = in_odf(&tag, content) {
+                        *self.found.entry(found).or_default() += 1;
+                    }
+                }
+                Ok(Event::Eof) | Err(_) => return,
+                Ok(_) => {}
+            }
+        }
+    }
+
     /// Only the bullets that a paragraph shows: Word lists many more than are used.
     fn finish(mut self) -> Parts {
         let styles = self.used_styles.iter().filter_map(|s| self.styles.get(s));
@@ -241,5 +413,133 @@ fn drawn(name: &str, tag: &BytesStart) -> Option<Part> {
         "a:clrChange" | "a:grayscl" | "a:duotone" | "a:biLevel" => Part::PictureColors,
         "o:OLEObject" => Part::EmbeddedFiles,
         _ => return None,
+    })
+}
+
+/// The elements of ODF's text fields (ODF 1.3 §7) that show something worked out.
+const ODF_FIELDS: [&str; 47] = [
+    "author-initials",
+    "author-name",
+    "bibliography-mark",
+    "bookmark-ref",
+    "chapter",
+    "character-count",
+    "conditional-text",
+    "creation-date",
+    "creation-time",
+    "creator",
+    "database-display",
+    "database-name",
+    "database-row-number",
+    "date",
+    "dde-connection",
+    "description",
+    "editing-cycles",
+    "editing-duration",
+    "execute-macro",
+    "expression",
+    "file-name",
+    "hidden-paragraph",
+    "hidden-text",
+    "image-count",
+    "initial-creator",
+    "keywords",
+    "measure",
+    "modification-date",
+    "modification-time",
+    "note-ref",
+    "page-continuation",
+    "page-count",
+    "page-number",
+    "page-variable-get",
+    "paragraph-count",
+    "print-date",
+    "print-time",
+    "printed-by",
+    "reference-ref",
+    "sequence",
+    "sequence-ref",
+    "subject",
+    "table-count",
+    "template-name",
+    "time",
+    "title",
+    "word-count",
+];
+const ODF_FIELD_GROUPS: [&str; 5] = [
+    "sender-",
+    "variable-",
+    "user-field-",
+    "user-defined",
+    "text-input",
+];
+const ODF_INDEXES: [&str; 7] = [
+    "alphabetical-index",
+    "bibliography",
+    "illustration-index",
+    "object-index",
+    "table-index",
+    "table-of-content",
+    "user-index",
+];
+
+/// What element `tag` of an ODT file is, when Leaf may lose it. The common styles name bullets
+/// that no list uses, so those count only in the content.
+fn in_odf(tag: &BytesStart, content: bool) -> Option<Part> {
+    let name = tag.name();
+    let name = std::str::from_utf8(name.as_ref()).ok()?;
+    let value = |name: &str| attribute(tag, name);
+    // Not stated, or stated as what it is without it.
+    let changed = |name: &str, plain: &str| value(name).is_some_and(|v| v != plain);
+    Some(match name {
+        "text:list-level-style-image" if content => Part::PictureBullets,
+        "field:fieldmark"
+        | "field:fieldmark-start"
+        | "text:drop-down"
+        | "draw:control"
+        | "loext:content-control" => Part::FormFields,
+        "draw:object" | "draw:object-ole" => Part::EmbeddedFiles,
+        "loext:style-ref" => Part::Fields,
+        "text:section-source" => Part::Sections,
+        "text:section"
+            if value("text:protected").as_deref() == Some("true")
+                || changed("text:display", "true") =>
+        {
+            Part::Sections
+        }
+        "style:graphic-properties" => {
+            let zero = |v: String| !v.contains(|c: char| ('1'..='9').contains(&c));
+            let size = |name: &str| value(name).is_some_and(|v| !zero(v));
+            if value("draw:shadow").as_deref() == Some("visible")
+                || size("loext:glow-radius")
+                || size("loext:softedge-radius")
+            {
+                Part::Effects
+            } else if matches!(value("draw:fill").as_deref(), Some("hatch" | "bitmap")) {
+                Part::Patterns
+            } else if changed("draw:color-mode", "standard")
+                || changed("draw:color-inversion", "false")
+                || changed("draw:gamma", "100%")
+                || ["luminance", "contrast", "red", "green", "blue"]
+                    .iter()
+                    .any(|c| changed(&format!("draw:{c}"), "0%"))
+            {
+                Part::PictureColors
+            } else {
+                return None;
+            }
+        }
+        _ => {
+            let name = name.strip_prefix("text:")?;
+            if ODF_INDEXES.contains(&name) {
+                Part::Indexes
+            } else if ODF_FIELDS.contains(&name)
+                || ODF_FIELD_GROUPS.iter().any(|group| name.starts_with(group))
+            {
+                Part::Fields
+            } else {
+                return None;
+            }
+        }
     })
 }

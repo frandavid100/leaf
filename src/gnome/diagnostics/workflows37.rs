@@ -523,7 +523,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         input(4, None, &window).await;
         settle().await;
         unchanged(&ui, &before);
-        let chooser = save_chooser(&ui, None, false);
+        let chooser = save_chooser(&ui, None);
         assert_eq!(
             chooser.initial_name().as_deref(),
             Some("First save 37.docx")
