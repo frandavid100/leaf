@@ -77,13 +77,16 @@ Drop it once WordCraft and craft-libs keep picture outlines themselves.
 
 [craft-libs-0.22-doc-tables.patch](craft-libs-0.22-doc-tables.patch) is independent of the
 others, on crates/doc-binary of the same craft-libs revision, kept in
-`vendor/craft-doc-binary`. It joins three open upstream proposals and one change of ours:
+`vendor/craft-doc-binary`. It joins four open upstream proposals and one change of ours:
 
 - storytold/craft-libs#1855 (Pasquale Iannace): row ends whose properties are in the Data stream.
 - storytold/craft-libs#1856 (Pasquale Iannace): cell widths, and one grid for rows with
   different cells.
 - storytold/craft-libs#2414 (mmazzieri): vertical merges and alignment that only the cell
   records have.
+- storytold/craft-libs#9973 (Higgs32584): a table of contents keeps its entries as paragraphs and
+  hides their field codes. It opened as one line of codes. Ours extends it to any field whose
+  result has several paragraphs, as storytold/craft-libs#12669 does.
 - Ours, not proposed upstream yet: rows stored as inserted and resized cells, without
   `sprmTDefTable`, keep their columns.
 

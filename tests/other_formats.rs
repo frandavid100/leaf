@@ -244,6 +244,37 @@ fn what_leaf_does_not_show_of_a_file_is_announced() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
+/// `old-index.doc` was made for this test: a contents of two linked entries, whose titles were
+/// edited by hand, and its two headings.
+#[test]
+fn an_older_word_files_index_opens_as_its_entries() {
+    let folder = folder("older-index");
+    let path = folder.join("index.doc");
+    std::fs::write(&path, include_bytes!("fixtures/old-index.doc")).unwrap();
+    let mut s = open_document(&path).unwrap();
+    let lines = [
+        "Contents",
+        "1. The kiln\t7",
+        "2. The clay\t9",
+        "The kiln",
+        "Text",
+        "The clay",
+    ];
+    let saved = folder.join("index.docx");
+    for step in 0..2 {
+        assert_eq!(s.doc.plain_text(StoryRef::Body), lines.join("\n"));
+        let ranges = s.doc.field_ranges(StoryRef::Body);
+        assert!(ranges.iter().any(|r| r.instr.starts_with("TOC")));
+        let entry = s.doc.body[1].as_para().unwrap();
+        assert!(entry.runs.iter().any(|r| r.props.link.is_some()));
+        if step == 0 {
+            saving::save(&mut s, &saved).unwrap();
+            s = open_document(&saved).unwrap();
+        }
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 /// `old-table.doc` was made for this test: a table whose second row, stored as Word sometimes
 /// does, as cells inserted and then sized, has its division in another place.
 #[test]

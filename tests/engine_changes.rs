@@ -399,6 +399,27 @@ fn a_title_stays_beside_a_logo_in_a_narrow_column() {
     assert!(after.1 < logo.1 + 140.0, "no gap below: {places:?}");
 }
 
+/// The page break leaves the object's line on a page that the object fills.
+#[test]
+fn an_object_as_high_as_the_page_leaves_no_empty_pages_behind() {
+    let mut doc = Document::from_text("Before\u{c} \nAfter");
+    let page = doc.last_section.clone();
+    let float = Float {
+        wrap: Wrap::Tight,
+        h_rel: Anchor::Page,
+        v_rel: Anchor::Page,
+        x: 10.0,
+        y: 10.0,
+        ..Default::default()
+    };
+    let object = logo(page.page_w - 20.0, page.page_h - 20.0, float);
+    let end = doc.body[0].as_para().unwrap().text.len();
+    doc.insert_object(&Pos::body(0, end), object, &Default::default())
+        .unwrap();
+    let pages = reopened(doc, "page-high").layout().pages.len();
+    assert!(pages <= 4, "{pages} pages");
+}
+
 #[test]
 fn a_logo_in_a_header_cell_stands_at_its_top_with_the_text_beside_it() {
     let mut doc = Document::from_text("Body");
