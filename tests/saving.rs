@@ -70,3 +70,46 @@ fn only_a_refused_destination_offers_another_one() {
     assert!(!saving::write_denied(&error(2)));
     assert!(!saving::write_denied("Use a .docx or .odt extension"));
 }
+
+/// A write that stops halfway, as on a full disk, leaves the file that was there: a document
+/// being saved, and one an export replaces. The test runs itself again with a limit on the size
+/// of the files it writes, which stops them the same way.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_write_that_does_not_fit_leaves_the_file_as_it_was() {
+    const FOLDER: &str = "LEAF_FULL_DISK_TEST";
+    const OLD: &[u8] = b"The file that was there";
+    if let Some(folder) = std::env::var_os(FOLDER).map(std::path::PathBuf::from) {
+        let mut session = wordcraft_gnome::sample_session();
+        for name in ["old.docx", "old.odt"] {
+            let path = folder.join(name);
+            std::fs::write(&path, OLD).unwrap();
+            assert!(wordcraft_gnome::saving::save(&mut session, &path).is_err());
+        }
+        let path = folder.join("old.pdf");
+        std::fs::write(&path, OLD).unwrap();
+        assert!(wordcraft_gnome::saving::replace_file(&path, &[7; 9000]).is_err());
+        return;
+    }
+    let folder = wordcraft_gnome::private_folder::PrivateFolder::new().unwrap();
+    let limited = std::process::Command::new("sh")
+        .args(["-c", "trap '' XFSZ; ulimit -f 1; exec \"$0\" \"$@\""])
+        .arg(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "a_write_that_does_not_fit_leaves_the_file_as_it_was",
+        ])
+        .env(FOLDER, folder.path())
+        .output()
+        .unwrap();
+    assert!(limited.status.success(), "{limited:?}");
+    for name in ["old.docx", "old.odt", "old.pdf"] {
+        assert_eq!(
+            std::fs::read(folder.path().join(name)).unwrap(),
+            OLD,
+            "{name}"
+        );
+    }
+    let left = std::fs::read_dir(folder.path()).unwrap().count();
+    assert_eq!(left, 3, "no half-written file stays");
+}

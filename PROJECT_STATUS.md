@@ -1,5 +1,16 @@
 # Current state of Leaf
 
+## 29/12/2026 — a full disk no longer costs the file an export replaces, for the release after alpha.49
+
+Saving a document was already safe: the old file is replaced only when the new one is whole. It was
+checked with a disk that really was full, in DOCX, ODT, Markdown and RTF, through a link, and
+through the document portal that Flatpak uses. Automatic saving is the same code, and the last
+recovery copy stays too. These wrote straight into the file already there, and a full disk left it
+empty or cut short; now they write as saving does (`saving::replace_file`): exporting to PDF, saving
+an image, saving a font file, and a copy in another format under a name without its extension. A
+place without a path, such as a server, still goes through GIO. Test: `tests/saving.rs`, which stops
+the writes with a limit on the size of files.
+
 ## 29/12/2026 — page breaks nearer to Word's, for the release after alpha.49
 
 Every page break that Word recorded in 1,542 of the [real documents](docs/REAL_DOCUMENTS.md) was
