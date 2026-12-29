@@ -214,6 +214,14 @@ fn text_panel(ui: &Rc<Ui>) -> gtk::Widget {
 fn followup_stage(t: Rc<Followup>, stage: u8) {
     if t.mode == "font" && stage == 0 {
         t.ui.quick_tools.borrow().as_ref().unwrap().root();
+        // The size is only in "More Text Options" here.
+        find_widget(
+            &format_dock::body(&t.menu.popover().unwrap()).unwrap(),
+            "overflow-more-text",
+        )
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
         glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
             followup_stage_ready(t, stage)
         });
@@ -253,7 +261,7 @@ fn followup_stage_ready(t: Rc<Followup>, stage: u8) {
             0 => {
                 let pop = t.menu.popover().unwrap();
                 let target =
-                    find_widget(&format_dock::body(&pop).unwrap(), "overflow-more-text").unwrap();
+                    find_widget(&format_dock::body(&pop).unwrap(), "more-tool-text-size").unwrap();
                 if format_dock::docked(&pop) {
                     // At the bottom of a narrow window there is no popup to wait for.
                     target.grab_focus();

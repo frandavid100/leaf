@@ -192,13 +192,13 @@ pub(in crate::gnome) fn issue_sweep_ui_test(
     assert!(find_widget(&pop, "zoom-controls").is_some());
     assert!(find_widget(&ui.scroll, "zoom-controls").is_none());
     document_menu.popup();
-    click(&pop, "zoom-reset");
+    click(&pop, "zoom-100");
     assert!(pop.is_visible());
     assert_eq!(ui.current.borrow().as_ref().unwrap().zoom, 1.0);
     assert!(!ui.current.borrow().as_ref().unwrap().fit_to_width);
     click(&pop, "zoom-in");
     assert!(ui.current.borrow().as_ref().unwrap().zoom > 1.0);
-    click(&pop, "zoom-reset");
+    click(&pop, "zoom-100");
     click(&pop, "zoom-fit-width");
     assert!(ui.current.borrow().as_ref().unwrap().fit_to_width);
     assert!(pop.is_visible());
