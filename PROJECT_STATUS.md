@@ -4,7 +4,7 @@
 
 David hardly uses word processors, so long use is simulated: real documents are opened, edited at
 random, undone and redone, saved and reopened many times, and stopped without warning. How, and
-what is left as it is: [long sessions](docs/LONG_SESSIONS.md). No crash in 55,000 edits, Undo
+what is left as it is: [long sessions](docs/LONG_SESSIONS.md). No crash in 100,000 edits, Undo
 always gives back the same document, and the recovery copy too. Fixed:
 
 - Replace All and Clean Up Text with more than 500 changes could not be undone whole, and took

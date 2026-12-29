@@ -782,7 +782,9 @@ fn session(args: &[String], report: &mut Report, facts: &mut Map<String, Value>)
     }
     facts.insert("memory".into(), json!(sizes));
     facts.insert("pages".into(), json!(s.layout().pages.len()));
-    let _ = std::fs::remove_file(&file);
+    if !trace {
+        let _ = std::fs::remove_file(&file);
+    }
     Ok(())
 }
 

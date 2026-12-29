@@ -177,40 +177,47 @@ pub fn walk(doc: &Document, blocks: &Blocks, out: &mut Shape) {
 pub fn shape(doc: &Document) -> (Shape, Shape) {
     let (mut body, mut parts) = (Shape::default(), Shape::default());
     walk(doc, &doc.body, &mut body);
-    // Notes go in the order of their marks: one whose mark was deleted is no longer there.
-    let mut notes: Vec<_> = Vec::new();
-    // Nor are a header no section uses, and the text of a box that was deleted.
+    // Only what the text leads to is saved: not a header that no section uses, nor the text of a
+    // box or a note that was deleted. Notes go in the order of their marks.
+    let mut notes: Vec<u32> = Vec::new();
+    let mut stories = vec![StoryRef::Body];
+    for (_, section) in doc.sections() {
+        for set in [&section.headers, &section.footers] {
+            let parts = [set.default, set.first, set.even];
+            stories.extend(parts.into_iter().flatten().map(StoryRef::Part));
+        }
+    }
     let mut used = std::collections::BTreeSet::new();
-    for story in
-        std::iter::once(StoryRef::Body).chain(doc.parts.keys().map(|id| StoryRef::Part(*id)))
-    {
+    let mut n = 0;
+    while let Some(&story) = stories.get(n) {
+        n += 1;
+        if !used.insert(story) {
+            continue;
+        }
         for path in doc.para_paths(story) {
             for object in doc.para(story, &path).iter().flat_map(|p| &p.objects) {
-                used.extend(object.text_boxes());
+                stories.extend(object.text_boxes().into_iter().map(StoryRef::Part));
                 if let InlineObject::NoteRef { id, .. } = object
-                    && story != StoryRef::Part(*id)
                     && !notes.contains(id)
                 {
                     notes.push(*id);
+                    stories.push(StoryRef::Part(*id));
                 }
             }
         }
     }
     let is_note =
         |part: &wordcraft_doc::Part| matches!(part.kind, PartKind::Footnote | PartKind::Endnote);
-    for (_, section) in doc.sections() {
-        for set in [&section.headers, &section.footers] {
-            used.extend([set.default, set.first, set.even].into_iter().flatten());
-        }
-    }
     // Saving may number the others again: put them in an order that only their content decides.
     let others: Vec<_> = doc
         .parts
         .iter()
         .filter(|(id, part)| match part.kind {
             // A header left empty is not saved either.
-            PartKind::Header | PartKind::Footer => used.contains(id) && !blank(&part.blocks),
-            PartKind::TextBox => used.contains(id),
+            PartKind::Header | PartKind::Footer => {
+                used.contains(&StoryRef::Part(**id)) && !blank(&part.blocks)
+            }
+            PartKind::TextBox => used.contains(&StoryRef::Part(**id)),
             _ => !is_note(part),
         })
         .map(|(_, part)| part)
