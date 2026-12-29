@@ -77,6 +77,13 @@ jobs:
       - name: Test relocated package without MSYS2 on PATH
         shell: pwsh
         run: ./tools/test_windows.ps1
+      - name: Test that a window maximized by Windows stays maximized
+        shell: pwsh
+        run: |
+          $version = (Get-Content dist/windows/version.txt).Trim()
+          Expand-Archive "dist/windows/Leaf-$version-x86_64-portable.zip" "$env:RUNNER_TEMP/maximize"
+          python tools/test_windows_maximize.py "$env:RUNNER_TEMP/maximize/Leaf-$version-x86_64/bin/leaf.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'The window did not keep its size' }
       - name: Build per-user installer
         shell: pwsh
         run: |
