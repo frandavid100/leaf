@@ -7,11 +7,13 @@ measured again with the version they are published with, as must the line in the
 
 To try it, run `python3 -m http.server` in this folder and open the address it prints.
 
-**Screenshots:** the files in `images/` are links to the approved captures in
-`docs/screenshots/`. To replace one, point its link to the new file:
-`ln -sf ../../docs/screenshots/NEW.png images/main.png`. If its size is not 1074 × 890, update
-`width` and `height` in both pages.
-If the document or its photographs change, update the credits in the footer.
+**Screenshots:** `images/en/` and `images/es/` hold the same four windows in each language, as
+lossless WebP of 2148 × 1780, shown at half that size. `share.png` is the main one over blue, for
+links shared elsewhere. David approved them on 29 December 2026. They show alpha.49 with a guide
+to a park pond made for this purpose: its drawings are our own, with no third-party pictures, so
+they need no credits. To replace one, keep its name and size, and update its description in
+the page. The README of the project and the application listing use other captures, from
+`docs/screenshots/`.
 
 **Text:** short sentences that appeal to how writing with Leaf feels, not to reasons.
 They say the four things that decide whether someone tries it: clean, simple, compatible
