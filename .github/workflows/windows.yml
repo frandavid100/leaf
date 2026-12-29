@@ -71,7 +71,7 @@ jobs:
       - name: Test document engine adapters on Windows
         run: |
           export PATH="$(cat /tmp/leaf-cargo-path):$PATH"
-          cargo +stable-gnu test --locked
+          cargo +stable-gnu test --locked --no-fail-fast
       - name: Assemble self-contained portable package
         run: python tools/package_windows.py
       - name: Test relocated package without MSYS2 on PATH
@@ -120,6 +120,11 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      # The tests and the release build together fill the runner's disk with debug information.
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
