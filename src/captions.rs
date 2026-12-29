@@ -188,7 +188,7 @@ pub fn at(doc: &Document, pos: &Pos) -> Option<Caption> {
 pub fn text(doc: &Document, caption: &Caption) -> String {
     doc.para_at(&caption.pos)
         .map(|p| {
-            p.plain_text()
+            wordcraft_doc::para::one_line(&p.plain_text())
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ")

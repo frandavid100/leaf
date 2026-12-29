@@ -183,6 +183,15 @@ impl Reader<'_> {
         *slot = Some(blocks);
     }
 
+    /// Whether Word laid the file out: it names itself, and counts some words. A library that
+    /// starts from a file of Word's keeps the name of an empty document.
+    pub(super) fn laid_by_word(&mut self, root_rels: &Rels) -> bool {
+        let Some(path) = root_rels.by_type(crate::read::rt::APP).filter(|x| !x.external).map(|x| x.target.clone()) else { return false };
+        let Ok(Some(root)) = self.xml(&path) else { return false };
+        let value = |name: &str| root.els().find(|e| e.local() == name).map(|e| e.text());
+        value("Application").is_some_and(|a| a.starts_with("Microsoft ")) && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
+    }
+
     /// The extended properties a save carries over ([`crate::package::APP_KEPT_PROPS`]).
     pub(super) fn read_app(&mut self, path: &str) {
         let Ok(Some(root)) = self.xml(path) else { return };

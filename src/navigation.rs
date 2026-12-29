@@ -103,7 +103,7 @@ pub fn headings(doc: &Document) -> Vec<Heading> {
                         )
                 });
             let level = resolved.outline_level.filter(|l| *l < 9)?;
-            let text = p.plain_text().trim().to_owned();
+            let text = wordcraft_doc::para::one_line(&p.plain_text());
             if text.is_empty() || resolved.style.starts_with("TOC") {
                 return None;
             }
@@ -125,6 +125,14 @@ mod tests {
     use super::*;
     use serde_json::json;
     use wordcraft_engine::Session;
+    #[test]
+    fn a_break_in_a_heading_is_a_space_in_its_name() {
+        for mark in ['\u{e}', '\u{c}'] {
+            let mut s = Session::new(Document::from_text(&format!("{mark}Kilns{mark}and clay")));
+            s.run("para.heading1", &json!({})).unwrap();
+            assert_eq!(headings(&s.doc)[0].text, "Kilns and clay");
+        }
+    }
     #[test]
     fn active_heading_uses_body_boundaries_and_nearest_nested_section() {
         let h = vec![
@@ -326,7 +334,7 @@ pub fn elements(doc: &Document) -> Vec<Element> {
                 _ => continue,
             };
             ordinals[kind as usize] += 1;
-            let preview = preview
+            let preview = wordcraft_doc::para::one_line(&preview)
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ")

@@ -542,12 +542,15 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
             }
         } else {
             let aligned = align_rows(rows, row_edges);
-            out.push(Arc::new(Block::Table(Table {
+            let mut table = Table {
                 props: props.clone(),
                 grid: aligned.unwrap_or_else(|| grid.to_vec()),
                 rows: std::mem::take(rows),
                 controls: Default::default(),
-            })));
+            };
+            // The edges are those of the last layout, autofit included.
+            table.mark_laid(|_| true);
+            out.push(Arc::new(Block::Table(table)));
         }
         rows.clear();
         row_edges.clear();

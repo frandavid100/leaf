@@ -202,6 +202,20 @@ cell and frames that may not overlap were dropped on opening. It is storytold/cr
 top of the patches above, plus the space that Word writes in every row and in table styles. The
 engine has the same fields in its `doc` crate and lays the space out: change both together.
 
+### Columns as Word laid them out
+
+[craft-libs-0.22-laid-columns.patch](craft-libs-0.22-laid-columns.patch) changes craft-docx,
+craft-wordmodel and craft-doc-binary. **Apply it after all the others.** Word saves in a table's
+grid the columns of its last layout, autofit included. `CellProps::laid` says so of each cell, and
+the engine keeps those columns; it has the same field and `Table::is_laid` in its `doc` crate:
+change both together.
+
+- DOCX: only in files that name Microsoft's application and count some words. Libraries that
+  start from an empty file of Word's write any grid.
+- DOC: every table.
+- `leaf:laid` on `w:tblPr`, and `leaf:laid="0"` on the `w:tcPr` of the cells changed since, keep it
+  when Leaf saves. It is in the namespace of `leaf:words`; Word may drop it.
+
 ### Word documents in ODT
 
 [craft-libs-0.22-word-odt.patch](craft-libs-0.22-word-odt.patch) changes craft-flow and craft-odf.

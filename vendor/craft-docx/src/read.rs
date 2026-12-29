@@ -74,6 +74,8 @@ pub(crate) struct Reader<'p> {
     file_orders: craft_wordmodel::para::FileOrders,
     pub doc: Document,
     pub pc: PropCtx,
+    /// Word wrote the file, so its tables' grids are the columns it laid them out with.
+    laid: bool,
     revs: HashMap<(u8, String, String, Option<String>, Option<String>), u32>,
     /// Move ranges (`w:moveFromRangeStart` …) seen so far.
     pub moves: MoveCtx,
@@ -179,6 +181,7 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
         pkg,
         doc,
         pc: PropCtx::default(),
+        laid: false,
         revs: HashMap::new(),
         moves: MoveCtx::default(),
         drawing_link_bytes: 0,
@@ -209,6 +212,7 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
         no_default_table_style: true,
     };
     r.doc.missing_pictures.main = main.clone();
+    r.laid = r.laid_by_word(&root_rels);
     r.pc.major_font = r.doc.settings.major_font.clone();
     r.pc.minor_font = r.doc.settings.minor_font.clone();
     let part = |t: &str| {

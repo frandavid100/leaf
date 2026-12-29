@@ -598,3 +598,52 @@ fn a_floating_table_taller_than_a_page_starts_at_its_offset() {
         "{at_text:?} {lower:?}"
     );
 }
+
+/// Word's column widths, whatever a word measures here, until the cell or its column changes.
+#[test]
+fn columns_word_laid_out_are_kept_after_saving() {
+    let mut doc = two_rows();
+    let Some(Block::Table(t)) = doc.body.get_mut(1).map(Arc::make_mut) else {
+        unreachable!()
+    };
+    t.grid = vec![250., 30.];
+    t.props.width = Some(280.);
+    for row in &mut t.rows {
+        for (cell, width) in row.cells.iter_mut().zip([250., 30.]) {
+            cell.props.width = Some(width);
+            cell.props.laid = Some(width);
+            cell.blocks = vec![para_block(Paragraph::with_text(
+                "Unbreakable",
+                Default::default(),
+            ))];
+        }
+    }
+    let width = |s: &mut Session| -> f32 {
+        let laid = s.layout();
+        let cell = laid.pages[0].items.iter().filter_map(|item| match item {
+            Placed::Cell { rect, .. } => Some(rect.w),
+            _ => None,
+        });
+        cell.skip(1).step_by(2).next().unwrap()
+    };
+    let laid = |s: &Session| -> Vec<bool> {
+        let rows = &s.doc.body[1].as_table().unwrap().rows;
+        let cells = rows.iter().flat_map(|r| &r.cells);
+        cells.map(|c| c.props.laid.is_some()).collect()
+    };
+    let mut s = reopened(doc, "laid-columns");
+    assert_eq!(laid(&s), [true; 4]);
+    assert!((width(&mut s) - 30.).abs() < 0.1);
+    // Typing makes room for the cell's words, also once saved, and undoing takes it back.
+    caret(&mut s, &[1, 0, 1, 0]);
+    s.run("text.insert", &json!({"text": "Very"})).unwrap();
+    let grown = width(&mut s);
+    assert!(grown > 40., "{grown}");
+    let mut again = reopened(s.doc.clone(), "laid-columns-typed");
+    assert_eq!(laid(&again), [true, false, true, true]);
+    assert!((width(&mut again) - grown).abs() < 0.1);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!((width(&mut s) - 30.).abs() < 0.1);
+    // A table made here isn't Word's.
+    assert_eq!(laid(&reopened(two_rows(), "own-columns")), [false; 4]);
+}

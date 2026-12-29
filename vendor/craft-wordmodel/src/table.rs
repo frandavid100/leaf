@@ -79,6 +79,40 @@ pub const MAX_COLS: usize = 63;
 pub const MAX_TABLE_DEPTH: usize = 18;
 
 impl Table {
+    /// Whether `cell`, from grid column `at` on, is as Word laid it out ([`CellProps::laid`]).
+    ///
+    /// [`CellProps::laid`]: crate::props::CellProps::laid
+    pub fn is_laid(&self, cell: &Cell, at: usize) -> bool {
+        let own: f32 = self.grid.iter().skip(at).take(cell.span()).sum();
+        cell.props.laid.is_some_and(|w| own > w - 0.5)
+    }
+
+    /// Gives the cells `is_laid` picks the width of their grid columns as the one Word laid them
+    /// out with ([`CellProps::laid`]).
+    ///
+    /// [`CellProps::laid`]: crate::props::CellProps::laid
+    pub fn mark_laid(&mut self, is_laid: impl Fn(&Cell) -> bool) {
+        for row in &mut self.rows {
+            let mut at = row.first_grid();
+            for cell in &mut row.cells {
+                let span = cell.span();
+                cell.props.laid = is_laid(cell).then(|| self.grid.iter().skip(at).take(span).sum());
+                at += span;
+            }
+        }
+    }
+
+    /// Whether any cell is as Word laid it out.
+    pub fn any_laid(&self) -> bool {
+        self.rows.iter().any(|r| {
+            let mut at = r.first_grid();
+            r.cells.iter().any(|c| {
+                at += c.span();
+                self.is_laid(c, at - c.span())
+            })
+        })
+    }
+
     /// Grid columns `lo..hi` that [`Table::slice`] copies for `rows`/`cols` (widened over merged cells),
     /// and whether any cell touches them (Cut clears the same cells it copies).
     pub fn slice_bounds(&self, rows: (usize, usize), cols: (usize, usize)) -> (usize, usize, bool) {

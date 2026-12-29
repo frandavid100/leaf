@@ -11,6 +11,14 @@ an image, saving a font file, and a copy in another format under a name without 
 place without a path, such as a server, still goes through GIO. Test: `tests/saving.rs`, which stops
 the writes with a limit on the size of files.
 
+## 29/12/2026 — British spelling and breaks in headings, for the release after alpha.49
+
+- *Among*, *inquiry*, *yogurt* and some 50 words more were marked as mistakes in British and
+  Australian English: their dictionaries only have the other spelling. Test: `tests/proofing.rs`.
+- A column break in a heading or a caption showed as a box in the outline, and went into the table
+  of contents, lists of figures, references and PDF bookmarks. It is a space there now. Test:
+  `src/navigation.rs`.
+
 ## 29/12/2026 — page breaks nearer to Word's, for the release after alpha.49
 
 Every page break that Word recorded in 1,542 of the [real documents](docs/REAL_DOCUMENTS.md) was
@@ -22,8 +30,14 @@ compared with where Leaf breaks. Fixed, for tables:
 - A floating table taller than a page started where the text stood, without its own offset.
 - Rows lost the empty line that some cells have below their text.
 
-15 documents gained page breaks in Word's place and none lost any. Three engine changes and
-`patches/craft-libs-0.22-cell-spacing.patch`. Tests: `tests/engine_changes.rs`.
+- The columns of a table are the ones Word saved. Leaf measured the words again and moved them.
+  A column still grows for a long word typed in it, and saving in Leaf keeps the widths.
+- Text turned in its cell asked its column for the length of a line, not its height.
+
+15 documents gained page breaks in Word's place with the first three and none lost any; with the
+columns, 12 more gained some and 1 lost some. Of 3,354 DOC where Word saved a count of two pages or
+more, 2,489 have it, 46 more than before. Four engine changes, `patches/craft-libs-0.22-cell-spacing.patch` and
+`patches/craft-libs-0.22-laid-columns.patch`. Tests: `tests/engine_changes.rs`.
 
 ## 29/12/2026 — Markdown and RTF files are saved in place, in alpha.49
 

@@ -196,3 +196,15 @@ fn retained_findings_remap_by_changed_span_and_revalidate_after_undo() {
         Some(unrelated)
     );
 }
+
+#[test]
+fn british_english_takes_words_its_dictionary_leaves_out() {
+    proofing::initialize();
+    let text = "It was among the inquiries of an advisor who ate yogurt. The color is qqqzz.";
+    for (lang, wrong) in [("en-GB", &["color", "qqqzz"][..]), ("en-US", &["qqqzz"])] {
+        let mut s = Session::new(Document::from_text(text));
+        proofing::language(&mut s, lang, false, true).unwrap();
+        let found: Vec<_> = proofing::issues(&s).into_iter().map(|i| i.text).collect();
+        assert_eq!(found, wrong, "{lang}");
+    }
+}

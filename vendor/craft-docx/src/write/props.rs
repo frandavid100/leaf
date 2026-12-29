@@ -592,8 +592,9 @@ pub fn look_attrs(l: &TableLook) -> Vec<(&'static str, String)> {
 }
 
 /// `w:tblPr`, with the properties before a tracked change last when `change` gives its attributes.
-pub fn tblpr(w: &mut W, t: &TableProps, change: Option<&ChangeAttrs>) {
-    w.open("w:tblPr", &[]);
+/// `laid`: Word laid out cells of the table in its grid ([`CellProps::laid`]).
+pub fn tblpr(w: &mut W, t: &TableProps, laid: bool, change: Option<&ChangeAttrs>) {
+    w.open("w:tblPr", if laid { &[("leaf:laid", "1")] } else { &[] });
     tblpr_inner(w, t);
     if let (Some(a), Some(ch)) = (change, &t.fmt_change) {
         change_el(w, "w:tblPrChange", "w:tblPr", a, |w| tblpr_inner(w, &ch.old));
@@ -756,9 +757,10 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
 }
 
 /// `w:tcPr`, with a tracked change last as for [`tblpr`], after a tracked merge or split of the
-/// cell (`merge`: the attributes of its revision).
-pub fn tcpr(w: &mut W, c: &CellProps, changes: &TableChanges, merge: Option<&ChangeAttrs>) {
-    w.open("w:tcPr", &[]);
+/// cell (`merge`: the attributes of its revision). `changed`: the cell isn't as Word laid it
+/// out, in a table that says it is.
+pub fn tcpr(w: &mut W, c: &CellProps, changed: bool, changes: &TableChanges, merge: Option<&ChangeAttrs>) {
+    w.open("w:tcPr", if changed { &[("leaf:laid", "0")] } else { &[] });
     tcpr_inner(w, c);
     changes.write_structure(w, "w:cellIns", "w:cellDel");
     if let (Some(a), Some(m)) = (merge, &c.merge_change) {

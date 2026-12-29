@@ -164,5 +164,11 @@ The 10,000 documents were opened, saved and reopened again. No DOC changed. 15 D
 number of pages, and 10 of them now have the number that Word saved in the file. 4914 is a page
 closer, and four moved a page or more away: 3073, 3533, 4716 and 2172, which was already far off.
 
+Then the columns of tables were kept as Word saved them, and text turned in its cell stopped widening
+its column. 1,439 of the 1,542 DOCX have Word's page count; of the breaks compared, 12 documents gained
+some and 1 (0012, whose fonts are missing) lost some. The page count in the summary of a DOC gives a second
+measure: of 3,354 with two pages or more, 2,489 have Word's number, 57 more documents than before and
+11 fewer. The rest of what is saved and reopened came out as before.
+
 Build `examples/real_documents` with the language data (`CRAFT_I18N_DIR`): without it, documents
 with automatic hyphenation come out with other pages.
