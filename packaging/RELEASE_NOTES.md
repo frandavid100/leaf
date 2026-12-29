@@ -1,23 +1,23 @@
-## Leaf 0.1.0-alpha.48 — Text boxes, shapes, more formats and fifty everyday improvements
+## Leaf 0.1.0-alpha.49 — New menus, closer to GNOME, and documents kept as Word made them
 
-- Elements adds text boxes, arrows, lines, rectangles and ellipses that move and resize with the mouse. Pictures gain brightness, contrast, a smaller file size and saving to a file. Pages gain a color, a watermark and drop caps.
-- Leaf opens and exports RTF, Markdown, HTML and plain text, and protects documents with a password. The document menu also renames, duplicates, saves as a template, inserts another document and exports only some pages to PDF. Comparing with an earlier version shows the changes to accept or reject.
-- Tables can be sorted, added up and averaged, and text converts to a table and back. All changes can be accepted or rejected at once, footnotes convert to endnotes, and Clean Up Text removes extra spaces and empty paragraphs.
-- Tab types a tab or changes the list level, F4 repeats the last format, and Alt+Shift+Up or Down moves a paragraph. Preferences turns each automatic correction on or off, holds your own replacements and the personal dictionary, and sets the font of new documents. Spanish text uses «» when typing quotes.
-- Documents reopen where they were left, closed tabs can be reopened, and files can be dropped on the window. F3 and Shift+F3 go through the matches of a search, Ctrl+G goes to a page, F11 is full screen, and the zoom offers the whole page or two pages. Deleting a word with the keyboard no longer leaves two spaces.
+- Every element has one menu, to insert it and to change it, and any tool can be always in the toolbar, there if there is room, or in More Options. The menus of images and tables are arranged by subject. Shorter menus and preferences: nothing was removed.
+- Leaf follows GNOME more closely: tabs can become windows, a selected table or image brings its tools to the toolbar, problems that need an answer are clear dialogs, and panels open at the bottom of narrow windows. New documents use the paper and language of your region.
+- Saving changes less of a Word document: indexes, fields, list numbers, protected forms and drawings stay as they were. Leaf was tried with 10,000 public Word documents, new and old, without a crash. A button in the header names the parts that Leaf cannot show or keep.
+- Any document can be saved as ODT and opened again in Leaf with everything it had. Markdown and RTF files are saved in the same file, and Leaf asks first if the format would leave something out.
+- Replace All is much faster in long documents and can be undone in one step. Tab before a styled list item no longer moves it down, and a short paragraph with a drop cap is no longer joined to the next one.
 
-RTF, Markdown, HTML and plain text are copies: documents are still saved as DOCX or ODT. A forgotten password cannot be recovered, and protected documents keep no recovery copies and cannot be compared. F4 does not repeat typing or table changes. Rotated shapes show a frame that is not rotated.
+Other applications do not show some parts that Leaf keeps in an ODT file; Leaf says which. RTF files leave out headers, footers, equations and some indents and spacing, and Markdown keeps only simple formatting. Web pages and plain text are still copies.
 
-In the Flatpak, files opened one by one cannot be renamed, and dropping files or saving templates depends on the permissions given to Leaf. The new features have not been tried in Microsoft Word.
+Some complex drawings and page breaks still differ from Word, and the new features have not been tried in Microsoft Word. In the Flatpak, files opened one by one cannot be renamed.
 
-## Leaf 0.1.0-alpha.48 — Cuadros de texto, formas, más formatos y cincuenta mejoras cotidianas
+## Leaf 0.1.0-alpha.49 — Menús nuevos, más cerca de GNOME, y documentos tal como los hizo Word
 
-- Elementos añade cuadros de texto, flechas, líneas, rectángulos y elipses que se mueven y cambian de tamaño con el ratón. Las imágenes ganan brillo, contraste, la opción de ocupar menos y guardarse en un archivo. Las páginas ganan color, marca de agua y letra capital.
-- Leaf abre y exporta RTF, Markdown, HTML y texto sin formato, y protege documentos con contraseña. El menú del documento también cambia el nombre, duplica, guarda como plantilla, inserta otro documento y exporta a PDF solo algunas páginas. Al comparar con una versión anterior se ven los cambios para aceptarlos o rechazarlos.
-- Las tablas se pueden ordenar, sumar y promediar, y el texto se convierte en tabla y al revés. Se pueden aceptar o rechazar todos los cambios a la vez, convertir notas al pie en notas al final y, con Limpiar texto, quitar espacios de más y párrafos vacíos.
-- Tab escribe un tabulador o cambia el nivel de la lista, F4 repite el último formato y Alt+Mayús+Arriba o Abajo mueve un párrafo. Preferencias activa o desactiva cada corrección automática, guarda tus sustituciones y el diccionario personal, y elige la fuente de los documentos nuevos. El texto en español usa «» al escribir comillas.
-- Los documentos se reabren donde se dejaron, las pestañas cerradas se pueden recuperar y se pueden arrastrar archivos a la ventana. F3 y Mayús+F3 recorren los resultados de una búsqueda, Ctrl+G va a una página, F11 pone pantalla completa y el zoom ofrece la página entera o dos páginas. Borrar una palabra con el teclado ya no deja dos espacios.
+- Cada elemento tiene un solo menú, para insertarlo y para cambiarlo, y cualquier herramienta puede estar siempre en la barra, solo si cabe o en Más opciones. Los menús de imágenes y tablas están ordenados por temas. Menús y preferencias más cortos: no se ha quitado nada.
+- Leaf se acerca más a GNOME: las pestañas pueden convertirse en ventanas, al seleccionar una tabla o una imagen aparecen sus herramientas en la barra, los problemas que necesitan respuesta son diálogos claros y los paneles se abren abajo en ventanas estrechas. Los documentos nuevos usan el papel y el idioma de tu región.
+- Guardar cambia menos un documento de Word: los índices, los campos, los números de las listas, los formularios protegidos y los dibujos se quedan como estaban. Leaf se ha probado con 10.000 documentos públicos de Word, nuevos y antiguos, sin cerrarse. Un botón en la cabecera nombra las partes que Leaf no puede mostrar o conservar.
+- Cualquier documento se puede guardar en ODT y volver a abrir en Leaf con todo lo que tenía. Los archivos Markdown y RTF se guardan en el mismo archivo, y Leaf pregunta antes si el formato dejaría algo fuera.
+- Reemplazar todo es mucho más rápido en documentos largos y se deshace de una vez. Tab delante de un elemento de lista con estilo ya no lo baja, y un párrafo corto con letra capital ya no se une al siguiente.
 
-RTF, Markdown, HTML y texto sin formato son copias: los documentos se siguen guardando como DOCX u ODT. Una contraseña olvidada no se puede recuperar, y los documentos protegidos no guardan copias de recuperación ni se pueden comparar. F4 no repite lo escrito ni los cambios en tablas. Las formas giradas muestran un marco sin girar.
+Otras aplicaciones no muestran algunas partes que Leaf conserva en un archivo ODT; Leaf dice cuáles. Los archivos RTF pierden encabezados, pies de página, ecuaciones y algunas sangrías y espaciados, y Markdown solo conserva el formato sencillo. Las páginas web y el texto sin formato siguen siendo copias.
 
-En el Flatpak, los archivos abiertos uno a uno no se pueden renombrar, y arrastrar archivos o guardar plantillas depende de los permisos que tenga Leaf. Las funciones nuevas no se han probado en Microsoft Word.
+Algunos dibujos complejos y saltos de página todavía difieren de Word, y las funciones nuevas no se han probado en Microsoft Word. En el Flatpak, los archivos abiertos uno a uno no se pueden renombrar.
