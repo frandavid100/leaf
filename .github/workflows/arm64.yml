@@ -1,0 +1,76 @@
+# Trial build of Leaf for ARM (issue #334). It publishes nothing.
+name: Leaf — ARM trial build
+'on':
+  push:
+    branches:
+    - claude/project-thread-qfz8fo
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      LC_ALL: en_US.UTF-8
+      LANGUAGE: es
+    steps:
+    - uses: actions/checkout@v4
+    - name: Prepare pinned WordCraft Language data
+      run: bash tools/prepare-language-data.sh
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+        shared-key: arm64
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install GNOME libraries, Flatpak and a virtual display
+      run: |
+        sudo apt-get update
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev xvfb xauth adwaita-icon-theme librsvg2-common gettext locales dbus-x11 python3-gi flatpak fuse3 scrot xdotool xclip xcompmgr poppler-utils
+        sudo locale-gen en_US.UTF-8
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+    - name: Compile gettext catalogs
+      run: python tools/update_translations.py --check --compile
+    - name: Tests without an interface
+      id: tests
+      continue-on-error: true
+      run: cargo test --locked --no-fail-fast
+    - name: Build the optimized executable
+      run: |
+        cargo rustc --release --locked --features gui --bin wordcraft-gnome -- -C strip=none
+        file target/release/wordcraft-gnome
+    - name: Interface checks in English and Spanish
+      id: interface
+      continue-on-error: true
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 2800x2200x24' dbus-run-session -- timeout 180s target/release/wordcraft-gnome --workflows40-ui-test
+        done
+    - name: Build and install the Flatpak
+      run: |
+        cp target/release/wordcraft-gnome leaf-stripped
+        strip --strip-unneeded leaf-stripped
+        bash packaging/build-bundle.sh leaf-stripped
+        flatpak --user info io.github.frandavid100.leaf
+        ls -l dist
+    - name: Run the installed Flatpak
+      run: |
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- flatpak run io.github.frandavid100.leaf --version
+    - name: Run it the way FlatPark installs it
+      run: |
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-*-flatpark-aarch64.tar.xz
+    - uses: actions/upload-artifact@v4
+      with:
+        name: leaf-flatpak-arm-trial
+        path: dist
+        retention-days: 14
+        if-no-files-found: error
+    - name: Report tests that failed
+      if: steps.tests.outcome == 'failure' || steps.interface.outcome == 'failure'
+      run: exit 1
