@@ -24,7 +24,10 @@
   <launchable type="desktop-id">io.github.frandavid100.leaf.desktop</launchable>
   <url type="homepage">https://github.com/frandavid100/leaf</url>
   <url type="bugtracker">https://github.com/frandavid100/leaf/issues</url>
-  <url type="help">https://github.com/frandavid100/leaf/blob/main/docs/TESTING.md</url>
+  <url type="help">https://github.com/frandavid100/leaf/blob/main/docs/USER_GUIDE.md</url>
+  <url type="translate">https://github.com/frandavid100/leaf/blob/main/docs/TRANSLATING.md</url>
+  <url type="vcs-browser">https://github.com/frandavid100/leaf</url>
+  <url type="contribute">https://github.com/frandavid100/leaf/blob/main/CONTRIBUTING.md</url>
   <branding>
     <color type="primary" scheme_preference="light">#E4F2E8</color>
     <color type="primary" scheme_preference="dark">#1B3327</color>
@@ -52,6 +55,14 @@
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1" />
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
   <releases>
     <release version="0.1.0-alpha.48" date="2026-12-28" type="development">
       <url type="details">https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.48</url>

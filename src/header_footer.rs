@@ -73,7 +73,7 @@ pub fn enter(s: &mut Session, page: usize, region: Region) -> Result<bool, Strin
             .filter(|pos| s.doc.section_index_of(pos.path.0[0] as usize) == section)
             .ok_or_else(|| {
                 wordcraft_gnome::t!(
-            "Place the caret in the body of this even page before editing its header or footer."
+            "Place the cursor in the body of this even page before editing its header or footer."
         ).to_string()
             })?;
         let selection = s.sel.clone();

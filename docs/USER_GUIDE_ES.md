@@ -6,12 +6,15 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 
 ## Documentos y guardado
 
-- El menú principal del panel lateral contiene Abrir, pestaña/ventana nueva,
-  todas las pestañas, preferencias y ayuda.
+- El menú principal del panel lateral abre documentos y muestra los recientes. También
+  contiene pestaña/ventana nueva, todas las pestañas, preferencias y ayuda.
+- Arrastra una pestaña fuera de la ventana para convertirla en otra ventana, o usa el
+  botón derecho sobre ella para moverla, duplicarla o cerrarla. Ctrl+Q cierra Leaf y
+  pregunta antes por los cambios sin guardar.
 - Ctrl+O abre; Ctrl+N/Ctrl+T crean otra pestaña; Ctrl+Mayús+N crea otra ventana;
   Ctrl+W cierra la pestaña. Los documentos conservan sus estados independientes.
   Se pueden elegir varios archivos a la vez. Si un archivo ya está abierto, Leaf
-  muestra su pestaña. Abrir reciente, en el menú principal, guarda los diez últimos.
+  muestra su pestaña, aunque lo abras desde Archivos.
 - Ctrl+Retroceso y Ctrl+Supr borran una palabra; Ctrl+↑ y Ctrl+↓ cambian de párrafo;
   Ctrl+Intro inserta un salto de página. Recuento de palabras, en Herramientas,
   dentro del menú del documento, o con Ctrl+Mayús+G, cuenta el documento y la selección.
@@ -31,29 +34,30 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Limpiar texto, en Herramientas del menú del documento, quita espacios de más y párrafos vacíos de lo
   seleccionado o de todo el texto. Revisión permite aceptar o rechazar todos los cambios, y
   muestra lo que se escribe sobre otro texto como una sola sustitución.
-- Elementos › Más elementos › Convertir notas cambia las notas al pie en notas al final y al revés.
+- Elementos › Nota tiene insertar, editar y las opciones de las notas, y cambia las notas al pie en
+  notas al final y al revés.
   Propiedades del documento puede dividir palabras al final de la línea.
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
-  duplicar en otra pestaña, guardar como plantilla, exportar a RTF, Markdown, página web o
-  texto, y proteger con contraseña. La contraseña se aplica al guardar y no se puede
-  recuperar. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
-  documento nuevo: se guardan como DOCX u ODT y el original no cambia. Al exportar se elige
-  primero el formato y después el sitio. En Guardar como, un nombre que acabe en .rtf, .md,
-  .html o .txt también crea una copia, y el documento sigue siendo DOCX u ODT.
+  duplicar en otra pestaña, guardar como plantilla y proteger con contraseña. La contraseña se aplica al guardar y no se puede
+  recuperar. Exportar, en el mismo menú, crea un PDF o una copia en RTF, Markdown, página web o
+  texto; el formato se elige en su ventana. En Guardar como, un nombre que acabe en .rtf, .md,
+  .html o .txt también crea una copia, y el documento sigue siendo DOCX u ODT. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
+  documento nuevo: se guardan como DOCX u ODT y el original no cambia.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
-- Elementos › Cuadro de texto o forma añade cuadros, flechas, líneas, rectángulos y
+- Cuadro de texto o forma, en la barra inferior o en su desplegable, añade cuadros, flechas, líneas, rectángulos y
   elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
-- Con el botón derecho en una tabla se puede ordenar, calcular sumas y medias o convertirla
-  en texto. Elementos › Más elementos › Texto a tabla hace lo contrario.
-- Herramientas › Fondo de página pone color o una marca de agua. Los controles de zoom ofrecen la página
+- Tabla › Datos ordena y calcula sumas y medias, y Tabla › Tabla la convierte en texto. Con
+  texto seleccionado, el mismo menú hace lo contrario.
+- Configurar página › Fondo de página pone color o una marca de agua. El desplegable de zoom ofrece la página
   entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
-- Elementos › Más elementos incluye Símbolos y emojis (Ctrl+.) y Fecha y hora (Alt+Mayús+D), que escribe
+- Más opciones de elementos incluye Símbolos y emojis (Ctrl+.) y, en Fecha y datos, Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
 - Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
-  páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa.
+  páginas, por ejemplo 1-3,5. F11 pone la ventana a pantalla completa; acerca el puntero
+  arriba o abajo para ver las barras.
 - Preferencias › Documentos nuevos permite elegir el idioma, el tipo de letra y el tamaño.
   El papel es A4 o Carta según la región del equipo.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
@@ -66,18 +70,20 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   Ctrl+1, Ctrl+5 y Ctrl+2 ponen interlineado sencillo, de 1,5 y doble.
 - Preferencias › Correcciones al escribir permite desactivar cada corrección por separado: comillas
   curvas, mayúsculas, listas, erratas y símbolos, y enlaces.
-- El menú de tres puntos corresponde al documento: Guardar, Guardar como,
-  propiedades, PDF, imprimir, zoom y los modos Editar/Sugerir. Elementos está en la barra inferior.
-- Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como. DOCX/ODT se eligen por el
-  sufijo del archivo. Un documento abierto se guarda sobre su archivo; un documento
+- El menú de tres puntos corresponde al documento: Guardar, Guardar como, Exportar, imprimir,
+  deshacer y rehacer, Configurar página y Propiedades del documento, zoom y los modos
+  Editar/Sugerir. Los elementos están en la barra inferior.
+- Ctrl+S guarda y Ctrl+Mayús+S abre Guardar como, donde se elige DOCX u ODT en una lista. Un documento abierto se guarda sobre su archivo; un documento
   nuevo pide su destino la primera vez. Guardar como elige otra copia. Al cerrar con cambios se
-  puede cancelar, descartar o guardar. El indicador ● acompaña al nombre.
+  puede cancelar, descartar o guardar. El punto junto al nombre indica cambios sin guardar
+  y debajo aparece la carpeta. Si no se puede guardar, Leaf explica el motivo y ofrece otro sitio.
+- Un aviso sobre el documento dice si el archivo es de solo lectura o si faltan tipos de letra.
 - Exportar a PDF es independiente del archivo editable y no cambia su destino
   ni historial. Imprimir está en el menú y en Ctrl+P.
 
-Preferencias permite desactivar el autoguardado, usar un archivo de recuperación
-(predeterminado) o guardar periódicamente en el propio archivo. Esta última opción
-puede modificar el original abierto; actívala conscientemente. En cada ventana o
+Leaf mantiene siempre una copia de recuperación. Con Preferencias › Guardar
+automáticamente se escribe además en el propio archivo, y eso puede modificar el
+original abierto: actívalo conscientemente. En cada ventana o
 pestaña nueva, el panel Inicio ofrece primero los documentos por recuperar y
 después las plantillas. El folio permanece en su posición normal. Escribir cambia
 el panel a Navegación; al borrar todo el contenido reaparece Inicio. Una imagen o
@@ -105,18 +111,25 @@ Escritura Unicode, selección con ratón/teclado, copiar/cortar/pegar y deshacer
 Intro crea párrafo; Mayús+Intro, salto de línea. El portapapeles dentro de Leaf
 conserva texto enriquecido, tablas e imágenes; el texto externo también se admite.
 
-Deshacer/Rehacer están a la izquierda de la cabecera. La barra inferior reúne
-Estilo → Párrafo → Texto → Elementos, con separadores entre grupos. El nombre del
-estilo abre el selector y la flecha contigua sus acciones. Alineación, listas,
-negrita, cursiva, subrayado, tamaño, color, Imagen y Tabla tienen accesos directos; los menús de
-cada grupo conservan todas las opciones cuando la ventana se estrecha.
-Los desplegables comparten cabecera, vuelta atrás y chincheta: fijar
-permite seguir aplicando opciones sin cerrarlos; abrir otro sustituye al anterior.
+Deshacer/Rehacer están a la izquierda de la cabecera y en el menú del documento. La barra
+inferior reúne Estilo → Texto → Párrafo → Elementos, con separadores entre grupos. Cada
+herramienta tiene una de tres posiciones, que se elige en Personalizar la barra:
+
+- **Siempre en la barra**: no se quita nunca. Si falta sitio, la barra se desplaza con la
+  rueda, el dedo o el panel táctil.
+- **Si hay sitio**: cuando no cabe, pasa al desplegable del final de la barra.
+- **En más opciones**: para lo que se usa muy poco.
+
+El desplegable tiene una sección de texto, otra de párrafo y otra de elementos, cada una con
+sus Más opciones. Con una imagen seleccionada o el cursor en una tabla, la barra añade las
+herramientas para ellas. Los botones de alineación mueven también la imagen seleccionada.
+Los desplegables comparten cabecera, vuelta atrás y chincheta: fijar mantiene el panel
+abierto, y abrir otro sustituye al anterior. En ventanas
+estrechas los paneles se abren abajo.
 El clic derecho abre opciones nativas de texto, tablas o imágenes; sus páginas
 de formato quedan contenidas en el menú contextual.
 
-Cada botón de Deshacer/Rehacer tiene una flecha para abrir su historial; el menú
-del documento contiene las mismas listas. Elegir una fila inferior recorre todos
+Cada botón de Deshacer/Rehacer tiene una flecha para abrir su historial. Elegir una fila inferior recorre todos
 los pasos hasta ella. Solo la primera muestra Ctrl+Z o Ctrl+Mayús+Z. Si no hay
 nada que rehacer, el cuerpo de Rehacer puede mostrar «Repetir última acción»:
 aplica el último formato de texto/párrafo admitido al destino actual. Por ejemplo,
@@ -127,16 +140,16 @@ invalidación de Rehacer.
 La regla es transitoria: aparece al acercar el puntero a los bordes visibles de
 la página; Ctrl+Alt+R permite enfocarla con el teclado. Sus números tienen más
 contraste y los arrastres de márgenes, sangrías y tabulaciones usan un imán de
-0,5 cm, medido desde el origen correspondiente. La vista previa y el valor
+0,5 cm (un octavo de pulgada donde se usan pulgadas), medido desde el origen correspondiente. La vista previa y el valor
 confirmado coinciden; Escape cancela y cada gesto admite Deshacer. Los valores
 numéricos o importados no se redondean. Con foco en la regla, Arriba/Abajo eligen
 marcador, Izquierda/Derecha lo ajustan (Mayús: 10 pt), Insertar añade tabulación,
 Suprimir la elimina y Escape vuelve al texto.
 
 Estilo muestra los estilos del documento con búsqueda, aplicación y gestión.
-Párrafo reúne alineación, listas, sangría, interlineado, bordes/sombreado y columnas en filas con nombre y valor actual.
+Párrafo reúne alineación, listas, sangría, interlineado, bordes/sombreado y letra capital en filas con nombre y valor actual.
 Texto conserva fuente y tamaño editables, opciones y vistas previas. Negrita, cursiva y otros interruptores usan casillas nativas: un estado mixto se activa para toda la selección al pulsarlo. Las flechas abren opciones internas con vuelta atrás; los botones de reaplicar usan el último ajuste aplicado de esa propiedad. Leer otra selección o cancelar no cambia ese recuerdo. Idioma muestra «Predeterminado» junto al idioma efectivo heredado. Los valores válidos de formato se aplican directamente. Los controles principales de los paneles
-fijados siguen la selección y muestran valores mixtos. El editor de columnas se
+fijados siguen la selección y muestran valores mixtos. El editor de columnas, en Configurar página, se
 sincroniza al cambiar de sección. Texto también contiene formato e idioma. Las opciones avanzadas están
 un nivel dentro de sus paneles. Columnas admite el alcance que ofrece su editor.
 También hay [fallos visuales comunicados](TEST_RESULTS.md) con anchuras desiguales
@@ -152,7 +165,7 @@ no cambia los autores existentes. Los marcadores requieren un nombre
 único de hasta 40 caracteres, empezando por letra, sin espacios.
 
 En cada comentario puedes responder; su menú permite editar, resolver/reabrir o
-eliminar. La eliminación pide confirmación e incluye las respuestas. Deshacer y
+eliminar. Al eliminar un comentario se borran sus respuestas, y el aviso ofrece Deshacer. Deshacer y
 rehacer conservan el historial. Ctrl+Mayús+F5 añade marcador; Ctrl+Alt+M añade
 comentario; Ctrl+Intro envía el comentario y Escape cancela el diálogo.
 
@@ -192,8 +205,7 @@ nota o un cuadro de texto queda en su marca del texto; en un encabezado, Leaf av
 
 ## Navegar y buscar
 
-El panel lateral ofrece Navegación y Revisión. En Navegación, el selector permite
-alternar entre Páginas y Estructura; la búsqueda es temporal. F9 muestra u oculta
+El panel lateral tiene tres vistas: Páginas, Estructura y Revisión; la búsqueda es temporal. F9 muestra u oculta
 el panel. Estructura permite filtrar por tipo de elemento y mantiene los títulos
 y secciones como contexto. Las imágenes y tablas muestran su leyenda cuando
 está disponible; la leyenda también tiene una entrada diferenciada debajo.
@@ -206,18 +218,17 @@ mayúsculas y reemplazar. Cada resultado muestra contexto y página; se puede
 reemplazar uno o todos. La consulta se conserva al cerrar y se actualiza al abrirla.
 
 Las páginas usan desplazamiento continuo y disposición doble cuando caben al
-zoom actual. El menú de documento reúne +/−, porcentaje/restablecer al 100 % y ajustar al ancho.
+zoom actual. El zoom es un solo desplegable en el menú del documento, con − y +, ajustar al ancho y los
+porcentajes.
 La apariencia de páginas y miniaturas sigue el modo claro/oscuro de GNOME.
 
 ## Insertar y configurar
 
-Elementos, en la cabecera adaptable y el menú contextual, agrupa tabla, imagen, índice y
-ecuación; marcador, comentario, enlace y nota al pie; y los submenús de
-encabezados/pies, campos automáticos y saltos. Las tablas e imágenes se editan
-desde el mismo panel compartido de Elementos o su menú contextual. Las propiedades
-aparecen primero y la acción Insertar permanece al final, también cuando hay un
-elemento seleccionado. Sin un destino válido, las propiedades siguen visibles
-pero desactivadas. Tab/Mayús+Tab recorren celdas y Tab al final puede
+Cada elemento tiene un solo menú, para insertarlo y para cambiarlo, y todos se pueden poner en
+la barra: imagen, tabla, cuadro de texto o forma, enlace, comentario, nota, encabezado y pie,
+salto, índice de contenidos, marcador, ecuación, símbolos, fecha y datos, y otro documento. Lo que
+no se puede usar donde está el cursor aparece en gris. Imagen y Tabla tienen un submenú por
+tema, como Tamaño o Filas y columnas, y las opciones de insertar siempre abajo. Con el botón derecho se abre lo propio de lo que hay bajo el puntero. Tab/Mayús+Tab recorren celdas y Tab al final puede
 añadir una fila. Los campos automáticos incluyen página, total, autor, título,
 nombre de archivo, fecha y hora. Fecha/hora no se recalculan al teclear texto.
 
@@ -225,11 +236,11 @@ Encabezados y pies se editan directamente en la página; clicar fuera de su zona
 pulsar Escape vuelve al cuerpo. El número de página se inserta en la posición
 actual y conserva su alineación; el diálogo permite añadir el total de páginas.
 Ancho y alto del papel solo se editan cuando se elige tamaño Personalizado.
-Propiedades del documento incluye **Información** para editar título, asunto, autor,
+**Propiedades del documento** permite editar título, asunto, autor,
 palabras clave y categoría. Aplicar confirma todos los cambios; Cancelar los descarta.
 El autor del documento no cambia la identidad usada en nuevos comentarios. En un
 ODT, la categoría solo la ve Leaf.
-Las otras pestañas reúnen papel, orientación, márgenes y opciones por sección:
+**Configurar página** reúne papel, orientación, márgenes y opciones por sección:
 variantes, distancias, vínculos y numeración. [Uso y límites de encabezados](HEADERS_FOOTERS.md)
 y [opciones de página/idioma](PAGE_OPTIONS_PROOFING.md).
 
@@ -252,7 +263,7 @@ Para modificar el programa: [arquitectura](ARCHITECTURE.md), [contribuir](../CON
 y [continuar en otra conversación](CONTINUING.md). El [historial](history/README.md)
 conserva las versiones anteriores de esta guía y del plan de desarrollo.
 
-El menú principal permite seguir el tema del sistema o elegir claro/oscuro. El
+Ctrl+Mayús+A quita la selección. El menú principal permite seguir el tema del sistema o elegir claro/oscuro. El
 menú de documento reúne zoom y modo Edición/Revisión. Revisión registra los
 cambios posteriores; cambiar de modo conserva las revisiones existentes y es
 independiente de la revisión ortográfica.
@@ -267,13 +278,13 @@ puede deshacer. Tras triple clic, arrastrar amplía la selección por párrafos.
 
 ## Notas al pie, índices y referencias
 
-Elementos → Nota al pie (Ctrl+Alt+F) crea una nota numerada y lleva el cursor a su
+Elementos → Nota → Insertar nota al pie (Ctrl+Alt+F) crea una nota numerada y lleva el cursor a su
 texto. Clica su número para ir desde el cuerpo a la nota o desde la nota a la
 referencia. Alt+Intro ofrece la misma navegación con teclado. La numeración,
 el formato y los reinicios están en Propiedades del documento o de la sección;
 los controles que no cambias conservan la configuración heredada.
 
-Elementos → Más elementos → Índice de contenidos crea un índice de los títulos. El diálogo
+Índice de contenidos crea un índice de los títulos. El diálogo
 permite elegir niveles, números de página y enlaces. Clic derecho sobre el
 índice → Editar índice de contenidos cambia ese mismo índice y conserva las
 opciones importadas que no modificas. Las referencias y el índice se actualizan
@@ -281,33 +292,33 @@ automáticamente tras editar y antes de guardar, exportar PDF o imprimir.
 Un documento puede tener varios índices: crear otro no cambia el que ya hay, y cada uno
 se edita por separado. Los que trae un documento, también los de figuras y tablas, y los
 que añadas después del primero no cambian solos, salvo sus números de página: clic derecho
-sobre cualquiera → Actualizar índices los rehace todos, cada uno con sus opciones.
+sobre cualquiera, o Índice de contenidos → Actualizar índices, los rehace todos, cada uno con sus opciones.
 
-Selecciona una imagen y activa **Mostrar leyenda** en sus propiedades de Imagen.
-Para una tabla, coloca el cursor en ella y usa la misma casilla en Tabla.
+Selecciona una imagen y activa **Mostrar leyenda** en Imagen → Texto.
+Para una tabla, coloca el cursor en ella y usa Tabla → Texto.
 La etiqueta y numeración aparecen directamente debajo; escribe allí la descripción.
-Desactivar la casilla oculta la leyenda y conserva su texto para recuperarlo al
+Desactivarla oculta la leyenda y conserva su texto para recuperarlo al
 reactivarla. Puedes deshacer estos cambios. Al pasar el ratón por el objeto o su
 leyenda, o situar el cursor en esta, un fondo tenue indica su relación. Esta ayuda
 visual no aparece en el PDF. Las leyendas numeradas requieren objetos en
 el cuerpo del documento; las leyendas importadas sin una asociación reconocible
 siguen siendo texto editable.
-Elementos → Enlace permite elegir una URL o un título, marcador, figura o tabla
+Enlace permite elegir una URL o un título, marcador, figura o tabla
 del documento. Ctrl+clic sigue las referencias internas.
 
-En Imagen, Ajuste del texto coloca la imagen en línea con el texto, con el texto
-alrededor, con texto arriba y abajo, detrás o delante. Posición de la imagen la pone
-a la izquierda, en el centro o a la derecha sin cambiar ese ajuste ni su altura en la
-página. También puedes ajustar el espacio y elegir si la imagen se mueve con el texto.
+En Imagen → Posición, Ajuste del texto coloca la imagen en línea con el texto, con el texto
+alrededor, con texto arriba y abajo, detrás o delante. Los botones de alineación
+de la barra la ponen a la izquierda, en el centro o a la derecha sin cambiar ese ajuste ni
+su altura en la página. También puedes ajustar el espacio y elegir si la imagen se mueve con el texto.
 Los lectores de pantalla leen el texto alternativo en el lugar de la imagen, avisan si
 falta y no mencionan las imágenes marcadas como decorativas.
 Arrastra la imagen para moverla. Una imagen detrás del texto se selecciona donde no hay
 letras encima.
 Sustituir imagen conserva el lugar, la leyenda y el texto alternativo. Si la imagen nueva
 tiene otras proporciones, Leaf te pregunta qué hacer con el tamaño; ninguna opción la deforma.
-Borde de la imagen permite elegir línea continua, discontinua, punteada o doble,
+Imagen → Borde permite elegir línea continua, discontinua, punteada o doble,
 su grosor y su color; Sin borde la quita. El borde no se vuelve transparente con la imagen.
-Transparencia va de 0 (opaca) a 100 % (invisible). Ninguno de los dos modifica el
+En Imagen → Aspecto, Transparencia va de 0 (opaca) a 100 % (invisible). Ninguno de los dos modifica el
 archivo de la imagen: puedes cambiarlos o quitarlos al volver a abrir el DOCX. ODT
 los conserva solo para Leaf.
 Los ocho tiradores cambian su tamaño; las esquinas conservan las proporciones y
@@ -316,7 +327,7 @@ pasar entre páginas o desplazar el documento. Esc cancela; cada gesto se deshac
 en un paso. Si el motor no puede colocar una imagen flotante en la página de un
 salto manual, Leaf rechaza el movimiento y conserva su posición original.
 
-Elementos → Ecuación (Alt+=) abre el editor básico UnicodeMath. Admite fracciones,
+Ecuación (Alt+=) abre el editor básico UnicodeMath. Admite fracciones,
 superíndices/subíndices, raíces y letras griegas. Doble clic o el menú contextual
 edita una ecuación existente. No interpreta comandos LaTeX. Las ecuaciones
 importadas demasiado complejas para este editor conservan su estructura sin

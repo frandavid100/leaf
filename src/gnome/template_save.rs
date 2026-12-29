@@ -31,7 +31,7 @@ pub(super) fn show(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         let Ok(file) = result else { return };
         let Some(path) = file.path() else {
             ui.toasts
-                .add_toast(Toast::new(wordcraft_gnome::t!("Choose a Local File")));
+                .add_toast(toast(wordcraft_gnome::t!("Choose a Local File")));
             return;
         };
         write(&ui, &path);
@@ -46,9 +46,9 @@ pub(super) fn write(ui: &Rc<Ui>, path: &Path) {
     match result {
         Ok(()) => {
             ui.toasts
-                .add_toast(Toast::new(wordcraft_gnome::t!("Template Saved")));
+                .add_toast(toast(wordcraft_gnome::t!("Template Saved")));
             templates::refresh_folders();
         }
-        Err(error) => ui.toasts.add_toast(Toast::new(&error)),
+        Err(error) => ui.toasts.add_toast(toast(&error)),
     }
 }

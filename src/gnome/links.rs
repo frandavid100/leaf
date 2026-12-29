@@ -314,7 +314,7 @@ pub(super) fn launch_document_link(ui: &Rc<Ui>, url: &str) {
     launcher.launch(Some(&host.window), gio::Cancellable::NONE, move |result| {
         if let (Some(ui), Err(e)) = (weak.upgrade(), result) {
             if !ui.closed.get() {
-                ui.toasts.add_toast(Toast::new(&e.to_string()));
+                ui.toasts.add_toast(toast(&e.to_string()));
             }
         }
     });

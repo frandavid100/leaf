@@ -29,7 +29,7 @@ pub(in crate::gnome) fn adaptive_ui_test(
         assert!(ui.format_toolbar.is_visible());
         assert_eq!(a.formats.parent().as_ref(), Some(a.bottom.upcast_ref()));
         assert_eq!(*ui.format_buttons.borrow(), buttons);
-        assert!(buttons[0].popover().unwrap().is_mapped());
+        assert!(format_dock::shown(&buttons[0].popover().unwrap()));
         assert_eq!(style.stack.visible_child_name().as_deref(), Some("detail"));
         assert_eq!(ui.current.borrow().as_ref().unwrap().session.rev(), rev);
         assert_eq!(ui.current.borrow().as_ref().unwrap().session.sel, selection);
@@ -38,11 +38,12 @@ pub(in crate::gnome) fn adaptive_ui_test(
         glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
             assert!(!a.narrow.get());
             assert!(ui.format_toolbar.is_visible());
-            assert!(buttons[0].popover().unwrap().is_mapped());
+            assert!(format_dock::shown(&buttons[0].popover().unwrap()));
             assert_eq!(style.stack.visible_child_name().as_deref(), Some("detail"));
-            buttons[0].popdown();
-            eprintln!("ADAPTIVE_WIDE_OK");
             let origin = buttons[0].popover().unwrap();
+            format_dock::dismiss(&origin);
+            popover_pin(&origin).set_active(false);
+            eprintln!("ADAPTIVE_WIDE_OK");
             let body = origin.child().unwrap();
             let context = show_document_context(&ui, &window, 100, 150, DocumentContext::Text);
             context_activate_row(&context, wordcraft_gnome::t!("Style"));
@@ -54,6 +55,7 @@ pub(in crate::gnome) fn adaptive_ui_test(
             assert!(!origin.is_visible());
             assert!(style.stack.interpolates_size());
             assert!(native_menu_stack(&context).unwrap().interpolates_size());
+            popover_pin(&origin).set_active(true);
             style_click(&style, "style-apply-Normal");
             assert!(context.is_visible(), "pinned context must stay open");
             style.main();
@@ -62,8 +64,8 @@ pub(in crate::gnome) fn adaptive_ui_test(
             format_bar::open_group(&ui, "paragraph", None);
             assert!(!context.is_visible());
             assert_eq!(origin.child().as_ref(), Some(&body));
-            assert!(format_bar::group_pop(&ui, "paragraph").is_visible());
-            format_bar::group_pop(&ui, "paragraph").popdown();
+            assert!(format_dock::shown(&format_bar::group_pop(&ui, "paragraph")));
+            format_dock::dismiss(&format_bar::group_pop(&ui, "paragraph"));
             popover_pin(&origin).set_active(false);
             let context = show_document_context(&ui, &window, 100, 150, DocumentContext::Text);
             context_activate_row(&context, wordcraft_gnome::t!("Text"));

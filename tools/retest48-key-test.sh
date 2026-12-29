@@ -42,9 +42,9 @@ window=$(xdotool search --onlyvisible --name '^Leaf Retest48$' | head -n1)
 xdotool windowfocus --sync "$window"
 shot format
 xdotool key Return
-choose '^(Export to Another Format|Exportar a otro formato)$' '' export
+choose '^(Export|Exportar)$' '' export
 wait_for 'RETEST48_READY save-as'
-choose 'DOCX' typed.rtf save-as
+choose '^(Save a Copy|Guardar una copia)$' typed.rtf save-as
 wait_for 'RETEST48_READY tab'
 xdotool windowfocus --sync "$window"
 shot list-before

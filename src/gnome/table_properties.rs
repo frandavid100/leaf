@@ -100,27 +100,27 @@ pub(super) fn bind_refresh(
             (
                 "tool-control-table.properties-width",
                 &state["width"],
-                72. / 2.54,
+                units::points(),
             ),
             (
                 "tool-control-table.properties-indent",
                 &state["indent"],
-                72. / 2.54,
+                units::points(),
             ),
             (
                 "tool-control-table.columnWidth-width",
                 &state["columnWidth"],
-                72. / 2.54,
+                units::points(),
             ),
             (
                 "tool-control-table.properties-rowHeight",
                 &state["row"]["height"],
-                72. / 2.54,
+                units::points(),
             ),
             (
                 "tool-control-table.properties-cellWidth",
                 &state["cell"]["width"],
-                72. / 2.54,
+                units::points(),
             ),
         ] {
             if let Some(n) = find_widget(&w, name)

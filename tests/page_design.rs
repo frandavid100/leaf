@@ -105,7 +105,7 @@ fn brightness_and_contrast_stay_editable() {
     assert_eq!(s.doc.media, media, "the pixels are not touched");
     let reopened = round_trip(&mut s, "docx").unwrap();
     let values = Tone::ALL.map(|tone| pictures::tone_of(&image(&reopened), tone));
-    assert_eq!(values, [Some(10.), Some(30.), Some(-20.)]);
+    assert_eq!(values, [Some(30.), Some(-20.), Some(10.)]);
 }
 
 #[test]

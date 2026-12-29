@@ -87,6 +87,7 @@ pub(super) fn preferences_dialog(title: &str) -> adw::PreferencesDialog {
     w.set_title(title);
     w.set_content_width(620);
     w.set_content_height(620);
+    dialogs::fit_preferences(&w);
     w
 }
 pub(super) fn panel_page(w: &adw::PreferencesDialog, title: &str) -> adw::PreferencesPage {
@@ -112,6 +113,7 @@ pub(super) fn panel_action(
     let b = gtk::Button::with_label(label);
     b.set_widget_name(&format!("tool-control-{command}"));
     b.set_halign(gtk::Align::Fill);
+    b.set_margin_top(6);
     accessible_name(&b, label);
     g.add(&b);
     let valid = panel_target(ui, w);
@@ -127,7 +129,7 @@ pub(super) fn panel_action(
                 return;
             }
             if let Err(e) = format_execute(&ui, command, args.clone()) {
-                w.add_toast(Toast::new(&e));
+                w.add_toast(toast(&e));
             }
         }
     ));
@@ -202,7 +204,7 @@ pub(super) fn panel_choice(
             {
                 let args = serde_json::json!({key:v});
                 if let Err(e) = format_execute(&ui, command, args) {
-                    w.add_toast(Toast::new(&e));
+                    w.add_toast(toast(&e));
                 }
             }
         }
@@ -250,7 +252,7 @@ pub(super) fn panel_color(
             match immediate_format(&ui, command, serde_json::json!({"color":hex})) {
                 Ok(()) => true,
                 Err(e) => {
-                    window.add_toast(Toast::new(&e));
+                    window.add_toast(toast(&e));
                     false
                 }
             }
@@ -322,6 +324,13 @@ pub(super) fn selection_paragraph(ui: &Rc<Ui>) -> serde_json::Value {
                 }
             }
         }
+    }
+    // The alignment buttons move an image with a position of its own, so they show it.
+    if let Some(float) = wordcraft_gnome::pictures::layout(&doc.session)
+        && float.wrap != wordcraft_doc::para::Wrap::Inline
+    {
+        state["align"] = serde_json::json!(wordcraft_gnome::pictures::alignment(&float));
+        mixed.retain(|key| key != "align");
     }
     state["_mixed"] = serde_json::json!(mixed);
     state

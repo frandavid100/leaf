@@ -13,7 +13,7 @@ pub(super) fn after_history_change(ui: &Rc<Ui>) {
         let mut current = ui.current.borrow_mut();
         if let Some(d) = current.as_mut() {
             if let Err(e) = wordcraft_gnome::references::refresh_derived(&mut d.session) {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
             }
         }
     }
@@ -180,6 +180,7 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
         s.invalidate();
     }
     ui.dirty.set(true);
+    expire_undo_offer(ui);
 
     sync_tab(ui);
 }
@@ -223,13 +224,7 @@ pub(super) fn apply_format_operation(
     };
     match result {
         Some(Ok(true)) => {
-            let first = !ui.dirty.get();
             after_content_change(ui);
-            if first {
-                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                    "Formatting changed. Save to keep your changes."
-                )));
-            }
         }
         Some(Ok(false)) => {
             remember_repeat(ui);

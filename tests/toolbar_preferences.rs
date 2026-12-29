@@ -32,7 +32,7 @@ fn reordered_disabled_controls_survive_normalization_and_unknown_ids_do_not_dupl
 }
 
 #[test]
-fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
+fn older_placements_migrate_and_keep_order_without_duplicates() {
     use wordcraft_gnome::toolbar::{Placement::*, placements};
     let saved = json!([
         {"id":"table","placement":"pinned"},
@@ -46,9 +46,9 @@ fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
     assert_eq!(
         &modes[..4],
         &[
-            ("table".into(), Pinned),
+            ("table".into(), Always),
             ("image".into(), More),
-            ("toc".into(), Adaptive),
+            ("toc".into(), IfRoom),
             ("equation".into(), More)
         ]
     );
@@ -67,23 +67,59 @@ fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
 }
 
 #[test]
-fn size_and_color_are_shown_by_default_and_saved_toolbars_keep_their_choice() {
-    use wordcraft_gnome::toolbar::{Placement::*, placements, yields_space};
-    let shown = |saved| {
-        placements("text", &saved)
+fn every_tool_has_one_of_three_placements_and_saved_toolbars_keep_theirs() {
+    use wordcraft_gnome::toolbar::{Placement, Placement::*, placements};
+    let with = |group, saved, mode: Placement| {
+        placements(group, &saved)
             .into_iter()
-            .filter(|(_, mode)| *mode != More)
+            .filter(|(_, each)| *each == mode)
             .map(|(id, _)| id)
             .collect::<Vec<_>>()
     };
+    let null = || json!(null);
     assert_eq!(
-        shown(json!(null)),
-        ["bold", "italic", "underline", "size", "ink"]
+        with("text", null(), Always),
+        ["bold", "italic", "underline"]
     );
+    assert_eq!(with("paragraph", null(), Always), ["alignment", "list"]);
+    assert_eq!(
+        with("text", null(), IfRoom),
+        ["size", "ink", "font", "highlight", "clear"]
+    );
+    assert_eq!(with("elements", null(), IfRoom)[..2], ["image", "table"]);
     let saved = json!([
-        {"id":"size","placement":"more"},
-        {"id":"ink","placement":"more"}
+        {"id":"size","placement":"pinned"},
+        {"id":"bold","placement":"more"}
     ]);
-    assert_eq!(shown(saved), ["bold", "italic", "underline"]);
-    assert!(yields_space("text", "size") && !yields_space("text", "bold"));
+    assert_eq!(with("text", saved, Always), ["size", "italic", "underline"]);
+    for mode in Placement::ALL {
+        assert_eq!(Placement::parse(mode.key()), Some(mode));
+    }
+}
+
+#[test]
+fn the_toolbar_brings_the_tools_of_the_selected_object_and_takes_none_away() {
+    use wordcraft_gnome::toolbar::{Placement::*, Subject, for_subject, own_tools, placements};
+    for group in ["text", "paragraph", "elements"] {
+        let saved = placements(group, &json!(null));
+        for subject in [Subject::Text, Subject::Table, Subject::Picture] {
+            let now = for_subject(group, saved.clone(), subject);
+            assert_eq!(now.len(), saved.len());
+            for (id, mode) in &saved {
+                let new = now.iter().find(|(key, _)| key == id).unwrap().1;
+                let own = own_tools(subject).contains(&id.as_str());
+                assert!(new == *mode || (own && new == IfRoom), "{id}");
+            }
+        }
+    }
+    let mut saved = placements("elements", &json!(null));
+    saved
+        .iter_mut()
+        .find(|(id, _)| id == "image-crop")
+        .unwrap()
+        .1 = Always;
+    let now = for_subject("elements", saved, Subject::Picture);
+    assert_eq!(now[0], ("image".into(), IfRoom));
+    assert_eq!(now[1], ("image-size".into(), IfRoom));
+    assert!(now.contains(&("image-crop".into(), Always)));
 }

@@ -44,6 +44,10 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         window.set_title(Some("Leaf Finding48"));
         window.present();
         open_path(&host, &long);
+        until("the long document", || {
+            selected_ui(&host).is_some_and(|ui| *ui.document_name.borrow() == "long.docx")
+        })
+        .await;
         let ui = selected_ui(&host).unwrap();
         ui.document_box.grab_focus();
         glib::timeout_future(std::time::Duration::from_millis(400)).await;
@@ -114,8 +118,8 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             );
             assert_eq!(session.path, None);
         }
-        let chooser = save_chooser(&ui, document_path(&ui).as_deref());
-        assert_eq!(chooser.initial_name().as_deref(), Some("notes.docx"));
+        let request = SaveRequest::new(&ui, document_path(&ui).as_deref());
+        assert_eq!(request.name, "notes.docx");
         assert_eq!(host.tabs.n_pages(), 2, "the open document stays");
         eprintln!("FINDING48_UI_OK");
         std::process::exit(0);

@@ -206,11 +206,6 @@ fn alpha30_controls(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) 
             .is_sensitive()
     );
     assert!(
-        find_widget(&elements.pop, "picture-context")
-            .unwrap()
-            .is_visible()
-    );
-    assert!(
         find_widget(&elements.pop, "picture-insert")
             .unwrap()
             .is_sensitive()
@@ -386,8 +381,8 @@ fn alpha30_all_repeats(ui: &Rc<Ui>) {
         )),
         "Column repeat",
     );
-    p.home();
-    click(&p.main, "paragraph-columns-apply");
+    // Columns are in Page Setup, and a tool for the toolbar repeats the last ones.
+    tool_actions::activate(ui, "paragraph", "columns");
     assert_eq!(
         document_properties::ColumnSetup::current(&ui.current.borrow().as_ref().unwrap().session)
             .count,

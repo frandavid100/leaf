@@ -263,7 +263,7 @@ pub(super) fn install(ui: &Rc<Ui>) {
                     ui.document_box.grab_focus();
                     caret_ensure_visible(&ui);
                 }
-                Err(e) => ui.toasts.add_toast(Toast::new(&e)),
+                Err(e) => ui.toasts.add_toast(toast(&e)),
             }
         });
         ui.image_read.replace(Some(task));

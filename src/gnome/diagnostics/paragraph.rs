@@ -9,8 +9,11 @@ pub(in crate::gnome) fn paragraph_ui_test(
     let ui = s.ui.upgrade().unwrap();
     format_bar::open_group(&ui, "paragraph", None);
     let click = |name: &str| {
-        let w = find_widget(&s.popover.upgrade().unwrap().child().unwrap(), name)
-            .unwrap_or_else(|| panic!("missing {name}"));
+        let w = find_widget(
+            &format_dock::body(&s.popover.upgrade().unwrap()).unwrap(),
+            name,
+        )
+        .unwrap_or_else(|| panic!("missing {name}"));
         if let Some(m) = w.downcast_ref::<gtk::MenuButton>() {
             m.popup();
         } else {

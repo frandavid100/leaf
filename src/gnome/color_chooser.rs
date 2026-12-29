@@ -65,6 +65,42 @@ pub(super) fn embedded_color_chooser(
             action(&rgba_hex(&editor.rgba()));
         }
     });
+    // "Custom" opens the same dialog as every other colour button of Leaf, instead of an
+    // editor squeezed into the panel.
+    // The panel may close behind that dialog, so the colour is applied from here.
+    let (guard, action) = (syncing.clone(), apply.clone());
+    editor.connect_show_editor_notify(move |editor| {
+        if !editor.shows_editor() {
+            return;
+        }
+        editor.set_show_editor(false);
+        let window = editor.root().and_downcast::<gtk::Window>();
+        if let Some(popover) = editor
+            .ancestor(gtk::Popover::static_type())
+            .and_downcast::<gtk::Popover>()
+        {
+            popover.popdown();
+        }
+        let target = editor.downgrade();
+        let (guard, action) = (guard.clone(), action.clone());
+        gtk::ColorDialog::builder()
+            .with_alpha(false)
+            .build()
+            .choose_rgba(
+                window.as_ref(),
+                Some(&editor.rgba()),
+                gio::Cancellable::NONE,
+                move |chosen| {
+                    let Ok(rgba) = chosen else { return };
+                    if let Some(editor) = target.upgrade() {
+                        guard.set(true);
+                        editor.set_rgba(&rgba);
+                        guard.set(false);
+                    }
+                    action(&rgba_hex(&rgba));
+                },
+            );
+    });
     let guard = syncing.clone();
     editor.connect_color_activated(move |editor, rgba| {
         if editor.is_mapped() && !guard.get() {

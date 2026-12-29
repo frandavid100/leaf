@@ -54,7 +54,7 @@ fn repeat_count(ui: &Rc<Ui>, count: usize) {
             schedule_derived_refresh(ui);
         }
         Some(Ok(false)) => refresh_selection(ui),
-        Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+        Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
         _ => {}
     }
     ui.document_box.grab_focus();
@@ -109,6 +109,15 @@ fn populate(model: &gio::Menu, labels: &[String], identity: (u64, u64), redo: bo
     }
 }
 impl HistoryControls {
+    /// A narrow header has no room for the arrows of the lists: Undo and Redo come first.
+    pub(super) fn width(&self, width: i32) {
+        for arrow in [&self.undo, &self.redo] {
+            arrow.set_visible(width >= 560);
+            if let Some(line) = arrow.prev_sibling() {
+                line.set_visible(width >= 560);
+            }
+        }
+    }
     pub(super) fn refresh(&self, ui: &Rc<Ui>) {
         let (undo, redo, identity) = ui
             .current
@@ -263,7 +272,7 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
             .map(|d| engine_history::travel(&mut d.session, redo, count as usize));
         match result {
             Some(Ok(n)) if n > 0 => after_history_change(&ui),
-            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            Some(Err(e)) => ui.toasts.add_toast(toast(&e)),
             _ => {}
         }
         if let Some(h) = ui.history_controls.borrow().as_ref() {

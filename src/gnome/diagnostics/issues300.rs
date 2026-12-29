@@ -50,13 +50,18 @@ async fn incomplete_pdf(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let doc = wordcraft_doc::Document::from_text("Unassigned \u{40000}");
     for accept in [false, true] {
         pdf_dialog::run_export(ui, doc.clone(), None, pdf.clone(), None, true);
-        until("the PDF warning", || window.visible_dialog().is_some()).await;
+        // A slow export shows its progress first.
+        until("the PDF warning", || {
+            window
+                .visible_dialog()
+                .is_some_and(|dialog| dialog.widget_name() == "pdf-incomplete-dialog")
+        })
+        .await;
         assert!(!pdf.exists(), "the warning comes before writing");
         let dialog = window
             .visible_dialog()
             .and_downcast::<adw::AlertDialog>()
             .unwrap();
-        assert_eq!(dialog.widget_name(), "pdf-incomplete-dialog");
         assert!(dialog.body().contains('1') && !dialog.body().contains('\n'));
         settle().await;
         if accept {
@@ -73,8 +78,8 @@ async fn incomplete_pdf(ui: &Rc<Ui>, window: &ApplicationWindow) {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Application) {
-    let (ui, window, app) = (ui.clone(), window.clone(), app.clone());
+pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {
+    let (ui, window) = (ui.clone(), window.clone());
     glib::spawn_future_local(async move {
         opened(
             &ui,
@@ -94,7 +99,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appli
         until("Ctrl+B", || selection_character(&ui)["bold"] == json!(true)).await;
         eprintln!("LAYOUT300_READY help");
         until("Ctrl+?", || {
-            window.visible_dialog().is_some() || app.windows().len() > 1
+            window.visible_dialog().is_some() || workflows37_checks::shortcuts_window().is_some()
         })
         .await;
         eprintln!("LAYOUT300_UI_OK");

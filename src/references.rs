@@ -30,7 +30,7 @@ pub fn convert_notes(s: &mut Session, to_endnotes: bool) -> Result<(), String> {
 pub fn insert_footnote(s: &mut Session) -> Result<(), String> {
     if s.sel.focus.story != StoryRef::Body {
         return Err(wordcraft_gnome::t!(
-            "Place the caret in the document body to insert a footnote."
+            "Place the cursor in the document body to insert a footnote."
         )
         .into());
     }
@@ -66,6 +66,24 @@ pub fn footnote_refs(s: &Session) -> Vec<(Pos, u32)> {
         .collect()
 }
 
+/// Whether the cursor is beside the number of a footnote in the text.
+pub fn at_footnote(s: &Session) -> bool {
+    footnote_refs(s).iter().any(|(pos, _)| beside(s, pos))
+}
+
+fn beside(s: &Session, pos: &Pos) -> bool {
+    let focus = &s.sel.focus;
+    pos.path == focus.path
+        && pos.story == focus.story
+        && (pos.off == focus.off || pos.off + wordcraft_doc::para::OBJ.len_utf8() == focus.off)
+}
+
+/// Whether the cursor is in the text of a footnote.
+pub fn in_footnote(s: &Session) -> bool {
+    matches!(s.sel.focus.story, StoryRef::Part(id)
+        if s.doc.parts.get(&id).is_some_and(|part| part.kind == PartKind::Footnote))
+}
+
 pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
     let refs = footnote_refs(s);
     let current = match s.sel.focus.story {
@@ -80,12 +98,7 @@ pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
             .find(|(p, _)| current.as_ref().is_some_and(|c| p > c))
             .or(refs.first())
     } else {
-        refs.iter().find(|(p, _)| {
-            p.path == s.sel.focus.path
-                && p.story == s.sel.focus.story
-                && (p.off == s.sel.focus.off
-                    || p.off + wordcraft_doc::para::OBJ.len_utf8() == s.sel.focus.off)
-        })
+        refs.iter().find(|(p, _)| beside(s, p))
     };
     let (_, id) = target.ok_or(wordcraft_gnome::t!(
         "Select a footnote reference, or use Next Footnote."
@@ -96,14 +109,14 @@ pub fn open_footnote(s: &mut Session, next: bool) -> Result<(), String> {
 
 pub fn return_to_reference(s: &mut Session) -> Result<(), String> {
     let StoryRef::Part(id) = s.sel.focus.story else {
-        return Err(wordcraft_gnome::t!("Place the caret in a footnote first.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a footnote first.").into());
     };
     if s.doc
         .parts
         .get(&id)
         .is_none_or(|p| p.kind != PartKind::Footnote)
     {
-        return Err(wordcraft_gnome::t!("Place the caret in a footnote first.").into());
+        return Err(wordcraft_gnome::t!("Place the cursor in a footnote first.").into());
     }
     let (mut pos, _) = footnote_refs(s)
         .into_iter()
@@ -536,16 +549,26 @@ pub fn toc_span_at(s: &Session, pos: &Pos) -> Option<(Pos, Pos)> {
 
 /// Whether `pos` is in an index that `update` rebuilds: a table of contents or of figures.
 pub fn in_index(s: &Session, pos: &Pos) -> bool {
+    toc_span_at(s, pos).is_some()
+        || pos.story == StoryRef::Body
+            && figure_tables(s)
+                .iter()
+                .any(|r| r.start <= *pos && *pos <= r.end)
+}
+
+/// Whether [`update`] has an index to rebuild.
+pub fn has_index(s: &Session) -> bool {
+    toc_field(s).is_some() || !figure_tables(s).is_empty()
+}
+
+fn figure_tables(s: &Session) -> Vec<wordcraft_doc::FieldRange> {
     let figures = |r: &wordcraft_doc::FieldRange| {
         !r.locked
             && wordcraft_engine::cmd::references::FieldCode::parse(&r.instr).is_table_of_figures()
     };
-    toc_span_at(s, pos).is_some()
-        || pos.story == StoryRef::Body
-            && s.doc
-                .field_ranges(StoryRef::Body)
-                .iter()
-                .any(|r| figures(r) && r.start <= *pos && *pos <= r.end)
+    let mut ranges = s.doc.field_ranges(StoryRef::Body);
+    ranges.retain(figures);
+    ranges
 }
 
 /// Follow the stored hyperlink/bookmark, never the cached page number or title.

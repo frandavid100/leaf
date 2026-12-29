@@ -235,7 +235,7 @@ pub(super) fn install_pointer_and_view_input(
                     })
                 };
                 if let Err(e) = result {
-                    ui.toasts.add_toast(Toast::new(&e));
+                    ui.toasts.add_toast(toast(&e));
                 }
                 refresh_selection(&ui);
             }

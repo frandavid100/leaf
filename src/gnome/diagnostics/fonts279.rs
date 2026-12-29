@@ -94,6 +94,11 @@ fn texts(root: &gtk::Widget) -> String {
     }
     out
 }
+/// The banner of a document whose fonts are not installed.
+fn notice(ui: &Ui) -> Option<String> {
+    let banner = ui.notices.banner();
+    banner.is_revealed().then(|| banner.title().into())
+}
 fn alert(window: &ApplicationWindow) -> Option<adw::AlertDialog> {
     window.visible_dialog().and_downcast()
 }
@@ -169,16 +174,30 @@ pub(in crate::gnome) fn flow(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         let before = state(&ui);
         assert!(!before.3, "opening must not mark the document as modified");
-        let notice = alert(&window).expect("missing-font notice");
-        let text = texts(notice.upcast_ref());
-        assert!(text.contains("Poppins → ") && text.contains(&format!("{FAMILY} → ")));
-        notice.close();
+        let text = notice(&ui).expect("missing-font notice");
+        assert!(
+            text.contains('2'),
+            "one notice counts both families: {text}"
+        );
+        assert!(
+            window.visible_dialog().is_none(),
+            "the notice does not interrupt"
+        );
+        // Its button opens the list, which names them, and the notice goes away.
+        ui.notices
+            .banner()
+            .emit_by_name::<()>("button-clicked", &[]);
         settle().await;
-        assert!(window.visible_dialog().is_none(), "the notice came back");
+        let dialog = ui.font_install_dialog.borrow().clone().unwrap();
+        let text = texts(dialog.upcast_ref());
+        assert!(text.contains("Poppins") && text.contains(FAMILY));
+        dialog.close();
+        settle().await;
+        assert_eq!(notice(&ui), None, "the notice came back");
         layout_pages(&ui);
         refresh_pages(&ui);
         settle().await;
-        assert!(window.visible_dialog().is_none(), "a layout repeated it");
+        assert_eq!(notice(&ui), None, "a layout repeated it");
         assert!(before == state(&ui), "the document changed");
 
         // A failed download explains itself and can be retried.
@@ -247,14 +266,10 @@ pub(in crate::gnome) fn flow(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         let other = open_tab(&app, &host, &second);
         settle().await;
         settle().await;
-        let text = texts(
-            alert(&window)
-                .expect("notice in the second tab")
-                .upcast_ref(),
+        assert!(
+            notice(&other).is_some_and(|text| text.contains('2')),
+            "notice in the second tab"
         );
-        assert!(text.contains(SECOND) && !text.contains("Poppins"));
-        alert(&window).unwrap().close();
-        settle().await;
         let known = saved(
             &work,
             "known.docx",
@@ -263,10 +278,7 @@ pub(in crate::gnome) fn flow(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         let third = open_tab(&app, &host, &known);
         settle().await;
         settle().await;
-        assert!(
-            window.visible_dialog().is_none(),
-            "available fonts announced"
-        );
+        assert_eq!(notice(&third), None, "available fonts announced");
         assert_eq!(missing(&third), []);
         let page = |ui: &Rc<Ui>| {
             host.docs
@@ -279,10 +291,8 @@ pub(in crate::gnome) fn flow(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         };
         host.tabs.set_selected_page(&page(&ui));
         settle().await;
-        assert!(
-            window.visible_dialog().is_none(),
-            "changing tab repeated it"
-        );
+        assert_eq!(notice(&ui), None, "changing tab repeated it");
+        assert!(notice(&other).is_some());
 
         // Installing from the first tab reaches every open document, face by face.
         let states = [state(&ui), state(&other)];
@@ -312,6 +322,7 @@ pub(in crate::gnome) fn flow(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         settle().await;
         assert_eq!(missing(&ui), [("Poppins".into(), vec![])]);
         assert_eq!(missing(&other), []);
+        assert_eq!(notice(&other), None, "nothing is missing any more");
         assert!(images[0] != rendered(&ui));
         assert!(images[1] != rendered(&other));
         assert!(

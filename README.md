@@ -65,7 +65,7 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 **Leaf is in alpha. Use copies of important documents.** Complex document compatibility is still being tested, and other applications don't show everything Leaf can save in an ODT file; Leaf says so when it happens. [Current capabilities and limitations](PROJECT_STATUS.md).
 
-[Report a problem](https://github.com/frandavid100/leaf/issues/new/choose) · [Testing guide](docs/TESTING.md) · [Help translate on Weblate](https://hosted.weblate.org/projects/leaf/application/) · [Translation guide](docs/TRANSLATING.md)
+[User guide](docs/USER_GUIDE.md) · [Report a problem](https://github.com/frandavid100/leaf/issues/new/choose) · [Testing guide](docs/TESTING.md) · [Help translate on Weblate](https://hosted.weblate.org/projects/leaf/application/) · [Translation guide](docs/TRANSLATING.md)
 
 ## Development with AI
 

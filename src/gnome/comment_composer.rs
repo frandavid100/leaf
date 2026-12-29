@@ -20,7 +20,7 @@ impl CommentComposer {
             let current = ui.current.borrow();
             let session = &current.as_ref()?.session;
             if !model::can_comment(session) {
-                ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
+                ui.toasts.add_toast(toast(wordcraft_gnome::t!(
                     "This annotation cannot be added or changed here."
                 )));
                 return None;
@@ -28,7 +28,7 @@ impl CommentComposer {
             if parent.is_none()
                 && let Err(e) = model::comment_place(session)
             {
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
                 return None;
             }
             (session.sel.clone(), session.page_hint)

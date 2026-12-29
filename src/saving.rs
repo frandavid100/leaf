@@ -25,9 +25,9 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
     if !["docx", "odt"].iter().any(|x| ext.eq_ignore_ascii_case(x)) {
         return Err(wordcraft_gnome::t!("Use a .docx or .odt extension").into());
     }
-    let path = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     // Prepare derived values in a disposable session. A failed write leaves the
     // live document, source history and revision exactly as they were.
     let mut prepared = Session::new(session.doc.clone());
@@ -63,9 +63,10 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         session.dirty = false;
     }
     if result["saved"] != true {
-        return Err(
-            wordcraft_gnome::t!("WordCraft did not confirm that the document was saved").into(),
-        );
+        return Err(wordcraft_gnome::t!(
+            "It is not certain that the document was saved. Save a copy to be sure."
+        )
+        .into());
     }
     Ok(())
 }
@@ -88,9 +89,9 @@ pub fn export(session: &Session, path: &Path) -> Result<(), String> {
             wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
         );
     }
-    let path = path
-        .to_str()
-        .ok_or(wordcraft_gnome::t!("The path is not UTF-8"))?;
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
     let mut copy = Session::new(session.doc.clone());
     crate::references::refresh_derived(&mut copy)?;
     copy.run("file.save", &json!({"path": path, "copy": true}))
@@ -110,8 +111,8 @@ pub fn export_as(session: &Session, path: &Path, format: &str) -> Result<(), Str
             wordcraft_gnome::t!("Include .rtf, .md, .html or .txt in the file name").into(),
         );
     }
-    let folder = crate::comparison::Private::new()?;
-    let copy = folder.0.join("copy").with_extension(format);
+    let folder = crate::private_folder::PrivateFolder::new()?;
+    let copy = folder.path().join("copy").with_extension(format);
     export(session, &copy)?;
     std::fs::copy(&copy, path)
         .map(|_| ())

@@ -687,7 +687,11 @@ pub(in crate::gnome) fn text18_pointer_test(ui: &Rc<Ui>, app: &Application) {
 
 #[allow(deprecated)]
 pub(in crate::gnome) fn test_choose_color(root: &impl IsA<gtk::Widget>, name: &str, hex: &str) {
-    let picker = find_widget(root, name).unwrap();
+    let root = root.as_ref();
+    let docked = root
+        .downcast_ref::<gtk::Popover>()
+        .and_then(format_dock::body);
+    let picker = find_widget(docked.as_ref().unwrap_or(root), name).unwrap();
     assert!(picker.is_mapped(), "shared chooser must be shown: {name}");
     let editor = find_widget(&picker, "color-custom-editor")
         .unwrap()

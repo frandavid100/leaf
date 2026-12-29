@@ -9,28 +9,42 @@ fn check(root: &impl IsA<gtk::Widget>, name: &str) -> gtk::CheckButton {
         .downcast()
         .unwrap()
 }
+/// The caption is in the "Text" submenu of an image or a table.
+fn show_text(elements: &Rc<elements::ElementsPanel>, element: &str) {
+    elements.show(element);
+    find_widget(
+        &format_dock::body(&elements.pop).unwrap(),
+        &format!("{element}-subject-text"),
+    )
+    .and_downcast::<gtk::Button>()
+    .unwrap()
+    .emit_clicked();
+}
+/// The switch that the menu shows for a caption.
+fn caption_switch(elements: &elements::ElementsPanel, name: &str) -> gtk::Widget {
+    find_widget(&format_dock::body(&elements.pop).unwrap(), name).unwrap()
+}
 fn request(window: &ApplicationWindow, widget: &impl IsA<gtk::Widget>, stage: u32, role: &str) {
-    use gdk::prelude::PopupExt;
-    let pop = widget.native().unwrap().downcast::<gtk::Popover>().unwrap();
-    observe_pointer_target(&format!("CAPTION_INPUT {stage} {role}"), &pop, widget);
-    let r = widget.compute_bounds(&pop).unwrap();
-    let (tx, ty) = pop.surface_transform();
-    let (mut x, mut y) = (
-        r.x() as f64 + r.width() as f64 / 2. - tx,
-        r.y() as f64 + r.height() as f64 / 2. - ty,
-    );
-    let mut surface = pop.surface();
-    while let Some(p) = surface.and_then(|s| s.downcast::<gdk::Popup>().ok()) {
-        x += p.position_x() as f64;
-        y += p.position_y() as f64;
-        surface = PopupExt::parent(&p);
+    let marker = format!("CAPTION_INPUT {stage} {role}");
+    if let Some(pop) = widget
+        .native()
+        .and_then(|native| native.downcast::<gtk::Popover>().ok())
+    {
+        observe_pointer_target(&marker, &pop, widget);
+    } else {
+        // A docked panel is part of the window: there is no popup to wait for, but it
+        // can be scrolled.
+        widget.grab_focus();
+        let (widget, window) = (widget.clone(), window.clone());
+        glib::timeout_add_local_once(std::time::Duration::from_millis(250), move || {
+            let (x, y) = followup_point(&widget, &window);
+            eprintln!("POINTER_TARGET_ENTERED {marker}");
+            eprintln!("{marker} {x} {y}");
+        });
+        return;
     }
-    let scale = window.scale_factor() as f64;
-    eprintln!(
-        "CAPTION_INPUT {stage} {role} {} {}",
-        (x * scale).round() as i32,
-        (y * scale).round() as i32
-    );
+    let (x, y) = followup_point(widget, window);
+    eprintln!("{marker} {x} {y}");
 }
 fn select_image(ui: &Rc<Ui>, n: usize) {
     let mut current = ui.current.borrow_mut();
@@ -114,29 +128,42 @@ pub(in crate::gnome) fn captions_ui_test(
         w.set_title(Some("Leaf Caption Regression"));
         match phase.get() {
             0 => {
-                // No-target controls stay visible, disabled, with insertion last.
+                // Without an image, only what inserts one can be used.
                 elements.show("image");
             }
             1 => unreachable!(),
             2 => {
-                let button = check(&elements.pop, "picture-show-caption");
-                assert!(button.is_visible() && !button.is_sensitive());
+                let button = check(
+                    &format_dock::body(&elements.pop).unwrap(),
+                    "picture-show-caption",
+                );
+                assert!(!button.is_sensitive());
+                let row = caption_switch(&elements, "image-subject-text");
+                assert!(row.is_mapped() && !row.is_sensitive());
                 assert!(
-                    find_widget(&elements.pop, "picture-insert")
+                    find_widget(&format_dock::body(&elements.pop).unwrap(), "picture-insert")
                         .unwrap()
                         .is_sensitive()
                 );
-                elements.pop.popdown();
+                format_dock::dismiss(&elements.pop);
                 select_image(&u, 0);
                 refresh_selection(&u);
-                elements.show("image");
+                show_text(&elements, "image");
             }
             3 => unreachable!(),
             4 => {
-                let button = check(&elements.pop, "picture-show-caption");
+                let button = check(
+                    &format_dock::body(&elements.pop).unwrap(),
+                    "picture-show-caption",
+                );
                 assert!(button.is_sensitive() && !button.is_active());
                 depth.set(u.current.borrow().as_ref().unwrap().session.undo_depth());
-                request(&w, &button, 0, "type");
+                request(
+                    &w,
+                    &caption_switch(&elements, "picture-menu-caption"),
+                    0,
+                    "type",
+                );
             }
             5 => {
                 let c = u.current.borrow();
@@ -156,14 +183,21 @@ pub(in crate::gnome) fn captions_ui_test(
                     "toggle and native typing are separate edits"
                 );
                 drop(c);
-                elements.show("image");
+                show_text(&elements, "image");
+                // Docked here, so that the next phase finds it already laid out.
+                elements.header.pin.set_active(true);
             }
             6 => {
-                assert!(check(&elements.pop, "picture-show-caption").is_active());
-                elements.header.pin.set_active(true);
+                assert!(
+                    check(
+                        &format_dock::body(&elements.pop).unwrap(),
+                        "picture-show-caption"
+                    )
+                    .is_active()
+                );
                 request(
                     &w,
-                    &check(&elements.pop, "picture-show-caption"),
+                    &caption_switch(&elements, "picture-menu-caption"),
                     1,
                     "click",
                 );
@@ -173,12 +207,12 @@ pub(in crate::gnome) fn captions_ui_test(
                 assert_eq!(pairs.len(), 1);
                 assert!(!pairs[0].visible);
                 assert!(
-                    elements.pop.is_visible(),
+                    format_dock::shown(&elements.pop),
                     "pinned properties survive toggle"
                 );
                 request(
                     &w,
-                    &check(&elements.pop, "picture-show-caption"),
+                    &caption_switch(&elements, "picture-menu-caption"),
                     2,
                     "click",
                 );
@@ -194,18 +228,36 @@ pub(in crate::gnome) fn captions_ui_test(
                     s.run("edit.undo", &json!({})).map_err(|e| e.to_string())?;
                     Ok(())
                 });
-                assert!(!check(&elements.pop, "picture-show-caption").is_active());
+                assert!(
+                    !check(
+                        &format_dock::body(&elements.pop).unwrap(),
+                        "picture-show-caption"
+                    )
+                    .is_active()
+                );
                 tools_change(&u, |s| {
                     s.run("edit.redo", &json!({})).map_err(|e| e.to_string())?;
                     Ok(())
                 });
-                assert!(check(&elements.pop, "picture-show-caption").is_active());
+                assert!(
+                    check(
+                        &format_dock::body(&elements.pop).unwrap(),
+                        "picture-show-caption"
+                    )
+                    .is_active()
+                );
                 select_image(&u, 1);
                 refresh_selection(&u);
-                assert!(!check(&elements.pop, "picture-show-caption").is_active());
+                assert!(
+                    !check(
+                        &format_dock::body(&elements.pop).unwrap(),
+                        "picture-show-caption"
+                    )
+                    .is_active()
+                );
                 request(
                     &w,
-                    &check(&elements.pop, "picture-show-caption"),
+                    &caption_switch(&elements, "picture-menu-caption"),
                     3,
                     "click",
                 );
@@ -216,7 +268,7 @@ pub(in crate::gnome) fn captions_ui_test(
                     2
                 );
                 elements.header.pin.set_active(false);
-                elements.pop.popdown();
+                format_dock::dismiss(&elements.pop);
                 let mut c = u.current.borrow_mut();
                 let s = &mut c.as_mut().unwrap().session;
                 let table = wordcraft_gnome::navigation::elements(&s.doc)
@@ -226,20 +278,28 @@ pub(in crate::gnome) fn captions_ui_test(
                 wordcraft_gnome::navigation::activate_element(s, &table).unwrap();
                 drop(c);
                 refresh_selection(&u);
-                elements.show("table");
+                show_text(&elements, "table");
             }
             10 => {
-                let button = check(&elements.pop, "table-show-caption");
+                let button = check(
+                    &format_dock::body(&elements.pop).unwrap(),
+                    "table-show-caption",
+                );
                 assert!(button.is_sensitive() && !button.is_active());
-                request(&w, &button, 4, "click");
+                request(
+                    &w,
+                    &caption_switch(&elements, "table-menu-caption"),
+                    4,
+                    "click",
+                );
             }
             11 => {
                 assert_eq!(
                     captions::all(&u.current.borrow().as_ref().unwrap().session.doc).len(),
                     3
                 );
-                elements.pop.popdown();
-                elements.show("table");
+                format_dock::dismiss(&elements.pop);
+                show_text(&elements, "table");
             }
             12 => {
                 let (pos, original, depth) = {
@@ -260,12 +320,20 @@ pub(in crate::gnome) fn captions_ui_test(
                     selection::set_caret(s, &pos, false).unwrap();
                 }
                 refresh_selection(&u);
-                let button = check(&elements.pop, "table-show-caption");
+                let button = check(
+                    &format_dock::body(&elements.pop).unwrap(),
+                    "table-show-caption",
+                );
                 assert!(
                     button.is_sensitive() && button.is_active(),
                     "caption caret retains table target"
                 );
-                request(&w, &button, 5, "click");
+                request(
+                    &w,
+                    &caption_switch(&elements, "table-menu-caption"),
+                    5,
+                    "click",
+                );
             }
             13 => {
                 let c = u.current.borrow();
@@ -279,7 +347,7 @@ pub(in crate::gnome) fn captions_ui_test(
                 let reopened =
                     Session::new(wordcraft_engine::io::open_bytes("caption.docx", &bytes).unwrap());
                 drop(c);
-                elements.pop.popdown();
+                format_dock::dismiss(&elements.pop);
                 opened(&u, reopened, "Reopened caption ownership");
                 let link = show_link(&u).unwrap();
                 wait_dialog_presented(&link.window);

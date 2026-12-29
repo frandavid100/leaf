@@ -63,7 +63,7 @@ pub(in crate::gnome) fn page_options_ui_test(
             p.page_num_format,
             wordcraft_doc::section::NumFormat::UpperRoman
         );
-        assert!((p.header - 7.0 * PT_PER_MM as f32).abs() < 0.02);
+        assert!((p.header - 7.0 * units::points() as f32).abs() < 0.02);
         assert!(p.headers.default.is_some());
     }
     apply_user_edit(ui, Edit::Undo);

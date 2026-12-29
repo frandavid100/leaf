@@ -35,7 +35,7 @@ async fn paragraph_menu(ui: &Rc<Ui>, window: &ApplicationWindow, from: &Pos, to:
     let para = ui.paragraph.borrow().as_ref().unwrap().clone();
     let pop = para.popover.upgrade().unwrap();
     let click = |name: &str| {
-        find_widget(&pop, name)
+        find_widget(&format_dock::body(&pop).unwrap(), name)
             .and_downcast::<gtk::Button>()
             .unwrap_or_else(|| panic!("missing {name}"))
             .emit_clicked()
@@ -51,7 +51,12 @@ async fn paragraph_menu(ui: &Rc<Ui>, window: &ApplicationWindow, from: &Pos, to:
     settle().await;
     para.header.pin.set_active(true);
     settle().await;
-    capture(window, &pop.child().unwrap(), "cells265-paragraph").await;
+    capture(
+        window,
+        &format_dock::body(&pop).unwrap(),
+        "cells265-paragraph",
+    )
+    .await;
     let depth = document(ui).1;
     click("paragraph-border-none");
     settle().await;
@@ -290,7 +295,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             cell_margins::state(&c.as_ref().unwrap().session, whole).unwrap()
         };
         let near = |value: &serde_json::Value, cm: f64| {
-            (value.as_f64().unwrap() - cm * 72. / 2.54).abs() < 0.01
+            (value.as_f64().unwrap() - cm * units::points()).abs() < 0.01
         };
         let before = document(&ui);
         scope.set_selected(1);

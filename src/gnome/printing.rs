@@ -45,7 +45,7 @@ pub(super) fn print_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         refresh_main_actions(&host);
     }
     ui.toasts
-        .add_toast(Toast::new(wordcraft_gnome::t!("Preparing to Print…")));
+        .add_toast(toast(wordcraft_gnome::t!("Preparing to Print…")));
     let title = format!(
         "{} — {}",
         wordcraft_gnome::t!("Print"),
@@ -80,7 +80,7 @@ pub(super) fn print_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                     Ok(Err(e)) => e,
                     _ => wordcraft_gnome::t!("Could Not Prepare Print PDF").into(),
                 };
-                ui.toasts.add_toast(Toast::new(&message));
+                ui.toasts.add_toast(toast(&message));
                 finish_print(&ui, PrintOutcome::Failed);
                 return;
             }
@@ -98,9 +98,8 @@ pub(super) fn print_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                 let outcome = match result {
                     Ok(()) => {
                         if !ui.closed.get() {
-                            ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-                                "Document Sent to Printer"
-                            )));
+                            ui.toasts
+                                .add_toast(toast(wordcraft_gnome::t!("Document Sent to Printer")));
                         }
                         PrintOutcome::Submitted
                     }
@@ -114,7 +113,7 @@ pub(super) fn print_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                     Err(e) => {
                         if !ui.closed.get() {
                             ui.toasts
-                                .add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                                .add_toast(toast(&wordcraft_gnome::i18n::interpolate(
                                     wordcraft_gnome::t!("Could Not Print: {e}"),
                                     &[("e", format!("{}", e))],
                                 )));

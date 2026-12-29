@@ -208,7 +208,7 @@ pub(super) fn bind_numeric(
             Ok(()) => last.set(Some(value)),
             Err(e) => {
                 n.add_css_class("error");
-                ui.toasts.add_toast(Toast::new(&e));
+                ui.toasts.add_toast(toast(&e));
             }
         }
     });
@@ -314,7 +314,7 @@ impl TextControls {
         }
         self.font.remove_css_class("error");
         if let Err(e) = immediate_format(&ui, "format.font", serde_json::json!({"name":value})) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
         }
     }
     fn apply_size(&self) {
@@ -336,7 +336,7 @@ impl TextControls {
             "format.set",
             serde_json::json!({"props":{"size":value}}),
         ) {
-            ui.toasts.add_toast(Toast::new(&e));
+            ui.toasts.add_toast(toast(&e));
         }
     }
     fn schedule(self: &Rc<Self>, font: bool) {

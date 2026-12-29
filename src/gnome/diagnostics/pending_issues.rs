@@ -312,8 +312,7 @@ pub(in crate::gnome) fn pending_spacing_ui_test(ui: &Rc<Ui>, app: &Application) 
             settle(150).await;
             let panel = ui.paragraph.borrow().as_ref().unwrap().clone();
             panel.header.pin.set_active(true);
-            let menu = format_bar::open_group(&ui, "paragraph", None);
-            menu.popup();
+            format_bar::open_group(&ui, "paragraph", None);
             panel.page("spacing");
             settle(150).await;
             find_widget(&panel.detail, "paragraph-spacing-help")
@@ -380,7 +379,7 @@ pub(in crate::gnome) fn pending_spacing_ui_test(ui: &Rc<Ui>, app: &Application) 
                         .success()
                 );
             }
-            menu.popover().unwrap().popdown();
+            format_dock::dismiss(&format_bar::group_pop(&ui, "paragraph"));
         }
         eprintln!(
             "PENDING_SPACING_UI_OK typing=true commas=true steppers=true below_threshold=true plateau=true"
