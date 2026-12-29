@@ -69,6 +69,16 @@ jobs:
     - name: Run the installed Flatpak
       run: |
         xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- flatpak run io.github.frandavid100.leaf --version
+    - name: Keep the unstripped executable for the native drag checks
+      run: |
+        mkdir -p debug-native
+        cp target/release/wordcraft-gnome debug-native/
+    - uses: actions/upload-artifact@v4
+      with:
+        name: leaf-native-aarch64
+        path: debug-native
+        retention-days: 3
+        if-no-files-found: error
     - uses: actions/upload-artifact@v4
       with:
         name: leaf-flatpak-aarch64
@@ -79,7 +89,7 @@ jobs:
     name: FlatPark archive on GNOME 51
     needs: arm64
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
     - uses: actions/checkout@v4
       with:
@@ -88,6 +98,11 @@ jobs:
       with:
         name: leaf-flatpak-aarch64
         path: dist
+    - uses: actions/download-artifact@v4
+      with:
+        name: leaf-native-aarch64
+        path: debug-native
+    - run: chmod 0755 debug-native/wordcraft-gnome
     - name: Install Flatpak and desktop validation tools
       run: |
         sudo apt-get update
