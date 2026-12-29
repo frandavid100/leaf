@@ -9,6 +9,18 @@ Tests: `tests/other_formats.rs` and `tools/simple49-key-test.sh`. RTF files lose
 footers, equations, text boxes, highlighting and some indents and line spacing; that is the
 engine's writer. In a Markdown file, naming the language of a block of code is lost too.
 
+## 29/12/2026 — older Word files with an index, for the release after alpha.48
+
+Found repeating the test with [10,000 documents](docs/REAL_DOCUMENTS.md). The 5,000 DOCX did not
+change. In DOC files:
+
+- An index, or a field whose result has several paragraphs, opened as one line with the codes of
+  its fields in view (175 of the 5,000). It keeps its paragraphs and links, and saving leaves the
+  index as it was. Patch `patches/craft-libs-0.22-doc-tables.patch`, with storytold/craft-libs#9973.
+- An object as high as the page could leave up to 50 empty pages before it. Engine change.
+
+Tests: `tests/other_formats.rs`, `tests/engine_changes.rs`.
+
 ## 29/12/2026 — long editing sessions, for the release after alpha.48
 
 David hardly uses word processors, so long use is simulated: real documents are opened, edited at

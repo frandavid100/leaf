@@ -130,4 +130,21 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   one page or 5% (24 before); 9 moved away and 32 came closer. Floating tables are not placed
   (1132), and some header cells lose their shading.
 
+
+## Repeated on 29/12/2026, for alpha.49
+
+After ODT saving, the new menus, the long sessions and the macOS fonts. The 5,000 DOCX gave the
+same results as before: all opened, saved and reopened, and 1,434 of 1,542 have Word's page count.
+
+The 5,000 DOC were also all opened, saved and reopened. Two faults were found and fixed:
+
+- An index, or any field whose result has several paragraphs, opened as one line (175 documents), with the codes
+  of the fields inside it in view. Its paragraphs and links are kept now, and saving no longer
+  rebuilds those indexes.
+- A line whose own object fills the page went with it from page to page: 4648 took 55 pages
+  instead of 6. It was new, from the floating tables.
+
+Left as it is: a field over several paragraphs other than an index, saved as DOCX and opened again,
+keeps its text but no longer as part of the field.
+
 Nothing here was compared with Word itself.

@@ -893,6 +893,12 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
     // Field assembly state: instruction characters are swallowed, the result is kept until
     // the end character, then emitted as one object (hyperlinks keep their result text).
     let mut field: Option<FieldBuild> = None;
+    // Range fields (a table of contents) whose `FieldStart` was emitted and whose result flows
+    // as ordinary paragraphs until their end character. A field being assembled is always
+    // nested inside these, so an end character with no `field` closes the innermost range.
+    let mut ranges: Vec<Marker> = Vec::new();
+    // Closed ranges, as (start, end); [`keep_whole_ranges`] checks them once the walk is done.
+    let mut closed: Vec<(Marker, Marker)> = Vec::new();
     let mut fmt = FmtState::default();
     while cp < cp_end {
         marks.emit_through(cp, &mut pb);
@@ -915,6 +921,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 if !ctx.paragraphs.spend() {
                     break;
                 }
+                field = field.and_then(|f| split_field(&mut pb, f, ctx.work, (out.len(), &mut ranges)));
                 // Paragraph mark: its PAPX covers the FC range of the paragraph it ends, so
                 // querying at the mark's own FC finds that paragraph's properties.
                 let fc_mark = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
@@ -970,29 +977,58 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 match field.as_mut() {
                     Some(f) => {
                         f.depth = f.depth.saturating_add(1);
+                        // A field nested in the result shows only its own result: hide its code.
+                        if f.sep.is_some() && f.hide_from.is_none() {
+                            f.hide_from = Some(f.depth);
+                        }
                     }
-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, anchor: anchor_props(ctx, cp) }),
+                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: anchor_props(ctx, cp) }),
                 }
                 cp = cp.saturating_add(1);
                 continue;
             }
             '\u{14}' => {
-                if let Some(f) = field.as_mut()
-                    && f.depth == 1
-                    && f.sep.is_none()
-                {
-                    f.sep = Some(FieldResult::default());
+                match field.take() {
+                    // A range field's result is ordinary content: mark its start and let it flow.
+                    Some(f) if f.depth == 1 && f.sep.is_none() && is_range_instr(&f.instr) => {
+                        ranges.push(Marker::at(out.len(), &pb));
+                        pb.push('\u{FFFC}', f.anchor);
+                        pb.objects.push(InlineObject::FieldStart {
+                            instr: f.instr.trim().to_string(),
+                            locked: false,
+                            dirty: false,
+                            form: String::new(),
+                        });
+                    }
+                    Some(mut f) => {
+                        if f.depth == 1 && f.sep.is_none() {
+                            f.sep = Some(FieldResult::default());
+                        } else if f.hide_from == Some(f.depth) {
+                            f.hide_from = None;
+                        }
+                        field = Some(f);
+                    }
+                    None => {}
                 }
                 cp = cp.saturating_add(1);
                 continue;
             }
             '\u{15}' => {
-                if let Some(mut f) = field.take() {
-                    if f.depth > 1 {
+                match field.take() {
+                    Some(mut f) if f.depth > 1 => {
+                        if f.hide_from == Some(f.depth) {
+                            f.hide_from = None;
+                        }
                         f.depth -= 1;
                         field = Some(f);
-                    } else {
-                        finish_field(&mut pb, f, ctx.work);
+                    }
+                    Some(f) => finish_field(&mut pb, f, ctx.work),
+                    None => {
+                        if let Some(start) = ranges.pop() {
+                            closed.push((start, Marker::at(out.len(), &pb)));
+                            pb.push('\u{FFFC}', anchor_props(ctx, cp));
+                            pb.objects.push(InlineObject::FieldEnd);
+                        }
                     }
                 }
                 cp = cp.saturating_add(1);
@@ -1059,7 +1095,8 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
         cp = cp.saturating_add(units);
     }
     marks.close_open(&mut pb, &mut out);
-    if !pb.text.is_empty() {
+    let tail = !pb.text.is_empty();
+    if tail {
         let done = pb;
         out.push(ParaOut {
             para: Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() },
@@ -1067,7 +1104,109 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
             row: None,
         });
     }
+    keep_whole_ranges(&mut out, ranges, closed);
+    // A last paragraph that held nothing but a dropped marker goes with it.
+    if tail && out.last().is_some_and(|p| p.para.text.is_empty()) {
+        out.pop();
+    }
     out
+}
+
+/// Where a range-field marker was pushed: the paragraph (its index in the walk's output, which
+/// the paragraph being built gets when it ends), its byte offset there and its object index.
+/// Text and objects are only appended after it, so the place stays valid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Marker {
+    para: usize,
+    off: usize,
+    obj: usize,
+}
+
+impl Marker {
+    fn at(para: usize, pb: &ParaBuild) -> Self {
+        Marker { para, off: pb.text.len(), obj: pb.objects.len() }
+    }
+}
+
+/// Keeps only the range fields the model can hold, as whole pairs. Its pairs never cross a block
+/// list (a pair opened in a table cell closes in that cell), and a range whose end never came
+/// would be closed or dropped differently by each writer. Such a range loses both markers and
+/// its result stays ordinary content: a start with no end (the story ended first), and a pair
+/// whose start and end land in different block lists once [`table::assemble`] builds the
+/// tables. Pairs in the stream nest like brackets, so when every pair kept is in one block list,
+/// each block list pairs its markers exactly as the stream did.
+fn keep_whole_ranges(out: &mut [ParaOut], open: Vec<Marker>, closed: Vec<(Marker, Marker)>) {
+    // Per paragraph, how many cell marks and how many paragraphs outside a table come before it:
+    // a cell's paragraphs are consecutive table paragraphs with no cell mark before the last.
+    let mut cells = Vec::with_capacity(out.len() + 1);
+    let mut plain = Vec::with_capacity(out.len() + 1);
+    let (mut c, mut n) = (0usize, 0usize);
+    for p in out.iter() {
+        cells.push(c);
+        plain.push(n);
+        match &p.row {
+            Some(r) => c += usize::from(r.cell_mark),
+            None => n += 1,
+        }
+    }
+    cells.push(c);
+    plain.push(n);
+    let in_table = |i: usize| out.get(i).is_some_and(|p| p.row.is_some());
+    let one_list = |s: usize, e: usize| {
+        s == e
+            || match (in_table(s), in_table(e)) {
+                (false, false) => true,
+                // One cell: no cell mark before the end's paragraph, no paragraph leaving the table.
+                (true, true) => cells.get(e) == cells.get(s) && plain.get(e + 1) == plain.get(s),
+                _ => false,
+            }
+    };
+    let mut drop: Vec<Marker> = open;
+    for (s, e) in closed {
+        if !one_list(s.para, e.para) {
+            drop.extend([s, e]);
+        }
+    }
+    if drop.is_empty() {
+        return;
+    }
+    drop.sort_unstable();
+    for group in drop.chunk_by(|a, b| a.para == b.para) {
+        if let Some(p) = group.first().and_then(|m| out.get_mut(m.para)) {
+            drop_objects(&mut p.para, group);
+        }
+    }
+}
+
+/// Removes the objects at `at` (one paragraph's markers, in order) in one pass over the text.
+fn drop_objects(p: &mut Paragraph, at: &[Marker]) {
+    let len = '\u{FFFC}'.len_utf8();
+    let at: Vec<&Marker> = at.iter().filter(|m| p.text.get(m.off..).is_some_and(|t| t.starts_with('\u{FFFC}'))).collect();
+    let mut text = String::with_capacity(p.text.len());
+    let mut from = 0;
+    for m in &at {
+        text.push_str(p.text.get(from..m.off).unwrap_or_default());
+        from = m.off + len;
+    }
+    text.push_str(p.text.get(from..).unwrap_or_default());
+    p.text = text;
+    let mut start = 0;
+    let mut cut = at.iter().map(|m| m.off).peekable();
+    for r in &mut p.runs {
+        let end = start + r.len;
+        while cut.next_if(|off| *off < end).is_some() {
+            r.len = r.len.saturating_sub(len);
+        }
+        start = end;
+    }
+    let mut i = 0;
+    let mut gone = at.iter().map(|m| m.obj).peekable();
+    p.objects.retain(|_| {
+        let keep = gone.next_if_eq(&i).is_none();
+        i += 1;
+        keep
+    });
+    p.normalize();
 }
 
 /// Field assembly: `instr` collects everything before the separator (nested fields
@@ -1076,8 +1215,18 @@ struct FieldBuild {
     depth: u32,
     instr: String,
     sep: Option<FieldResult>,
+    /// The depth of the outermost field nested in the result that is still in its code: while
+    /// set, characters belong to that code and are not part of the result.
+    hide_from: Option<u32>,
     /// The begin character's revision marks, for the field object's anchor.
     anchor: CharProps,
+}
+
+/// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
+/// writes, with formatting and often several paragraphs (TOCs and citation managers' `ADDIN`
+/// fields).
+fn is_range_instr(instr: &str) -> bool {
+    instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC") || k.eq_ignore_ascii_case("ADDIN"))
 }
 
 /// A field's cached result: its text and, as runs, the formatting of that text. A run is added
@@ -1152,6 +1301,41 @@ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     }
     pb.push('\u{FFFC}', f.anchor);
     pb.objects.push(InlineObject::Field { instr, result: result.text, locked: false, dirty: false, code: false, form: String::new() });
+}
+
+/// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
+/// this paragraph's text, and the rest belongs to the paragraphs after it. A HYPERLINK goes on
+/// being assembled, for the link of their text. Any other field becomes one of the `ranges`,
+/// begun here, and is no longer assembled: `None`. A field whose instruction, or a field nested in
+/// it, goes over the paragraph's end is left as it is.
+fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges): (usize, &mut Vec<Marker>)) -> Option<FieldBuild> {
+    if f.depth > 1 {
+        return Some(f);
+    }
+    let Some(result) = f.sep.take() else { return Some(f) };
+    let instr = f.instr.trim().to_string();
+    if hyperlink_target(&instr).is_some() {
+        if !work.charge(instr.len() as u64, Cost::LinkTarget) {
+            f.sep = Some(result);
+            return Some(f);
+        }
+        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default() }, work);
+        f.sep = Some(FieldResult::default());
+        return Some(f);
+    }
+    ranges.push(Marker::at(para, pb));
+    pb.push('\u{FFFC}', f.anchor);
+    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
+    let mut text = result.text.chars();
+    for (len, props) in result.runs {
+        let mut left = len;
+        while left > 0 {
+            let Some(c) = text.next() else { break };
+            left = left.saturating_sub(c.len_utf8());
+            pb.push(c, props.clone());
+        }
+    }
+    None
 }
 
 /// `sprmCPicLocation` from a CHPX grpprl: the fc of the picture in the Data stream.
@@ -1254,6 +1438,7 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
         Some(f) => match f.sep.as_mut() {
             // Inside a field, characters are recorded for the field object instead of shown;
             // `finish_field` emits the visible text (hyperlink runs or one object anchor).
+            Some(_) if f.hide_from.is_some() => {}
             Some(result) => result.push(c, props),
             None => f.instr.push(c),
         },
