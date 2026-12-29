@@ -34,7 +34,7 @@ function Wait-For([scriptblock]$Condition, [string]$What, [int]$Seconds = 60) {
     Save-Screen 'failure'
     throw "Timed out: $What"
 }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.IO.Compression.FileSystem
 function Save-Screen([string]$Name) {
     $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
@@ -118,7 +118,7 @@ Save-Screen '2-opened-file'
 $windows = Get-Process leaf | Select-Object Id, MainWindowTitle, MainWindowHandle
 $windows | Format-Table | Out-String | Write-Output
 
-# 3. Edit and save in Documents, and leave another change to the recovery copies.
+# 3. Edit, let the recovery copy be written, and save.
 $window = Wait-For { Get-Process leaf | Where-Object MainWindowTitle -like '*Carta*' | Select-Object -First 1 } 'window of the document'
 [void][LeafShell]::SetForegroundWindow($window.MainWindowHandle)
 Start-Sleep 2
@@ -127,10 +127,26 @@ Start-Sleep 3
 Save-Screen '3-edited'
 [void](Wait-For { Get-ChildItem "$private\Local\Leaf\recovery" -Recurse -File -ErrorAction SilentlyContinue } 'recovery copy in the private folder' 90)
 Get-ChildItem "$private\Local\Leaf\recovery" -Recurse -File | Select-Object FullName, Length | Format-List | Out-String | Write-Output
+# Leaf never overwrites a text file: Windows' own dialog offers a Word document in Documents.
 [Windows.Forms.SendKeys]::SendWait('^s')
-[void](Wait-For { (Get-Content $text -Raw).Contains('Guardado') } 'saved document in Documents' 40)
-Save-Screen '4-saved'
-Write-Output "Saved: $(Get-Content $text -Raw)"
+Start-Sleep 4
+Save-Screen '4-save-dialog'
+[Windows.Forms.SendKeys]::SendWait('{ENTER}')
+$saved = Join-Path (Split-Path $documents) 'Carta con eñe.docx'
+[void](Wait-For { Test-Path $saved } 'document saved in Documents' 40)
+Start-Sleep 2
+Save-Screen '5-saved'
+$zip = [IO.Compression.ZipFile]::OpenRead($saved)
+$body = [IO.StreamReader]::new($zip.GetEntry('word/document.xml').Open()).ReadToEnd()
+$zip.Dispose()
+if (!$body.Contains('Guardado')) { throw 'The saved document lacks the change' }
+Write-Output "Saved with the change: $saved"
+
+# A downloaded font goes to this cache before the system viewer opens it.
+$cache = "$env:LOCALAPPDATA\Microsoft\Windows\INetCache\leaf-probe.txt"
+Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId Leaf -Command cmd.exe -Args "/c echo probe> `"$cache`"" -PreventBreakaway
+Start-Sleep 3
+Write-Output "Other programs see Leaf's font downloads: $(Test-Path $cache)"
 
 # 4. Removal takes the program and its private data, and leaves the documents.
 Get-Process leaf | Stop-Process -Force
@@ -138,5 +154,5 @@ Start-Sleep 2
 Remove-AppxPackage $installed.PackageFullName
 [void](Wait-For { !(Get-AppxPackage $info.identityName) } 'removal')
 if (Test-Path "$private\Roaming\Leaf") { throw 'Private data remains after the removal' }
-if (!(Test-Path $text)) { throw 'The removal deleted a document' }
+if (!(Test-Path $text) -or !(Test-Path $saved)) { throw 'The removal deleted a document' }
 Write-Output 'MSIX_TEST_OK'
