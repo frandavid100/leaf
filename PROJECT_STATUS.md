@@ -4,10 +4,9 @@
 
 Tab before an item of a "List Bullet" list moved it down a little, because Word's list styles
 only drop the space between paragraphs of the same style. The item now keeps its style and
-takes the list of the next one, unless an item beside it already has that style. Word is known
-to change the style instead; nothing was tried in Word. Tests: `tests/typing_keys.rs` and
-`tools/retest48-key-test.sh`.
-
+takes the list of the next one, unless an item beside it already has that style. Word
+probably changes the style instead, but that was not checked. Tests: `tests/typing_keys.rs`
+and `tools/retest48-key-test.sh`.
 
 ## 28/12/2026 — files, versions, tables and drawings, in alpha.48
 
