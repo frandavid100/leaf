@@ -51,7 +51,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 | Refused as ODT | 2,751 | 0 |
 | Same page count as Word (1,542 with a reliable count) | 1,394 | 1,434 |
 
-5,000 DOC: no crash, hang or failure to open.
+5,000 DOC: no crash, hang or failure to open. All were saved as DOCX and opened again.
 
 ### What the documents contain
 

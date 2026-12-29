@@ -1,7 +1,9 @@
 # Leaf website
 
 Static pages, with no build step: `index.html` (English) and `es.html` (Spanish) share
-`style.css`. A change of text goes in both.
+`style.css`. A change of text goes in both. `word.html` and `word-es.html` give the results of
+opening 10,000 Word documents: their figures come from `docs/REAL_DOCUMENTS.md`, and must be
+measured again with the version they are published with, as must the line in the Word section.
 
 To try it, run `python3 -m http.server` in this folder and open the address it prints.
 

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leaf and Word: what works and what doesn’t yet</title>
+<meta name="viewport" content="width=device-width">
+<meta name="description" content="Leaf, tested with 10,000 real Word documents: the results, including what still goes wrong.">
+<meta property="og:title" content="Leaf and Word: what works and what doesn’t yet">
+<meta property="og:description" content="Leaf, tested with 10,000 real Word documents: the results, including what still goes wrong.">
+<meta property="og:image" content="https://frandavid100.github.io/leaf/images/main.png">
+<link rel="alternate" hreflang="en" href="https://frandavid100.github.io/leaf/word.html">
+<link rel="alternate" hreflang="es" href="https://frandavid100.github.io/leaf/word-es.html">
+<link rel="icon" href="images/leaf.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero results">
+  <div class="sky" aria-hidden="true">
+    <svg class="a" viewBox="48 14 62 84"><path class="under" d="M58 86C50 58 72 20 108 20c0 36-22 62-50 66Z"/><path class="blade" d="M58 82C50 54 72 16 108 16c0 36-22 62-50 66Z"/><path class="light" d="M58 82C50 54 72 16 108 16l-4 4c-20.6 20.6-36.2 42.5-46.7 61.6Z"/><path class="stem" stroke-width="3" d="M50 96C60 74 78 46 104 20"/></svg>
+    <svg class="b" viewBox="48 14 62 84"><path class="under" d="M58 86C50 58 72 20 108 20c0 36-22 62-50 66Z"/><path class="blade" d="M58 82C50 54 72 16 108 16c0 36-22 62-50 66Z"/><path class="light" d="M58 82C50 54 72 16 108 16l-4 4c-20.6 20.6-36.2 42.5-46.7 61.6Z"/><path class="stem" stroke-width="3" d="M50 96C60 74 78 46 104 20"/></svg>
+  </div>
+  <div class="wrap">
+    <nav>
+      <a class="name" href="index.html">Leaf</a>
+      <a href="index.html#install">Get Leaf</a>
+      <a href="word-es.html" hreflang="es" lang="es">Español</a>
+    </nav>
+    <div class="intro">
+      <h1><span>Leaf, tested with</span> <span>10,000 Word documents.</span></h1>
+      <p>Here is what went well, and what doesn’t yet.</p>
+    </div>
+    <ul class="figures">
+      <li><strong>10,000</strong><b>documents opened</b><p>Half are .docx and half are .doc, the old format. Leaf never crashed or froze.</p></li>
+      <li><strong>10,000</strong><b>saved and opened again</b><p>The same documents, saved as .docx, Word’s current format.</p></li>
+      <li><strong>93%</strong><b>with the same pages as in Word</b><p>This can only be checked in 1,542, the ones that keep a reliable count of their pages. In 1,434 it matches.</p></li>
+    </ul>
+  </div>
+</header>
+<main>
+  <section class="wrap facts">
+    <h2>What isn’t perfect yet</h2>
+    <div>
+      <ul>
+        <li><h3>Page breaks</h3><p>Sometimes a page ends earlier or later than in Word. It happens more when a document uses a font you don’t have.</p></li>
+        <li><h3>Floating tables and drawings</h3><p>They don’t always land in the exact place, above all in old .doc files. Some decorative shapes look simplified.</p></li>
+        <li><h3>Some details when saving</h3><p>Almost 4 in every 100 .docx files would lose something, such as a shadow, a picture effect or an embedded file. Leaf tells you when you open them.</p></li>
+      </ul>
+    </div>
+  </section>
+  <section class="paper">
+    <div class="wrap facts">
+      <h2>How we measured it</h2>
+      <div>
+        <p>With a <a href="http://napierone.com.s3.eu-north-1.amazonaws.com/index.html">public collection from Edinburgh Napier University</a>: 5,000 .docx and 5,000 .doc files, all of them, without picking the easy ones. Most are reports and forms from British public bodies. There are hardly any novels, theses or texts in other languages.</p>
+        <p>We have not compared them with Word side by side: the page count is the one Word left written in each file. The same count doesn’t mean that both look identical.</p>
+        <p>Measured with alpha.49, on 29 December 2026. <a href="https://github.com/frandavid100/leaf/blob/main/docs/REAL_DOCUMENTS.md">See the full report</a>.</p>
+      </div>
+    </div>
+  </section>
+  <section class="close">
+    <h2>What about yours?</h2>
+    <p>Try it with a copy. If something doesn’t come out right, tell us and we’ll make it better.</p>
+    <div class="buttons">
+      <a class="button main" href="index.html#install">Get Leaf</a>
+      <a class="button main" href="https://github.com/frandavid100/leaf/issues/new/choose">Tell us what went wrong</a>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">
+  <p>Leaf is an independent project. <a href="https://github.com/frandavid100/leaf/blob/main/LICENSE">GPL 3.0 or later</a>.</p>
+</div></footer>
+</body>
+</html>
