@@ -53,7 +53,7 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 [![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/io.github.frandavid100.leaf/)
 
-[Linux installation](docs/INSTALLING.md) · [Flatpak download](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49) · [Experimental Windows version](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.44-windows.1)
+[Linux installation](docs/INSTALLING.md) · [Flatpak download](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49) · [Experimental Windows version](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-windows.1)
 
 **Linux:** install from [FlatPark](https://flatpark.org/apps/io.github.frandavid100.leaf/) to receive updates through your Flatpak software manager. You can also download the standalone `.flatpak` from [GitHub Releases](https://github.com/frandavid100/leaf/releases); those bundles are updated manually. [Installation instructions](docs/INSTALLING.md).
 
@@ -61,7 +61,7 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 **Other x86_64 distributions:** an [experimental AppImage](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-appimage.1) needs glibc 2.39 or newer. It has no sandbox and is updated manually. [Instructions](docs/INSTALLING.md#experimental-appimage).
 
-**Windows:** an [experimental installer and portable ZIP](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.44-windows.1) are available. Windows releases are occasional and unsigned. [Installation and limitations](docs/WINDOWS.md).
+**Windows:** an [experimental installer and portable ZIP](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-windows.1) are available. Windows releases are occasional and unsigned. [Installation and limitations](docs/WINDOWS.md).
 
 **Leaf is in alpha. Use copies of important documents.** Complex document compatibility is still being tested, and other applications don't show everything Leaf can save in an ODT file; Leaf says so when it happens. [Current capabilities and limitations](PROJECT_STATUS.md).
 

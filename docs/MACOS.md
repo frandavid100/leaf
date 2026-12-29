@@ -1,15 +1,15 @@
 # Leaf for Mac — experimental
 
-[Download 0.1.0-alpha.45-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.45-macos.1),
-published on 11 November 2026. It is based on alpha.45, so it is older than the current
-Linux version. Mac releases are occasional.
+[Download 0.1.0-alpha.49-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-macos.1),
+published on 29 December 2026. It has the same source as the Linux alpha.49. Mac releases
+are occasional, so a newer Linux version may exist.
 
 You need a Mac with an Apple chip (M1 or later) and macOS 15 or later. It does not run
 on Macs with an Intel processor.
 
 ## Install
 
-1. Download the file ending in `.dmg` (about 40 MB) and open it.
+1. Download the file ending in `.dmg` (about 50 MB) and open it.
 2. Copy Leaf to your Applications folder and open it.
 3. Apple has not notarized Leaf, so macOS may block it. If you trust this download, open
    **System Settings → Privacy & Security** and choose **Open Anyway** for Leaf.

@@ -46,7 +46,7 @@ The instructions below apply to the separate GitHub bundle.
 
 ## Install a GitHub bundle with GNOME Software
 
-Download the file ending in `-x86_64.flatpak` from the release you want to try. Open it with GNOME Software and choose Install. Check the release's included `INSTALL.md` for instructions specific to that version.
+Download the file ending in `-x86_64.flatpak` from the release you want to try, or in `-aarch64.flatpak` for a computer with an ARM processor (from alpha.49, not yet tried on a real one). Open it with GNOME Software and choose Install. Check the release's included `INSTALL.md` for instructions specific to that version.
 
 The bundle needs the GNOME 49 runtime from Flathub. If it is missing, the runtime is downloaded separately; the total first-install download can be considerably larger than the Leaf bundle.
 
