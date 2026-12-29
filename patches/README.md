@@ -175,7 +175,14 @@ craft-odf, on top of the ones above. A second table of contents under its own ti
 engine's table, whose entries only the first gets back inside its field on saving; it now stays a
 field around its entries. An index that starts right after another isn't taken as its entries.
 
-With all ten patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Size of ink drawn in Word
+
+[craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the
+ones above. Ink is drawn from the picture Word keeps beside it, which is larger than the frame of
+the strokes by the width of the pen. It was squeezed into that frame, so a dot vanished, and saving
+wrote the squeezed size. The picture now keeps its own size and place, also in groups.
+
+With all eleven patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

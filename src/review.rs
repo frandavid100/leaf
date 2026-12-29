@@ -89,8 +89,7 @@ pub fn select(s: &mut Session, change: &Change) -> Result<(), String> {
     }
     crate::selection::select_range(s, &change.start, &change.end)
 }
-/// Accept or reject this change alone. Text and formatting changes can share
-/// their range, so the engine is told which one it is, not what is selected.
+/// Accept or reject this change alone, with everything it joins.
 pub fn resolve(s: &mut Session, change: &Change, accept: bool) -> Result<(), String> {
     if change.parts.is_empty() {
         return resolve_one(s, change, accept);
@@ -108,6 +107,8 @@ pub fn resolve(s: &mut Session, change: &Change, accept: bool) -> Result<(), Str
         Ok(())
     })
 }
+/// Text and formatting changes can share their range, so the engine is told which one it is,
+/// not what is selected.
 fn resolve_one(s: &mut Session, change: &Change, accept: bool) -> Result<(), String> {
     let Some(index) = recorded(s)?.iter().position(|c| c == change) else {
         return Err(crate::t!("This change is out of date. Refresh Review.").into());

@@ -22,8 +22,8 @@ and the earlier interface checks with the new places.
 
 Items 101 to 145, chosen by David. One Leaf process for all its windows, tabs that become
 windows, clear save failures, notices over the document instead of dialogs, format panels below
-the page in narrow windows, a toolbar that follows the selection, one unit of measure, native shortcuts window and news in About. [Decisions](docs/DECISIONS.md),
-[guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test`, `tests/toolbar_preferences.rs`; the
+the page in narrow windows, a toolbar that follows the selection, one unit of
+measure, native shortcuts window and news in About. [Decisions](docs/DECISIONS.md), [guide](docs/USER_GUIDE.md). Tests: `--gnome145-ui-test`, `tests/toolbar_preferences.rs`; the
 earlier interface checks were adapted. Not tried in the installed Flatpak nor in GNOME 51.
 
 ## 28/12/2026 — shorter menus and preferences, after alpha.48
@@ -36,7 +36,8 @@ level down.
 - The formatting menu lists Text and Paragraph directly when every tool fits.
 - Preferences: one short page. New Documents and Corrections While Typing open their own.
   Bottom Toolbar lists the tools in use; the others are under In More Options.
-- The toolbar shows font size and text color by default. A toolbar that was already customized keeps its tools.
+- The toolbar shows font size and text color by default. A toolbar that was already
+  customized keeps its tools.
 - New documents use A4 except in regions where Letter is usual, and the language of the
   computer with its region. Without a region they keep Letter and en-US.
 
@@ -109,6 +110,10 @@ links and Word's style. Saving no longer touches the ones a file brings (lists o
 links, bibliographies were rewritten). A second table of contents can be inserted and edited, and
 right click on any index offers Update Indexes. Engine `29d641c88`, patch
 `patches/craft-libs-0.22-several-indexes.patch`; tests: `tests/engine_changes.rs`, `tests/toc_import.rs`.
+
+Item 59, ink drawn in Word: only 5 of the 5,000 documents have any. It was kept, but drawn without
+the width of the pen, so dots vanished, and saving shrank the picture that other programs show.
+Patch `patches/craft-libs-0.22-ink-size.patch`; test: `tests/word_ink.rs`.
 
 ## 28/12/2026 — files, versions, tables and drawings, in alpha.48
 

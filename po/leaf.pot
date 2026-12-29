@@ -37,7 +37,7 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
-#: src/gnome/review.rs:419 src/review.rs:99
+#: src/gnome/review.rs:419 src/review.rs:98
 msgid "Accept"
 msgstr ""
 
@@ -3549,7 +3549,7 @@ msgstr ""
 msgid "Regular Expressions"
 msgstr ""
 
-#: src/gnome/review.rs:420 src/review.rs:101
+#: src/gnome/review.rs:420 src/review.rs:100
 msgid "Reject"
 msgstr ""
 
@@ -5077,7 +5077,7 @@ msgstr ""
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
-#: src/review.rs:88 src/review.rs:113
+#: src/review.rs:88 src/review.rs:114
 msgid "This change is out of date. Refresh Review."
 msgstr ""
 
