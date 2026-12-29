@@ -60,5 +60,5 @@ fi
 flatpak --user info --show-metadata "$app_id" > "$out/flatpak-metadata.txt"
 flatpak --user info --show-runtime "$app_id" > "$out/runtime.txt"
 flatpak --user remote-info --show-commit flathub "org.gnome.Platform//$runtime_version" > "$out/runtime-commit.txt"
-printf '%s\n' "${GITHUB_SHA:-local-build}" > "$out/source-commit.txt"
+printf '%s\n' "${LEAF_SOURCE_COMMIT:-${GITHUB_SHA:-local-build}}" > "$out/source-commit.txt"
 cp packaging/INSTALL.md "$out/INSTALL.md"
