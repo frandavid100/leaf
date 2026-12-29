@@ -76,16 +76,6 @@ jobs:
           path: dist/store
       - name: Install it and use Leaf inside it
         run: ./tools/test_msix.ps1
-      - name: TEMPORARY screenshots in the log
-        if: success() || failure()
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($file in Get-ChildItem dist/store/logs/*.png) {
-            $image = [Drawing.Image]::FromFile($file.FullName); $data = [IO.MemoryStream]::new()
-            $image.Save($data, [Drawing.Imaging.ImageFormat]::Jpeg)
-            $text = [Convert]::ToBase64String($data.ToArray())
-            for ($i = 0; $i -lt $text.Length; $i += 4000) { "IMG $($file.BaseName) " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
-          }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
