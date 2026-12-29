@@ -155,6 +155,7 @@ mod selection_style;
 use selection_style::*;
 mod selection_view;
 use selection_view::*;
+mod simple_format;
 mod spellcheck;
 use spellcheck::*;
 mod state;

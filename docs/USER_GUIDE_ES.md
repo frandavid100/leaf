@@ -40,9 +40,13 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - El menú del documento tiene un apartado Archivo: cambiar el nombre, abrir la carpeta,
   duplicar en otra pestaña, guardar como plantilla y proteger con contraseña. La contraseña se aplica al guardar y no se puede
   recuperar. Exportar, en el mismo menú, crea un PDF o una copia en RTF, Markdown, página web o
-  texto; el formato se elige en su ventana. En Guardar como, un nombre que acabe en .rtf, .md,
-  .html o .txt también crea una copia, y el documento sigue siendo DOCX u ODT. Leaf también abre esos formatos y los archivos .doc antiguos de Word, como
-  documento nuevo: se guardan como DOCX u ODT y el original no cambia.
+  texto; el formato se elige en su ventana. En Guardar como, un nombre que acabe en
+  .html o .txt también crea una copia. Leaf abre esos formatos y los archivos .doc antiguos de Word
+  como documento nuevo: se guardan en otro formato y el original no cambia.
+- Los archivos Markdown y RTF se guardan en el mismo archivo, y también están en Guardar como.
+  Si el formato no admite algo del documento, como las imágenes en Markdown, Leaf dice qué es
+  antes de guardar y propone guardarlo como documento de Word. El guardado automático no quita
+  nada sin preguntar.
 - Herramientas › Comparar con una versión anterior muestra en otra pestaña lo que ha
   cambiado, para aceptarlo o rechazarlo. No modifica ninguno de los dos documentos.
 - Cuadro de texto o forma, en la barra inferior o en su desplegable, añade cuadros, flechas, líneas, rectángulos y

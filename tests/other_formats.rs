@@ -3,7 +3,8 @@ use serde_json::json;
 use std::path::PathBuf;
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::{Session, io};
-use wordcraft_gnome::{can_open, open_document, open_protected, saving, templates};
+use wordcraft_gnome::losses::Part;
+use wordcraft_gnome::{can_open, open_document, open_protected, saving, simple_formats, templates};
 
 fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("leaf-formats-{name}-{}", std::process::id()));
@@ -57,9 +58,14 @@ fn other_formats_are_exported_as_copies_and_opened_as_new_documents() {
         assert!(can_open(&path));
         let mut opened = open_document(&path).unwrap();
         assert!(body(&opened).contains("text with ñ and €"), "{extension}");
-        assert_eq!(opened.path, None, "saving must not write over {extension}");
-        assert!(saving::save(&mut opened, &path).is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), written);
+        if simple_formats::format(&path).is_none() {
+            assert_eq!(opened.path, None, "saving must not write over {extension}");
+            assert!(saving::save(&mut opened, &path).is_err());
+        } else {
+            assert_eq!(opened.path.as_deref(), Some(path.as_path()));
+            saving::save(&mut opened, &path).unwrap();
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), written, "{extension}");
         if extension != "txt" {
             let first = &opened.doc.para_paths(StoryRef::Body)[0];
             let style = &opened.doc.para(StoryRef::Body, first).unwrap().props.style;
@@ -77,6 +83,164 @@ fn other_formats_are_exported_as_copies_and_opened_as_new_documents() {
     saving::export_as(&s, &other, "rtf").unwrap();
     assert!(std::fs::read(&other).unwrap().starts_with(b"# Title"));
     assert!(!can_open(&folder.join("a.exe")));
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn markdown_and_rtf_are_saved_in_their_own_file() {
+    let folder = folder("in-place");
+    let source = "# Title\n\nA *plain* line with **weight**, `code` and [a link](http://x.y).\n\n\
+        - one\n- two\n\n1. first\n2. second\n\n> quoted\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+    let markdown = folder.join("notes.md");
+    std::fs::write(&markdown, source).unwrap();
+    let rich = folder.join("notes.rtf");
+    saving::export(&open_document(&markdown).unwrap(), &rich).unwrap();
+    for path in [&markdown, &rich] {
+        let mut s = open_document(path).unwrap();
+        s.run("caret.docStart", &json!({})).unwrap();
+        s.run("text.insert", &json!({"text": "New "})).unwrap();
+        assert!(s.dirty);
+        assert_eq!(simple_formats::dropped(&s, path).unwrap(), [], "{path:?}");
+        saving::save(&mut s, path).unwrap();
+        assert!(!s.dirty);
+        assert_eq!(s.path.as_ref(), Some(path));
+        let again = open_document(path).unwrap();
+        assert!(body(&again).starts_with("New Title"), "{path:?}");
+        assert_eq!(body(&again), body(&s), "{path:?}");
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn what_a_simple_format_leaves_out_is_known_before_saving() {
+    let markdown = PathBuf::from("/nowhere/a.md");
+    let rich = PathBuf::from("/nowhere/a.rtf");
+    let picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    for (command, args, in_markdown, in_rich) in [
+        ("format.bold", json!({}), None, None),
+        (
+            "format.color",
+            json!({"color": "#ff0000"}),
+            Some(Part::TextFormat),
+            None,
+        ),
+        (
+            "format.highlight",
+            json!({"value": "yellow"}),
+            Some(Part::TextFormat),
+            Some(Part::TextFormat),
+        ),
+        (
+            "para.alignCenter",
+            json!({}),
+            Some(Part::ParagraphFormat),
+            None,
+        ),
+        ("para.bullets", json!({}), None, None),
+        ("insert.pageBreak", json!({}), Some(Part::PageBreaks), None),
+        (
+            "insert.picture",
+            json!({"data": picture}),
+            Some(Part::Images),
+            None,
+        ),
+        (
+            "insert.textBox",
+            json!({}),
+            Some(Part::Shapes),
+            Some(Part::Shapes),
+        ),
+        (
+            "insert.equation",
+            json!({"linear": "x^2"}),
+            Some(Part::Equations),
+            Some(Part::Equations),
+        ),
+        (
+            "insert.header",
+            json!({"text": "Top"}),
+            Some(Part::HeadersFooters),
+            Some(Part::HeadersFooters),
+        ),
+        ("references.footnote", json!({}), Some(Part::Notes), None),
+        (
+            "review.newComment",
+            json!({"text": "why"}),
+            Some(Part::Comments),
+            None,
+        ),
+        (
+            "layout.orientation",
+            json!({"value": "landscape"}),
+            Some(Part::PageSetup),
+            None,
+        ),
+    ] {
+        let mut s = Session::new(Document::from_text("One line of text\nAnother"));
+        if command.starts_with("insert.") || command.starts_with("references.") {
+            s.run("caret.docEnd", &json!({})).unwrap();
+        } else {
+            s.run("select.all", &json!({})).unwrap();
+        }
+        s.run(command, &args).unwrap();
+        for (path, expected) in [(&markdown, in_markdown), (&rich, in_rich)] {
+            let found = simple_formats::dropped(&s, path).unwrap();
+            assert_eq!(found, Vec::from_iter(expected), "{command} {path:?}");
+        }
+    }
+    let mut s = Session::new(Document::from_text("Private"));
+    saving::set_password(&mut s, Some("secret")).unwrap();
+    assert_eq!(
+        simple_formats::dropped(&s, &rich).unwrap(),
+        [Part::Password]
+    );
+    assert_eq!(simple_formats::dropped(&s, &"a.docx".as_ref()).unwrap(), []);
+}
+
+/// A Markdown file is written as it was until the document changes, and then what Leaf does
+/// not show is announced.
+#[test]
+fn what_leaf_does_not_show_of_a_file_is_announced() {
+    let folder = folder("unread");
+    for (name, source, part) in [
+        (
+            "comment.md",
+            "Text\n\n<!-- a secret -->\n\nmore\n",
+            Part::HiddenText,
+        ),
+        ("code.md", "```rust\nfn main() {}\n```\n", Part::HiddenText),
+        ("image.md", "Text ![words](picture.png)\n", Part::HiddenText),
+        (
+            "object.rtf",
+            "{\\rtf1 Text {\\object\\objemb{\\*\\objdata 0105}{\\result shown}}\\par}",
+            Part::EmbeddedFiles,
+        ),
+        (
+            "field.rtf",
+            "{\\rtf1 On {\\field{\\*\\fldinst DATE }{\\fldrslt today}}\\par}",
+            Part::Fields,
+        ),
+        (
+            "picture.rtf",
+            "{\\rtf1 Text {\\pict\\wmetafile8 0100}\\par}",
+            Part::Images,
+        ),
+    ] {
+        let path = folder.join(name);
+        std::fs::write(&path, source).unwrap();
+        let mut s = open_document(&path).unwrap();
+        assert_eq!(simple_formats::dropped(&s, &path).unwrap(), [], "{name}");
+        if name.ends_with("md") {
+            saving::save(&mut s, &path).unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+        }
+        s.run("text.insert", &json!({"text": "x"})).unwrap();
+        assert_eq!(
+            simple_formats::dropped(&s, &path).unwrap(),
+            [part],
+            "{name}"
+        );
+    }
     std::fs::remove_dir_all(folder).unwrap();
 }
 

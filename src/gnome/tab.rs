@@ -485,6 +485,7 @@ pub(super) fn build_tab(
         pending_tab_close: RefCell::new(None),
         disk_stamp: Cell::new(None),
         save_path: RefCell::new(None),
+        simple: Default::default(),
         source_path: RefCell::new(None),
         spelling: RefCell::new(None),
         format_toolbar,
@@ -811,7 +812,7 @@ pub(super) fn build_tab(
                 dialog.set_title(wordcraft_gnome::t!("Open Document"));
                 let filter = gtk::FileFilter::new();
                 filter.set_name(Some(wordcraft_gnome::t!("Documents")));
-                for extension in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+                for extension in wordcraft_gnome::OPENED {
                     filter.add_suffix(extension);
                 }
                 let filters = gio::ListStore::new::<gtk::FileFilter>();

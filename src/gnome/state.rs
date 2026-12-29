@@ -160,6 +160,7 @@ pub(super) struct Ui {
     pub(super) pending_tab_close: RefCell<Option<(adw::TabView, adw::TabPage)>>,
     pub(super) save_path: RefCell<Option<PathBuf>>,
     pub(super) source_path: RefCell<Option<PathBuf>>,
+    pub(super) simple: simple_format::Accepted,
     pub(super) format_toolbar: gtk::ScrolledWindow,
     pub(super) adaptive: RefCell<Option<Rc<AdaptiveTools>>>,
     pub(super) quick_tools: RefCell<Option<Rc<format_bar::QuickTools>>>,

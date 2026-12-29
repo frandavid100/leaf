@@ -109,11 +109,7 @@ pub(super) fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     };
     let name = ui.document_name.borrow().clone();
     let stem = Path::new(&name).file_stem().unwrap_or_default();
-    let label = format!(
-        "{} — {}",
-        stem.to_string_lossy(),
-        wordcraft_gnome::t!("Copy")
-    );
+    let label = wordcraft_gnome::save_name::copy_of(&stem.to_string_lossy());
     let mut session = Session::new(doc);
     // A copy of a protected document must not reach the disk in the clear.
     session.password = password;
@@ -136,6 +132,7 @@ pub(super) fn duplicate(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     }
 }
 
+/// The formats of the Export menu, two of which are also in the save dialog.
 pub(super) fn export_name(format: &str) -> &'static str {
     match format {
         "rtf" => wordcraft_gnome::t!("Rich Text (.rtf)"),
@@ -210,7 +207,7 @@ fn choose_document(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     dialog.set_modal(true);
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(wordcraft_gnome::t!("Documents")));
-    for pattern in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+    for pattern in wordcraft_gnome::OPENED {
         filter.add_suffix(pattern);
     }
     let filters = gio::ListStore::new::<gtk::FileFilter>();
