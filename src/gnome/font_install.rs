@@ -200,11 +200,7 @@ fn save(dialog: &adw::Dialog, source: &Path) {
         let result = file
             .path()
             .ok_or_else(|| wordcraft_gnome::t!("Choose a local file.").to_string())
-            .and_then(|path| {
-                std::fs::copy(&source, path)
-                    .map(|_| ())
-                    .map_err(|e| e.to_string())
-            });
+            .and_then(|path| wordcraft_gnome::saving::copy_over(&source, &path));
         if let Err(e) = result {
             let alert =
                 adw::AlertDialog::new(Some(wordcraft_gnome::t!("Could Not Save")), Some(&e));

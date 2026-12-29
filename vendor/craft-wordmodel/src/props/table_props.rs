@@ -28,6 +28,53 @@ pub enum TextDirection {
     DownLeftToRight,
 }
 
+/// Width and measurement type of table cell spacing (`w:tblCellSpacing`).
+///
+/// The width is in twips for `dxa`, and in fiftieths of a percent for `pct` — the file's own unit; the
+/// reader normalises a `pct` width to 0 because Word ignores percentage spacing, so a `pct` value set
+/// through this API does not survive a save and a reload (the type does).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CellSpacing {
+    /// The OOXML width value (twips for `dxa`, fiftieths of a percent for `pct`).
+    pub width: u32,
+    /// The OOXML width measurement.
+    pub kind: CellSpacingKind,
+}
+
+/// Supported `w:tblCellSpacing/@w:type` values (`ST_TblWidth`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CellSpacingKind {
+    Dxa,
+    Pct,
+    Auto,
+    Nil,
+}
+
+impl CellSpacingKind {
+    /// Parse the OOXML spelling of a supported cell-spacing measurement.
+    pub fn from_ooxml(value: &str) -> Option<Self> {
+        match value {
+            "dxa" => Some(Self::Dxa),
+            "pct" => Some(Self::Pct),
+            "auto" => Some(Self::Auto),
+            "nil" => Some(Self::Nil),
+            _ => None,
+        }
+    }
+
+    /// Return the OOXML spelling used when writing this measurement.
+    pub fn ooxml(self) -> &'static str {
+        match self {
+            Self::Dxa => "dxa",
+            Self::Pct => "pct",
+            Self::Auto => "auto",
+            Self::Nil => "nil",
+        }
+    }
+}
+
 impl TextDirection {
     /// The direction an OOXML `ST_TextDirection` value names (transitional and strict names).
     /// The East Asian vertical layout turns like `Down`, `tbLrV` stacks its lines from left to
@@ -148,6 +195,10 @@ pub struct TableProps {
     pub borders: Option<Borders>,
     /// Default cell margins (top, left, bottom, right), points.
     pub cell_margins: Option<[f32; 4]>,
+    /// Space between the table's cells (`w:tblCellSpacing`); a present element, even at a zero
+    /// width, also makes Word draw each cell's borders inside the cell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<CellSpacing>,
     /// Fixed column widths (no auto-fit).
     pub fixed: bool,
     /// Table style options ("look"): header row, total row, banded rows, first column, last
@@ -266,6 +317,10 @@ pub struct RowProps {
     /// Tracked row deletion (`w:del` in `w:trPr`), a document revision index.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub del: Option<u32>,
+    /// Space between the cells of this row (`w:trPr/w:tblCellSpacing`), which Word writes in
+    /// every row beside the table's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<CellSpacing>,
 }
 
 impl RowProps {
@@ -323,6 +378,9 @@ pub struct CellProps {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub text_direction_set: bool,
     pub no_wrap: bool,
+    /// Fit text in the cell by condensing it (`w:tcFitText`); unset inherits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fit_text: Option<bool>,
     /// The cell's last paragraph takes no room when it is empty (`w:hideMark`): a row of such
     /// empty cells shrinks to its borders.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -343,6 +401,13 @@ pub struct CellProps {
     /// Tracked cell deletion (`w:cellDel`), a document revision index.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub del: Option<u32>,
+    /// Word laid the cell out in the grid's columns as they are, this wide in all: they are kept,
+    /// even where a word measures wider here, until the cell is edited, its columns are narrowed or
+    /// other widths are asked for ([`Table::is_laid`]).
+    ///
+    /// [`Table::is_laid`]: crate::Table::is_laid
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub laid: Option<f32>,
 }
 
 /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the

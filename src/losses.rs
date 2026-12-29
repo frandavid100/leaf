@@ -15,8 +15,6 @@ const LARGEST_PART: u64 = 256 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
-    CellSpacing,
-    FittedText,
     PictureBullets,
     Effects,
     Patterns,
@@ -49,8 +47,6 @@ pub enum Part {
 impl Part {
     pub fn text(self) -> &'static str {
         match self {
-            Self::CellSpacing => t!("Space between table cells"),
-            Self::FittedText => t!("Text stretched to fit its cell"),
             Self::PictureBullets => t!("Bullets that are images"),
             Self::Effects => t!("Shadows, 3D and other effects"),
             Self::Patterns => t!("Shapes filled with a pattern"),
@@ -428,8 +424,6 @@ impl Scan {
 
 fn drawn(name: &str, tag: &BytesStart) -> Option<Part> {
     Some(match name {
-        "w:tblCellSpacing" if is_on(attribute(tag, "w:w")) => Part::CellSpacing,
-        "w:tcFitText" if is_on(attribute(tag, "w:val")) => Part::FittedText,
         "a:outerShdw" | "a:innerShdw" | "a:prstShdw" | "a:glow" | "a:reflection" | "a:softEdge"
         | "a:bevelT" | "a:bevelB" => Part::Effects,
         // The plain front view that Word writes with every effect changes nothing.

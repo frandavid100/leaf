@@ -620,7 +620,7 @@ impl W {
     pub fn into_bytes(mut self) -> Vec<u8> {
         const IGNORABLE: &str = " mc:Ignorable=\"";
         // Quotes are escaped in text, so this is an attribute.
-        if self.s.contains(" leaf:words=\"")
+        if [" leaf:words=\"", " leaf:laid=\""].iter().any(|a| self.s.contains(a))
             && let Some(at) = self.s.find(IGNORABLE)
         {
             self.s.insert_str(at + IGNORABLE.len(), "leaf ");

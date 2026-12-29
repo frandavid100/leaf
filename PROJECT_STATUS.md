@@ -1,5 +1,44 @@
 # Current state of Leaf
 
+## 29/12/2026 — a full disk no longer costs the file an export replaces, for the release after alpha.49
+
+Saving a document was already safe: the old file is replaced only when the new one is whole. It was
+checked with a disk that really was full, in DOCX, ODT, Markdown and RTF, through a link, and
+through the document portal that Flatpak uses. Automatic saving is the same code, and the last
+recovery copy stays too. These wrote straight into the file already there, and a full disk left it
+empty or cut short; now they write as saving does (`saving::replace_file`): exporting to PDF, saving
+an image, saving a font file, and a copy in another format under a name without its extension. A
+place without a path, such as a server, still goes through GIO. Test: `tests/saving.rs`, which stops
+the writes with a limit on the size of files.
+
+## 29/12/2026 — British spelling and breaks in headings, for the release after alpha.49
+
+- *Among*, *inquiry*, *yogurt* and some 50 words more were marked as mistakes in British and
+  Australian English: their dictionaries only have the other spelling. Test: `tests/proofing.rs`.
+- A column break in a heading or a caption showed as a box in the outline, and went into the table
+  of contents, lists of figures, references and PDF bookmarks. It is a space there now. Test:
+  `src/navigation.rs`.
+
+## 29/12/2026 — page breaks nearer to Word's, for the release after alpha.49
+
+Every page break that Word recorded in 1,542 of the [real documents](docs/REAL_DOCUMENTS.md) was
+compared with where Leaf breaks. Fixed, for tables:
+
+- The space between cells was neither shown nor saved in DOCX; now it is both. Text fitted to its
+  cell is saved too, but still drawn at its normal width. The button in the header that lists what
+  saving loses no longer names either.
+- A floating table taller than a page started where the text stood, without its own offset.
+- Rows lost the empty line that some cells have below their text.
+
+- The columns of a table are the ones Word saved. Leaf measured the words again and moved them.
+  A column still grows for a long word typed in it, and saving in Leaf keeps the widths.
+- Text turned in its cell asked its column for the length of a line, not its height.
+
+15 documents gained page breaks in Word's place with the first three and none lost any; with the
+columns, 12 more gained some and 1 lost some. Of 3,354 DOC where Word saved a count of two pages or
+more, 2,489 have it, 46 more than before. Four engine changes, `patches/craft-libs-0.22-cell-spacing.patch` and
+`patches/craft-libs-0.22-laid-columns.patch`. Tests: `tests/engine_changes.rs`.
+
 ## 29/12/2026 — Markdown and RTF files are saved in place, in alpha.49
 
 Save writes the same `.md`, `.markdown` or `.rtf` file, and Save As offers both formats. If the

@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `ae9c75fba058c74581b4bcd759e0ca6b17e295b1` of
+- Engine/doc/render: `5a66c4365c88cf80554827218e2eddd226059fd9` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -61,6 +61,12 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Floating tables kept apart | storytold/wordcraft#5080, and own rules not proposed upstream yet | Text and floating tables make room for each other; one placed above its paragraph moves whole to the next page, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
 | Object as high as the page | Own, not proposed upstream yet | A line whose own floating object fills the page stays on it, instead of leaving with it from page to page. It completes "Floating tables kept apart". | `tests/engine_changes.rs` |
 | No LastResort on macOS | Own, not proposed upstream yet | macOS's LastResort font, which draws a box for any character, is not used as a substitute, so an incomplete PDF is reported. | `tests/pdf_missing.rs` on macOS; engine: `crates/fonts/src/fontdb/tests/sysfonts.rs` |
+| Floating table taller than a page | Own, not proposed upstream yet | It starts at its own offset on its first page, instead of where the text stands. | `tests/engine_changes.rs` |
+| Empty line below a cell's text | Own, not proposed upstream yet | With a hidden end-of-cell mark, the empty last paragraph of a cell only goes when no text is right above it, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
+| Space between table cells | Own; storytold/craft-libs#1486 keeps it in the file | Laid out as Word does, each cell with its own borders. It goes with the cell spacing patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/engine_changes.rs` |
+| Columns as Word laid them out | Own, not proposed upstream yet | The columns of a table that Word laid out stay as its grid says, even where a word measures wider here, until the cell is edited, its columns are narrowed or other widths are asked for. Text turned in its cell asks for its lines' height, not their length. It goes with the laid columns patch in the vendored crates: change both together. | `tests/engine_changes.rs` |
+| British words its dictionary leaves out | Own; the list belongs in storytold/craft-i18n | British and Australian English take *among*, *inquiry*, *yogurt* and some 50 words more, whose dictionaries only have the other spelling. | `tests/proofing.rs` |
+| Breaks inside a heading | Own, not proposed upstream yet | A column break in a heading or a caption is a space in the table of contents, lists of figures, references and PDF bookmarks. | `src/navigation.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

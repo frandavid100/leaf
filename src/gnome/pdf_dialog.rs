@@ -192,8 +192,7 @@ pub(super) fn run_export(
                 None
             };
             if missing.is_none() && !cancelled.load(std::sync::atomic::Ordering::Acquire) {
-                let pdf = std::fs::read(&draft).map_err(|e| e.to_string())?;
-                std::fs::write(&task_path, pdf).map_err(|e| e.to_string())?;
+                wordcraft_gnome::saving::copy_over(&draft, &task_path)?;
             }
             Ok::<_, String>(missing)
         })

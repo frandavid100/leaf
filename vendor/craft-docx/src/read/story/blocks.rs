@@ -346,6 +346,7 @@ impl Reader<'_> {
 
     fn read_table(&mut self, sc: &mut StoryCtx, t: &El, rels: &Rels, depth: usize) -> Option<Table> {
         let mut table = Table::default();
+        let laid = t.child("w:tblPr").and_then(|p| p.attr("leaf:laid")).map_or(self.laid, |v| v == "1");
         if let Some(p) = t.child("w:tblPr") {
             table.props = self.pc.tblpr(p);
             // Sides `w:tblCellMar` leaves out keep the style's margins; without a style, Word's
@@ -390,6 +391,8 @@ impl Reader<'_> {
                 let (mut props, hcont) = cell_pr
                     .map(|p| tcpr(&self.pc, p))
                     .unwrap_or_else(|| (craft_wordmodel::props::CellProps { span: 1, ..Default::default() }, false));
+                // Its width once the grid is known.
+                props.laid = (laid && cell_pr.and_then(|p| p.attr("leaf:laid")).is_none_or(|v| v == "1")).then_some(0.0);
                 if hcont && let Some(prev) = row.cells.last_mut() {
                     prev.props.span = (prev.props.span + props.span.max(1)).min(63);
                     continue;
@@ -426,6 +429,7 @@ impl Reader<'_> {
             // A file with an empty `w:tblGrid` keeps the inch per column it always had.
             table.grid = if t.child("w:tblGrid").is_none() { grid_from_cells(&table) } else { vec![72.0; table.cols().clamp(1, MAX_COLS)] };
         }
+        table.mark_laid(|c| c.props.laid.is_some());
         // The cells' paragraphs, with the run formatting the table style gives each cell (a
         // table inside has marked its own).
         let chrs = self.doc.styles.table_cells_chr(&table);

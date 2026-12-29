@@ -300,11 +300,10 @@ pub fn install_dictionary(files: &[std::path::PathBuf]) -> Result<(), String> {
             wordcraft_gnome::t!("A dictionary with this name is already installed.").into(),
         );
     }
-    std::fs::copy(aff, &aff_target).map_err(io_error)?;
-    if let Err(error) = std::fs::copy(dic, &dic_target) {
+    crate::saving::copy_over(aff, &aff_target)?;
+    if let Err(error) = crate::saving::copy_over(dic, &dic_target) {
         let _ = std::fs::remove_file(aff_target);
-        let _ = std::fs::remove_file(dic_target);
-        return Err(error.to_string());
+        return Err(error);
     }
     let loaded = crate::dictionaries::refresh(true).and_then(|_| {
         let tag = stem.replace('_', "-");

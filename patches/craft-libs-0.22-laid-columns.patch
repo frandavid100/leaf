@@ -1,0 +1,238 @@
+diff --git a/craft-doc-binary/src/table.rs b/craft-doc-binary/src/table.rs
+index 7178bcc..a4804c3 100644
+--- a/craft-doc-binary/src/table.rs
++++ b/craft-doc-binary/src/table.rs
+@@ -542,12 +542,15 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+             }
+         } else {
+             let aligned = align_rows(rows, row_edges);
+-            out.push(Arc::new(Block::Table(Table {
++            let mut table = Table {
+                 props: props.clone(),
+                 grid: aligned.unwrap_or_else(|| grid.to_vec()),
+                 rows: std::mem::take(rows),
+                 controls: Default::default(),
+-            })));
++            };
++            // The edges are those of the last layout, autofit included.
++            table.mark_laid(|_| true);
++            out.push(Arc::new(Block::Table(table)));
+         }
+         rows.clear();
+         row_edges.clear();
+diff --git a/craft-docx/src/read.rs b/craft-docx/src/read.rs
+index 4fe076e..c876052 100644
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -74,6 +74,8 @@ pub(crate) struct Reader<'p> {
+     file_orders: craft_wordmodel::para::FileOrders,
+     pub doc: Document,
+     pub pc: PropCtx,
++    /// Word wrote the file, so its tables' grids are the columns it laid them out with.
++    laid: bool,
+     revs: HashMap<(u8, String, String, Option<String>, Option<String>), u32>,
+     /// Move ranges (`w:moveFromRangeStart` …) seen so far.
+     pub moves: MoveCtx,
+@@ -179,6 +181,7 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
+         pkg,
+         doc,
+         pc: PropCtx::default(),
++        laid: false,
+         revs: HashMap::new(),
+         moves: MoveCtx::default(),
+         drawing_link_bytes: 0,
+@@ -209,6 +212,7 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
+         no_default_table_style: true,
+     };
+     r.doc.missing_pictures.main = main.clone();
++    r.laid = r.laid_by_word(&root_rels);
+     r.pc.major_font = r.doc.settings.major_font.clone();
+     r.pc.minor_font = r.doc.settings.minor_font.clone();
+     let part = |t: &str| {
+diff --git a/craft-docx/src/read/meta.rs b/craft-docx/src/read/meta.rs
+index 525a8e6..472f77c 100644
+--- a/craft-docx/src/read/meta.rs
++++ b/craft-docx/src/read/meta.rs
+@@ -183,6 +183,15 @@ impl Reader<'_> {
+         *slot = Some(blocks);
+     }
+ 
++    /// Whether Word laid the file out: it names itself, and counts some words. A library that
++    /// starts from a file of Word's keeps the name of an empty document.
++    pub(super) fn laid_by_word(&mut self, root_rels: &Rels) -> bool {
++        let Some(path) = root_rels.by_type(crate::read::rt::APP).filter(|x| !x.external).map(|x| x.target.clone()) else { return false };
++        let Ok(Some(root)) = self.xml(&path) else { return false };
++        let value = |name: &str| root.els().find(|e| e.local() == name).map(|e| e.text());
++        value("Application").is_some_and(|a| a.starts_with("Microsoft ")) && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
++    }
++
+     /// The extended properties a save carries over ([`crate::package::APP_KEPT_PROPS`]).
+     pub(super) fn read_app(&mut self, path: &str) {
+         let Ok(Some(root)) = self.xml(path) else { return };
+diff --git a/craft-docx/src/read/story/blocks.rs b/craft-docx/src/read/story/blocks.rs
+index 5504fc5..10a2cc3 100644
+--- a/craft-docx/src/read/story/blocks.rs
++++ b/craft-docx/src/read/story/blocks.rs
+@@ -346,6 +346,7 @@ impl Reader<'_> {
+ 
+     fn read_table(&mut self, sc: &mut StoryCtx, t: &El, rels: &Rels, depth: usize) -> Option<Table> {
+         let mut table = Table::default();
++        let laid = t.child("w:tblPr").and_then(|p| p.attr("leaf:laid")).map_or(self.laid, |v| v == "1");
+         if let Some(p) = t.child("w:tblPr") {
+             table.props = self.pc.tblpr(p);
+             // Sides `w:tblCellMar` leaves out keep the style's margins; without a style, Word's
+@@ -390,6 +391,8 @@ impl Reader<'_> {
+                 let (mut props, hcont) = cell_pr
+                     .map(|p| tcpr(&self.pc, p))
+                     .unwrap_or_else(|| (craft_wordmodel::props::CellProps { span: 1, ..Default::default() }, false));
++                // Its width once the grid is known.
++                props.laid = (laid && cell_pr.and_then(|p| p.attr("leaf:laid")).is_none_or(|v| v == "1")).then_some(0.0);
+                 if hcont && let Some(prev) = row.cells.last_mut() {
+                     prev.props.span = (prev.props.span + props.span.max(1)).min(63);
+                     continue;
+@@ -426,6 +429,7 @@ impl Reader<'_> {
+             // A file with an empty `w:tblGrid` keeps the inch per column it always had.
+             table.grid = if t.child("w:tblGrid").is_none() { grid_from_cells(&table) } else { vec![72.0; table.cols().clamp(1, MAX_COLS)] };
+         }
++        table.mark_laid(|c| c.props.laid.is_some());
+         // The cells' paragraphs, with the run formatting the table style gives each cell (a
+         // table inside has marked its own).
+         let chrs = self.doc.styles.table_cells_chr(&table);
+diff --git a/craft-docx/src/write/props.rs b/craft-docx/src/write/props.rs
+index 034d228..1c42b38 100644
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -592,8 +592,9 @@ pub fn look_attrs(l: &TableLook) -> Vec<(&'static str, String)> {
+ }
+ 
+ /// `w:tblPr`, with the properties before a tracked change last when `change` gives its attributes.
+-pub fn tblpr(w: &mut W, t: &TableProps, change: Option<&ChangeAttrs>) {
+-    w.open("w:tblPr", &[]);
++/// `laid`: Word laid out cells of the table in its grid ([`CellProps::laid`]).
++pub fn tblpr(w: &mut W, t: &TableProps, laid: bool, change: Option<&ChangeAttrs>) {
++    w.open("w:tblPr", if laid { &[("leaf:laid", "1")] } else { &[] });
+     tblpr_inner(w, t);
+     if let (Some(a), Some(ch)) = (change, &t.fmt_change) {
+         change_el(w, "w:tblPrChange", "w:tblPr", a, |w| tblpr_inner(w, &ch.old));
+@@ -756,9 +757,10 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
+ }
+ 
+ /// `w:tcPr`, with a tracked change last as for [`tblpr`], after a tracked merge or split of the
+-/// cell (`merge`: the attributes of its revision).
+-pub fn tcpr(w: &mut W, c: &CellProps, changes: &TableChanges, merge: Option<&ChangeAttrs>) {
+-    w.open("w:tcPr", &[]);
++/// cell (`merge`: the attributes of its revision). `changed`: the cell isn't as Word laid it
++/// out, in a table that says it is.
++pub fn tcpr(w: &mut W, c: &CellProps, changed: bool, changes: &TableChanges, merge: Option<&ChangeAttrs>) {
++    w.open("w:tcPr", if changed { &[("leaf:laid", "0")] } else { &[] });
+     tcpr_inner(w, c);
+     changes.write_structure(w, "w:cellIns", "w:cellDel");
+     if let (Some(a), Some(m)) = (merge, &c.merge_change) {
+diff --git a/craft-docx/src/write/story/blocks.rs b/craft-docx/src/write/story/blocks.rs
+index 93f0ace..60dec2f 100644
+--- a/craft-docx/src/write/story/blocks.rs
++++ b/craft-docx/src/write/story/blocks.rs
+@@ -98,7 +98,8 @@ impl Writer<'_> {
+         }
+         w.open("w:tbl", &[]);
+         let chg = t.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
+-        tblpr(w, &t.props, chg.as_ref());
++        let laid = t.any_laid();
++        tblpr(w, &t.props, laid, chg.as_ref());
+         w.open("w:tblGrid", &[]);
+         let cols = t.cols().clamp(1, 63);
+         for g in 0..cols {
+@@ -123,6 +124,7 @@ impl Writer<'_> {
+             );
+             trpr(w, &r.props, &row_changes);
+             let mut open_cells = 0u32;
++            let mut at = r.first_grid();
+             for c in &r.cells {
+                 for ctl in &c.controls.open {
+                     crate::write::sdt::open(w, ctl);
+@@ -131,7 +133,8 @@ impl Writer<'_> {
+                 w.open("w:tc", &[]);
+                 let cell_changes = self.table_changes(c.props.ins, c.props.del, c.props.fmt_change.as_ref().map(|ch| ch.rev), None);
+                 let merge = c.props.merge_change.map(|m| self.change_attrs(m.rev));
+-                tcpr(w, &c.props, &cell_changes, merge.as_ref());
++                tcpr(w, &c.props, laid && !t.is_laid(c, at), &cell_changes, merge.as_ref());
++                at += c.span();
+                 self.blocks(w, &c.blocks, rels, false, depth + 1);
+                 w.close("w:tc");
+                 let n = c.controls.close.min(open_cells);
+diff --git a/craft-docx/src/xml.rs b/craft-docx/src/xml.rs
+index 75fbcd0..4efd886 100644
+--- a/craft-docx/src/xml.rs
++++ b/craft-docx/src/xml.rs
+@@ -620,7 +620,7 @@ impl W {
+     pub fn into_bytes(mut self) -> Vec<u8> {
+         const IGNORABLE: &str = " mc:Ignorable=\"";
+         // Quotes are escaped in text, so this is an attribute.
+-        if self.s.contains(" leaf:words=\"")
++        if [" leaf:words=\"", " leaf:laid=\""].iter().any(|a| self.s.contains(a))
+             && let Some(at) = self.s.find(IGNORABLE)
+         {
+             self.s.insert_str(at + IGNORABLE.len(), "leaf ");
+diff --git a/craft-wordmodel/src/props/table_props.rs b/craft-wordmodel/src/props/table_props.rs
+index a8c0381..4606955 100644
+--- a/craft-wordmodel/src/props/table_props.rs
++++ b/craft-wordmodel/src/props/table_props.rs
+@@ -401,6 +401,13 @@ pub struct CellProps {
+     /// Tracked cell deletion (`w:cellDel`), a document revision index.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub del: Option<u32>,
++    /// Word laid the cell out in the grid's columns as they are, this wide in all: they are kept,
++    /// even where a word measures wider here, until the cell is edited, its columns are narrowed or
++    /// other widths are asked for ([`Table::is_laid`]).
++    ///
++    /// [`Table::is_laid`]: crate::Table::is_laid
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub laid: Option<f32>,
+ }
+ 
+ /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the
+diff --git a/craft-wordmodel/src/table.rs b/craft-wordmodel/src/table.rs
+index 0c5f23e..4d74840 100644
+--- a/craft-wordmodel/src/table.rs
++++ b/craft-wordmodel/src/table.rs
+@@ -79,6 +79,40 @@ pub const MAX_COLS: usize = 63;
+ pub const MAX_TABLE_DEPTH: usize = 18;
+ 
+ impl Table {
++    /// Whether `cell`, from grid column `at` on, is as Word laid it out ([`CellProps::laid`]).
++    ///
++    /// [`CellProps::laid`]: crate::props::CellProps::laid
++    pub fn is_laid(&self, cell: &Cell, at: usize) -> bool {
++        let own: f32 = self.grid.iter().skip(at).take(cell.span()).sum();
++        cell.props.laid.is_some_and(|w| own > w - 0.5)
++    }
++
++    /// Gives the cells `is_laid` picks the width of their grid columns as the one Word laid them
++    /// out with ([`CellProps::laid`]).
++    ///
++    /// [`CellProps::laid`]: crate::props::CellProps::laid
++    pub fn mark_laid(&mut self, is_laid: impl Fn(&Cell) -> bool) {
++        for row in &mut self.rows {
++            let mut at = row.first_grid();
++            for cell in &mut row.cells {
++                let span = cell.span();
++                cell.props.laid = is_laid(cell).then(|| self.grid.iter().skip(at).take(span).sum());
++                at += span;
++            }
++        }
++    }
++
++    /// Whether any cell is as Word laid it out.
++    pub fn any_laid(&self) -> bool {
++        self.rows.iter().any(|r| {
++            let mut at = r.first_grid();
++            r.cells.iter().any(|c| {
++                at += c.span();
++                self.is_laid(c, at - c.span())
++            })
++        })
++    }
++
+     /// Grid columns `lo..hi` that [`Table::slice`] copies for `rows`/`cols` (widened over merged cells),
+     /// and whether any cell touches them (Cut clears the same cells it copies).
+     pub fn slice_bounds(&self, rows: (usize, usize), cols: (usize, usize)) -> (usize, usize, bool) {

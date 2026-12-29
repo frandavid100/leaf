@@ -248,8 +248,8 @@ pub fn download(
         return Err(wordcraft_gnome::t!("Cancelled").into());
     }
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-    std::fs::write(folder.join("OFL.txt"), license).map_err(|e| e.to_string())?;
+    crate::saving::replace_file(&folder.join("OFL.txt"), &license)?;
     let path = folder.join(file);
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    crate::saving::replace_file(&path, &bytes)?;
     Ok(path)
 }

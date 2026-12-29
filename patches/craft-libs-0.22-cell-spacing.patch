@@ -1,0 +1,475 @@
+diff --git a/craft-docx/src/read/props.rs b/craft-docx/src/read/props.rs
+index ae7b2b5..1bbba2a 100644
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -4,9 +4,9 @@ use std::collections::HashMap;
+ 
+ use craft_wordmodel::para::cap_alt;
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
+-    ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
+-    TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
++    Align, Border, BorderStyle, Borders, CellProps, CellSpacing, CellSpacingKind, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight,
++    Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
++    TextAlignment, TextColor, TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+ };
+ use craft_wordmodel::section::{
+     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
+@@ -383,6 +383,7 @@ impl PropCtx {
+                 "w:adjustRightInd" => p.adjust_right_indent = Some(on_off(k)),
+                 "w:suppressAutoHyphens" => p.suppress_hyphens = Some(on_off(k)),
+                 "w:suppressLineNumbers" => p.suppress_line_numbers = Some(on_off(k)),
++                "w:suppressOverlap" => p.suppress_overlap = Some(on_off(k)),
+                 "w:bidi" => p.bidi = Some(on_off(k)),
+                 "w:textDirection" => p.text_direction = k.attr("w:val").and_then(ParagraphTextDirection::from_ooxml),
+                 "w:kinsoku" => p.kinsoku = Some(on_off(k)),
+@@ -632,6 +633,29 @@ pub fn margins_over(e: &El, base: [f32; 4]) -> [f32; 4] {
+     std::array::from_fn(|i| sides.get(i).copied().flatten().or_else(|| base.get(i).copied()).unwrap_or(0.0))
+ }
+ 
++/// `w:tblCellSpacing` keeps its bounded width and supported measurement type. A malformed width or an
++/// unsupported `w:type` drops the whole element, not just its width — which also loses the
++/// border-inside-the-cell effect that a present element has, even at a zero width.
++pub fn cell_spacing(e: &El) -> Option<CellSpacing> {
++    let kind = match e.attr("w:type") {
++        Some(value) => CellSpacingKind::from_ooxml(value)?,
++        None => CellSpacingKind::Dxa,
++    };
++    let width = match (kind, e.attr("w:w")) {
++        (_, None) | (CellSpacingKind::Pct, Some(_)) => 0,
++        (CellSpacingKind::Dxa, Some(value)) => {
++            let points = measure(value, 20.0).filter(|points| *points >= 0.0)?;
++            (points * 20.0).round().clamp(0.0, 31_680.0) as u32
++        }
++        (CellSpacingKind::Auto | CellSpacingKind::Nil, Some(value)) => value.trim().parse::<u32>().ok()?,
++    };
++    let max = match kind {
++        CellSpacingKind::Pct => 50_000,
++        CellSpacingKind::Dxa | CellSpacingKind::Auto | CellSpacingKind::Nil => 31_680,
++    };
++    Some(CellSpacing { width: width.min(max), kind })
++}
++
+ fn margin_sides(e: &El) -> [Option<f32>; 4] {
+     let get = |names: &[&str]| names.iter().find_map(|n| e.child(n)).and_then(|c| tw(c, "w:w")).map(|v| v.clamp(0.0, 1584.0));
+     [get(&["w:top"]), get(&["w:left", "w:start"]), get(&["w:bottom"]), get(&["w:right", "w:end"])]
+@@ -663,6 +687,7 @@ impl PropCtx {
+                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
+                 "w:bidiVisual" => t.bidi_visual = on_off(k),
+                 "w:tblCellMar" => t.cell_margins = Some(margins(k)),
++                "w:tblCellSpacing" => t.cell_spacing = cell_spacing(k),
+                 "w:tblLook" => t.look = look(k),
+                 "w:tblpPr" => t.float = Some(table_float(k)),
+                 "w:tblOverlap" => {
+@@ -731,6 +756,7 @@ pub fn trpr(e: &El) -> RowProps {
+             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
+             "w:wBefore" => r.w_before = gap_width(k),
+             "w:wAfter" => r.w_after = gap_width(k),
++            "w:tblCellSpacing" => r.cell_spacing = cell_spacing(k),
+             _ => {}
+         }
+     }
+@@ -767,6 +793,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
+             "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
+             "w:shd" => c.shading = pc.shd_fill(k),
+             "w:noWrap" => c.no_wrap = on_off(k),
++            "w:tcFitText" => c.fit_text = Some(on_off(k)),
+             "w:hideMark" => c.hide_mark = on_off(k),
+             "w:tcMar" => {
+                 let sides = margin_sides(k);
+diff --git a/craft-docx/src/read/styles.rs b/craft-docx/src/read/styles.rs
+index 2ee237e..6cab4de 100644
+--- a/craft-docx/src/read/styles.rs
++++ b/craft-docx/src/read/styles.rs
+@@ -341,6 +341,7 @@ impl Reader<'_> {
+             }
+             t.fill = tp.child("w:shd").and_then(|e| self.pc.shd_fill(e));
+             t.cell_margins = tp.child("w:tblCellMar").map(props::margins);
++            t.cell_spacing = tp.child("w:tblCellSpacing").and_then(props::cell_spacing);
+             // Only a twips indent (`dxa`, the default) is a length: `nil` is no indent, and `pct`
+             // or `auto` have no meaning for an indent (ECMA-376 §17.4.50), so the style sets none.
+             // A `w:w` left out is 0 (`CT_TblWidth`), which still overrides a based-on style's.
+@@ -367,6 +368,7 @@ impl Reader<'_> {
+                     "bottom" => VAlign::Bottom,
+                     _ => VAlign::Top,
+                 }),
++                fit_text: tc.and_then(|p| props::tcpr(&self.pc, p).0.fit_text),
+             };
+             if part == TablePart::WholeTable {
+                 // The whole table's paragraph and run properties are the style's own; its
+@@ -381,8 +383,8 @@ impl Reader<'_> {
+                 if let Some(b) = c.child("w:tblPr").and_then(|p| p.child("w:tblBorders")) {
+                     t.borders = Some(self.pc.table_borders(b));
+                 }
+-                if f.v_align.is_some() {
+-                    t.regions.insert(part, PartFormat { v_align: f.v_align, ..PartFormat::default() });
++                if f.v_align.is_some() || f.fit_text.is_some() {
++                    t.regions.insert(part, PartFormat { v_align: f.v_align, fit_text: f.fit_text, ..PartFormat::default() });
+                 }
+             } else {
+                 t.set_part(part, f);
+diff --git a/craft-docx/src/write/props.rs b/craft-docx/src/write/props.rs
+index ea07947..034d228 100644
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -1,8 +1,9 @@
+ //! Property writers, in ECMA-376 schema element order.
+ 
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
+-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge, VertAlign,
++    Align, Border, BorderStyle, Borders, CellProps, CellSpacing, CellSpacingKind, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida,
++    LineSpacing, ParaProps, RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge,
++    VertAlign,
+ };
+ 
+ use crate::units::{n, twips};
+@@ -103,6 +104,15 @@ pub fn line_by_word(c: &CharProps) -> Option<&'static str> {
+     underline_attrs(c).1.filter(|line| !matches!(*line, "" | "0" | "none"))
+ }
+ 
++/// Writes a bounded `w:tblCellSpacing` width while preserving its measurement type.
++pub fn cell_spacing(w: &mut W, spacing: CellSpacing) {
++    let max = match spacing.kind {
++        CellSpacingKind::Pct => 50_000,
++        CellSpacingKind::Dxa | CellSpacingKind::Auto | CellSpacingKind::Nil => 31_680,
++    };
++    w.empty("w:tblCellSpacing", &[("w:w", &spacing.width.min(max).to_string()), ("w:type", spacing.kind.ooxml())]);
++}
++
+ /// `w:rPr` content (without the wrapper). Link and revision marks are not run properties.
+ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+     if let Some(s) = &c.style {
+@@ -368,6 +378,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
+     write_indentation(w, p);
+     toggle(w, "w:contextualSpacing", p.contextual_spacing);
+     toggle(w, "w:mirrorIndents", p.mirror_indents);
++    toggle(w, "w:suppressOverlap", p.suppress_overlap);
+     if let Some(a) = p.align {
+         w.val("w:jc", jc_val(a, p.kashida));
+     }
+@@ -610,6 +621,9 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
+     if let Some(a) = t.align {
+         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+     }
++    if let Some(v) = t.cell_spacing {
++        cell_spacing(w, v);
++    }
+     if let Some(i) = t.indent {
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+@@ -666,7 +680,7 @@ pub fn trpr(w: &mut W, r: &RowProps, changes: &TableChanges) {
+         w.close("w:tblPrEx");
+     }
+     let change = changes.format.as_ref().zip(r.fmt_change.as_ref());
+-    let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
++    let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some() || r.cell_spacing.is_some();
+     if r.height.is_none() && !r.header && !r.cant_split && !gaps && change.is_none() && changes.ins.is_none() && changes.del.is_none() {
+         return;
+     }
+@@ -689,6 +703,9 @@ fn tblprex_inner(w: &mut W, t: &TableProps) {
+     if let Some(a) = t.align {
+         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+     }
++    if let Some(v) = t.cell_spacing {
++        cell_spacing(w, v);
++    }
+     if let Some(i) = t.indent {
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+@@ -733,6 +750,9 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
+     if r.header {
+         w.empty("w:tblHeader", &[]);
+     }
++    if let Some(v) = r.cell_spacing {
++        cell_spacing(w, v);
++    }
+ }
+ 
+ /// `w:tcPr`, with a tracked change last as for [`tblpr`], after a tracked merge or split of the
+@@ -789,6 +809,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
+     if c.text_direction.is_turned() || c.text_direction_set {
+         w.val("w:textDirection", c.text_direction.ooxml());
+     }
++    toggle(w, "w:tcFitText", c.fit_text);
+     match c.valign {
+         None => {}
+         Some(VAlign::Top) => w.val("w:vAlign", "top"),
+diff --git a/craft-docx/src/write/styles.rs b/craft-docx/src/write/styles.rs
+index 12115ab..fb467c8 100644
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -3,6 +3,15 @@ use crate::write::props::open_change;
+ use craft_wordmodel::Document;
+ use craft_wordmodel::styles::TableStyleParts;
+ 
++/// `w:tcFitText` for a conditional table-style part: on, off, or absent (inherit).
++fn tc_fit_text(w: &mut W, fit_text: Option<bool>) {
++    match fit_text {
++        Some(true) => w.empty("w:tcFitText", &[]),
++        Some(false) => w.val("w:tcFitText", "0"),
++        None => {}
++    }
++}
++
+ /// Built-in names Word keeps in lower case in styles.xml.
+ fn file_style_name(name: &str) -> String {
+     if let Some((f, _)) = crate::read::LOWER_NAMES.iter().find(|(_, ui)| ui.eq_ignore_ascii_case(name)) {
+@@ -92,7 +101,13 @@ fn comment_reference_style_xml(w: &mut W, s: &craft_wordmodel::styles::StyleShee
+ /// corresponding property element as `w:pPrChange` / `w:rPrChange`.
+ /// A table style's own table properties (`w:tblPr`), in ECMA-376 order.
+ fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
+-    if t.borders.is_none() && t.cell_margins.is_none() && t.indent.is_none() && t.band_size.is_none() && t.col_band_size.is_none() {
++    if t.borders.is_none()
++        && t.cell_margins.is_none()
++        && t.indent.is_none()
++        && t.cell_spacing.is_none()
++        && t.band_size.is_none()
++        && t.col_band_size.is_none()
++    {
+         return;
+     }
+     w.open("w:tblPr", &[]);
+@@ -102,6 +117,9 @@ fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
+     if let Some(n) = t.col_band_size {
+         w.val("w:tblStyleColBandSize", &n.min(1000).to_string());
+     }
++    if let Some(v) = t.cell_spacing {
++        props::cell_spacing(w, v);
++    }
+     // Kept even at 0: Word places a table whose style chain sets no indent differently.
+     if let Some(i) = t.indent {
+         w.empty("w:tblInd", &[("w:w", &crate::units::twips(i)), ("w:type", "dxa")]);
+@@ -178,7 +196,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind])
+             let has_rpr = props::has_rpr(&f.chr);
+             // The whole table's borders are its table borders (`w:tblPr` above).
+             let borders = f.borders.filter(|_| part != TablePart::WholeTable);
+-            let has_tc = f.fill.is_some() || borders.is_some() || f.v_align.is_some();
++            let has_tc = f.fill.is_some() || borders.is_some() || f.v_align.is_some() || f.fit_text.is_some();
+             if !has_rpr && !has_tc && f.align.is_none() {
+                 continue;
+             }
+@@ -201,6 +219,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind])
+                 if let Some(c) = f.fill {
+                     w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &c.hex())]);
+                 }
++                tc_fit_text(w, f.fit_text);
+                 if let Some(v) = f.v_align {
+                     w.val(
+                         "w:vAlign",
+diff --git a/craft-wordmodel/src/props.rs b/craft-wordmodel/src/props.rs
+index 732e735..abed4b0 100644
+--- a/craft-wordmodel/src/props.rs
++++ b/craft-wordmodel/src/props.rs
+@@ -32,8 +32,8 @@ pub use para_props::{
+     TextAlignment, TextFrame,
+ };
+ pub use table_props::{
+-    CellMergeChange, CellPicture, CellProps, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection,
+-    TextVert, VAlign, VMerge, anchor_ooxml, valign_from_anchor,
++    CellMergeChange, CellPicture, CellProps, CellSpacing, CellSpacingKind, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook,
++    TableProps, TextDirection, TextVert, VAlign, VMerge, anchor_ooxml, valign_from_anchor,
+ };
+ 
+ #[cfg(test)]
+diff --git a/craft-wordmodel/src/props/para_props.rs b/craft-wordmodel/src/props/para_props.rs
+index 3718f87..ed14548 100644
+--- a/craft-wordmodel/src/props/para_props.rs
++++ b/craft-wordmodel/src/props/para_props.rs
+@@ -524,6 +524,10 @@ pub struct ParaProps {
+     pub suppress_hyphens: Option<bool>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub suppress_line_numbers: Option<bool>,
++    /// Suppress overlap with floating objects (`w:suppressOverlap`): the paragraph does not shorten
++    /// to make room for a floating table or shape.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub suppress_overlap: Option<bool>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub bidi: Option<bool>,
+     /// Paragraph text direction (`w:textDirection`); `None` inherits from the paragraph style.
+@@ -600,7 +604,7 @@ impl ParaProps {
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+-        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, suppress_hyphens, suppress_line_numbers,
++        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, suppress_hyphens, suppress_line_numbers, suppress_overlap,
+             drop_cap, drop_cap_margin, drop_cap_distance, drop_cap_font, frame, snap_to_grid);
+     }
+ 
+diff --git a/craft-wordmodel/src/props/table_props.rs b/craft-wordmodel/src/props/table_props.rs
+index 35caf34..a8c0381 100644
+--- a/craft-wordmodel/src/props/table_props.rs
++++ b/craft-wordmodel/src/props/table_props.rs
+@@ -28,6 +28,53 @@ pub enum TextDirection {
+     DownLeftToRight,
+ }
+ 
++/// Width and measurement type of table cell spacing (`w:tblCellSpacing`).
++///
++/// The width is in twips for `dxa`, and in fiftieths of a percent for `pct` — the file's own unit; the
++/// reader normalises a `pct` width to 0 because Word ignores percentage spacing, so a `pct` value set
++/// through this API does not survive a save and a reload (the type does).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct CellSpacing {
++    /// The OOXML width value (twips for `dxa`, fiftieths of a percent for `pct`).
++    pub width: u32,
++    /// The OOXML width measurement.
++    pub kind: CellSpacingKind,
++}
++
++/// Supported `w:tblCellSpacing/@w:type` values (`ST_TblWidth`).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum CellSpacingKind {
++    Dxa,
++    Pct,
++    Auto,
++    Nil,
++}
++
++impl CellSpacingKind {
++    /// Parse the OOXML spelling of a supported cell-spacing measurement.
++    pub fn from_ooxml(value: &str) -> Option<Self> {
++        match value {
++            "dxa" => Some(Self::Dxa),
++            "pct" => Some(Self::Pct),
++            "auto" => Some(Self::Auto),
++            "nil" => Some(Self::Nil),
++            _ => None,
++        }
++    }
++
++    /// Return the OOXML spelling used when writing this measurement.
++    pub fn ooxml(self) -> &'static str {
++        match self {
++            Self::Dxa => "dxa",
++            Self::Pct => "pct",
++            Self::Auto => "auto",
++            Self::Nil => "nil",
++        }
++    }
++}
++
+ impl TextDirection {
+     /// The direction an OOXML `ST_TextDirection` value names (transitional and strict names).
+     /// The East Asian vertical layout turns like `Down`, `tbLrV` stacks its lines from left to
+@@ -148,6 +195,10 @@ pub struct TableProps {
+     pub borders: Option<Borders>,
+     /// Default cell margins (top, left, bottom, right), points.
+     pub cell_margins: Option<[f32; 4]>,
++    /// Space between the table's cells (`w:tblCellSpacing`); a present element, even at a zero
++    /// width, also makes Word draw each cell's borders inside the cell.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<CellSpacing>,
+     /// Fixed column widths (no auto-fit).
+     pub fixed: bool,
+     /// Table style options ("look"): header row, total row, banded rows, first column, last
+@@ -266,6 +317,10 @@ pub struct RowProps {
+     /// Tracked row deletion (`w:del` in `w:trPr`), a document revision index.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub del: Option<u32>,
++    /// Space between the cells of this row (`w:trPr/w:tblCellSpacing`), which Word writes in
++    /// every row beside the table's own.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<CellSpacing>,
+ }
+ 
+ impl RowProps {
+@@ -323,6 +378,9 @@ pub struct CellProps {
+     #[serde(skip_serializing_if = "std::ops::Not::not")]
+     pub text_direction_set: bool,
+     pub no_wrap: bool,
++    /// Fit text in the cell by condensing it (`w:tcFitText`); unset inherits.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub fit_text: Option<bool>,
+     /// The cell's last paragraph takes no room when it is empty (`w:hideMark`): a row of such
+     /// empty cells shrinks to its borders.
+     #[serde(skip_serializing_if = "std::ops::Not::not")]
+diff --git a/craft-wordmodel/src/styles.rs b/craft-wordmodel/src/styles.rs
+index 45883c1..d34ab62 100644
+--- a/craft-wordmodel/src/styles.rs
++++ b/craft-wordmodel/src/styles.rs
+@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
+ use std::collections::BTreeMap;
+ 
+ use crate::props::{
+-    Align, Border, BorderStyle, Borders, CharProps, LineSpacing, ParaProps, PropChange, Rgb, TabAlign, TabLeader, TabStop, TableLook, TextColor,
+-    Underline, VAlign,
++    Align, Border, BorderStyle, Borders, CellSpacing, CharProps, LineSpacing, ParaProps, PropChange, Rgb, TabAlign, TabLeader, TabStop, TableLook,
++    TextColor, Underline, VAlign,
+ };
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+@@ -113,6 +113,9 @@ pub struct TableStyleParts {
+     /// parts through [`TableStyleParts::part`] / [`TableStyleParts::set_part`].
+     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+     pub regions: BTreeMap<TablePart, PartFormat>,
++    /// Space between the cells (`w:tblPr/w:tblCellSpacing`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<CellSpacing>,
+ }
+ 
+ /// A conditional formatting part of a table style (`w:tblStylePr/@w:type`, ECMA-376 §17.7.6).
+@@ -289,6 +292,8 @@ pub struct PartFormat {
+     pub align: Option<Align>,
+     /// Vertical alignment in the cells (`w:tcPr/w:vAlign`).
+     pub v_align: Option<VAlign>,
++    /// Cell-level Fit Text (`w:tcPr/w:tcFitText`); unset inherits.
++    pub fit_text: Option<bool>,
+ }
+ 
+ impl PartFormat {
+@@ -308,6 +313,7 @@ impl PartFormat {
+         };
+         self.align = patch.align.or(self.align);
+         self.v_align = patch.v_align.or(self.v_align);
++        self.fit_text = patch.fit_text.or(self.fit_text);
+     }
+ }
+ 
+@@ -330,6 +336,7 @@ impl TableStyleParts {
+         self.band_chr.overlay(&patch.band_chr);
+         self.fill = patch.fill.or(self.fill);
+         self.cell_margins = patch.cell_margins.or(self.cell_margins);
++        self.cell_spacing = patch.cell_spacing.or(self.cell_spacing);
+         self.indent = patch.indent.or(self.indent);
+         self.header_fill = patch.header_fill.or(self.header_fill);
+         self.header_chr.overlay(&patch.header_chr);
+@@ -362,11 +369,17 @@ impl TableStyleParts {
+             borders,
+             align: extra.align,
+             v_align: extra.v_align,
++            fit_text: extra.fit_text,
+         };
+         match p {
+-            TablePart::WholeTable => {
+-                PartFormat { chr: CharProps::default(), fill: self.fill, borders: self.borders, align: None, v_align: extra.v_align }
+-            }
++            TablePart::WholeTable => PartFormat {
++                chr: CharProps::default(),
++                fill: self.fill,
++                borders: self.borders,
++                align: None,
++                v_align: extra.v_align,
++                fit_text: extra.fit_text,
++            },
+             TablePart::FirstRow => named(&self.header_chr, self.header_fill, self.header_borders),
+             TablePart::LastRow => {
+                 // The built-in top rule is the region's top edge unless its borders set one.
+@@ -390,13 +403,13 @@ impl TableStyleParts {
+     /// Replace part `p`'s formatting (for the whole table only its fill, borders and vertical
+     /// alignment: [`Style::set_table_part`] stores the rest).
+     pub fn set_part(&mut self, p: TablePart, f: PartFormat) {
+-        let align_only = PartFormat { align: f.align, v_align: f.v_align, ..PartFormat::default() };
++        let align_only = PartFormat { align: f.align, v_align: f.v_align, fit_text: f.fit_text, ..PartFormat::default() };
+         let PartFormat { chr, fill, borders, .. } = f.clone();
+         let rest = match p {
+             TablePart::WholeTable => {
+                 self.fill = fill;
+                 self.borders = borders;
+-                PartFormat { v_align: f.v_align, ..PartFormat::default() }
++                PartFormat { v_align: f.v_align, fit_text: f.fit_text, ..PartFormat::default() }
+             }
+             TablePart::FirstRow => {
+                 (self.header_chr, self.header_fill, self.header_borders) = (chr, fill, borders);

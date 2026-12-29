@@ -98,7 +98,8 @@ impl Writer<'_> {
         }
         w.open("w:tbl", &[]);
         let chg = t.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
-        tblpr(w, &t.props, chg.as_ref());
+        let laid = t.any_laid();
+        tblpr(w, &t.props, laid, chg.as_ref());
         w.open("w:tblGrid", &[]);
         let cols = t.cols().clamp(1, 63);
         for g in 0..cols {
@@ -123,6 +124,7 @@ impl Writer<'_> {
             );
             trpr(w, &r.props, &row_changes);
             let mut open_cells = 0u32;
+            let mut at = r.first_grid();
             for c in &r.cells {
                 for ctl in &c.controls.open {
                     crate::write::sdt::open(w, ctl);
@@ -131,7 +133,8 @@ impl Writer<'_> {
                 w.open("w:tc", &[]);
                 let cell_changes = self.table_changes(c.props.ins, c.props.del, c.props.fmt_change.as_ref().map(|ch| ch.rev), None);
                 let merge = c.props.merge_change.map(|m| self.change_attrs(m.rev));
-                tcpr(w, &c.props, &cell_changes, merge.as_ref());
+                tcpr(w, &c.props, laid && !t.is_laid(c, at), &cell_changes, merge.as_ref());
+                at += c.span();
                 self.blocks(w, &c.blocks, rels, false, depth + 1);
                 w.close("w:tc");
                 let n = c.controls.close.min(open_cells);

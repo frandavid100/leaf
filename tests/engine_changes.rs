@@ -9,7 +9,7 @@ use wordcraft_doc::{
     Block, Document, InlineObject, Paragraph, PartKind, Path, Pos, StoryRef, Table,
     para::{Anchor, Float, ShapeKind, Wrap},
     para_block,
-    props::{HeightRule, TableFloat},
+    props::{CellSpacing, CellSpacingKind, HeightRule, TableFloat},
 };
 use wordcraft_engine::{Session, cmd::page, layout::Placed};
 use wordcraft_gnome::{
@@ -519,4 +519,131 @@ fn saving_leaves_the_indexes_of_a_file_and_update_rebuilds_them_all() {
         assert_eq!(entry.props.style.as_deref(), Some("TableofFigures"));
         assert!(entry.props_of_char(3).link.is_some(), "{entry:?}");
     }
+}
+
+/// How far the last row of the table at `block` starts below the first one.
+fn row_step(s: &mut Session, block: u32) -> f32 {
+    let rows = table_rows(s, block);
+    rows.last().unwrap().1 - rows[0].1
+}
+
+fn two_rows() -> Document {
+    let mut doc = Document::from_text("Above");
+    let mut table = Table::new(2, 2, 300.);
+    for row in &mut table.rows {
+        for cell in &mut row.cells {
+            cell.blocks = vec![para_block(Paragraph::with_text("Cell", Default::default()))];
+        }
+    }
+    doc.body.push(Arc::new(Block::Table(table)));
+    doc.body.push(para_block(Paragraph::default()));
+    doc
+}
+
+#[test]
+fn space_between_cells_is_laid_out_and_kept() {
+    let table = |doc: &Document| doc.body[1].as_table().unwrap().clone();
+    let space = |width| {
+        Some(CellSpacing {
+            width,
+            kind: CellSpacingKind::Dxa,
+        })
+    };
+    let plain = row_step(&mut Session::new(two_rows()), 1);
+    let mut doc = two_rows();
+    let Some(Block::Table(t)) = doc.body.get_mut(1).map(Arc::make_mut) else {
+        unreachable!()
+    };
+    t.props.cell_spacing = space(60);
+    t.rows[1].props.cell_spacing = space(80);
+    t.rows[0].cells[0].props.fit_text = Some(true);
+    let mut s = reopened(doc, "cell-spacing");
+    let kept = table(&s.doc);
+    assert_eq!(kept.props.cell_spacing, space(60));
+    assert_eq!(kept.rows[0].props.cell_spacing, None);
+    assert_eq!(kept.rows[1].props.cell_spacing, space(80));
+    assert_eq!(kept.rows[0].cells[0].props.fit_text, Some(true));
+    let spaced = row_step(&mut s, 1);
+    assert!(spaced > plain + 6., "{spaced} {plain}");
+}
+
+/// Word leaves out an empty paragraph with a hidden end-of-cell mark only when no text is above.
+#[test]
+fn an_empty_line_below_the_text_of_a_cell_stays() {
+    let step = |hide: bool, above: &str| {
+        let mut doc = two_rows();
+        let Some(Block::Table(t)) = doc.body.get_mut(1).map(Arc::make_mut) else {
+            unreachable!()
+        };
+        for cell in &mut t.rows[0].cells {
+            cell.props.hide_mark = hide;
+            cell.blocks = vec![
+                para_block(Paragraph::with_text(above, Default::default())),
+                para_block(Paragraph::default()),
+            ];
+        }
+        row_step(&mut reopened(doc, "hidden-mark"), 1)
+    };
+    assert!((step(true, "Text") - step(false, "Text")).abs() < 0.1);
+    assert!(step(true, "") < step(false, "") - 5.);
+}
+
+#[test]
+fn a_floating_table_taller_than_a_page_starts_at_its_offset() {
+    let top = |y| table_rows(&mut floating_tables(3, &[(80, y)]), 3)[0];
+    let (at_text, lower) = (top(0.), top(60.));
+    assert_eq!((at_text.0, lower.0), (0, 0));
+    assert!(
+        (lower.1 - at_text.1 - 60.).abs() < 1.,
+        "{at_text:?} {lower:?}"
+    );
+}
+
+/// Word's column widths, whatever a word measures here, until the cell or its column changes.
+#[test]
+fn columns_word_laid_out_are_kept_after_saving() {
+    let mut doc = two_rows();
+    let Some(Block::Table(t)) = doc.body.get_mut(1).map(Arc::make_mut) else {
+        unreachable!()
+    };
+    t.grid = vec![250., 30.];
+    t.props.width = Some(280.);
+    for row in &mut t.rows {
+        for (cell, width) in row.cells.iter_mut().zip([250., 30.]) {
+            cell.props.width = Some(width);
+            cell.props.laid = Some(width);
+            cell.blocks = vec![para_block(Paragraph::with_text(
+                "Unbreakable",
+                Default::default(),
+            ))];
+        }
+    }
+    let width = |s: &mut Session| -> f32 {
+        let laid = s.layout();
+        let cell = laid.pages[0].items.iter().filter_map(|item| match item {
+            Placed::Cell { rect, .. } => Some(rect.w),
+            _ => None,
+        });
+        cell.skip(1).step_by(2).next().unwrap()
+    };
+    let laid = |s: &Session| -> Vec<bool> {
+        let rows = &s.doc.body[1].as_table().unwrap().rows;
+        let cells = rows.iter().flat_map(|r| &r.cells);
+        cells.map(|c| c.props.laid.is_some()).collect()
+    };
+    let mut s = reopened(doc, "laid-columns");
+    assert_eq!(laid(&s), [true; 4]);
+    assert!((width(&mut s) - 30.).abs() < 0.1);
+    // Typing makes room for the cell's words, also once saved, and undoing takes it back.
+    caret(&mut s, &[1, 0, 1, 0]);
+    s.run("text.insert", &json!({"text": "Very"})).unwrap();
+    let grown = width(&mut s);
+    assert!(grown > 40., "{grown}");
+    let mut again = reopened(s.doc.clone(), "laid-columns-typed");
+    assert_eq!(laid(&again), [true, false, true, true]);
+    assert!((width(&mut again) - grown).abs() < 0.1);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!((width(&mut s) - 30.).abs() < 0.1);
+    // A table made here isn't Word's.
+    assert_eq!(laid(&reopened(two_rows(), "own-columns")), [false; 4]);
 }

@@ -115,9 +115,21 @@ pub fn export_as(session: &Session, path: &Path, format: &str) -> Result<(), Str
     let folder = crate::private_folder::PrivateFolder::new()?;
     let copy = folder.path().join("copy").with_extension(format);
     export(session, &copy)?;
-    std::fs::copy(&copy, path)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    copy_over(&copy, path)
+}
+
+/// Write `bytes` to the file at `path`. A file already there is replaced only once they are all
+/// written: writing straight into it would leave it cut short when the disk fills up.
+pub fn replace_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let path = path.to_str().ok_or(wordcraft_gnome::t!(
+        "The file name has characters that Leaf cannot use. Rename the file and try again."
+    ))?;
+    wordcraft_engine::io::write_file(path, bytes)
+}
+
+/// Copy a file, with the care of [`replace_file`] for the one already at `path`.
+pub fn copy_over(from: &Path, path: &Path) -> Result<(), String> {
+    replace_file(path, &std::fs::read(from).map_err(|e| e.to_string())?)
 }
 
 /// Set the password that later saves encrypt the file with, or remove it with `None`.
