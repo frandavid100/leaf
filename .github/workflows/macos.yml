@@ -1,6 +1,11 @@
 name: Leaf — experimental macOS Apple Silicon package
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified package as a macOS prerelease (only after David approves it)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -63,6 +68,8 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build
+    # A push only builds. Publishing is always a deliberate choice, from main or a release tag.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -79,13 +86,12 @@ jobs:
           cd release
           sha256sum --check SHA256SUMS
           test "$(python3 -c 'import json;print(json.load(open("BUILD.json"))["source"])')" = "$GITHUB_SHA"
-          test "$(cat VERSION)" = "0.1.0-alpha.45-macos.1"
+          [[ "$(cat VERSION)" =~ ^0\.1\.0-alpha\.[0-9]+-macos\.[0-9]+$ ]]
       - name: Publish experimental macOS release
         run: |
           version=$(cat release/VERSION)
-          cat > notes.md <<'NOTES'
-          First **experimental macOS Apple Silicon** preview of Leaf (based on alpha.45).
-
+          printf '**Experimental macOS Apple Silicon** preview of Leaf, based on %s.\n\n' "${version%-macos.*}" > notes.md
+          cat >> notes.md <<'NOTES'
           Download the DMG or ZIP, then open Leaf.app. No separate Homebrew or GTK installation should be required. macOS 15 or newer and an Apple Silicon Mac are required.
 
           The bundle is ad-hoc signed but **not Apple notarized**. If macOS blocks it, open System Settings → Privacy & Security and select Open Anyway for Leaf. Do not bypass security warnings for untrusted downloads.
