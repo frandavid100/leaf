@@ -300,3 +300,38 @@ fn an_older_word_file_opens_as_a_new_document_with_its_table() {
     assert!(body(&s).contains("tail"));
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// `old-formatting.doc` was made for this test, by the reader's own tests in
+/// `vendor/craft-doc-binary`: shaded text in Welsh, a page number in a frame, a floating table with
+/// an empty line at the end of a cell, a page break, columns and a page border.
+#[test]
+fn an_older_word_file_keeps_its_formatting_when_saved() {
+    let folder = folder("older-formatting");
+    let path = folder.join("formatting.doc");
+    std::fs::write(&path, include_bytes!("fixtures/old-formatting.doc")).unwrap();
+    let mut s = open_document(&path).unwrap();
+    let copy = folder.join("formatting.docx");
+    for step in 0..2 {
+        let shaded = s.doc.body[0].as_para().unwrap();
+        assert!(shaded.props.shading.is_some());
+        assert_eq!(shaded.runs[0].props.lang.as_deref(), Some("cy-GB"));
+        let frame = s.doc.body[1].as_para().unwrap().props.frame.as_ref();
+        assert_eq!(frame.unwrap().x_align.as_deref(), Some("right"));
+        let table = s.doc.body[2].as_table().unwrap();
+        assert!(table.props.float.is_some() && table.props.indent.is_some());
+        let lines = |cell: &wordcraft_doc::Cell| cell.blocks.len();
+        assert_eq!(
+            table.rows[0].cells.iter().map(lines).collect::<Vec<_>>(),
+            [2, 1]
+        );
+        let settings = &s.doc.settings;
+        assert!(settings.even_odd_headers && settings.split_page_break_mark);
+        assert_eq!(s.doc.last_section.columns.count, 2);
+        assert!(s.doc.last_section.page_borders.is_some());
+        if step == 0 {
+            saving::save(&mut s, &copy).unwrap();
+            s = open_document(&copy).unwrap();
+        }
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}

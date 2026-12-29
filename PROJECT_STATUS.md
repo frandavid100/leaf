@@ -39,6 +39,18 @@ columns, 12 more gained some and 1 lost some. Of 3,354 DOC where Word saved a co
 more, 2,489 have it, 46 more than before. Four engine changes, `patches/craft-libs-0.22-cell-spacing.patch` and
 `patches/craft-libs-0.22-laid-columns.patch`. Tests: `tests/engine_changes.rs`.
 
+## 29/12/2026 — the formatting of older Word files, after alpha.49
+
+Opening a DOC skipped much of its formatting, and saving it as DOCX lost it. Leaf now reads tables
+inside cells, floating tables, cell margins, shading, text frames, languages, columns of their own
+widths, page borders and the settings of the document. A page break in an older file stays at the
+foot of a full page instead of leaving a blank one, text that turns off a bold style is regular
+again, text after a tab stop past the right margin stays on its line, and a cell that ends with a table
+has no blank line below it. Of 3,354 DOC with a page count saved by Word, 2,861 have it (2,489
+before). Three engine changes and `patches/craft-libs-0.22-doc-formatting.patch`.
+Test: `tests/other_formats.rs`. Still not read: spacing in lines, space between the cells of a DOC
+table, colors of cell borders and the numbering options of notes.
+
 ## 29/12/2026 — Markdown and RTF files are saved in place, in alpha.49
 
 Save writes the same `.md`, `.markdown` or `.rtf` file, and Save As offers both formats. If the

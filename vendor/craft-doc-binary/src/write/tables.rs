@@ -51,7 +51,8 @@ pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<B
     }
     let gap = tp.cell_margins.map_or(DEFAULT_GAP, |m| m[1]).clamp(0.0, 100.0);
     g.i16(T_DXA_GAP_HALF, twips(gap));
-    let indent = tp.indent.unwrap_or(0.0);
+    // These files open as Word 2003's, whose indent places the first cell's text.
+    let indent = tp.indent.unwrap_or(0.0) - gap;
     g.i16(T_DXA_LEFT, twips(indent + gap));
     if let Some(m) = tp.cell_margins {
         // CSSAOperand: itcFirst, itcLim, grfbrc (top 1, left 2, bottom 4, right 8), ftsWidth
