@@ -216,6 +216,7 @@ pub mod ruler;
 
 pub mod equations;
 pub mod references;
+pub mod regional_defaults;
 
 pub mod review;
 

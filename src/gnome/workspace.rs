@@ -370,44 +370,50 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
         });
     });
     let group = adw::PreferencesGroup::new();
-    group.set_title(wordcraft_gnome::t!("Autosave"));
-    group.set_description(Some(wordcraft_gnome::t!("Recovery: a separate copy every 10 seconds. Document file: save every 30 seconds; unnamed documents use recovery until first saved.")));
     let row = adw::ComboRow::new();
     row.set_title(wordcraft_gnome::t!("Autosave"));
+    row.set_widget_name("preferences-autosave");
     row.set_model(Some(&gtk::StringList::new(&[
         wordcraft_gnome::t!("Disabled"),
         wordcraft_gnome::t!("Recovery File"),
         wordcraft_gnome::t!("Document File"),
     ])));
+    let explain = |mode: u32| match mode {
+        0 => wordcraft_gnome::t!("Nothing is kept until you save"),
+        1 => wordcraft_gnome::t!("A separate copy every 10 seconds"),
+        _ => wordcraft_gnome::t!("Your document is saved every 30 seconds"),
+    };
     row.set_selected(wordcraft_gnome::preferences::autosave_mode());
-    let dialog2 = dialog.clone();
-    row.connect_selected_notify(glib::clone!(
-        #[weak]
-        dialog2,
-        move |row| {
-            if let Err(e) = wordcraft_gnome::preferences::set_autosave_mode(row.selected()) {
-                dialog2.add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("Could Not Save Preferences: {e}"),
-                    &[("e", format!("{}", e))],
-                )));
-            }
+    row.set_subtitle(explain(row.selected()));
+    let weak = dialog.downgrade();
+    row.connect_selected_notify(move |row| {
+        row.set_subtitle(explain(row.selected()));
+        if let Err(e) = wordcraft_gnome::preferences::set_autosave_mode(row.selected())
+            && let Some(dialog) = weak.upgrade()
+        {
+            dialog.add_toast(Toast::new(&wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Could Not Save Preferences: {e}"),
+                &[("e", e)],
+            )));
         }
-    ));
+    });
     group.add(&row);
+    group.add(&word_lists::group_row(
+        &dialog,
+        wordcraft_gnome::t!("New Documents"),
+        wordcraft_gnome::t!("Language, font and templates"),
+        "preferences-new-documents",
+        |dialog| {
+            vec![
+                new_document_language(),
+                new_document_font(dialog),
+                templates::preferences(dialog),
+            ]
+        },
+    ));
     page.add(&group);
     let proofing = adw::PreferencesGroup::new();
     proofing.set_title(wordcraft_gnome::t!("Spelling and Grammar"));
-    let language = adw::EntryRow::new();
-    language.set_title(wordcraft_gnome::t!("Default Language for New Documents"));
-    language.set_widget_name("preferences-document-language");
-    language.set_text(&wordcraft_gnome::proofing_defaults::preferred_language());
-    language.connect_changed(
-        move |entry| match wordcraft_gnome::preferences::set_default_language(&entry.text()) {
-            Ok(()) => entry.remove_css_class("error"),
-            Err(_) => entry.add_css_class("error"),
-        },
-    );
-    proofing.add(&language);
     let live = option_switch(&proofing, wordcraft_gnome::t!("Review New Documents"));
     live.set_widget_name("preferences-live-proofing");
     accessible_name(&live, wordcraft_gnome::t!("Review New Documents"));
@@ -420,22 +426,41 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
             }
         }
     });
+    proofing.add(&word_lists::group_row(
+        &dialog,
+        wordcraft_gnome::t!("Corrections While Typing"),
+        wordcraft_gnome::t!("Quotes, capitals, lists and replacements"),
+        "preferences-corrections",
+        |dialog| vec![corrections(dialog)],
+    ));
     proofing.add(&word_lists::dictionary_row(&dialog));
     page.add(&proofing);
-    page.add(&new_document_font(&dialog));
-    page.add(&corrections(&dialog));
-    page.add(&templates::preferences(&dialog));
     dialog.add(&page);
     toolbar_preferences::add(&dialog);
     dialog.present(Some(parent));
     dialog
 }
 
+fn new_document_language() -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::new();
+    let language = adw::EntryRow::new();
+    language.set_title(wordcraft_gnome::t!("Language"));
+    language.set_widget_name("preferences-document-language");
+    language.set_text(&wordcraft_gnome::proofing_defaults::preferred_language());
+    language.connect_changed(
+        move |entry| match wordcraft_gnome::preferences::set_default_language(&entry.text()) {
+            Ok(()) => entry.remove_css_class("error"),
+            Err(_) => entry.add_css_class("error"),
+        },
+    );
+    group.add(&language);
+    group
+}
+
 /// The font of new documents. Templates and existing files keep their own.
 fn new_document_font(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
     use wordcraft_gnome::preferences;
     let group = adw::PreferencesGroup::new();
-    group.set_title(wordcraft_gnome::t!("New Documents"));
     let row = adw::ActionRow::new();
     row.set_title(wordcraft_gnome::t!("Font"));
     let describe = || {
@@ -521,7 +546,6 @@ fn new_document_font(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
 fn corrections(dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
     use wordcraft_gnome::autocorrect::{self, Correction};
     let group = adw::PreferencesGroup::new();
-    group.set_title(wordcraft_gnome::t!("Corrections While Typing"));
     for correction in Correction::ALL {
         let title = match correction {
             Correction::Quotes => wordcraft_gnome::t!("Curly Quotes"),

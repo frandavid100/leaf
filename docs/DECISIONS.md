@@ -6,6 +6,13 @@ The candidate's exact bytes are published after passing every native and
 installation check. Source, tag and thirteen public files are verified before
 closing none. [Identity and limits](LATEST_RELEASE.md).
 
+## 28/12/2026 — everyday entries in sight, the rest one level down
+
+David approved items 92 and 93 of his second list: shorter menus and fewer preferences, for
+an editor compatible with Word but simple and in line with GNOME. A new menu entry goes one
+level down unless it is used in most documents, and a new preference needs a reason why a
+good default is not enough. No function is removed without asking him.
+
 ## 29/12/2026 — alpha.48 published after David's tests
 
 David asked for a list of simple and important improvements, chose fifty and approved them

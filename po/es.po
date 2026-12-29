@@ -4790,6 +4790,33 @@ msgstr "Cuadro de texto o forma"
 msgid "Delete Word"
 msgstr "Borrar palabra"
 
+msgid "Nothing is kept until you save"
+msgstr "No se guarda nada hasta que tú guardes"
+
+msgid "A separate copy every 10 seconds"
+msgstr "Una copia aparte cada 10 segundos"
+
+msgid "Your document is saved every 30 seconds"
+msgstr "Tu documento se guarda cada 30 segundos"
+
+msgid "Language, font and templates"
+msgstr "Idioma, tipo de letra y plantillas"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Comillas, mayúsculas, listas y sustituciones"
+
+msgid "Add More Tools"
+msgstr "Añadir más herramientas"
+
+msgid "These are the tools in the toolbar, in order. Drag them to change it."
+msgstr "Estas son las herramientas de la barra, en orden. Arrástralas para cambiarlo."
+
+msgid "Split or Join"
+msgstr "Dividir o unir"
+
+msgid "Sort and Calculate"
+msgstr "Ordenar y calcular"
+
 msgid "Export…"
 msgstr "Exportar…"
 

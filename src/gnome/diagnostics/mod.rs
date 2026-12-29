@@ -58,6 +58,22 @@ pub(super) fn any_flag(test: impl Fn(&str) -> bool) -> bool {
     std::env::args().any(|arg| test(&arg))
 }
 
+/// Open a page inside Preferences as a click on its row does.
+fn open_preferences(dialog: &adw::PreferencesDialog, row: &str) {
+    let row = find_widget(dialog, row)
+        .and_downcast::<adw::ActionRow>()
+        .unwrap();
+    adw::prelude::ActionRowExt::activate(&row);
+}
+
+/// The Text menu offers the font size only while it is out of the toolbar.
+fn place_font_size(ui: &Rc<Ui>, placement: wordcraft_gnome::toolbar::Placement) {
+    let mut order = wordcraft_gnome::preferences::toolbar_placements("text");
+    order.iter_mut().find(|(id, _)| id == "size").unwrap().1 = placement;
+    wordcraft_gnome::preferences::set_toolbar_placements("text", &order).unwrap();
+    ui.quick_tools.borrow().as_ref().unwrap().layout();
+}
+
 pub(super) mod startup_commands;
 
 #[path = "dictionaries84.rs"]

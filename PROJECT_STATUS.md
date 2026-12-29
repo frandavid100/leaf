@@ -8,6 +8,25 @@ takes the list of the next one, unless an item beside it already has that style.
 probably changes the style instead, but that was not checked. Tests: `tests/typing_keys.rs`
 and `tools/retest48-key-test.sh`.
 
+## 28/12/2026 — shorter menus and preferences, after alpha.48
+
+Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one
+level down.
+
+- Document menu: word count, go to page and page background are under Tools. Main menu:
+  Reopen Closed Tab is under Open Recent.
+- Elements: contents, equations, bookmarks, fields, symbols and dates are under More
+  Elements. Table context menu: Split or Join, and Sort and Calculate.
+- The formatting menu lists Text, Paragraph and Elements directly when every tool fits.
+- Preferences: one short page. New Documents and Corrections While Typing open their own.
+  Bottom Toolbar lists the tools in use; the others are under Add More Tools.
+- The toolbar shows font size and text color by default. They leave it first when space runs
+  out. A toolbar that was already customized keeps its tools.
+- New documents use A4 except in regions where Letter is usual, and the language of the
+  computer with its region. Without a region they keep Letter and en-US.
+
+Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
+
 ## 28/12/2026 — files, versions, tables and drawings, in alpha.48
 
 Items 31 to 50 of David's list, which completes it.

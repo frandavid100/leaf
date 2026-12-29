@@ -65,3 +65,25 @@ fn three_placements_migrate_switches_and_keep_order_without_duplicates() {
     assert_eq!(placements("elements", &roundtrip), modes);
     assert!(placements("unknown", &saved).is_empty());
 }
+
+#[test]
+fn size_and_color_are_shown_by_default_and_saved_toolbars_keep_their_choice() {
+    use wordcraft_gnome::toolbar::{Placement::*, placements, yields_space};
+    let shown = |saved| {
+        placements("text", &saved)
+            .into_iter()
+            .filter(|(_, mode)| *mode != More)
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        shown(json!(null)),
+        ["bold", "italic", "underline", "size", "ink"]
+    );
+    let saved = json!([
+        {"id":"size","placement":"more"},
+        {"id":"ink","placement":"more"}
+    ]);
+    assert_eq!(shown(saved), ["bold", "italic", "underline"]);
+    assert!(yields_space("text", "size") && !yields_space("text", "bold"));
+}

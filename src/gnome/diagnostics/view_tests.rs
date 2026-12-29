@@ -194,30 +194,24 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     assert_eq!(add.n_items(), 3);
     assert_eq!(
         actions(add.item_link(0, "section").unwrap()),
-        [
-            "win.elements-table",
-            "win.elements-image",
-            "win.elements-toc",
-            "win.insert-equation"
-        ]
+        ["win.elements-table", "win.elements-image"]
     );
     assert_eq!(
         actions(add.item_link(1, "section").unwrap()),
         [
-            "win.insert-bookmark",
-            "win.insert-comment",
             "win.insert-link",
+            "win.insert-comment",
             "win.insert-footnote"
         ]
     );
     let sections = add.item_link(2, "section").unwrap();
-    assert_eq!(sections.n_items(), 4);
+    assert_eq!(sections.n_items(), 3);
     assert_eq!(
         actions(sections.item_link(0, "submenu").unwrap()),
         ["win.insert-header", "win.insert-footer"]
     );
     assert_eq!(
-        actions(sections.item_link(1, "submenu").unwrap()),
+        actions(elements_submenu("fields").unwrap().upcast()),
         [
             "win.field-page",
             "win.field-pages",
@@ -228,19 +222,42 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
             "win.field-time"
         ]
     );
-    assert_eq!(sections.item_link(2, "submenu").unwrap().n_items(), 7);
+    assert_eq!(sections.item_link(1, "submenu").unwrap().n_items(), 7);
+    let more = sections.item_link(2, "submenu").unwrap();
+    assert_eq!(
+        actions(more.item_link(0, "section").unwrap()),
+        [
+            "win.elements-toc",
+            "win.insert-equation",
+            "win.insert-symbol",
+            "win.insert-date",
+            "win.insert-bookmark"
+        ]
+    );
+    assert_eq!(
+        actions(more.item_link(1, "section").unwrap()),
+        ["win.text-to-table", "win.insert-document"]
+    );
     assert_eq!(
         actions(model.item_link(2, "section").unwrap()),
         ["win.save", "win.save-as", "win.export-pdf", "win.print"]
     );
     assert_eq!(
         actions(model.item_link(3, "section").unwrap()),
-        [
-            "win.document-properties",
-            "win.page-background",
-            "win.word-count",
-            "win.go-to-page"
-        ]
+        ["win.document-properties"]
+    );
+    let tools = model
+        .item_link(3, "section")
+        .unwrap()
+        .item_link(1, "submenu")
+        .unwrap();
+    assert_eq!(
+        actions(tools.item_link(0, "section").unwrap()),
+        ["win.word-count", "win.go-to-page", "win.page-background"]
+    );
+    assert_eq!(
+        actions(tools.item_link(1, "section").unwrap()),
+        ["win.compare", "win.clean-text", "win.reduce-pictures"]
     );
     let h = ui.host.upgrade().unwrap();
     assert!(h.window.lookup_action("print").unwrap().is_enabled());

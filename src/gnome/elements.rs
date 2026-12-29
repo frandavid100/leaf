@@ -442,12 +442,17 @@ fn elements_home(root: &gtk::Box, model: &gio::MenuModel) {
                 continue;
             }
             let button = gtk::MenuButton::new();
-            button.add_css_class("flat");
-            button.set_label(&label);
+            button.set_has_frame(false);
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            let name = gtk::Label::new(Some(&label));
+            name.set_xalign(0.);
+            name.set_hexpand(true);
+            // In line with the rows without a submenu.
+            name.set_margin_start(7);
+            row.append(&name);
+            row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+            button.set_child(Some(&row));
             button.set_menu_model(Some(&submenu));
-            if action.contains("field") {
-                button.set_widget_name("format-row-elements-fields");
-            }
             if action.contains("break") {
                 button.set_widget_name("format-row-elements-breaks");
             }

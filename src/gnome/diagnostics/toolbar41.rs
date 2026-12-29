@@ -331,7 +331,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         paragraph.header.button.emit_clicked();
         settle().await;
         assert!(
-            find_widget(&ui.format_toolbar, "overflow-section-text")
+            find_widget(&ui.format_toolbar, "overflow-more-text")
                 .unwrap()
                 .is_mapped()
         );

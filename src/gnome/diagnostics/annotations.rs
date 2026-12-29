@@ -157,11 +157,10 @@ pub(in crate::gnome) fn annotations_ui_test(
     for label in [
         wordcraft_gnome::t!("Table"),
         wordcraft_gnome::t!("Image"),
-        wordcraft_gnome::t!("Bookmark…"),
         wordcraft_gnome::t!("Comment…"),
         wordcraft_gnome::t!("Header and Footer"),
-        wordcraft_gnome::t!("Automatic Fields"),
         wordcraft_gnome::t!("Breaks"),
+        wordcraft_gnome::t!("More Elements"),
     ] {
         assert!(context_model_row(&pop, label).is_some(), "missing {label}");
     }
@@ -172,6 +171,14 @@ pub(in crate::gnome) fn annotations_ui_test(
     pop.popdown();
     let pop = show_document_context(ui, parent, 100, 150, DocumentContext::Text);
     context_activate_row(&pop, wordcraft_gnome::t!("Elements"));
+    context_activate_row(&pop, wordcraft_gnome::t!("More Elements"));
+    for label in [
+        wordcraft_gnome::t!("Table of Contents"),
+        wordcraft_gnome::t!("Equation…"),
+        wordcraft_gnome::t!("Bookmark…"),
+    ] {
+        assert!(context_model_row(&pop, label).is_some(), "missing {label}");
+    }
     context_activate_row(&pop, wordcraft_gnome::t!("Automatic Fields"));
     for label in [
         wordcraft_gnome::t!("Page Number"),
