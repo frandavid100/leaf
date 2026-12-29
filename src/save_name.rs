@@ -196,18 +196,18 @@ mod tests {
 
     #[test]
     fn the_chosen_format_and_a_typed_extension_decide_the_file() {
-        let to = |chosen: &str, offered, format| {
-            target(Path::new(chosen), offered, format)
-                .to_string_lossy()
-                .into_owned()
+        // Compared as paths, because Windows joins the name with its own separator.
+        let check = |chosen: &str, offered, format, expected: &str| {
+            let file = target(Path::new(chosen), offered, format);
+            assert_eq!(file.as_path(), Path::new(expected));
         };
-        assert_eq!(to("/a/Report.docx", "docx", "docx"), "/a/Report.docx");
-        assert_eq!(to("/a/Report.docx", "docx", "odt"), "/a/Report.odt");
-        assert_eq!(to("/a/Report.odt", "docx", "docx"), "/a/Report.odt");
-        assert_eq!(to("/a/Report", "docx", "odt"), "/a/Report.odt");
-        assert_eq!(to("/a/Report.docx", "docx", "md"), "/a/Report.md");
-        assert_eq!(to("/a/Report.markdown", "md", "md"), "/a/Report.markdown");
-        assert_eq!(to("/a/Report.md", "md", "docx"), "/a/Report.docx");
-        assert_eq!(to("/a/Report v1.2", "docx", "docx"), "/a/Report v1.2.docx");
+        check("/a/Report.docx", "docx", "docx", "/a/Report.docx");
+        check("/a/Report.docx", "docx", "odt", "/a/Report.odt");
+        check("/a/Report.odt", "docx", "docx", "/a/Report.odt");
+        check("/a/Report", "docx", "odt", "/a/Report.odt");
+        check("/a/Report.docx", "docx", "md", "/a/Report.md");
+        check("/a/Report.markdown", "md", "md", "/a/Report.markdown");
+        check("/a/Report.md", "md", "docx", "/a/Report.docx");
+        check("/a/Report v1.2", "docx", "docx", "/a/Report v1.2.docx");
     }
 }
