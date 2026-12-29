@@ -73,44 +73,46 @@ Write-Output 'Preferences are stored in the package data'
 
 # 2. The way people use it: Windows starts Leaf, and later hands it a document.
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
-public static class LeafActivation {
-  [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class Manager {}
-  [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IManager {
-    int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid);
-    int ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr items, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint pid);
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class LeafShell {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct Info {
+    public int size; public uint mask; public IntPtr window; public string verb, file, parameters, directory;
+    public int show; public IntPtr instance, list; public string type; public IntPtr key; public uint hotkey;
+    public IntPtr icon, process;
   }
-  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-  static extern void SHCreateItemFromParsingName(string path, IntPtr context, [In] ref Guid iid, out IntPtr item);
-  [DllImport("shell32.dll", PreserveSig = false)]
-  static extern void SHCreateShellItemArrayFromShellItem(IntPtr item, [In] ref Guid iid, out IntPtr array);
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteExW(ref Info info);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  public static uint Open(string id) { uint pid; ((IManager)new Manager()).ActivateApplication(id, null, 0, out pid); return pid; }
-  public static uint OpenFile(string id, string path) {
-    Guid item = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), array = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
-    IntPtr one, many; uint pid;
-    SHCreateItemFromParsingName(path, IntPtr.Zero, ref item, out one);
-    SHCreateShellItemArrayFromShellItem(one, ref array, out many);
-    ((IManager)new Manager()).ActivateForFile(id, many, "open", out pid); return pid;
+  // The same as choosing the program of that file type in "Open with".
+  public static void OpenWith(string type, string path) {
+    Info info = new Info { mask = 1, verb = "open", file = path, type = type, show = 1 };
+    info.size = Marshal.SizeOf(info);
+    if (!ShellExecuteExW(ref info)) throw new Win32Exception();
   }
 }
 '@
 $app = "$family!Leaf"
-[void][LeafActivation]::Open($app)
+Start-Process "shell:AppsFolder\$app"
 $leaf = Wait-For { Get-Process leaf -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1 } 'first window'
 if (!$leaf.Path.StartsWith($installed.InstallLocation)) { throw "Another Leaf was started: $($leaf.Path)" }
 Start-Sleep 5
 Save-Screen '1-start'
 Write-Output "Started: '$($leaf.MainWindowTitle)' $($leaf.Path)"
 
-# Every type of the manifest must reach Leaf through Windows' own file activation.
+# Windows must offer Leaf for every type of the manifest.
+$types = @{}
+foreach ($extension in '.docx', '.doc', '.odt', '.rtf', '.txt', '.md') {
+    $names = (Get-Item "HKCU:\Software\Classes\$extension\OpenWithProgids" -ErrorAction SilentlyContinue).Property
+    $types[$extension] = $names | Where-Object {
+        (Get-ItemProperty "HKCU:\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $app } | Select-Object -First 1
+    if (!$types[$extension]) { throw "Windows does not offer Leaf for $extension (found: $names)" }
+}
+Write-Output "Offered for: $($types.Keys -join ' ')"
 $documents = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Leaf prueba ñ'
 New-Item $documents -ItemType Directory -Force | Out-Null
 $text = Join-Path $documents 'Carta con eñe.txt'
 Set-Content $text 'Texto de prueba' -Encoding utf8NoBOM
-[void][LeafActivation]::OpenFile($app, $text)
+[LeafShell]::OpenWith($types['.txt'], $text)
 Start-Sleep 8
 Save-Screen '2-opened-file'
 $windows = Get-Process leaf | Select-Object Id, MainWindowTitle, MainWindowHandle
@@ -118,7 +120,7 @@ $windows | Format-Table | Out-String | Write-Output
 
 # 3. Edit and save in Documents, and leave another change to the recovery copies.
 $window = Wait-For { Get-Process leaf | Where-Object MainWindowTitle -like '*Carta*' | Select-Object -First 1 } 'window of the document'
-[void][LeafActivation]::SetForegroundWindow($window.MainWindowHandle)
+[void][LeafShell]::SetForegroundWindow($window.MainWindowHandle)
 Start-Sleep 2
 [Windows.Forms.SendKeys]::SendWait('Guardado ')
 Start-Sleep 3
