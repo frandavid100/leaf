@@ -54,6 +54,8 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .feature p{margin-top:20px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
 .word{background:var(--field);color:#fff}
 .word .feature p{color:#fff}
+.word .feature .proof{margin-top:24px;padding-top:20px;border-top:1px solid #ffffff4d;font-size:17px}
+.proof a{color:#fff;font-weight:600;white-space:nowrap}
 
 /* The closing sections share another: title, text and buttons */
 .close{position:relative;isolation:isolate;text-align:center;padding:clamp(72px,9vw,128px) 20px}
@@ -93,11 +95,27 @@ summary:hover{text-decoration:underline;text-underline-offset:4px}
 .code button{font:600 15px/1 inherit;font-family:inherit;min-height:40px;padding:0 18px;border:0;border-radius:99px;background:light-dark(#0000001a,#ffffff1f);color:var(--ink);cursor:pointer}
 .code button:hover{background:light-dark(#0000002b,#ffffff33)}
 
+/* The page with the results of the Word documents */
+.results .sky{inset:0}
+.results .intro{padding-block:clamp(40px,6vw,80px) clamp(32px,4vw,52px)}
+.figures{list-style:none;padding:0 0 clamp(56px,7vw,96px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.figures li{background:var(--bg);color:var(--ink);border-radius:18px;padding:26px 24px 28px}
+.figures strong{display:block;font-size:clamp(44px,5.4vw,66px);font-weight:800;letter-spacing:-.035em;line-height:1;color:var(--link)}
+.figures b{display:block;margin-top:10px;font-size:18px;line-height:1.35}
+.figures p{margin-top:8px;font-size:16px;line-height:1.5;color:var(--soft)}
+.facts{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(28px,5vw,64px);padding-block:clamp(56px,7vw,96px)}
+.facts ul{list-style:none;padding:0}
+.facts li+li{margin-top:26px}
+.facts p{color:var(--soft)}
+.facts li p{margin-top:4px}
+.facts p+p{margin-top:16px}
+.paper{background:var(--paper)}
+
 footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
 footer p+p{margin-top:8px}
 
 @media(max-width:820px){
-  .feature,.feature.flip{grid-template-columns:minmax(0,1fr)}
+  .feature,.feature.flip,.facts,.figures{grid-template-columns:minmax(0,1fr)}
   .feature.flip .figure{order:0}
 }
 @media(max-width:520px){
