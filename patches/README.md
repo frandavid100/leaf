@@ -194,6 +194,14 @@ paragraph of up to 16 letters that had already been put together was taken for t
 and swallowed the next paragraph. Saving also dropped the drop cap of a paragraph of one letter.
 The letter and its text are joined also when custom XML stands around either of them.
 
+### Space between table cells, in DOCX
+
+[craft-libs-0.22-cell-spacing.patch](craft-libs-0.22-cell-spacing.patch) changes craft-docx and
+craft-wordmodel. The space between the cells of a table (`w:tblCellSpacing`), text fitted to its
+cell and frames that may not overlap were dropped on opening. It is storytold/craft-libs#1486 on
+top of the patches above, plus the space that Word writes in every row and in table styles. The
+engine has the same fields in its `doc` crate and lays the space out: change both together.
+
 ### Word documents in ODT
 
 [craft-libs-0.22-word-odt.patch](craft-libs-0.22-word-odt.patch) changes craft-flow and craft-odf.
@@ -214,7 +222,7 @@ of the document inside the file ("Copy inside an ODT" in
 
 Its tests are in `tests_more/word_documents.rs`. Nothing of it has been proposed upstream yet.
 
-With all thirteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+With all fourteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0

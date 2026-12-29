@@ -1,5 +1,19 @@
 # Current state of Leaf
 
+## 29/12/2026 — page breaks nearer to Word's, for the release after alpha.49
+
+Every page break that Word recorded in 1,542 of the [real documents](docs/REAL_DOCUMENTS.md) was
+compared with where Leaf breaks. Fixed, for tables:
+
+- The space between cells was neither shown nor saved in DOCX; now it is both. Text fitted to its
+  cell is saved too, but still drawn at its normal width. The button in the header that lists what
+  saving loses no longer names either.
+- A floating table taller than a page started where the text stood, without its own offset.
+- Rows lost the empty line that some cells have below their text.
+
+15 documents gained page breaks in Word's place and none lost any. Three engine changes and
+`patches/craft-libs-0.22-cell-spacing.patch`. Tests: `tests/engine_changes.rs`.
+
 ## 29/12/2026 — Markdown and RTF files are saved in place, in alpha.49
 
 Save writes the same `.md`, `.markdown` or `.rtf` file, and Save As offers both formats. If the

@@ -341,6 +341,7 @@ impl Reader<'_> {
             }
             t.fill = tp.child("w:shd").and_then(|e| self.pc.shd_fill(e));
             t.cell_margins = tp.child("w:tblCellMar").map(props::margins);
+            t.cell_spacing = tp.child("w:tblCellSpacing").and_then(props::cell_spacing);
             // Only a twips indent (`dxa`, the default) is a length: `nil` is no indent, and `pct`
             // or `auto` have no meaning for an indent (ECMA-376 §17.4.50), so the style sets none.
             // A `w:w` left out is 0 (`CT_TblWidth`), which still overrides a based-on style's.
@@ -367,6 +368,7 @@ impl Reader<'_> {
                     "bottom" => VAlign::Bottom,
                     _ => VAlign::Top,
                 }),
+                fit_text: tc.and_then(|p| props::tcpr(&self.pc, p).0.fit_text),
             };
             if part == TablePart::WholeTable {
                 // The whole table's paragraph and run properties are the style's own; its
@@ -381,8 +383,8 @@ impl Reader<'_> {
                 if let Some(b) = c.child("w:tblPr").and_then(|p| p.child("w:tblBorders")) {
                     t.borders = Some(self.pc.table_borders(b));
                 }
-                if f.v_align.is_some() {
-                    t.regions.insert(part, PartFormat { v_align: f.v_align, ..PartFormat::default() });
+                if f.v_align.is_some() || f.fit_text.is_some() {
+                    t.regions.insert(part, PartFormat { v_align: f.v_align, fit_text: f.fit_text, ..PartFormat::default() });
                 }
             } else {
                 t.set_part(part, f);

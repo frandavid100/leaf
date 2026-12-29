@@ -58,8 +58,8 @@ fn only_for_leaf(folder: &Path) -> PathBuf {
     path
 }
 
-/// A document with a table, with or without space between its cells.
-fn file(folder: &Path, name: &str, spaced: bool) -> PathBuf {
+/// A document with a table, with or without a drawing with a shadow above it.
+fn file(folder: &Path, name: &str, shadow: bool) -> PathBuf {
     let mut session = Session::new(wordcraft_doc::Document::from_text("Prices"));
     session
         .run("insert.table", &serde_json::json!({"rows": 2, "cols": 2}))
@@ -73,13 +73,13 @@ fn file(folder: &Path, name: &str, spaced: bool) -> PathBuf {
         let name = part.name().unwrap().into_owned();
         let mut content = Vec::new();
         part.read_to_end(&mut content).unwrap();
-        if spaced && name == "word/document.xml" {
+        if shadow && name == "word/document.xml" {
             let xml = String::from_utf8(content).unwrap();
-            assert!(xml.contains("</w:tblPr>"));
+            assert!(xml.contains("<w:body>"));
             content = xml
                 .replace(
-                    "</w:tblPr>",
-                    r#"<w:tblCellSpacing w:w="60" w:type="dxa"/></w:tblPr>"#,
+                    "<w:body>",
+                    r#"<w:body><w:p><w:r><w:drawing xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:effectLst><a:outerShdw blurRad="1"/></a:effectLst></w:drawing></w:r></w:p>"#,
                 )
                 .into_bytes();
         }
@@ -110,8 +110,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         glib::timeout_future(std::time::Duration::from_millis(1500)).await;
         assert!(!button.is_visible());
 
-        let spaced = file(&folder, "spaced.docx", true);
-        open(&spaced);
+        open(&file(&folder, "shadow.docx", true));
         until("the notice", || button.is_visible()).await;
         glib::timeout_future(std::time::Duration::from_millis(500)).await;
         let middle =

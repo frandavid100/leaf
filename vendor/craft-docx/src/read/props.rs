@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use craft_wordmodel::para::cap_alt;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
-    ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
-    TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+    Align, Border, BorderStyle, Borders, CellProps, CellSpacing, CellSpacingKind, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight,
+    Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
+    TextAlignment, TextColor, TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
 };
 use craft_wordmodel::section::{
     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
@@ -383,6 +383,7 @@ impl PropCtx {
                 "w:adjustRightInd" => p.adjust_right_indent = Some(on_off(k)),
                 "w:suppressAutoHyphens" => p.suppress_hyphens = Some(on_off(k)),
                 "w:suppressLineNumbers" => p.suppress_line_numbers = Some(on_off(k)),
+                "w:suppressOverlap" => p.suppress_overlap = Some(on_off(k)),
                 "w:bidi" => p.bidi = Some(on_off(k)),
                 "w:textDirection" => p.text_direction = k.attr("w:val").and_then(ParagraphTextDirection::from_ooxml),
                 "w:kinsoku" => p.kinsoku = Some(on_off(k)),
@@ -632,6 +633,29 @@ pub fn margins_over(e: &El, base: [f32; 4]) -> [f32; 4] {
     std::array::from_fn(|i| sides.get(i).copied().flatten().or_else(|| base.get(i).copied()).unwrap_or(0.0))
 }
 
+/// `w:tblCellSpacing` keeps its bounded width and supported measurement type. A malformed width or an
+/// unsupported `w:type` drops the whole element, not just its width — which also loses the
+/// border-inside-the-cell effect that a present element has, even at a zero width.
+pub fn cell_spacing(e: &El) -> Option<CellSpacing> {
+    let kind = match e.attr("w:type") {
+        Some(value) => CellSpacingKind::from_ooxml(value)?,
+        None => CellSpacingKind::Dxa,
+    };
+    let width = match (kind, e.attr("w:w")) {
+        (_, None) | (CellSpacingKind::Pct, Some(_)) => 0,
+        (CellSpacingKind::Dxa, Some(value)) => {
+            let points = measure(value, 20.0).filter(|points| *points >= 0.0)?;
+            (points * 20.0).round().clamp(0.0, 31_680.0) as u32
+        }
+        (CellSpacingKind::Auto | CellSpacingKind::Nil, Some(value)) => value.trim().parse::<u32>().ok()?,
+    };
+    let max = match kind {
+        CellSpacingKind::Pct => 50_000,
+        CellSpacingKind::Dxa | CellSpacingKind::Auto | CellSpacingKind::Nil => 31_680,
+    };
+    Some(CellSpacing { width: width.min(max), kind })
+}
+
 fn margin_sides(e: &El) -> [Option<f32>; 4] {
     let get = |names: &[&str]| names.iter().find_map(|n| e.child(n)).and_then(|c| tw(c, "w:w")).map(|v| v.clamp(0.0, 1584.0));
     [get(&["w:top"]), get(&["w:left", "w:start"]), get(&["w:bottom"]), get(&["w:right", "w:end"])]
@@ -663,6 +687,7 @@ impl PropCtx {
                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
                 "w:bidiVisual" => t.bidi_visual = on_off(k),
                 "w:tblCellMar" => t.cell_margins = Some(margins(k)),
+                "w:tblCellSpacing" => t.cell_spacing = cell_spacing(k),
                 "w:tblLook" => t.look = look(k),
                 "w:tblpPr" => t.float = Some(table_float(k)),
                 "w:tblOverlap" => {
@@ -731,6 +756,7 @@ pub fn trpr(e: &El) -> RowProps {
             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
             "w:wBefore" => r.w_before = gap_width(k),
             "w:wAfter" => r.w_after = gap_width(k),
+            "w:tblCellSpacing" => r.cell_spacing = cell_spacing(k),
             _ => {}
         }
     }
@@ -767,6 +793,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
             "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
             "w:shd" => c.shading = pc.shd_fill(k),
             "w:noWrap" => c.no_wrap = on_off(k),
+            "w:tcFitText" => c.fit_text = Some(on_off(k)),
             "w:hideMark" => c.hide_mark = on_off(k),
             "w:tcMar" => {
                 let sides = margin_sides(k);

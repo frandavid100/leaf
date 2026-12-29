@@ -1,8 +1,9 @@
 //! Property writers, in ECMA-376 schema element order.
 
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+    Align, Border, BorderStyle, Borders, CellProps, CellSpacing, CellSpacingKind, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida,
+    LineSpacing, ParaProps, RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, Underline, VAlign, VMerge,
+    VertAlign,
 };
 
 use crate::units::{n, twips};
@@ -101,6 +102,15 @@ fn underline_attrs(c: &CharProps) -> (Option<&'static str>, Option<&'static str>
 /// its spaces are then written as runs without a line, so that every application shows it so.
 pub fn line_by_word(c: &CharProps) -> Option<&'static str> {
     underline_attrs(c).1.filter(|line| !matches!(*line, "" | "0" | "none"))
+}
+
+/// Writes a bounded `w:tblCellSpacing` width while preserving its measurement type.
+pub fn cell_spacing(w: &mut W, spacing: CellSpacing) {
+    let max = match spacing.kind {
+        CellSpacingKind::Pct => 50_000,
+        CellSpacingKind::Dxa | CellSpacingKind::Auto | CellSpacingKind::Nil => 31_680,
+    };
+    w.empty("w:tblCellSpacing", &[("w:w", &spacing.width.min(max).to_string()), ("w:type", spacing.kind.ooxml())]);
 }
 
 /// `w:rPr` content (without the wrapper). Link and revision marks are not run properties.
@@ -368,6 +378,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     write_indentation(w, p);
     toggle(w, "w:contextualSpacing", p.contextual_spacing);
     toggle(w, "w:mirrorIndents", p.mirror_indents);
+    toggle(w, "w:suppressOverlap", p.suppress_overlap);
     if let Some(a) = p.align {
         w.val("w:jc", jc_val(a, p.kashida));
     }
@@ -610,6 +621,9 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
     if let Some(a) = t.align {
         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
     }
+    if let Some(v) = t.cell_spacing {
+        cell_spacing(w, v);
+    }
     if let Some(i) = t.indent {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
     }
@@ -666,7 +680,7 @@ pub fn trpr(w: &mut W, r: &RowProps, changes: &TableChanges) {
         w.close("w:tblPrEx");
     }
     let change = changes.format.as_ref().zip(r.fmt_change.as_ref());
-    let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
+    let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some() || r.cell_spacing.is_some();
     if r.height.is_none() && !r.header && !r.cant_split && !gaps && change.is_none() && changes.ins.is_none() && changes.del.is_none() {
         return;
     }
@@ -688,6 +702,9 @@ fn tblprex_inner(w: &mut W, t: &TableProps) {
     }
     if let Some(a) = t.align {
         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+    }
+    if let Some(v) = t.cell_spacing {
+        cell_spacing(w, v);
     }
     if let Some(i) = t.indent {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
@@ -732,6 +749,9 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
     }
     if r.header {
         w.empty("w:tblHeader", &[]);
+    }
+    if let Some(v) = r.cell_spacing {
+        cell_spacing(w, v);
     }
 }
 
@@ -789,6 +809,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
     if c.text_direction.is_turned() || c.text_direction_set {
         w.val("w:textDirection", c.text_direction.ooxml());
     }
+    toggle(w, "w:tcFitText", c.fit_text);
     match c.valign {
         None => {}
         Some(VAlign::Top) => w.val("w:vAlign", "top"),

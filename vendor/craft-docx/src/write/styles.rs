@@ -3,6 +3,15 @@ use crate::write::props::open_change;
 use craft_wordmodel::Document;
 use craft_wordmodel::styles::TableStyleParts;
 
+/// `w:tcFitText` for a conditional table-style part: on, off, or absent (inherit).
+fn tc_fit_text(w: &mut W, fit_text: Option<bool>) {
+    match fit_text {
+        Some(true) => w.empty("w:tcFitText", &[]),
+        Some(false) => w.val("w:tcFitText", "0"),
+        None => {}
+    }
+}
+
 /// Built-in names Word keeps in lower case in styles.xml.
 fn file_style_name(name: &str) -> String {
     if let Some((f, _)) = crate::read::LOWER_NAMES.iter().find(|(_, ui)| ui.eq_ignore_ascii_case(name)) {
@@ -92,7 +101,13 @@ fn comment_reference_style_xml(w: &mut W, s: &craft_wordmodel::styles::StyleShee
 /// corresponding property element as `w:pPrChange` / `w:rPrChange`.
 /// A table style's own table properties (`w:tblPr`), in ECMA-376 order.
 fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
-    if t.borders.is_none() && t.cell_margins.is_none() && t.indent.is_none() && t.band_size.is_none() && t.col_band_size.is_none() {
+    if t.borders.is_none()
+        && t.cell_margins.is_none()
+        && t.indent.is_none()
+        && t.cell_spacing.is_none()
+        && t.band_size.is_none()
+        && t.col_band_size.is_none()
+    {
         return;
     }
     w.open("w:tblPr", &[]);
@@ -101,6 +116,9 @@ fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
     }
     if let Some(n) = t.col_band_size {
         w.val("w:tblStyleColBandSize", &n.min(1000).to_string());
+    }
+    if let Some(v) = t.cell_spacing {
+        props::cell_spacing(w, v);
     }
     // Kept even at 0: Word places a table whose style chain sets no indent differently.
     if let Some(i) = t.indent {
@@ -178,7 +196,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind]) 
             let has_rpr = props::has_rpr(&f.chr);
             // The whole table's borders are its table borders (`w:tblPr` above).
             let borders = f.borders.filter(|_| part != TablePart::WholeTable);
-            let has_tc = f.fill.is_some() || borders.is_some() || f.v_align.is_some();
+            let has_tc = f.fill.is_some() || borders.is_some() || f.v_align.is_some() || f.fit_text.is_some();
             if !has_rpr && !has_tc && f.align.is_none() {
                 continue;
             }
@@ -201,6 +219,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind]) 
                 if let Some(c) = f.fill {
                     w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &c.hex())]);
                 }
+                tc_fit_text(w, f.fit_text);
                 if let Some(v) = f.v_align {
                     w.val(
                         "w:vAlign",

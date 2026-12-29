@@ -47,36 +47,16 @@ fn lost(path: &PathBuf) -> Vec<Part> {
     losses::lost(&losses::in_file(path), &session.doc, losses::is_odt(path))
 }
 
-fn table(properties: &str, cell: &str) -> String {
-    format!(
-        r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>{properties}</w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/>{cell}</w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#
-    )
-}
-
 /// Fails when the engine starts to keep one of these: then the notice goes away by itself.
 #[test]
 fn what_saving_leaves_out_is_reported_until_the_file_is_saved() {
-    let body = table(
-        r#"<w:tblCellSpacing w:w="60" w:type="dxa"/>"#,
-        "<w:tcFitText/>",
-    );
-    let path = file("table", &body, "");
-    assert_eq!(lost(&path), [Part::CellSpacing, Part::FittedText]);
+    let body = r#"<w:p><w:r><w:drawing xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pattFill prst="pct5"/><a:effectLst><a:outerShdw blurRad="1"/></a:effectLst></w:drawing></w:r></w:p>"#;
+    let path = file("drawing", body, "");
+    assert_eq!(lost(&path), [Part::Effects, Part::Patterns]);
 
     let mut session = wordcraft_gnome::open_document(&path).unwrap();
     wordcraft_gnome::saving::save(&mut session, &path).unwrap();
     assert_eq!(lost(&path), []);
-    std::fs::remove_file(path).unwrap();
-}
-
-#[test]
-fn what_has_no_effect_is_not_reported() {
-    let body = table(
-        r#"<w:tblCellSpacing w:w="0" w:type="dxa"/>"#,
-        r#"<w:tcFitText w:val="0"/>"#,
-    );
-    let path = file("plain", &body, "");
-    assert!(losses::in_file(&path).is_empty());
     std::fs::remove_file(path).unwrap();
 }
 

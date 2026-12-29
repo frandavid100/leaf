@@ -104,8 +104,8 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Word leaves some sections free, and they can now be edited; that came after the count above.
   Fields that the author disabled stay so.
 - **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
-  5,000: space between cells (48), color changes in pictures (41), shadows and other effects (40),
-  text fitted to its cell (22), embedded files whose picture stays (21), picture bullets that a
+  5,000 at first: space between cells (48) and text fitted to its cell (22), both saved since
+  29/12/2026, color changes in pictures (41), shadows and other effects (40), embedded files whose picture stays (21), picture bullets that a
   paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
 - **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
@@ -148,3 +148,21 @@ Left as it is: a field over several paragraphs other than an index, saved as DOC
 keeps its text but no longer as part of the field.
 
 Nothing here was compared with Word itself.
+
+## Page breaks one by one, 29/12/2026, after alpha.49
+
+The count of pages hides breaks in the wrong place. In the 1,542 documents where Word recorded its
+breaks, 5,624 of them have enough text around to find the same place in Leaf. Leaf breaks there in
+4,633 (4,603 before the fixes below). 15 documents gained breaks and none lost any:
+
+- Space between table cells, which 168 documents have, most only in a style they don't use. Six
+  gained breaks. How much room Word leaves was worked out from them.
+- Floating tables taller than a page, which now start at their own offset: five.
+- Rows with an empty line below the text of a cell with a hidden end mark: four.
+
+The 10,000 documents were opened, saved and reopened again. No DOC changed. 15 DOCX changed their
+number of pages, and 10 of them now have the number that Word saved in the file. 4914 is a page
+closer, and four moved a page or more away: 3073, 3533, 4716 and 2172, which was already far off.
+
+Build `examples/real_documents` with the language data (`CRAFT_I18N_DIR`): without it, documents
+with automatic hyphenation come out with other pages.
