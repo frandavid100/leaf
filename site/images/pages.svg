@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 530">
+  <!-- Three pages in the style of the app icon: a chart, a table and a picture. -->
+  <g transform="rotate(-10 190 300)">
+    <rect x="50" y="104" width="256" height="340" rx="18" fill="#62a0ea"/>
+    <rect x="50" y="92" width="256" height="340" rx="18" fill="#deddda"/>
+    <rect x="54" y="92" width="248" height="334" rx="15" fill="#f6f5f4"/>
+    <g fill="#77767b"><rect x="82" y="124" width="110" height="12" rx="6"/><rect x="82" y="152" width="150" height="8" rx="4" opacity=".5"/></g>
+    <rect x="82" y="300" width="28" height="70" rx="5" fill="#99c1f1"/>
+    <rect x="120" y="262" width="28" height="108" rx="5" fill="#62a0ea"/>
+    <rect x="158" y="226" width="28" height="144" rx="5" fill="#3584e4"/>
+    <rect x="82" y="378" width="180" height="5" rx="2.5" fill="#c0bfbc"/>
+  </g>
+  <g transform="rotate(10 450 300)">
+    <rect x="334" y="104" width="256" height="340" rx="18" fill="#62a0ea"/>
+    <rect x="334" y="92" width="256" height="340" rx="18" fill="#deddda"/>
+    <rect x="338" y="92" width="248" height="334" rx="15" fill="#f6f5f4"/>
+    <g fill="#77767b"><rect x="440" y="124" width="116" height="12" rx="6"/><rect x="440" y="152" width="90" height="8" rx="4" opacity=".5"/></g>
+    <path fill="#3584e4" d="M428 192h122a8 8 0 0 1 8 8v24H428z"/>
+    <path fill="#deebfb" d="M428 224h130v32H428zM428 288h130v32H428z"/>
+    <path fill="#fff" d="M428 256h130v32H428zM428 320h130v24a8 8 0 0 1-8 8H428z"/>
+    <path stroke="#c0bfbc" stroke-width="2" d="M496 224v128M428 256h130M428 288h130M428 320h130" fill="none"/>
+  </g>
+  <rect x="170" y="54" width="300" height="410" rx="20" fill="#1a5fb4"/>
+  <rect x="170" y="40" width="300" height="410" rx="20" fill="#deddda"/>
+  <rect x="174" y="40" width="292" height="404" rx="17" fill="#fff"/>
+  <rect x="204" y="74" width="168" height="18" rx="9" fill="#3d3846"/>
+  <rect x="204" y="106" width="116" height="10" rx="5" fill="#9a9996"/>
+  <clipPath id="photo"><rect x="204" y="138" width="232" height="150" rx="12"/></clipPath>
+  <g clip-path="url(#photo)">
+    <path fill="#99c1f1" d="M204 138h232v150H204z"/>
+    <circle cx="384" cy="182" r="20" fill="#f9f06b"/>
+    <path fill="#62a0ea" d="M204 252c40-54 72-62 104-22s60 26 128-14v72H204z"/>
+    <path fill="#3584e4" d="M204 288v-22c60-34 110-6 150-10s56-20 82-22v54z"/>
+  </g>
+  <g fill="#9a9996"><rect x="204" y="314" width="232" height="10" rx="5"/><rect x="204" y="338" width="212" height="10" rx="5"/><rect x="204" y="362" width="226" height="10" rx="5"/><rect x="204" y="386" width="130" height="10" rx="5"/></g>
+</svg>

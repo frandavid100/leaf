@@ -149,3 +149,85 @@ fn each_correction_can_be_turned_off_alone() {
     assert!(p.props.numbering.is_none());
     assert!(p.runs.iter().all(|r| r.props.link.is_none()));
 }
+
+/// Word's own list styles: one style per level, each with a list of a single level.
+fn styled_list() -> Session {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/word-edits.docx"
+    );
+    let mut s = wordcraft_gnome::open_document(path.as_ref()).unwrap();
+    select_range(&mut s, &Pos::body(2, 0), &Pos::body(2, 0)).unwrap();
+    s
+}
+fn style(s: &Session, block: usize) -> String {
+    let p = s.doc.para_at(&Pos::body(block, 0)).unwrap();
+    p.props.style.clone().unwrap()
+}
+/// The indent the item has of its own, apart from its list.
+fn left(s: &Session, block: usize) -> Option<f32> {
+    s.doc
+        .para_at(&Pos::body(block, 0))
+        .unwrap()
+        .props
+        .indent_left
+}
+
+#[test]
+fn tab_moves_the_bullet_of_a_list_that_comes_from_a_style() {
+    let mut s = styled_list();
+    let before = body(&s);
+    // The next style of the family is the next level.
+    apply(&mut s, Edit::Tab).unwrap();
+    assert_eq!(
+        (style(&s, 1), style(&s, 2)),
+        ("ListBullet".into(), "ListBullet2".into())
+    );
+    assert_eq!(left(&s, 2), None);
+    // With no more styles the item moves whole, bullet included, and comes back.
+    apply(&mut s, Edit::Tab).unwrap();
+    assert_eq!(style(&s, 2), "ListBullet2");
+    assert_eq!(left(&s, 2), Some(72.0));
+    apply(&mut s, Edit::BackTab).unwrap();
+    assert_eq!((style(&s, 2).as_str(), left(&s, 2)), ("ListBullet2", None));
+    apply(&mut s, Edit::BackTab).unwrap();
+    assert_eq!(style(&s, 2), "ListBullet");
+    let rev = s.rev();
+    assert!(!apply(&mut s, Edit::BackTab).unwrap(), "already at the top");
+    assert_eq!((s.rev(), left(&s, 2)), (rev, None));
+    apply(&mut s, Edit::Undo).unwrap();
+    assert_eq!(style(&s, 2), "ListBullet2", "one undo step per key");
+    assert_eq!(body(&s), before);
+    assert!(!before.contains('\t'));
+}
+
+#[test]
+fn tab_moves_every_selected_item_and_types_inside_the_text() {
+    let mut s = styled_list();
+    select_range(&mut s, &Pos::body(1, 2), &Pos::body(2, 3)).unwrap();
+    apply(&mut s, Edit::Tab).unwrap();
+    assert_eq!(
+        (style(&s, 1), style(&s, 2)),
+        ("ListBullet2".into(), "ListBullet2".into())
+    );
+    select_range(&mut s, &Pos::body(2, 3), &Pos::body(2, 3)).unwrap();
+    apply(&mut s, Edit::Tab).unwrap();
+    assert!(body(&s).contains("Primero\nSeg\tundo\n"));
+}
+
+#[test]
+fn a_list_of_one_level_keeps_its_bullet() {
+    let mut s = styled_list();
+    let num = s.doc.styles.get("ListBullet").unwrap().para.numbering;
+    let p = s
+        .doc
+        .para_mut(StoryRef::Body, &Pos::body(2, 0).path)
+        .unwrap();
+    p.props.style = None;
+    p.props.numbering = num;
+    p.touch();
+    apply(&mut s, Edit::Tab).unwrap();
+    assert_eq!((level(&s, 2), left(&s, 2)), (Some(0), Some(54.0)));
+    apply(&mut s, Edit::BackTab).unwrap();
+    assert_eq!((level(&s, 2), left(&s, 2)), (Some(0), None));
+}

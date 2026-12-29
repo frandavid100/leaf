@@ -29,6 +29,10 @@ wait_for 'FINDING48_READY previous' "$log"
 xdotool key ctrl+shift+F3
 wait_for 'FINDING48_READY again' "$log"
 xdotool key F3
+wait_for 'FINDING48_READY back' "$log"
+xdotool key shift+F3
+wait_for 'FINDING48_READY forward' "$log"
+xdotool key F3
 wait_for 'FINDING48_READY reopen' "$log"
 xdotool key ctrl+shift+t
 wait_for 'FINDING48_READY drop' "$log"

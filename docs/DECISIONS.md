@@ -1,5 +1,11 @@
 # Current decisions
 
+## Published and verified automatically: 0.1.0-alpha.48
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## 28/12/2026 — everyday entries in sight, the rest one level down
 
 David approved items 92 and 93 of his second list: shorter menus and fewer preferences, for

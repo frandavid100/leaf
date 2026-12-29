@@ -376,6 +376,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             std::fs::write(folder.join(format!("{name}.docx")), &template).unwrap();
         }
         wordcraft_gnome::preferences::set_template_folder(&folder).unwrap();
+        // The controls above left the sidebar hidden, and new tabs remember it.
+        wordcraft_gnome::preferences::set_sidebar_shown(true).unwrap();
         let host = ui.host.upgrade().unwrap();
         blank_tab(&app, &host);
         let blank = selected_ui(&host).unwrap();
@@ -442,21 +444,24 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         }
         assert_eq!(cards, 2);
         assert!(preview.height() >= 210);
+        // With their border, which the width of a widget leaves out.
+        let outside = |widget: &gtk::Widget| widget.compute_bounds(widget).unwrap().width() as i32;
+        let preview = outside(&preview);
         apply_user_edit(&blank, Edit::Insert("x".into()));
         settle().await;
         assert_eq!(blank.sidebar.sidebar().unwrap().width(), sidebar_width);
         assert!(blank.sidebar_selector.is_mapped());
         // A busy machine can still be laying out the first thumbnail.
-        let thumbnail = || blank.current.borrow().as_ref().unwrap().thumbs[0].width();
+        let thumbnail = || outside(blank.current.borrow().as_ref().unwrap().thumbs[0].upcast_ref());
         for _ in 0..50 {
             if thumbnail() > 0 {
                 break;
             }
             glib::timeout_future(std::time::Duration::from_millis(100)).await;
         }
-        let (thumbnail, preview) = (thumbnail(), preview.width());
+        let thumbnail = thumbnail();
         assert!(
-            (thumbnail - preview).abs() <= 2,
+            thumbnail > 0 && (thumbnail - preview).abs() <= 2,
             "the first page is {thumbnail} wide and its template {preview}"
         );
         assert!(

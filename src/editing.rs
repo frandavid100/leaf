@@ -39,6 +39,15 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         Edit::DeleteWordForward if !session.sel.is_collapsed() => Edit::Delete,
         edit => edit,
     };
+    let moves = match edit {
+        Edit::Tab => crate::list_levels::tab_moves(session),
+        Edit::BackTab => crate::list_levels::all_items(session),
+        _ => false,
+    };
+    if moves && !crate::tables::in_table(session) {
+        crate::list_levels::step(session, edit == Edit::Tab)?;
+        return Ok(session.rev() != rev);
+    }
     let (command, args) = match edit {
         Edit::Insert(text) if text == "\"" => {
             let quote = crate::autocorrect::spanish_quote(session).unwrap_or('"');
