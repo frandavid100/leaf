@@ -54,7 +54,7 @@ set GSK_RENDERER=cairo
 set LC_ALL=en_US.UTF-8
 set LANGUAGE=$Language
 "$program" $Argument > "$logs\$name.log" 2>&1
-echo exit=%ERRORLEVEL%> "$logs\$name.exit"
+> "$logs\$name.exit" echo exit=%ERRORLEVEL%
 "@
     Remove-Item "$logs\$name.exit" -ErrorAction SilentlyContinue
     Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId Leaf -Command cmd.exe -Args "/c `"$script`"" -PreventBreakaway
