@@ -22,10 +22,10 @@ impl Writer<'_> {
     pub(super) fn para(&mut self, w: &mut W, p: &Paragraph, rels: &mut PartRels, top: bool, depth: usize) {
         // Which content control markers are written inline (set by `blocks`).
         let inline = std::mem::take(&mut self.inline_controls);
-        // A drop cap is a separate framed paragraph holding the first character.
+        // A drop cap is a separate framed paragraph holding the first character. The rest follows,
+        // even empty: Word and we take the paragraph after a frame as the one it starts.
         if let Some(lines) = p.props.drop_cap.filter(|l| *l > 0)
             && let Some(first) = p.text.chars().next().filter(|c| !matches!(*c, craft_wordmodel::para::OBJ | '\t' | '\n' | '\u{c}' | '\u{e}'))
-            && p.text.len() > first.len_utf8()
         {
             let mut head = p.clone();
             let tail = head.split_off(first.len_utf8()).ok();
