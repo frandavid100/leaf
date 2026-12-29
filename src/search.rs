@@ -458,6 +458,9 @@ fn apply_hit(s: &mut Session, hit: &Hit, with: &str) -> Result<(), String> {
     // The replacement is already final: quotes stay as typed, and text captured from
     // the document is not curled again by AutoCorrect.
     let smart_quotes = std::mem::replace(&mut s.prefs.autocorrect.smart_quotes, false);
+    // One step for all of them. Joined at the end instead, more than the history holds would push
+    // out the state before the first one, and Undo could not bring it back.
+    s.join_next_undo();
     let replaced = s.run("edit.replace",&json!({"text":encoded(&hit.matched),"with":encoded(with),"matchCase":true,
         "wholeWord":false,"special":true,"regex":false,"wildcards":false,"ignorePunct":false,"ignoreSpace":false,"matchPrefix":false,"matchSuffix":false}));
     s.prefs.autocorrect.smart_quotes = smart_quotes;
@@ -522,8 +525,17 @@ pub fn replace_with(
         .map(|r| StoryText::new(&s.doc, r.story).text.len());
     prepared.sort_by(|(a, _), (b, _)| a.start.cmp(&b.start));
     crate::operations::atomic(s, wordcraft_gnome::t!("Replace"), |s| {
-        for (hit, with) in prepared.iter().rev() {
-            apply_hit(s, hit, with)?;
+        // The engine's command searches the whole text again for each match, which took minutes for
+        // some thousands. In a document without protection, which only the command knows about,
+        // one of them is enough to close the change: the first, which is done last.
+        let quick = s.doc.settings.protection.is_none();
+        for (n, (hit, with)) in prepared.iter().enumerate().rev() {
+            if quick && n > 0 {
+                selection::select_range(s, &hit.start, &hit.end)?;
+                wordcraft_engine::cmd::paste_text(s, with).map_err(|e| e.to_string())?;
+            } else {
+                apply_hit(s, hit, with)?;
+            }
         }
         Ok(())
     })?;
