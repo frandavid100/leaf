@@ -3673,7 +3673,7 @@ msgstr ""
 msgid "Repeated word: {word}"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:418 src/gnome/menus.rs:876 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:524
+#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:418 src/gnome/menus.rs:876 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:527
 msgid "Replace"
 msgstr ""
 
@@ -4853,7 +4853,7 @@ msgstr ""
 msgid "The document has changed; open this dialog again."
 msgstr ""
 
-#: src/search.rs:309 src/search.rs:483
+#: src/search.rs:309 src/search.rs:486
 msgid "The document has changed; search results have been updated"
 msgstr ""
 
@@ -5005,7 +5005,7 @@ msgstr ""
 msgid "The requested page does not exist"
 msgstr ""
 
-#: src/search.rs:497
+#: src/search.rs:500
 msgid "The result is outside the selected search range."
 msgstr ""
 
@@ -5013,7 +5013,7 @@ msgstr ""
 msgid "The row does not exist"
 msgstr ""
 
-#: src/search.rs:392 src/search.rs:505
+#: src/search.rs:392 src/search.rs:508
 msgid "The search result no longer matches."
 msgstr ""
 
@@ -5549,7 +5549,7 @@ msgstr ""
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 
-#: src/search.rs:489
+#: src/search.rs:492
 msgid "Zero-length matches cannot be replaced. Use a pattern that selects text."
 msgstr ""
 

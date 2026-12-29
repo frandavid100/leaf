@@ -14,8 +14,10 @@ impl Reader<'_> {
             match e.name.as_str() {
                 "w:p" => {
                     let p = self.read_para(sc, e, rels, depth);
+                    let after_frame = std::mem::replace(&mut sc.after_frame, p.props.drop_cap.is_some());
                     // A framed drop-cap paragraph merges into the paragraph it starts.
-                    if let Some(Block::Para(prev)) = out.last().map(|b| &**b)
+                    if after_frame
+                        && let Some(Block::Para(prev)) = out.last().map(|b| &**b)
                         && prev.props.drop_cap.is_some()
                         && prev.section.is_none()
                         && prev.text.len() <= 16
