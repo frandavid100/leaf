@@ -1,6 +1,6 @@
 # Alpha.48: fifty everyday improvements
 
-Not published. David has to test this candidate and approve it.
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 
