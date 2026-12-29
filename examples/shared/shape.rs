@@ -33,6 +33,8 @@ fn name_changes(doc: &Document, value: &mut Value) {
                         let change = doc.revisions.get(n as usize);
                         *field = json!(change.map(|c| author(doc, &c.author)));
                     }
+                    // No span and a span of one are the same.
+                    None if name == "span" && *field == 0 => *field = json!(1),
                     None => name_changes(doc, field),
                 }
             }
@@ -202,7 +204,7 @@ pub fn shape(doc: &Document) -> (Shape, Shape) {
         }
     }
     // Saving may number the others again: put them in an order that only their content decides.
-    let mut others: Vec<_> = doc
+    let others: Vec<_> = doc
         .parts
         .iter()
         .filter(|(id, part)| match part.kind {
@@ -213,20 +215,34 @@ pub fn shape(doc: &Document) -> (Shape, Shape) {
         })
         .map(|(_, part)| part)
         .collect();
-    others.sort_by_cached_key(|part| {
-        let mut one = Shape::default();
-        walk(doc, &part.blocks, &mut one);
-        json!([part.kind, one.text, one.para, one.runs, one.tables]).to_string()
-    });
-    if std::env::var_os("LEAF_TRACE").is_some() {
-        for part in &others {
+    let mut others: Vec<_> = others
+        .into_iter()
+        .map(|part| {
             let mut one = Shape::default();
             walk(doc, &part.blocks, &mut one);
+            // Deleting a box with the changes tracked marks its text too, as Word does, on saving.
+            let mut runs: Vec<_> = one.runs.iter_mut().flatten().collect();
+            if part.kind == PartKind::TextBox && runs.iter().all(|run| !run.1["del"].is_null()) {
+                runs.iter_mut().for_each(|run| run.1["del"] = Value::Null);
+            }
+            (part, one)
+        })
+        .collect();
+    others.sort_by_cached_key(|(part, one)| {
+        json!([part.kind, one.text, one.para, one.runs, one.tables]).to_string()
+    });
+    let trace = std::env::var_os("LEAF_TRACE").is_some();
+    for (part, one) in others {
+        if trace {
             eprintln!("  part {:?} {} {:?}", part.kind, one.tables.len(), one.text);
         }
-    }
-    for part in others {
-        walk(doc, &part.blocks, &mut parts);
+        parts.text.extend(one.text);
+        parts.para.extend(one.para);
+        parts.runs.extend(one.runs);
+        parts.tables.extend(one.tables);
+        for (name, n) in one.objects {
+            *parts.objects.entry(name).or_default() += n;
+        }
     }
     parts.note = true;
     for part in notes.iter().filter_map(|id| doc.parts.get(id)) {

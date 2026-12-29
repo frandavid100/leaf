@@ -772,9 +772,10 @@ fn session(args: &[String], report: &mut Report, facts: &mut Map<String, Value>)
                 json!({"what": "saving changed", "round": round, "changes": gone,
                 "acts": steps.iter().map(|x| x.2.clone()).collect::<Vec<_>>()}),
             );
-            return Ok(());
         }
-        sizes.push(memory());
+        // With the size of the document: only what grows without it is a leak.
+        let letters = s.doc.plain_text(StoryRef::Body).len();
+        sizes.push(json!([memory(), s.layout().pages.len(), letters]));
         if dice.chance(50) {
             s = again;
         }

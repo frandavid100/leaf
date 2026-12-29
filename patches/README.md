@@ -182,7 +182,14 @@ ones above. Ink is drawn from the picture Word keeps beside it, which is larger 
 the strokes by the width of the pen. It was squeezed into that frame, so a dot vanished, and saving
 wrote the squeezed size. The picture now keeps its own size and place, also in groups.
 
-With all eleven patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+### Drop cap in a short paragraph
+
+[craft-libs-0.22-short-drop-cap.patch](craft-libs-0.22-short-drop-cap.patch) changes craft-docx, on
+top of the ones above. Word keeps the letter in a paragraph of its own before the one it starts. A
+paragraph of up to 16 letters that had already been put together was taken for that letter again,
+and swallowed the next paragraph. Saving also dropped the drop cap of a paragraph of one letter.
+
+With all twelve patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0
