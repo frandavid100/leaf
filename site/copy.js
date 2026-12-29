@@ -13,3 +13,8 @@ document.addEventListener("click", async (event) => {
     getSelection().selectAllChildren(commands);
   }
 });
+
+// On Windows, the button downloads the Microsoft Store installer. That installer runs
+// only on Windows, so everywhere else the button keeps leading to the Store page.
+const store = document.getElementById("windows");
+if (store && /Windows NT 1\d/.test(navigator.userAgent)) store.href = store.dataset.installer;
