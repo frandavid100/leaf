@@ -32,6 +32,7 @@ pub(super) struct ReviewPanel {
     pub(super) filter: gtk::DropDown,
     pub(super) content: gtk::Box,
     status: gtk::Label,
+    marks: gtk::CheckButton,
     all: gtk::Box,
     scroll: gtk::ScrolledWindow,
     pub(super) rebuilding: Cell<bool>,
@@ -136,10 +137,13 @@ impl ReviewPanel {
         let (comments, changes) = {
             let mut c = ui.current.borrow_mut();
             if let Some(d) = c.as_mut() {
-                (
-                    wordcraft_gnome::annotations::comments(&d.session),
-                    revisions::changes(&mut d.session).unwrap_or_default(),
-                )
+                let changes = revisions::changes(&mut d.session).unwrap_or_default();
+                // With no changes left there is nothing to hide, and the next one must show.
+                if changes.is_empty() && !revisions::marked(&d.session) {
+                    let _ = revisions::set_marked(&mut d.session, true);
+                }
+                self.marks.set_active(revisions::marked(&d.session));
+                (wordcraft_gnome::annotations::comments(&d.session), changes)
             } else {
                 (Vec::new(), Vec::new())
             }
@@ -203,7 +207,9 @@ impl ReviewPanel {
             self.changes.borrow_mut().clear();
         }
 
-        self.all.set_visible(!self.changes.borrow().is_empty());
+        let listed = !self.changes.borrow().is_empty();
+        self.marks.set_visible(listed);
+        self.all.set_visible(listed);
 
         let mut removed_focus = None;
         let mut old_index = 0usize;
@@ -493,6 +499,16 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
         });
         all.append(&button);
     }
+    let marks = gtk::CheckButton::with_label(wordcraft_gnome::t!("Mark Changes in Text"));
+    marks.set_widget_name("review-marks");
+    marks.set_tooltip_text(Some(wordcraft_gnome::t!(
+        "Turn off to read the text as it would be with every change accepted"
+    )));
+    marks.set_active(true);
+    marks.set_margin_start(8);
+    marks.set_margin_end(8);
+    marks.set_visible(false);
+    body.append(&marks);
     body.append(&all);
     // Keep one adjustment for the filter and results. The cards
     // retain their own container because rebuilding results must keep controls.
@@ -509,6 +525,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
         filter,
         content: annotations.content.clone(),
         status,
+        marks,
         all,
         scroll: annotations.scroll.clone(),
         rebuilding: Cell::new(false),
@@ -523,6 +540,25 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
             if let Some(s) = weak.upgrade() {
                 s.show(None);
             }
+        }
+    });
+    let weak = Rc::downgrade(&s);
+    s.marks.connect_toggled(move |b| {
+        let Some(s) = weak.upgrade().filter(|s| !s.rebuilding.get()) else {
+            return;
+        };
+        let Some(ui) = s.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let result = ui
+            .current
+            .borrow_mut()
+            .as_mut()
+            .map(|d| revisions::set_marked(&mut d.session, b.is_active()));
+        match result {
+            Some(Ok(())) => after_view_change(&ui),
+            Some(Err(e)) => ui.toasts.add_toast(Toast::new(&e)),
+            None => {}
         }
     });
     // Search can cover Review while its mode tab remains selected. Activating

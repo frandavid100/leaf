@@ -2779,9 +2779,6 @@ msgstr "Text Language: {language}"
 msgid "This change is out of date. Refresh Review."
 msgstr "This change is out of date. Refresh Review."
 
-msgid "This type of change cannot be resolved here."
-msgstr "This type of change cannot be resolved here."
-
 msgid "Tracked Change"
 msgstr "Tracked Change"
 
@@ -2808,9 +2805,6 @@ msgstr "{label}: {value}"
 
 msgid "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Recover Documents is in the main menu."
 msgstr "DOCUMENTS\nOpen DOCX/ODT documents from the main menu. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides Pages, Navigation and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. Edit/Suggest controls whether new edits are tracked.\n\nFORMATTING AND ELEMENTS\nStyle, Paragraph, Text and Elements are in the adaptive header or bottom toolbar. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. Pins keep panels floating. Elements shares table, image and contents tools with right-click, while keeping Insert available. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Ruler drags snap to 0.5 cm; Escape cancels.\n\nAUTOSAVE\nPreferences can disable autosave, use recovery copies or save directly to the document. Recover Documents is in the main menu."
-
-msgid "The current engine supports one table of contents per document. Edit the existing table of contents instead."
-msgstr "The current engine supports one table of contents per document. Edit the existing table of contents instead."
 
 msgid "Possible spelling mistake"
 msgstr "Possible spelling mistake"
@@ -4637,8 +4631,8 @@ msgstr "Templates cannot have a password. Remove it from the document first."
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr "Include .rtf, .md, .html or .txt in the file name"
 
-msgid "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
-msgstr "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
+msgstr "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 
 msgid "That is not the password of “{name}”. Try again."
 msgstr "That is not the password of “{name}”. Try again."
@@ -4789,6 +4783,108 @@ msgstr "Text Box or Shape"
 
 msgid "Delete Word"
 msgstr "Delete Word"
+
+msgid "This document is read-only."
+msgstr "This document is read-only."
+
+msgid "Only some parts of this document can be changed."
+msgstr "Only some parts of this document can be changed."
+
+msgid "Only the fields of this form can be filled in."
+msgstr "Only the fields of this form can be filled in."
+
+msgid "Only comments can be added to this document."
+msgstr "Only comments can be added to this document."
+
+msgid "All changes to this document are tracked."
+msgstr "All changes to this document are tracked."
+
+msgid "The formatting of this document is limited to its styles."
+msgstr "The formatting of this document is limited to its styles."
+
+msgid "This part of the document can't be changed."
+msgstr "This part of the document can't be changed."
+
+msgid "Leaf can't check this kind of password."
+msgstr "Leaf can't check this kind of password."
+
+msgid "That is not the password of this document. Try again."
+msgstr "That is not the password of this document. Try again."
+
+msgid "Form Field"
+msgstr "Form Field"
+
+msgid "Choose an Option"
+msgstr "Choose an Option"
+
+msgid "Today"
+msgstr "Today"
+
+msgid "Choose"
+msgstr "Choose"
+
+msgid "Text of the Field"
+msgstr "Text of the Field"
+
+msgid "Allow Editing…"
+msgstr "Allow Editing…"
+
+msgid "Allow Editing"
+msgstr "Allow Editing"
+
+msgid "The author of this document protected it with a password."
+msgstr "The author of this document protected it with a password."
+
+msgid "The whole document can be changed now"
+msgstr "The whole document can be changed now"
+
+msgid "Allow Editing?"
+msgstr "Allow Editing?"
+
+msgid "Unsupported Parts"
+msgstr "Unsupported Parts"
+
+msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+msgstr "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+
+msgid "Save a copy to keep the original as it is."
+msgstr "Save a copy to keep the original as it is."
+
+msgid "Save a Copy…"
+msgstr "Save a Copy…"
+
+msgid "Space between table cells"
+msgstr "Space between table cells"
+
+msgid "Text stretched to fit its cell"
+msgstr "Text stretched to fit its cell"
+
+msgid "Bullets that are pictures"
+msgstr "Bullets that are pictures"
+
+msgid "Shadows, 3D and other effects"
+msgstr "Shadows, 3D and other effects"
+
+msgid "Shapes filled with a pattern"
+msgstr "Shapes filled with a pattern"
+
+msgid "Color changes in pictures"
+msgstr "Color changes in pictures"
+
+msgid "Files embedded in the document"
+msgstr "Files embedded in the document"
+
+msgid "Mark Changes in Text"
+msgstr "Mark Changes in Text"
+
+msgid "Turn off to read the text as it would be with every change accepted"
+msgstr "Turn off to read the text as it would be with every change accepted"
+
+msgid "Word documents can't have comments here. Add it in the text."
+msgstr "Word documents can't have comments here. Add it in the text."
+
+msgid "Update Indexes"
+msgstr "Update Indexes"
 
 msgid "Nothing is kept until you save"
 msgstr "Nothing is kept until you save"

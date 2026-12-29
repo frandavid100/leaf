@@ -69,17 +69,14 @@ fn docx_preserves_all_fields_and_odt_saves_are_protected_when_category_would_be_
     assert!(saving::save(&mut s, &odt).is_err());
     assert_eq!(s.path, path);
     assert_eq!(std::fs::read(&odt).unwrap(), b"keep original file");
-    // Reproduce the pinned upstream limit without changing its exporter.
+    // OpenDocument has no category. The engine writes it in the copy of the document that goes
+    // with the file since `leaf/0.22.0` d534ce5c2; Leaf still asks for DOCX.
     std::fs::write(
         &odt,
         wordcraft_engine::io::save_bytes("upstream.odt", &s.doc).unwrap(),
     )
     .unwrap();
-    assert!(
-        DocumentInfo::current(&open_document(&odt).unwrap())
-            .category
-            .is_empty()
-    );
+    assert_eq!(DocumentInfo::current(&open_document(&odt).unwrap()), info());
     let mut supported = info();
     supported.category.clear();
     supported.apply(&mut s).unwrap();

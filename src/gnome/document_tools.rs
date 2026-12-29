@@ -38,7 +38,7 @@ pub(super) fn tools_change(
             true
         }
         Err(e) => {
-            ui.toasts.add_toast(Toast::new(&e));
+            forms::show_error(ui, &e);
             false
         }
     }

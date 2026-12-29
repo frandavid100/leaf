@@ -1,7 +1,7 @@
 //! Bookmarks and comment threads backed exclusively by public WordCraft APIs.
 //! These values are read-only snapshots for the sidebar, never a second model.
 use serde_json::json;
-use wordcraft_doc::{Pos, StoryRef};
+use wordcraft_doc::{InlineObject, Pos, StoryRef};
 use wordcraft_engine::Session;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -205,9 +205,50 @@ fn nonempty(text: &str) -> Result<(), String> {
     }
 }
 
+/// Where a new comment goes. Word ignores the ones anchored inside a note, a text box, a header
+/// or a footer ([MS-OI29500], on ISO 29500-1 17.13.4.5), and they would be lost once it saves the file. One written
+/// in a note or a text box goes on its mark in the text; `None` is the selection itself.
+pub fn comment_place(session: &Session) -> Result<Option<(Pos, Pos)>, String> {
+    let StoryRef::Part(part) = session.sel.focus.story else {
+        return Ok(None);
+    };
+    for path in session.doc.para_paths(StoryRef::Body) {
+        let Some(p) = session.doc.para(StoryRef::Body, &path) else {
+            continue;
+        };
+        let holds = |o: &InlineObject| match o {
+            InlineObject::NoteRef { id, .. } => *id == part,
+            o => o.text_boxes().contains(&part),
+        };
+        if let Some((off, _)) = p.objects_with_offsets().find(|(_, o)| holds(o)) {
+            let start = Pos {
+                story: StoryRef::Body,
+                path,
+                off,
+            };
+            let end = Pos {
+                off: off + wordcraft_doc::para::OBJ.len_utf8(),
+                ..start.clone()
+            };
+            return Ok(Some((start, end)));
+        }
+    }
+    Err(wordcraft_gnome::t!("Word documents can't have comments here. Add it in the text.").into())
+}
+
 pub fn add_comment(session: &mut Session, text: &str) -> Result<(), String> {
     nonempty(text)?;
-    command(session, "review.newComment", json!({"text": text}))
+    let writing = session.sel.clone();
+    let place = comment_place(session)?;
+    let moved = place.is_some();
+    if let Some((start, end)) = place {
+        crate::selection::select_range(session, &start, &end)?;
+    }
+    let result = command(session, "review.newComment", json!({"text": text}));
+    if moved {
+        session.sel = writing;
+    }
+    result
 }
 
 pub fn edit_comment(session: &mut Session, id: u32, text: &str) -> Result<(), String> {

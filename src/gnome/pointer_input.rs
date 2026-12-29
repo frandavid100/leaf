@@ -262,6 +262,9 @@ pub(super) fn install_pointer_and_view_input(
             {
                 return;
             }
+            if forms::press(&ui, x, y) {
+                return;
+            }
             let Some(pos) = pos_at_canvas(&ui, x, y) else {
                 return;
             };

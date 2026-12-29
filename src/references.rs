@@ -186,6 +186,13 @@ fn derived_field(instr: &str) -> bool {
     )
 }
 
+/// Whether the automatic refresh recomputes a field. `ranged` is a field read from a file with
+/// its result as ordinary text.
+fn refreshed_field(instr: &str, ranged: bool) -> bool {
+    let field = wordcraft_engine::cmd::references::FieldCode::parse(instr);
+    derived_field(instr) && !(field.name == "TOC" && (ranged || field.is_table_of_figures()))
+}
+
 /// Check canonical blocks before cloning a Session; ordinary documents need no refresh.
 fn has_derived_fields(doc: &wordcraft_doc::Document) -> bool {
     fn in_blocks(blocks: &wordcraft_doc::Blocks) -> bool {
@@ -254,6 +261,9 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
     let pending = s.pending.clone();
     let hint = s.page_hint;
     // Lock non-derived fields while invoking the canonical public update command.
+    // An index read from a file is locked too: rebuilding it replaces the entries its author
+    // may have edited, and saving a small correction must not do that. The page numbers in it
+    // are fields of their own and still follow the text; Update rebuilds the entries.
     let stories: Vec<_> = std::iter::once(StoryRef::Body)
         .chain(s.doc.parts.keys().copied().map(StoryRef::Part))
         .collect();
@@ -262,10 +272,11 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         for path in s.doc.para_paths(*story) {
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
+                let ranged = matches!(o, InlineObject::FieldStart { .. });
                 if let InlineObject::Field { instr, locked, .. }
                 | InlineObject::FieldStart { instr, locked, .. } = o
                 {
-                    if !derived_field(instr) {
+                    if !refreshed_field(instr, ranged) {
                         locks.push(*locked);
                         *locked = true;
                     }
@@ -273,11 +284,27 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
             }
         }
     }
+    // Recomputed values are not the reader's edits: with change tracking on, saving would add
+    // tracked changes to the document that nobody made. A document protected to track every
+    // change would turn tracking back on.
+    let tracking = std::mem::take(&mut s.doc.settings.track_changes);
+    let only_tracked = s.doc.settings.protection.as_deref() == Some("trackedChanges");
+    let protection = only_tracked
+        .then(|| s.doc.settings.protection.take())
+        .flatten();
     let result = update(s);
+    s.doc.settings.track_changes = tracking;
+    if only_tracked {
+        s.doc.settings.protection = protection;
+    }
     if result.is_err() {
         s.restore(snapshot);
         s.pending = pending;
         s.page_hint = hint;
+        // A protected document refuses the update, not the save: its values stay as they were.
+        if s.doc.settings.protection.is_some() {
+            return Ok(false);
+        }
         return result.map(|_| false);
     }
     let mut locks = locks.into_iter();
@@ -285,10 +312,11 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         for path in s.doc.para_paths(*story) {
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
+                let ranged = matches!(o, InlineObject::FieldStart { .. });
                 if let InlineObject::Field { instr, locked, .. }
                 | InlineObject::FieldStart { instr, locked, .. } = o
                 {
-                    if !derived_field(instr) {
+                    if !refreshed_field(instr, ranged) {
                         *locked = locks.next().unwrap_or(*locked);
                     }
                 }
@@ -301,12 +329,14 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
         s.page_hint = hint;
         return Ok(false);
     }
-    // TOC regeneration can insert/remove top-level entry paragraphs ahead of the caret.
+    // Regenerating the table can insert or remove entry paragraphs ahead of the caret. The tables
+    // kept as they were, above or below, move nothing.
     let delta = s.doc.body.len() as isize - before.body.len() as isize;
-    let toc_end=before.body.iter().enumerate().filter(|(_,b)|b.as_para().is_some_and(|p|
-        p.props.style.as_deref().is_some_and(|st|st.starts_with("TOC"))
-        || p.objects.iter().any(|o|matches!(o,InlineObject::Field{instr,..}|InlineObject::FieldStart{instr,..} if instr.trim_start().starts_with("TOC ")))))
-        .map(|(i,_)|i).max();
+    let toc_end = before
+        .body
+        .iter()
+        .position(|b| b.as_para().is_some_and(holds_toc))
+        .map(|start| toc_end(&before, start));
     let shift = |mut p: Pos| {
         if p.story == StoryRef::Body
             && let Some(i) = p.path.0.first_mut()
@@ -333,40 +363,42 @@ pub fn toc_at(s: &Session, pos: &Pos) -> bool {
     wordcraft_engine::cmd::references::caret_in_toc(&probe)
 }
 
-/// The pinned engine's insertion command replaces the document's existing TOC,
-/// independently of the caret. Never turn an explicit Create operation into Edit.
+/// Insert a table of contents at the caret. A document that has one gets another, and the
+/// first stays as it is: an explicit Create operation never edits an existing table.
 pub fn insert_toc(s: &mut Session, args: &serde_json::Value) -> Result<(), String> {
-    if toc_field(s).is_some() {
-        return Err(crate::t!("The current engine supports one table of contents per document. Edit the existing table of contents instead.").into());
-    }
-    s.run("references.toc", args)
+    let mut args = args.clone();
+    args["add"] = json!(true);
+    s.run("references.toc", &args)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
 
-pub fn toc_field(s: &Session) -> Option<(Pos, String)> {
+/// The tables of contents that can be edited, in document order: where each one's field is and
+/// its instruction. Not the tables of figures.
+fn toc_fields(s: &Session) -> Vec<(Pos, String)> {
+    let mut fields = Vec::new();
     for path in s.doc.para_paths(StoryRef::Body) {
-        let p = s.doc.para(StoryRef::Body, &path)?;
-        for off in p.object_offsets() {
-            if let Some(
-                InlineObject::Field {
-                    instr,
-                    locked: false,
-                    ..
-                }
-                | InlineObject::FieldStart {
-                    instr,
-                    locked: false,
-                    ..
-                },
-            ) = p.object_at(off)
+        let Some(p) = s.doc.para(StoryRef::Body, &path) else {
+            continue;
+        };
+        for (off, object) in p.objects_with_offsets() {
+            if let InlineObject::Field {
+                instr,
+                locked: false,
+                ..
+            }
+            | InlineObject::FieldStart {
+                instr,
+                locked: false,
+                ..
+            } = object
             {
                 let f = wordcraft_engine::cmd::references::FieldCode::parse(instr);
-                if f.name == "TOC" && !f.has('c') {
-                    return Some((
+                if f.name == "TOC" && !f.is_table_of_figures() {
+                    fields.push((
                         Pos {
                             story: StoryRef::Body,
-                            path,
+                            path: path.clone(),
                             off,
                         },
                         instr.clone(),
@@ -375,21 +407,49 @@ pub fn toc_field(s: &Session) -> Option<(Pos, String)> {
             }
         }
     }
-    None
+    fields
 }
 
-pub fn edit_toc(s: &mut Session, code: &str, title: Option<&str>) -> Result<(), String> {
-    let (at, _) = toc_field(s).ok_or(wordcraft_gnome::t!(
-        "The table of contents could not be found."
-    ))?;
+pub fn toc_field(s: &Session) -> Option<(Pos, String)> {
+    toc_fields(s).into_iter().next()
+}
+
+/// The table of contents that holds `pos`: where its field is and its instruction.
+pub fn toc_field_at(s: &Session, pos: &Pos) -> Option<(Pos, String)> {
+    let (start, end) = toc_span_at(s, pos)?;
+    toc_fields(s)
+        .into_iter()
+        .find(|(at, _)| start.path <= at.path && at.path <= end.path)
+}
+
+/// Give the table of contents whose field is at `at` another instruction, and rebuild it.
+pub fn edit_toc(s: &mut Session, at: &Pos, code: &str, title: Option<&str>) -> Result<(), String> {
+    let missing = || {
+        String::from(wordcraft_gnome::t!(
+            "The table of contents could not be found."
+        ))
+    };
+    // Rebuilding the tables above moves this one, but not its place among them.
+    let nth = toc_fields(s)
+        .iter()
+        .position(|(field, _)| field == at)
+        .ok_or_else(missing)?;
     let snapshot = s.edit_snapshot();
     let mark = s.undo_mark();
     let result = (|| {
-        crate::selection::set_caret(s, &at, false)?;
+        // The field around the entries of a table read from a file holds the caret past its start.
+        let around = |p: &wordcraft_doc::Paragraph| {
+            matches!(p.object_at(at.off), Some(InlineObject::FieldStart { .. }))
+        };
+        let mut inside = at.clone();
+        if s.doc.para_at(at).is_some_and(around) {
+            inside.off += wordcraft_doc::para::OBJ.len_utf8();
+        }
+        crate::selection::set_caret(s, &inside, false)?;
         s.run("fields.setCode", &json!({"code":code}))
             .map_err(|e| e.to_string())?;
         if let Some(title) = title {
-            if let Some((at, _)) = toc_field(s) {
+            if let Some((at, _)) = toc_fields(s).into_iter().nth(nth) {
                 if s.doc
                     .para_at(&at)
                     .is_some_and(|p| p.props.style.as_deref() == Some("TOCHeading"))
@@ -421,42 +481,47 @@ pub fn toc_spans(s: &Session) -> Vec<(Pos, Pos)> {
     let mut spans = Vec::new();
     for range in s.doc.field_ranges(StoryRef::Body) {
         let field = wordcraft_engine::cmd::references::FieldCode::parse(&range.instr);
-        if field.name == "TOC" && !field.has('c') {
+        if field.name == "TOC" && !field.is_table_of_figures() {
             spans.push((range.start, range.end));
         }
     }
     for (start, block) in s.doc.body.iter().enumerate() {
-        let Some(p) = block.as_para() else { continue };
-        let contains_toc = p.objects.iter().any(|object| {
-            let InlineObject::Field { instr, .. } = object else {
-                return false;
-            };
-            let field = wordcraft_engine::cmd::references::FieldCode::parse(instr);
-            field.name == "TOC" && !field.has('c')
-        });
-        if !contains_toc {
+        if !block.as_para().is_some_and(holds_toc) {
             continue;
         }
-        let mut end = start;
-        while s
-            .doc
-            .body
-            .get(end + 1)
-            .and_then(|b| b.as_para())
-            .is_some_and(|p| {
-                p.props
-                    .style
-                    .as_deref()
-                    .is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading")
-            })
-        {
-            end += 1;
-        }
+        let end = toc_end(&s.doc, start);
         let a = Pos::body(start, 0);
         let z = Pos::body(end, s.doc.body[end].as_para().unwrap().len());
         spans.push((a, z));
     }
     spans
+}
+
+/// Whether the paragraph holds a table of contents as the engine makes it: a field, with the
+/// entries in the paragraphs below.
+fn holds_toc(p: &wordcraft_doc::Paragraph) -> bool {
+    p.objects.iter().any(|object| {
+        let InlineObject::Field { instr, .. } = object else {
+            return false;
+        };
+        let field = wordcraft_engine::cmd::references::FieldCode::parse(instr);
+        field.name == "TOC" && !field.is_table_of_figures()
+    })
+}
+
+/// The last entry of the table of contents whose field is in paragraph `start`. The field of
+/// another table, right below, is where this one ends.
+fn toc_end(doc: &wordcraft_doc::Document, start: usize) -> usize {
+    let entry = |p: &wordcraft_doc::Paragraph| {
+        let style = p.props.style.as_deref();
+        style.is_some_and(|st| st.starts_with("TOC") && st != "TOCHeading")
+            && !p.objects.iter().any(|object| {
+                matches!(object, InlineObject::FieldStart { instr, .. }
+                    if wordcraft_engine::cmd::references::FieldCode::parse(instr).name == "TOC")
+            })
+    };
+    let below = doc.body.iter().skip(start + 1);
+    start + below.take_while(|b| b.as_para().is_some_and(entry)).count()
 }
 
 /// Canonical TOC membership for adapters without a retained view index.
@@ -467,6 +532,20 @@ pub fn toc_span_at(s: &Session, pos: &Pos) -> Option<(Pos, Pos)> {
     toc_spans(s)
         .into_iter()
         .find(|(start, end)| start <= pos && pos <= end)
+}
+
+/// Whether `pos` is in an index that `update` rebuilds: a table of contents or of figures.
+pub fn in_index(s: &Session, pos: &Pos) -> bool {
+    let figures = |r: &wordcraft_doc::FieldRange| {
+        !r.locked
+            && wordcraft_engine::cmd::references::FieldCode::parse(&r.instr).is_table_of_figures()
+    };
+    toc_span_at(s, pos).is_some()
+        || pos.story == StoryRef::Body
+            && s.doc
+                .field_ranges(StoryRef::Body)
+                .iter()
+                .any(|r| figures(r) && r.start <= *pos && *pos <= r.end)
 }
 
 /// Follow the stored hyperlink/bookmark, never the cached page number or title.

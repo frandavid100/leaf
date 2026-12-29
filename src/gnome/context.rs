@@ -306,6 +306,24 @@ pub(super) fn show_document_context(
         );
     }
 
+    // The indexes a file brings keep what their author left in them until this is chosen.
+    let index =
+        ui.current.borrow().as_ref().is_some_and(|d| {
+            wordcraft_gnome::references::in_index(&d.session, &d.session.sel.focus)
+        });
+    if index {
+        context_item(
+            &root,
+            &group,
+            &pop,
+            ui,
+            wordcraft_gnome::t!("Update Indexes"),
+            "update-indexes",
+            true,
+            |ui| super::references::reference_action(ui, wordcraft_gnome::references::update),
+        );
+    }
+
     if ui
         .current
         .borrow()

@@ -274,9 +274,7 @@ impl ElementsPanel {
             }
         });
         let existing = ui.current.borrow().as_ref().and_then(|d| {
-            wordcraft_engine::cmd::references::caret_in_toc(&d.session)
-                .then(|| wordcraft_gnome::references::toc_field(&d.session))
-                .flatten()
+            wordcraft_gnome::references::toc_field_at(&d.session, &d.session.sel.focus)
         });
         let targeted = existing.is_some();
         let properties = gtk::Box::new(gtk::Orientation::Vertical, 6);

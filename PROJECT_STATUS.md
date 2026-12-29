@@ -8,6 +8,79 @@ takes the list of the next one, unless an item beside it already has that style.
 probably changes the style instead, but that was not checked. Tests: `tests/typing_keys.rs`
 and `tools/retest48-key-test.sh`.
 
+## 28/12/2026 — ten thousand real documents, after alpha.48
+
+Item 61 of the second list. 5,000 DOCX and 5,000 DOC public documents were opened, laid
+out, edited, saved and reopened: no crash, hang or failure to open. Fixed: protected
+documents with fields could not be saved, saving rewrote the index of a document written
+elsewhere and could lose its section break, ODT was refused because of the following
+paragraph style, and paragraphs taken out of their style's list showed a number. How to repeat
+it, the figures and what is still wrong: [real documents](docs/REAL_DOCUMENTS.md). Tests:
+`tests/real_documents.rs`. Not compared with Word itself.
+
+Item 60, Word's usual fonts: a font that is missing and has no twin with its measures, such as
+Verdana, Tahoma, Gill Sans MT or Century Gothic, is drawn with a substitute scaled to its
+average width and line height, measured from public PDF files. Pages break as in Word in 33
+more of the 1,542 documents that record it. Test: `tests/word_fonts.rs`.
+
+Drawings missing or covered: older text boxes are stacked as Word orders them, filled shapes
+with open paths are filled, canvases show their background picture, WordArt from older versions
+shows all its text and objects anchored after a page-wide picture stay on its page. Tests:
+`tests/real_documents.rs`. Preset shapes without a drawing of their own remain.
+
+Items 53 and 54, forms and restricted editing: check boxes, lists, dates and text entries, new
+and older, are filled in with the pointer or the keyboard. A notice says what a protected document
+lets you change and offers to allow editing, asking for the password if it has one. Tests:
+`tests/forms.rs`, `tools/forms53-key-test.sh`. Not tried in Word.
+
+Item 62, a discreet notice: when a DOCX has parts that Leaf neither shows nor keeps, a button
+appears in the header, names them and offers to save a copy. It appears in 190 of the 5,000
+documents. ODT files are not checked. Tests: `tests/losses.rs`, `tools/losses62-key-test.sh`.
+
+Item 51, older Word files: `.doc` opens as a new document, to be saved as DOCX or ODT, and the
+original is never written over. Tables whose rows have different cells are no longer broken
+([patches](patches/README.md)). Test: `tests/other_formats.rs`.
+
+Item 58, floating tables: long ones run on across pages, and they and the text make room for each
+other. Leaf drew text over other text, and LibreOffice did not, in 53 of the 734 documents that
+have them; now in 20, most for other causes. Test: `tests/engine_changes.rs`. Still wrong: long
+tables placed on the page rather than beside a paragraph are not split, and neither `.doc` nor ODT
+places its floating tables.
+
+Text on dark cells and paragraphs: automatic color is now white there, which brings back headings
+nobody could read in 139 of the 5,000 documents, and percentage patterns are drawn in their gray.
+Test: `tests/real_documents.rs`.
+
+Items 67 and 69, tracked changes. Review has a check box that takes the marks off the page, to read
+the text as it would be with every change accepted; it changes neither the document nor what is
+saved. Each change is accepted or rejected alone: in 12 of the 118 documents that carry changes,
+resolving one of formatting also resolved the text under it, and could delete it. Changes in
+headers, notes and text boxes are listed too, and saving no longer adds changes of its own when it
+brings an index up to date. Tests: `tests/review.rs` and `tools/review67-key-test.sh`. Still wrong:
+changes inside an equation are kept but not listed (1 document).
+
+Item 68, comments in notes and headers: none of the 5,000 documents has one, because Word ignores
+comments inside notes, text boxes, headers and footers. Leaf wrote them there, so Word would have
+lost them. A comment written in a note or a text box now goes on its mark in the text, and Leaf
+says that a header can't have one. Test: `tests/annotations.rs`. Comments that a file already has
+in those places are shown and kept as they are.
+
+Item 56, columns of different widths: text goes to the wide column as soon as it fits there, and
+logos inside a header's table stand at the top of their cell with the text beside them. Measured
+against the breaks Word saved in 160 documents ([details](docs/REAL_DOCUMENTS.md)). Engine
+`ef22f90d8`; tests: `tests/engine_changes.rs`.
+
+Item 55, several indexes in one document: Update rebuilds each table of contents and each list of
+figures or tables from its own instruction (`\b`, `\c`, `\n`, `\t`…), in its own field, with its
+links and Word's style. Saving no longer touches the ones a file brings (lists of figures lost their
+links, bibliographies were rewritten). A second table of contents can be inserted and edited, and
+right click on any index offers Update Indexes. Engine `29d641c88`, patch
+`patches/craft-libs-0.22-several-indexes.patch`; tests: `tests/engine_changes.rs`, `tests/toc_import.rs`.
+
+Item 59, ink drawn in Word: only 5 of the 5,000 documents have any. It was kept, but drawn without
+the width of the pen, so dots vanished, and saving shrank the picture that other programs show.
+Patch `patches/craft-libs-0.22-ink-size.patch`; test: `tests/word_ink.rs`.
+
 ## 28/12/2026 — shorter menus and preferences, after alpha.48
 
 Items 92 and 93 of David's second list. Nothing was removed: entries used less often go one

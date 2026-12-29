@@ -1,12 +1,21 @@
 //! The engine changes Leaf carries on its WordCraft branch (docs/DECISIONS.md), through the
 //! application's own document paths. An engine upgrade must keep these passing.
 use serde_json::json;
-use wordcraft_doc::{Document, PartKind, Path, Pos, StoryRef};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+use wordcraft_doc::{
+    Block, Document, InlineObject, Paragraph, PartKind, Path, Pos, StoryRef, Table,
+    para::{Anchor, Float, ShapeKind, Wrap},
+    para_block,
+    props::{HeightRule, TableFloat},
+};
 use wordcraft_engine::{Session, cmd::page, layout::Placed};
 use wordcraft_gnome::{
     document_properties::{self, ColumnKind, ColumnScope, ColumnSetup, PageSetup},
     header_footer::{self, Region},
-    saving, tables,
+    references, saving, tables,
 };
 
 fn caret(s: &mut Session, path: &[u32]) {
@@ -265,4 +274,228 @@ fn note_and_footer(s: &mut Session) -> (f32, f32) {
         .collect();
     assert_eq!(found.len(), 1, "the note is on one page");
     found[0]
+}
+
+/// `lines` short paragraphs with floating tables after them, saved as DOCX and opened again. Each
+/// table has its rows, 40 points high, and its distance below the paragraph that follows it.
+fn floating_tables(lines: usize, tables: &[(usize, f32)]) -> Session {
+    let text = |words: String| para_block(Paragraph::with_text(&words, Default::default()));
+    let mut doc = Document::new();
+    doc.body = (0..lines).map(|i| text(format!("Línea {i}"))).collect();
+    for (rows, y) in tables {
+        let mut table = Table::new(*rows, 1, 468.0);
+        for row in &mut table.rows {
+            row.props.height = Some(40.0);
+            row.props.height_rule = HeightRule::Exact;
+        }
+        table.props.float = Some(TableFloat {
+            h_rel: Anchor::Margin,
+            v_rel: Anchor::Paragraph,
+            y: *y,
+            overlap: true,
+            ..Default::default()
+        });
+        doc.body.push(Arc::new(Block::Table(table)));
+        doc.body.push(text("Después de la tabla".into()));
+    }
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let id = (std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+    let path = std::env::temp_dir().join(format!("leaf-floating-{}-{}.docx", id.0, id.1));
+    saving::save(&mut Session::new(doc), &path).unwrap();
+    let session = wordcraft_gnome::open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    session
+}
+
+/// The page, top and bottom of each row of the table at `block`.
+fn table_rows(s: &mut Session, block: u32) -> Vec<(usize, f32, f32)> {
+    let mut rows = Vec::new();
+    for (page, laid) in s.layout().pages.iter().enumerate() {
+        rows.extend(laid.items.iter().filter_map(|item| match item {
+            Placed::Cell { table, rect, .. } if table.0 == [block] => {
+                Some((page, rect.y, rect.bottom()))
+            }
+            _ => None,
+        }));
+    }
+    rows
+}
+
+#[test]
+fn a_long_floating_table_runs_on_unless_it_is_placed_above_its_paragraph() {
+    let mut pages = |y: f32| -> Vec<usize> {
+        let mut s = floating_tables(20, &[(10, y)]);
+        table_rows(&mut s, 20).iter().map(|row| row.0).collect()
+    };
+    let below = pages(0.0);
+    assert!(below.contains(&0) && below.contains(&1), "{below:?}");
+    let above = pages(-5.0);
+    assert!(
+        above.len() == 10 && above.iter().all(|p| *p == 1),
+        "{above:?}"
+    );
+}
+
+#[test]
+fn floating_tables_one_after_another_do_not_cover_each_other() {
+    let mut s = floating_tables(2, &[(3, 0.0), (3, 0.0)]);
+    let (first, second) = (table_rows(&mut s, 2), table_rows(&mut s, 4));
+    assert_eq!((first.len(), second.len()), (3, 3));
+    assert!(second[0].1 >= first[2].2 - 0.1, "{first:?} {second:?}");
+}
+
+/// A rectangle standing for a logo.
+fn logo(w: f32, h: f32, float: Float) -> InlineObject {
+    InlineObject::Shape {
+        kind: ShapeKind::Rectangle,
+        w,
+        h,
+        fill: None,
+        stroke: None,
+        stroke_width: 1.0,
+        float,
+        story: None,
+        freeform: None,
+        effects: Default::default(),
+        extra: Default::default(),
+    }
+}
+
+/// The document as a DOCX file brings it back.
+fn reopened(doc: Document, name: &str) -> Session {
+    let path = std::env::temp_dir().join(format!("leaf-{name}-{}.docx", std::process::id()));
+    saving::save(&mut Session::new(doc), &path).unwrap();
+    let s = wordcraft_gnome::open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    s
+}
+
+/// The left edge and top of each paragraph's text in `items`, in order.
+fn text_places(items: &[Placed]) -> Vec<(f32, f32)> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Placed::Lines { para, x, y, .. } => Some((x + para.lines[0].left, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_title_stays_beside_a_logo_in_a_narrow_column() {
+    let mut doc = Document::from_text("\nTitle of the leaflet\nWhat it is about\n\nAfter");
+    let shape = logo(80.0, 100.0, Float::default());
+    doc.insert_object(&Pos::body(0, 0), shape, &Default::default())
+        .unwrap();
+    let mut top = doc.last_section.clone();
+    top.columns.count = 2;
+    top.columns.widths = vec![(90.0, 36.0), (340.0, 0.0)];
+    doc.para_mut(StoryRef::Body, &Path::top(3)).unwrap().section = Some(Box::new(top));
+    doc.last_section.start = wordcraft_doc::section::SectionStart::Continuous;
+    let mut s = reopened(doc, "narrow-logo");
+    let places = text_places(&s.layout().pages[0].items);
+    let (logo, title, after) = (places[0], places[1], places[places.len() - 1]);
+    assert!(title.0 > logo.0 + 90.0, "in the wide column: {places:?}");
+    assert!(after.1 < logo.1 + 140.0, "no gap below: {places:?}");
+}
+
+#[test]
+fn a_logo_in_a_header_cell_stands_at_its_top_with_the_text_beside_it() {
+    let mut doc = Document::from_text("Body");
+    let mut second = Paragraph::with_text("Second line", Default::default());
+    let float = Float {
+        wrap: Wrap::Square,
+        h_rel: Anchor::Page,
+        v_rel: Anchor::Page,
+        ..Default::default()
+    };
+    second
+        .insert_object(0, logo(100.0, 60.0, float), &Default::default())
+        .unwrap();
+    let first = Paragraph::with_text("First line", Default::default());
+    let mut table = Table::new(1, 1, 400.0);
+    table.rows[0].cells[0].blocks = vec![para_block(first), para_block(second)];
+    let end = para_block(Paragraph::default());
+    let id = doc.add_part(PartKind::Header, vec![Arc::new(Block::Table(table)), end]);
+    doc.last_section.headers.default = Some(id);
+    let mut s = reopened(doc, "cell-logo");
+    let header = &s.layout().pages[0].header;
+    let places = text_places(header);
+    let shape = header.iter().find_map(|item| match item {
+        Placed::Shape { rect, .. } => Some(*rect),
+        _ => None,
+    });
+    let shape = shape.expect("the logo is drawn");
+    assert!((shape.y - places[0].1).abs() < 1.0, "{shape:?} {places:?}");
+    for line in &places[..2] {
+        assert!(line.0 >= shape.right(), "{shape:?} {places:?}");
+    }
+}
+
+/// A report with a contents and a list of figures, as Word saves them, both out of date.
+fn report_with_two_indexes() -> Document {
+    let mut doc = Document::from_text("Old heading\t9\nOld figure\t9\nBelow\nOne\nFigure : Kiln");
+    let styles = ["TOC1", "TableofFigures", "", "Heading1", "Caption"];
+    for (i, style) in styles.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
+        doc.para_mut(StoryRef::Body, &Path::top(i))
+            .unwrap()
+            .props
+            .style = Some((*style).into());
+    }
+    let caption = doc.para_mut(StoryRef::Body, &Path::top(4)).unwrap();
+    let seq = InlineObject::Field {
+        instr: "SEQ Figure \\* ARABIC".into(),
+        result: "1".into(),
+        locked: false,
+        dirty: false,
+        code: false,
+        form: String::new(),
+    };
+    caption.insert_object(7, seq, &Default::default()).unwrap();
+    for (i, instr) in [r#"TOC \o "1-3" \h"#, r#"TOC \h \c "Figure""#]
+        .iter()
+        .enumerate()
+    {
+        let p = doc.para_mut(StoryRef::Body, &Path::top(i)).unwrap();
+        let start = InlineObject::FieldStart {
+            instr: (*instr).into(),
+            locked: false,
+            dirty: false,
+        };
+        p.insert_object(p.len(), InlineObject::FieldEnd, &Default::default())
+            .unwrap();
+        p.insert_object(0, start, &Default::default()).unwrap();
+    }
+    doc
+}
+
+fn body_lines(s: &Session) -> Vec<String> {
+    let paragraphs = s.doc.body.iter().filter_map(|b| b.as_para());
+    paragraphs
+        .map(|p| p.plain_text())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+#[test]
+fn saving_leaves_the_indexes_of_a_file_and_update_rebuilds_them_all() {
+    let mut s = reopened(report_with_two_indexes(), "two-indexes");
+    let below = ["Below", "One", "Figure 1: Kiln"];
+    references::refresh_derived(&mut s).unwrap();
+    assert_eq!(body_lines(&s)[..2], ["Old heading\t9", "Old figure\t9"]);
+    for (i, index) in [true, true, false].into_iter().enumerate() {
+        assert_eq!(references::in_index(&s, &Pos::body(i, 5)), index);
+    }
+    references::update(&mut s).unwrap();
+    // The list of figures is still a field around its entries, in Word's style and with links.
+    for s in [&s, &reopened(s.doc.clone(), "two-indexes-updated")] {
+        let lines = body_lines(s);
+        assert_eq!(lines[..2], ["One\t1", "Figure 1: Kiln\t1"]);
+        assert_eq!(lines[2..], below);
+        let ranges = s.doc.field_ranges(StoryRef::Body);
+        let list = ranges.iter().find(|r| r.instr.contains("Figure"));
+        let entry = s.doc.para_at(&list.unwrap().start).unwrap();
+        assert_eq!(entry.props.style.as_deref(), Some("TableofFigures"));
+        assert!(entry.props_of_char(3).link.is_some(), "{entry:?}");
+    }
 }

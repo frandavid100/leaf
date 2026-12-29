@@ -285,7 +285,7 @@ pub(super) fn insert_document(ui: &Rc<Ui>, path: &Path) {
     let done = tools_change(ui, |s| {
         if !wordcraft_gnome::can_open(path) {
             return Err(wordcraft_gnome::t!(
-                "Only DOCX, ODT, TXT, RTF, Markdown and HTML files are supported"
+                "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
             )
             .into());
         }

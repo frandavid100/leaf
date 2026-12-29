@@ -106,7 +106,7 @@ pub(super) fn enabled(ui: &Rc<Ui>, group: &str, id: &str) -> bool {
     let Some(d) = current.as_ref() else {
         return false;
     };
-    if wordcraft_engine::cmd::protect::enforced(&d.session.doc) && id != "marks" {
+    if wordcraft_gnome::forms::tools_locked(&d.session) && id != "marks" {
         return false;
     }
     if group == "paragraph"

@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `badbeb0fe42ae01d7796b604e4726b62712dfde0` of
+- Engine/doc/render: `29d641c88f1fbde9b91125d329fbe07cfb09bbbf` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -16,7 +16,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   with a residual ODT compatibility delta documented in
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
   [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
-  words-only underlining to and from DOCX.
+  words-only underlining to and from DOCX, and [vendor/craft-doc-binary](vendor/craft-doc-binary),
+  which reads the tables of older Word files.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -39,10 +40,25 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Commit | Origin | Effect | Leaf's own check |
 | --- | --- | --- | --- |
 | Leaf #1 | [storytold/wordcraft#5891](https://github.com/storytold/wordcraft/pull/5891) | Text running on into a column of another width is broken again for that width. | `tests/engine_changes.rs` |
+| Several indexes | Own, not proposed upstream yet | Every table of contents and of figures is updated in its own field, from its own instruction; locked ones keep their entries; `references.toc` with `add` inserts another. | `tests/engine_changes.rs`, `tests/toc_import.rs` |
+| Low balanced columns | Own, not proposed upstream yet | Balanced columns of different widths end as high as the wide one allows, so a title stays beside a logo in the narrow one. | `tests/engine_changes.rs` |
+| Objects placed in a header or a cell | [storytold/wordcraft#6489](https://github.com/storytold/wordcraft/pull/6489), extended to cells | A header's text goes around an object placed on the page wherever its anchor is. An object inside a table cell set down from the page starts at the cell's top. | `tests/engine_changes.rs` |
+| Text after an imported index | Own | Text after the end of an imported table of contents keeps its paragraph's formatting. | Engine: `crates/engine/src/tests.rs` |
 | Leaf #99 | [storytold/wordcraft#5935](https://github.com/storytold/wordcraft/pull/5935) | Table rows leave room for the footnotes they cite. | `tests/engine_changes.rs` |
-| Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one. | `tests/engine_changes.rs` |
+| Leaf #277 | [storytold/wordcraft#6251](https://github.com/storytold/wordcraft/pull/6251), extended | `table.joinNext`. Leaf's version also joins automatically sized tables whose columns hold their contents: every table Leaf inserts is one, and fixed ones whose width is a share of the page, as ODT tables are read. | `tests/engine_changes.rs` |
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
+| Section break | [storytold/wordcraft#12425](https://github.com/storytold/wordcraft/pull/12425) | Updating a table of contents keeps the section break that one of its paragraphs carried, and the text after its end. | `tests/real_documents.rs` |
+| Missing fonts | [storytold/wordcraft#12427](https://github.com/storytold/wordcraft/pull/12427), with more fonts | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
+| Anchor after a wide picture | [storytold/wordcraft#12426](https://github.com/storytold/wordcraft/pull/12426) | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
+| Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
+| Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
+| Automatic text on dark shading | storytold/wordcraft#3588 | Text of automatic color is white on a dark cell, paragraph or text box, on screen and in PDF. | `tests/real_documents.rs` |
+| Each tracked change resolved alone | storytold/wordcraft#5234 (its engine half) and own | `review.accept` and `review.reject` take one entry of `review.changes`, which also lists headers, notes, text boxes, numbering and rows. | `tests/review.rs` |
+| Copy inside an ODT | Own | An ODT that can't hold the whole document also carries it in the native format; Leaf's side of it is not here yet. | `tests/document_metadata.rs` |
+| Floating table across pages | storytold/wordcraft#2463 | A floating table that doesn't fit beside its paragraph's text runs on across pages. | `tests/engine_changes.rs` |
+| Table after a floating table | storytold/wordcraft#3332 | A table in the text starts below the floating table that its first row would meet. | `tests/engine_changes.rs` |
+| Floating tables kept apart | storytold/wordcraft#5080, and own rules not proposed upstream yet | Text and floating tables make room for each other; one placed above its paragraph moves whole to the next page, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

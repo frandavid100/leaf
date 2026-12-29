@@ -25,6 +25,9 @@
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
+//! | `forms53` | Filling in a protected form and lifting its protection |
+//! | `losses62` | The notice of what a file has and Leaf does not keep |
+//! | `review67` | Reading without the marks of changes, and resolving one alone |
 //! | `versions48` | Passwords and the comparison of two versions |
 //! | `typing48` | Tab, Page Down, paragraph, case and spacing keys, and correction switches |
 //! | `retest48` | What failed in the first test of alpha.48: export, Tab in styled lists, split changes and Shift+F3 |
@@ -226,14 +229,20 @@ pub(super) mod files48_checks;
 pub(super) mod finding48_checks;
 #[path = "fonts279.rs"]
 pub(super) mod fonts279_checks;
+#[path = "forms53.rs"]
+pub(super) mod forms53_checks;
 #[path = "insert48.rs"]
 pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
 pub(super) mod issues300_checks;
+#[path = "losses62.rs"]
+pub(super) mod losses62_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
 #[path = "retest48.rs"]
 pub(super) mod retest48_checks;
+#[path = "review67.rs"]
+pub(super) mod review67_checks;
 #[path = "toolbar41.rs"]
 pub(super) mod toolbar41_checks;
 #[path = "typing48.rs"]

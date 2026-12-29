@@ -1,0 +1,21 @@
+# Standalone snapshot of craft-libs' craft-doc-binary for WordCraft 0.22.0; delta: patches/README.md.
+[package]
+name = "craft-doc-binary"
+description = "Pinned craft-doc-binary with three open upstream proposals about tables"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+
+[dependencies]
+craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-codepage = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+image = { version = "0.25", default-features = false, features = ["png", "bmp"] }
+log = "0.4"
+md4 = "0.11"
+miniz_oxide = "0.9"
+thiserror = "2"

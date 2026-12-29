@@ -79,3 +79,29 @@ fn other_formats_are_exported_as_copies_and_opened_as_new_documents() {
     assert!(!can_open(&folder.join("a.exe")));
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// `old-table.doc` was made for this test: a table whose second row, stored as Word sometimes
+/// does, as cells inserted and then sized, has its division in another place.
+#[test]
+fn an_older_word_file_opens_as_a_new_document_with_its_table() {
+    let folder = folder("older");
+    let path = folder.join("table.doc");
+    let original = include_bytes!("fixtures/old-table.doc");
+    std::fs::write(&path, original).unwrap();
+    let mut s = open_document(&path).unwrap();
+    assert_eq!(s.path, None);
+    assert!(saving::save(&mut s, &path).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+
+    let spans = |s: &Session| -> Vec<Vec<u32>> {
+        let table = s.doc.body.iter().find_map(|b| b.as_table()).unwrap();
+        let cells = |r: &wordcraft_doc::Row| r.cells.iter().map(|c| c.props.span).collect();
+        table.rows.iter().map(cells).collect()
+    };
+    assert_eq!(spans(&s), [[1, 3], [2, 1]].map(Vec::from));
+    let copy = folder.join("table.docx");
+    saving::save(&mut s, &copy).unwrap();
+    assert_eq!(spans(&open_document(&copy).unwrap()), spans(&s));
+    assert!(body(&s).contains("tail"));
+    std::fs::remove_dir_all(folder).unwrap();
+}

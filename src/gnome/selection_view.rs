@@ -89,6 +89,7 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
         elements.sync();
     }
     ui.document_box.sync(ui);
+    forms::sync(ui);
 }
 
 pub(super) fn refresh_overlay_layers(ui: &Rc<Ui>) {

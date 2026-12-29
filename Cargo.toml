@@ -23,13 +23,15 @@ path = "src/main.rs"
 
 [dependencies]
 # Anclado a una revisión concreta para reproducir cada compilación.
-wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "badbeb0fe42ae01d7796b604e4726b62712dfde0" }
-wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "badbeb0fe42ae01d7796b604e4726b62712dfde0" }
-wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "badbeb0fe42ae01d7796b604e4726b62712dfde0" }
-wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "badbeb0fe42ae01d7796b604e4726b62712dfde0" }
-wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "badbeb0fe42ae01d7796b604e4726b62712dfde0" }
+wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "29d641c88f1fbde9b91125d329fbe07cfb09bbbf" }
+wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "29d641c88f1fbde9b91125d329fbe07cfb09bbbf" }
+wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "29d641c88f1fbde9b91125d329fbe07cfb09bbbf" }
+wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "29d641c88f1fbde9b91125d329fbe07cfb09bbbf" }
+wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "29d641c88f1fbde9b91125d329fbe07cfb09bbbf" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
+# Already locked through WordCraft: reads the parts of a DOCX package.
+zip = { version = "9.8", default-features = false, features = ["deflate-flate2"] }
 serde_json = "1"
 # Reuse the locked matcher to expand WordCraft regex captures before case adaptation.
 regex-automata = "0.4"
@@ -40,9 +42,6 @@ unicode-segmentation = "1.13"
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"], optional = true }
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional = true }
 
-[dev-dependencies]
-# Already locked through WordCraft: tests read the parts of a saved package.
-zip = { version = "9.8", default-features = false, features = ["deflate-flate2"] }
 
 
 # WordCraft usa un backend PDF modificado. Los [patch] de una dependencia
@@ -65,3 +64,5 @@ craft-odf = { path = "vendor/craft-odf" }
 craft-flow = { path = "vendor/craft-flow" }
 craft-docx = { path = "vendor/craft-docx" }
 craft-wordmodel = { path = "vendor/craft-wordmodel" }
+# Tables of older Word files (.doc).
+craft-doc-binary = { path = "vendor/craft-doc-binary" }
