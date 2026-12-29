@@ -62,9 +62,6 @@ jobs:
     - name: Run the installed Flatpak
       run: |
         xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- flatpak run io.github.frandavid100.leaf --version
-    - name: Run it the way FlatPark installs it
-      run: |
-        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-*-flatpark-aarch64.tar.xz
     - uses: actions/upload-artifact@v4
       with:
         name: leaf-flatpak-arm-trial
@@ -74,3 +71,31 @@ jobs:
     - name: Report tests that failed
       if: steps.tests.outcome == 'failure' || steps.interface.outcome == 'failure'
       run: exit 1
+  flatpark:
+    # The same checks as on x86_64, twice, to tell a real fault from a slow runner.
+    name: FlatPark archive on GNOME 51 (${{ matrix.attempt }})
+    needs: arm64
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: leaf-flatpak-arm-trial
+        path: dist
+    - name: Install Flatpak and desktop validation tools
+      run: |
+        sudo apt-get update
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak desktop-file-utils appstream xvfb xauth scrot xcompmgr libgtk-3-bin librsvg2-common fuse3 python3-gi libgtk-4-1 libadwaita-1-0 poppler-utils gdb xclip xdotool xdg-desktop-portal xdg-desktop-portal-gtk dbus-x11 gettext gnome-font-viewer gir1.2-atspi-2.0 at-spi2-core
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    - name: Verify the FlatPark archive at its relocated prefix
+      run: |
+        set -o pipefail
+        xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash packaging/flatpark-smoke.sh dist/Leaf-*-flatpark-aarch64.tar.xz 2>&1 | tee flatpark-smoke.log
+        grep -q FLATPARK_GNOME51_RELOCATION_OK flatpark-smoke.log
