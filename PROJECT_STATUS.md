@@ -1,13 +1,5 @@
 # Current state of Leaf
 
-<!-- candidate-alpha:start -->
-## Candidate: 0.1.0-alpha.48
-
-Brings the fifty improvements David chose on 28/12 and the fix for the space left when
-deleting a word. David's test of the third candidate found four faults; the fourth one
-corrects them and waits for his test of those four and his approval.
-[Scope and limits](docs/ALPHA48_REVIEW.md).
-<!-- candidate-alpha:end -->
 
 ## 28/12/2026 — files, versions, tables and drawings, in the alpha.48 candidate
 
@@ -173,10 +165,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-alpha.47
+## Latest verified release: 0.1.0-alpha.48
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47). Closed issues: #277.
-Still open: #185.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.48). Closed issues: none.
+Still open: #334.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
