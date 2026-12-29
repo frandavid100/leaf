@@ -40,6 +40,12 @@ the document and a finished action is a message only if it offers something to d
 offers Undo instead of asking. Dialogs apply changes at once unless they need several values
 together. The recovery copy is always on.
 
+## Published and verified automatically: 0.1.0-alpha.48
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## 28/12/2026 — everyday entries in sight, the rest one level down
 
 David approved items 92 and 93 of his second list: shorter menus and fewer preferences, for
@@ -47,17 +53,12 @@ an editor compatible with Word but simple and in line with GNOME. A new menu ent
 level down unless it is used in most documents, and a new preference needs a reason why a
 good default is not enough. No function is removed without asking him.
 
-## Published and verified automatically: 0.1.0-alpha.48
-
-The candidate's exact bytes are published after passing every native and
-installation check. Source, tag and thirteen public files are verified before
-closing none. [Identity and limits](LATEST_RELEASE.md).
-
-## 28/12/2026 — alpha.48 candidate, not authorized for publication
+## 29/12/2026 — alpha.48 published after David's tests
 
 David asked for a list of simple and important improvements, chose fifty and approved them
 all. They are in one pull request (#326), with the word deletion fix from his alpha.47 test.
-He has not tested them, so publication needs his approval of this candidate.
+He tested the third candidate, where four of nineteen checks failed, and the fourth, where one
+detail of a list remained, and asked to publish the fourth.
 [Scope and limits](ALPHA48_REVIEW.md).
 
 ## Published and verified automatically: 0.1.0-alpha.47
@@ -536,7 +537,6 @@ precedence over historical proposals; a roadmap does not by itself authorize new
 | Testing with people | Wait until users are available. | Distinguish automated success from human testing; do not block independent work. |
 | Screenshots | Use real public screenshots provided by David; the main one is already included in the README. | Keep provenance; do not replace them with CI screenshots. Internal screenshots are for validation only. |
 | Translations | English/Spanish available; collaboration through PO files. Weblate prepared for `main`; registration/authorization pending from David. | Do not repeat the remote access; keep messages/placeholders and gettext tools. |
-| Indexes read from a file | Saving updates their page numbers and leaves their entries; Update rebuilds them. | Authors edit the entries by hand: rebuilding on every save lost that in 4.9% of real documents. |
 | Corpus | Extensive manual checks when justified. | Do not impose the full corpus per version; use small regression tests for specific failures. |
 | FlatPark | Publish the `/app` tree in `Leaf-<version>-flatpark-x86_64.tar.xz`, without a containing folder. | Resources relative to the executable; validate extraction under `/app/extra/leaf` with GNOME 51 before publishing. Notify FlatPark of desktop/icon/metainfo changes and new runtime requirements. Confirm publication in its catalog separately. |
 | Distribution | Experimental GitHub Flatpak, GNOME 49, minimal permissions and portals. | A new release requires identifiable sources and installed tests. Do not start Flathub automatically. |

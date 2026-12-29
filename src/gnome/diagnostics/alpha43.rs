@@ -716,6 +716,13 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         .await;
         assert_eq!(pictures::border_style(outline().as_ref()), "dashed");
         elements.prepare("image");
+        find_widget(
+            &format_dock::body(&elements.pop).unwrap(),
+            "image-subject-size",
+        )
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
         settle().await;
         assert!(
             picture.width.is_mapped(),

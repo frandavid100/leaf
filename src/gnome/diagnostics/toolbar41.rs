@@ -296,7 +296,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             find_widget(&window, "more-tool-elements-image").is_some(),
             "it moves to the options of its section"
         );
-        place(&dialog, "elements", "image", Placement::IfRoom).await;
+        place(&dialog, "elements", "image", Placement::Always).await;
         assert!(
             find_widget(&ui.format_toolbar, "format-quick-image")
                 .unwrap()
@@ -534,6 +534,8 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         let mut modes = wordcraft_gnome::preferences::toolbar_placements("elements");
         modes.iter_mut().find(|(id, _)| id == "table").unwrap().1 =
             wordcraft_gnome::toolbar::Placement::IfRoom;
+        modes.iter_mut().find(|(id, _)| id == "image").unwrap().1 =
+            wordcraft_gnome::toolbar::Placement::Always;
         wordcraft_gnome::preferences::set_toolbar_placements("elements", &modes).unwrap();
         // Keep a real application window alive while the tested last workspace
         // closes, so GTK versions cannot end the loop before final assertions.
@@ -585,7 +587,7 @@ pub(in crate::gnome) fn reopen(ui: &Rc<Ui>, app: &Application) {
     );
     assert_eq!(
         modes.iter().find(|(id, _)| id == "image").unwrap().1,
-        wordcraft_gnome::toolbar::Placement::IfRoom
+        wordcraft_gnome::toolbar::Placement::Always
     );
     assert_eq!(
         modes.iter().find(|(id, _)| id == "toc").unwrap().1,
