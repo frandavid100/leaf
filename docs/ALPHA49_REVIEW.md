@@ -16,6 +16,8 @@ functions: only fixes follow until the beta.
 | [#342](https://github.com/frandavid100/leaf/pull/342) | Long editing sessions: undo and speed of Replace All, short drop caps |
 | [#343](https://github.com/frandavid100/leaf/pull/343) | Missing characters are reported on macOS too |
 | [#344](https://github.com/frandavid100/leaf/pull/344) | Markdown and RTF files are saved in place |
+| [#346](https://github.com/frandavid100/leaf/pull/346) | Windows checks; nothing changes in Leaf |
+| [#347](https://github.com/frandavid100/leaf/pull/347) | Indexes of older Word files, and no empty pages before an object that fills the page |
 
 [Current state](../PROJECT_STATUS.md) describes each change with its tests, and
 [current decisions](DECISIONS.md) why the menus are as they are. No issue is closed: the ARM
@@ -32,6 +34,6 @@ package of #334 is built after publishing.
 
 ## Pending
 
-- David's test, above all the menus.
-- Repeating the 10,000 documents and the long sessions with this candidate.
+- David's approval to publish. He approved the menus on 29/12 with a trial build.
+- Trying the package on Windows, macOS and ARM: each is built separately.
 - Nothing was tried in Microsoft Word.
