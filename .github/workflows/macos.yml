@@ -6,6 +6,11 @@ on:
         description: Publish the verified package as a macOS prerelease (only after David approves it)
         type: boolean
         default: false
+      runner:
+        description: Only macos-15 can publish; the others are for testing when GitHub has no free macos-15 Mac
+        type: choice
+        options: [macos-15, macos-14, macos-26]
+        default: macos-15
   push:
     branches: [main]
     paths:
@@ -15,11 +20,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: leaf-macos-preview
+  group: leaf-macos-preview-${{ inputs.runner || 'macos-15' }}
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 120
     env:
       CARGO_BUILD_JOBS: '2'
@@ -48,7 +53,7 @@ jobs:
       - name: Check translations and native build
         run: |
           python3 tools/update_translations.py --check --compile
-          cargo test --locked
+          cargo test --locked --no-fail-fast
           cargo build --release --locked --features gui --bin wordcraft-gnome
       - name: Create, relocate, and smoke-test Apple Silicon app
         run: |
@@ -69,7 +74,7 @@ jobs:
   publish:
     needs: build
     # A push only builds. Publishing is always a deliberate choice, from main or a release tag.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && inputs.runner == 'macos-15' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
