@@ -2,19 +2,19 @@
 
 This optional package targets **Ubuntu 26.10 on amd64 (Intel/AMD 64-bit)**.
 It does not require Flatpak, Flathub or Snap. It uses Ubuntu’s GTK/libadwaita
-libraries and the same optimized binary as the published Linux alpha.47.
-The alpha.47 package passed the [same checks](https://github.com/frandavid100/leaf/actions/runs/52273734306)
+libraries and the same optimized binary as the published Linux alpha.48.
+The alpha.48 package passed the [same checks](https://github.com/frandavid100/leaf/actions/runs/52470668690)
 before it was added to its release. The first package passed [Ubuntu package CI](https://github.com/frandavid100/leaf/actions/runs/43036417792).
 It remains an experimental package for volunteer desktop testing.
 
 ## Install
 
-Download `leaf_0.1.0.alpha.47-1ubuntu26.10.1_amd64.deb`
-from [alpha.47](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.47).
+Download `leaf_0.1.0.alpha.48-1ubuntu26.10.1_amd64.deb`
+from [alpha.48](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.48).
 In the download directory:
 
 ```sh
-sudo apt install ./leaf_0.1.0.alpha.47-1ubuntu26.10.1_amd64.deb
+sudo apt install ./leaf_0.1.0.alpha.48-1ubuntu26.10.1_amd64.deb
 ```
 
 APT obtains the required libraries from your configured Ubuntu repositories.
