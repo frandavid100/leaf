@@ -423,3 +423,26 @@ fn automatic_text_is_read_on_dark_shading_and_patterns() {
     let sparse = table.rows[1].cells[1].props.shading.unwrap();
     assert!(sparse != Rgb::WHITE && sparse.luma() > 200.0, "{sparse:?}");
 }
+
+/// Word may wrap the letter's own paragraph, or the text it starts, in custom XML.
+#[test]
+fn a_drop_cap_joins_its_text_through_custom_xml() {
+    let para = |properties: &str, text: &str| {
+        format!("<w:p><w:pPr>{properties}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>")
+    };
+    let wrap = |inner: &str| format!(r#"<w:customXml w:element="part">{inner}</w:customXml>"#);
+    let letter = para(
+        r#"<w:keepNext/><w:framePr w:dropCap="drop" w:lines="3" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>"#,
+        "O",
+    );
+    let (rest, next) = (para("", "nce"), para("", "Next"));
+    for (name, body) in [
+        ("cap-letter.docx", [wrap(&letter), rest.clone()].concat()),
+        ("cap-text.docx", [letter.clone(), wrap(&rest)].concat()),
+        ("cap-both.docx", [wrap(&letter), wrap(&rest)].concat()),
+    ] {
+        let path = docx(name, &[body, next.clone()].concat(), "", "");
+        assert_eq!(text(&open_document(&path).unwrap()), "Once\nNext", "{name}");
+        std::fs::remove_file(path).unwrap();
+    }
+}

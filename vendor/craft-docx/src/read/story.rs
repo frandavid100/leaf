@@ -119,6 +119,9 @@ pub struct StoryCtx {
     pub in_hf: bool,
     /// Reading a table cell's paragraphs (not a text box inside one).
     in_cell: bool,
+    /// The last paragraph read was a drop cap's frame: the next one is its text, also when a
+    /// wrapper (`w:customXml`) stands between. One that has its letter already is no frame.
+    after_frame: bool,
 }
 
 /// Paragraph content under construction.

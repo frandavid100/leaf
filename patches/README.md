@@ -189,6 +189,7 @@ wrote the squeezed size. The picture now keeps its own size and place, also in g
 top of the ones above. Word keeps the letter in a paragraph of its own before the one it starts. A
 paragraph of up to 16 letters that had already been put together was taken for that letter again,
 and swallowed the next paragraph. Saving also dropped the drop cap of a paragraph of one letter.
+The letter and its text are joined also when custom XML stands around either of them.
 
 ### Word documents in ODT
 
