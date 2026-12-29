@@ -122,7 +122,7 @@ fn next(s: &Session, pos: &Pos, deeper: bool) -> Option<Step> {
     let paragraph = s.doc.para_at(pos)?;
     let current = numbering(s, paragraph)?;
     let from_style = paragraph.props.numbering.is_none();
-    let another = other_level(s, paragraph, current, from_style, deeper);
+    let another = other_level(s, pos, paragraph, current, deeper);
     let list_left = list_indent(s, paragraph, current, from_style)?;
     let left = paragraph.props.indent_left.unwrap_or(list_left);
     let step = s.doc.settings.default_tab.max(1.0);
@@ -130,7 +130,7 @@ fn next(s: &Session, pos: &Pos, deeper: bool) -> Option<Step> {
         return another.or_else(|| (current.level < DEEPEST).then_some(Step::Indent(left + step)));
     }
     // An item moved as a whole goes back the same way.
-    if left > list_left && other_level(s, paragraph, current, from_style, true).is_none() {
+    if left > list_left && other_level(s, pos, paragraph, current, true).is_none() {
         return Some(if left - step > list_left {
             Step::Indent(left - step)
         } else {
@@ -143,9 +143,9 @@ fn next(s: &Session, pos: &Pos, deeper: bool) -> Option<Step> {
 /// The level below or above in the same list, or the style that stands for it.
 fn other_level(
     s: &Session,
+    pos: &Pos,
     p: &Paragraph,
     current: NumRef,
-    from_style: bool,
     deeper: bool,
 ) -> Option<Step> {
     let level = if deeper {
@@ -154,14 +154,20 @@ fn other_level(
         current.level.checked_sub(1)
     };
     let definition = level.and_then(|level| s.doc.numbering.level(current.num, level));
-    if from_style {
+    if let Some(style) = standing_for(s, p, current) {
         let linked = definition
             .and_then(|level| level.style.as_deref())
             .and_then(|id| s.doc.styles.get(id));
-        let style = p.props.style.as_deref();
-        let related = || related_style(s, s.doc.styles.get(style?)?, deeper);
-        if let Some(style) = linked.or_else(related) {
+        if let Some(style) = linked {
             return Some(Step::Style(style.id.clone()));
+        }
+        if let Some(target) = related_style(s, style, deeper) {
+            let numbering = target.para.numbering?;
+            return Some(if keeps_style(s, pos, p, target) {
+                Step::Level(numbering)
+            } else {
+                Step::Style(target.id.clone())
+            });
         }
     }
     definition.filter(|level| visible(level))?;
@@ -169,6 +175,38 @@ fn other_level(
         num: current.num,
         level: level?,
     }))
+}
+
+/// The style that gives an item its level: its own, or the one of the family whose list was
+/// applied to it by `keeps_style`.
+fn standing_for<'a>(s: &'a Session, p: &Paragraph, current: NumRef) -> Option<&'a Style> {
+    let own = s.doc.styles.get(p.props.style.as_deref()?)?;
+    if p.props.numbering.is_none() {
+        return Some(own);
+    }
+    std::iter::successors(Some(own), |style| related_style(s, style, true))
+        .chain(std::iter::successors(Some(own), |style| {
+            related_style(s, style, false)
+        }))
+        .find(|style| style.para.numbering == Some(current))
+}
+
+/// Whether a new level must leave the style alone. Word's list styles drop the space between
+/// paragraphs of the same style, so changing only one of them would push the items apart. The
+/// item then takes the list of the other style, unless an item beside it already has that style.
+fn keeps_style(s: &Session, pos: &Pos, p: &Paragraph, target: &Style) -> bool {
+    if p.props.style.as_deref() == Some(target.id.as_str())
+        || !s.doc.styles.resolve_para(&p.props).contextual_spacing
+    {
+        return false;
+    }
+    let last = pos.path.last();
+    let beside = |last: Option<usize>| {
+        let path = pos.path.with_last(last?);
+        s.doc.para(pos.story, &path)?.props.style.as_deref()
+    };
+    let beside = [beside(last.checked_sub(1)), beside(last.checked_add(1))];
+    beside.contains(&p.props.style.as_deref()) && !beside.contains(&Some(target.id.as_str()))
 }
 
 /// Word's list styles come in families, one per level: "List Bullet", "List Bullet 2"…

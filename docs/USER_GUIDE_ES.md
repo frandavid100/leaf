@@ -57,7 +57,7 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   El papel es A4 o Carta según la región del equipo.
 - Tab escribe un tabulador y, al principio de un elemento de lista, baja un nivel;
   Mayús+Tab hace lo contrario. En las listas que vienen de un estilo de Word, como «List
-  Bullet», pasa al estilo del nivel siguiente. F6 sale del documento con el teclado. Re Pág y Av Pág
+  Bullet», toma el punto del nivel siguiente sin separarse de los demás elementos. F6 sale del documento con el teclado. Re Pág y Av Pág
   mueven el cursor lo que se ve en la ventana. Alt+Mayús+↑ y Alt+Mayús+↓ mueven el párrafo.
 - Ctrl+Mayús+Espacio inserta un espacio que no se separa al final de la línea. Mayús+F3
   alterna minúsculas, mayúsculas e iniciales. Ctrl+Mayús+X tacha; Ctrl+Mayús+P y
