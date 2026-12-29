@@ -2,6 +2,7 @@
 //! `long_sessions INPUT OUT_DIR SEED ROUNDS EDITS [docx|odt] [PICTURE]` prints one JSON line.
 //! Each round edits as the interface does, undoes and redoes it all, saves and opens the file
 //! again. The same arguments always give the same session.
+//! `until-killed INPUT DIR SEED PICTURE` and `after-kill DIR` try the recovery copy.
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, path::Path};
 use wordcraft_doc::{Document, Pos, StoryRef};
@@ -560,6 +561,74 @@ fn lost(a: &Document, b: &Document) -> BTreeMap<String, Value> {
     out
 }
 
+fn pick(dice: &mut Dice) -> &'static (&'static str, usize, Act) {
+    let mut roll = dice.below(ACTS.iter().map(|a| a.1).sum());
+    ACTS.iter()
+        .find(|a| {
+            let hit = roll < a.1;
+            roll = roll.saturating_sub(a.1);
+            hit
+        })
+        .unwrap()
+}
+
+/// A number for all that a document holds.
+fn sum(doc: &Document) -> Result<u64, String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    let all = serde_json::to_vec(doc).map_err(|e| e.to_string())?;
+    all.hash(&mut hasher);
+    Ok(hasher.finish())
+}
+
+/// Edit with the recovery copy on, and save now and then, until someone stops the program. Each
+/// line tells when a state was reached, and which.
+fn until_killed(input: &Path, root: &Path, seed: u64, picture: &str) -> Outcome {
+    let start = std::time::Instant::now();
+    let mut dice = Dice(seed);
+    let mut s = wordcraft_gnome::open_document(input)?;
+    s.enable_recovery(root.join("recovery"), std::sync::Arc::new(|| {}))?;
+    while !s.recovery_ready() {
+        s.recovery_tick();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    println!("ready");
+    for n in 0.. {
+        let act = pick(&mut dice);
+        let _ = act.2(&mut s, &mut dice, Path::new(picture));
+        s.layout();
+        // Said before the copy can be made, so that no copy holds a state not told here.
+        println!("{} {} {}", start.elapsed().as_millis(), sum(&s.doc)?, act.0);
+        s.recovery_tick();
+        if let Some(error) = s.recovery_error() {
+            println!("error {error}");
+        }
+        if n % 8 == 7 {
+            // Beside the document, as a copy: saving the document itself ends its recovery copy.
+            let mut copy = Session::new(s.doc.clone());
+            saving::save(&mut copy, &root.join("saved.docx"))?;
+            println!("saved");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    Ok(())
+}
+
+/// What is left after that.
+fn after_kill(root: &Path) -> Result<Value, String> {
+    let found = wordcraft_gnome::recovery::inventory(&root.join("recovery"))?;
+    let mut copies = Vec::new();
+    for document in &found.documents {
+        let restored = wordcraft_gnome::recovery::restore(&root.join("recovery"), &document.id)?;
+        copies.push(sum(&restored.doc)?.to_string());
+    }
+    let saved = root.join("saved.docx");
+    let saved = saved
+        .exists()
+        .then(|| wordcraft_gnome::open_document(&saved).err());
+    Ok(json!({"copies": copies, "warning": found.warning, "saved": saved}))
+}
+
 struct Report {
     found: Vec<Value>,
     done: BTreeMap<&'static str, [usize; 2]>,
@@ -589,7 +658,6 @@ fn session(args: &[String], report: &mut Report, facts: &mut Map<String, Value>)
     let known = lost(&first.doc, &s.doc);
     facts.insert("known".into(), json!(known.len()));
     let mut sizes = Vec::new();
-    let total: usize = ACTS.iter().map(|a| a.1).sum();
 
     for round in 0..rounds {
         eprintln!("round {round}");
@@ -598,15 +666,7 @@ fn session(args: &[String], report: &mut Report, facts: &mut Map<String, Value>)
         let mut steps: Vec<(u64, Document, String)> =
             vec![(start, s.doc.clone(), "nothing".into())];
         for n in 0..edits {
-            let mut roll = dice.below(total);
-            let act = ACTS
-                .iter()
-                .find(|a| {
-                    let hit = roll < a.1;
-                    roll = roll.saturating_sub(a.1);
-                    hit
-                })
-                .unwrap();
+            let act = pick(&mut dice);
             eprintln!("{round}.{n} {}", act.0);
             let before = s.doc.clone();
             let mark = s.undo_mark();
@@ -727,6 +787,21 @@ fn session(args: &[String], report: &mut Report, facts: &mut Map<String, Value>)
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match args[0].as_str() {
+        "until-killed" => {
+            let seed = args[3].parse().unwrap();
+            println!(
+                "{:?}",
+                until_killed(Path::new(&args[1]), Path::new(&args[2]), seed, &args[4])
+            );
+            return;
+        }
+        "after-kill" => {
+            println!("{}", json!(after_kill(Path::new(&args[1]))));
+            return;
+        }
+        _ => {}
+    }
     let mut report = Report {
         found: Vec::new(),
         done: BTreeMap::new(),

@@ -42,6 +42,10 @@ fn name_changes(doc: &Document, value: &mut Value) {
     }
 }
 
+fn blank(blocks: &Blocks) -> bool {
+    matches!(blocks.iter().map(|b| &**b).collect::<Vec<_>>()[..], [Block::Para(p)] if p.text.is_empty())
+}
+
 pub fn walk(doc: &Document, blocks: &Blocks, out: &mut Shape) {
     for block in blocks.iter() {
         match &**block {
@@ -173,11 +177,14 @@ pub fn shape(doc: &Document) -> (Shape, Shape) {
     walk(doc, &doc.body, &mut body);
     // Notes go in the order of their marks: one whose mark was deleted is no longer there.
     let mut notes: Vec<_> = Vec::new();
+    // Nor are a header no section uses, and the text of a box that was deleted.
+    let mut used = std::collections::BTreeSet::new();
     for story in
         std::iter::once(StoryRef::Body).chain(doc.parts.keys().map(|id| StoryRef::Part(*id)))
     {
         for path in doc.para_paths(story) {
             for object in doc.para(story, &path).iter().flat_map(|p| &p.objects) {
+                used.extend(object.text_boxes());
                 if let InlineObject::NoteRef { id, .. } = object
                     && story != StoryRef::Part(*id)
                     && !notes.contains(id)
@@ -189,8 +196,6 @@ pub fn shape(doc: &Document) -> (Shape, Shape) {
     }
     let is_note =
         |part: &wordcraft_doc::Part| matches!(part.kind, PartKind::Footnote | PartKind::Endnote);
-    // A header that no section uses any more is not written.
-    let mut used = std::collections::BTreeSet::new();
     for (_, section) in doc.sections() {
         for set in [&section.headers, &section.footers] {
             used.extend([set.default, set.first, set.even].into_iter().flatten());
@@ -201,7 +206,9 @@ pub fn shape(doc: &Document) -> (Shape, Shape) {
         .parts
         .iter()
         .filter(|(id, part)| match part.kind {
-            PartKind::Header | PartKind::Footer => used.contains(id),
+            // A header left empty is not saved either.
+            PartKind::Header | PartKind::Footer => used.contains(id) && !blank(&part.blocks),
+            PartKind::TextBox => used.contains(id),
             _ => !is_note(part),
         })
         .map(|(_, part)| part)

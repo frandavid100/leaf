@@ -1,0 +1,39 @@
+diff --git a/craft-docx/src/read/story/blocks.rs b/craft-docx/src/read/story/blocks.rs
+index 6170b43..0e69a49 100644
+--- a/craft-docx/src/read/story/blocks.rs
++++ b/craft-docx/src/read/story/blocks.rs
+@@ -10,12 +10,16 @@ impl Reader<'_> {
+         if depth > crate::xml::MAX_DEPTH {
+             return;
+         }
++        // The letter's frame just read. A short paragraph that has its letter already is not one.
++        let mut frame = false;
+         for e in parent.els() {
+             match e.name.as_str() {
+                 "w:p" => {
+                     let p = self.read_para(sc, e, rels, depth);
++                    let after_frame = std::mem::replace(&mut frame, p.props.drop_cap.is_some());
+                     // A framed drop-cap paragraph merges into the paragraph it starts.
+-                    if let Some(Block::Para(prev)) = out.last().map(|b| &**b)
++                    if after_frame
++                        && let Some(Block::Para(prev)) = out.last().map(|b| &**b)
+                         && prev.props.drop_cap.is_some()
+                         && prev.section.is_none()
+                         && prev.text.len() <= 16
+diff --git a/craft-docx/src/write/story/para.rs b/craft-docx/src/write/story/para.rs
+index 5c41a39..1f7b1c8 100644
+--- a/craft-docx/src/write/story/para.rs
++++ b/craft-docx/src/write/story/para.rs
+@@ -22,10 +22,10 @@ impl Writer<'_> {
+     pub(super) fn para(&mut self, w: &mut W, p: &Paragraph, rels: &mut PartRels, top: bool, depth: usize) {
+         // Which content control markers are written inline (set by `blocks`).
+         let inline = std::mem::take(&mut self.inline_controls);
+-        // A drop cap is a separate framed paragraph holding the first character.
++        // A drop cap is a separate framed paragraph holding the first character. The rest follows,
++        // even empty: Word and we take the paragraph after a frame as the one it starts.
+         if let Some(lines) = p.props.drop_cap.filter(|l| *l > 0)
+             && let Some(first) = p.text.chars().next().filter(|c| !matches!(*c, craft_wordmodel::para::OBJ | '\t' | '\n' | '\u{c}' | '\u{e}'))
+-            && p.text.len() > first.len_utf8()
+         {
+             let mut head = p.clone();
+             let tail = head.split_off(first.len_utf8()).ok();

@@ -3,8 +3,9 @@
 
     long_sessions.py run DIR OUT [--every N] [--rounds N] [--edits N] [--kind docx|odt]
     long_sessions.py report OUT
+    long_sessions.py kill DIR OUT [--every N]    stop Leaf's code while it edits, and recover
 """
-import argparse, collections, json, os, resource, subprocess, sys, time
+import argparse, collections, json, os, random, resource, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -41,6 +42,54 @@ def run(args):
             w.flush()
     print(f"{len(files)} sessions in {time.time() - start:.0f} s")
     report(args)
+
+
+def kill(args):
+    picture = next(ROOT.glob("docs/issue-evidence/152/*.png"))
+    files = [f for f in sorted(args.dir.iterdir()) if f.suffix in (".docx", ".doc", ".odt")]
+    files = files[args.first :: args.every]
+
+    def one(path):
+        folder = args.out / path.stem
+        shutil.rmtree(folder, ignore_errors=True)
+        (folder / "recovery").mkdir(parents=True)
+        # Copies are made every ten seconds.
+        seconds = random.Random(f"{args.seed}{path.name}").uniform(11, 24)
+        command = [args.worker, "until-killed", path, folder, args.seed, picture]
+        with (folder / "log").open("w") as log:
+            p = subprocess.Popen([str(a) for a in command], stdout=log, stderr=subprocess.DEVNULL)
+            time.sleep(seconds)
+            p.kill()
+            p.wait()
+        lines = (folder / "log").read_text().split("\n")[:-1]
+        states = [line.split(" ", 2) for line in lines if line[:1].isdigit()]
+        try:
+            after = subprocess.run([str(args.worker), "after-kill", str(folder)], capture_output=True, text=True, timeout=60)
+            left = json.loads(after.stdout.strip().split("\n")[-1])["Ok"]
+        except (subprocess.TimeoutExpired, ValueError, KeyError, IndexError) as e:
+            return path.name, "not recovered: " + repr(e)[:200], 0
+        errors = [line for line in lines if line.startswith(("error", "Err"))]
+        if errors or left["warning"]:
+            return path.name, f"told: {(errors or [left['warning']])[0]}", 0
+        if left["saved"]:
+            return path.name, f"the saved copy does not open: {left['saved']}", 0
+        if len(left["copies"]) != 1:
+            return path.name, f"{len(left['copies'])} copies after {len(states)} edits", 0
+        found = [int(state[0]) for state in states if state[1] == left["copies"][0]]
+        if not found:
+            return path.name, "the copy is not any state of the document", 0
+        shutil.rmtree(folder)
+        return path.name, "recovered", int(states[-1][0]) - found[-1]
+
+    with ThreadPoolExecutor(os.cpu_count() * 3) as pool:
+        results = list(pool.map(one, files))
+    kinds = collections.defaultdict(list)
+    for name, kind, _ in results:
+        kinds[kind].append(name)
+    for kind, names in sorted(kinds.items(), key=lambda k: -len(k[1])):
+        print(f"{len(names):4}  {kind}  ({', '.join(names[:4])})")
+    lost = sorted(ms for _, kind, ms in results if kind == "recovered") or [0]
+    print(f"work lost: {lost[len(lost) // 2] / 1000} s in the middle, {lost[-1] / 1000} s at most")
 
 
 def report(args):
@@ -89,6 +138,14 @@ def main():
     q = sub.add_parser("report")
     q.add_argument("out", type=Path)
     q.set_defaults(run=report)
+    k = sub.add_parser("kill")
+    k.add_argument("dir", type=Path)
+    k.add_argument("out", type=Path)
+    k.add_argument("--every", type=int, default=50)
+    k.add_argument("--first", type=int, default=0)
+    k.add_argument("--seed", type=int, default=1)
+    k.add_argument("--worker", type=Path, default=WORKER)
+    k.set_defaults(run=kill)
     args = p.parse_args()
     args.run(args)
 

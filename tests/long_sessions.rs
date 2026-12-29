@@ -103,3 +103,30 @@ fn replacing_all_matches_is_the_same_as_replacing_each() {
         }
     }
 }
+
+/// Word keeps the letter in a paragraph of its own before the one it starts.
+#[test]
+fn a_drop_cap_in_a_short_paragraph_keeps_the_paragraphs_apart() {
+    let path = std::env::temp_dir().join(format!("leaf-drop-cap-{}.docx", std::process::id()));
+    for first in ["A", "The ", "The first paragraph is longer than a word."] {
+        let mut s = Session::new(Document::from_text(&format!("{first}\nSecond\nThird")));
+        s.run("insert.dropCap", &json!({})).unwrap();
+        for _ in 0..2 {
+            wordcraft_gnome::saving::save(&mut s, &path).unwrap();
+            s = wordcraft_gnome::open_document(&path).unwrap();
+            let paragraphs: Vec<_> = s
+                .doc
+                .para_paths(StoryRef::Body)
+                .iter()
+                .map(|path| s.doc.para(StoryRef::Body, path).unwrap())
+                .map(|p| (p.text.to_string(), p.props.drop_cap))
+                .collect();
+            let expected = [(first, Some(3)), ("Second", None), ("Third", None)];
+            assert_eq!(
+                paragraphs,
+                expected.map(|(text, cap)| (text.to_owned(), cap))
+            );
+        }
+    }
+    std::fs::remove_file(path).unwrap();
+}
