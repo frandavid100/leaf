@@ -18,6 +18,11 @@ Published and verified; this maintenance release claims no issue closures. See [
 | [#346](https://github.com/frandavid100/leaf/pull/346) | Windows checks; nothing changes in Leaf |
 | [#347](https://github.com/frandavid100/leaf/pull/347) | Indexes of older Word files, and no empty pages before an object that fills the page |
 
+David approved the menus with a trial build, and the publication, on 29/12. The first two candidates
+(52556078056 and 52573020863) stopped at a check of the installed package that inherited the toolbar
+of an earlier check. [#350](https://github.com/frandavid100/leaf/pull/350) and
+[#351](https://github.com/frandavid100/leaf/pull/351) fixed the check; Leaf did not change.
+
 [Current state](../PROJECT_STATUS.md) describes each change with its tests, and
 [current decisions](DECISIONS.md) why the menus are as they are. No issue is closed: the ARM
 package of #334 is built after publishing.
@@ -33,6 +38,5 @@ package of #334 is built after publishing.
 
 ## Pending
 
-- David's approval to publish. He approved the menus on 29/12 with a trial build.
 - Trying the package on Windows, macOS and ARM: each is built separately.
 - Nothing was tried in Microsoft Word.
