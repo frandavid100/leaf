@@ -39,7 +39,8 @@ jobs:
         run: |
           $run = $env:REQUESTED_RUN
           if (!$run) {
-            $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id'
+            # Releases are built from their tag, so the newest build is not always on main.
+            $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id'
           }
           if ($run -notmatch '^\d+$') { throw 'Invalid run' }
           $found = gh api "repos/$env:GH_REPO/actions/runs/$run" | ConvertFrom-Json
@@ -60,6 +61,12 @@ jobs:
             dist/store/*.msix
             dist/store/package.json
           retention-days: 30
+      # The same package without a ZIP around it, ready to send to the Store.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/store/*.msix
+          archive: false
+          retention-days: 90
 
   use:
     needs: package

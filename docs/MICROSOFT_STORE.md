@@ -14,8 +14,9 @@ types, waits for the recovery copy, saves through the Windows dialog and uninsta
 The [workflow](../.github/workflows/microsoft-store.yml) also runs the Windows App
 Certification Kit. It publishes nothing.
 
-- `packaging/microsoft-store/identity.json` holds test values. Replace them with those
-  of **Product identity** in Partner Center. The names must match exactly.
+- `packaging/microsoft-store/identity.json` holds the values of **Product identity** in
+  Partner Center. They are public and must match exactly. "Leaf" was taken in the Store, so
+  the program is listed there as "Leaf Documents".
 - Store versions are four numbers that always grow: alpha.49-windows.1 is 1.0.491.0 and
   beta.1-windows.1 is 1.0.10011.0. A final version still needs its own rule.
 - Preferences and recovery copies are kept in the private folder of the package
