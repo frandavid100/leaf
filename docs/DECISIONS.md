@@ -45,6 +45,12 @@ an editor compatible with Word but simple and in line with GNOME. A new menu ent
 level down unless it is used in most documents, and a new preference needs a reason why a
 good default is not enough. No function is removed without asking him.
 
+## Published and verified automatically: 0.1.0-alpha.48
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## 28/12/2026 — alpha.48 candidate, not authorized for publication
 
 David asked for a list of simple and important improvements, chose fifty and approved them
