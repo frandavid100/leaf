@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `29d641c88f1fbde9b91125d329fbe07cfb09bbbf` of
+- Engine/doc/render: `6734c8d9a876255fe6b39115fdd9f6682904ac2a` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -59,6 +59,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Floating table across pages | storytold/wordcraft#2463 | A floating table that doesn't fit beside its paragraph's text runs on across pages. | `tests/engine_changes.rs` |
 | Table after a floating table | storytold/wordcraft#3332 | A table in the text starts below the floating table that its first row would meet. | `tests/engine_changes.rs` |
 | Floating tables kept apart | storytold/wordcraft#5080, and own rules not proposed upstream yet | Text and floating tables make room for each other; one placed above its paragraph moves whole to the next page, as in the page breaks that Word saved. | `tests/engine_changes.rs` |
+| No LastResort on macOS | Own, not proposed upstream yet | macOS's LastResort font, which draws a box for any character, is not used as a substitute, so an incomplete PDF is reported. | `tests/pdf_missing.rs` on macOS; engine: `crates/fonts/src/fontdb/tests/sysfonts.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and
