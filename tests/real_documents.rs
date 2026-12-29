@@ -210,7 +210,6 @@ fn odt_keeps_the_style_of_the_following_paragraph() {
     let path = file("next.odt");
     // Twice: the second save starts from what the first one wrote.
     for _ in 0..2 {
-        assert!(!saving::requires_docx(&s));
         saving::save(&mut s, &path).unwrap();
         s = open_document(&path).unwrap();
         let style = |name: &str| {

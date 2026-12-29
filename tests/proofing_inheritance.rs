@@ -40,25 +40,26 @@ fn defaults_preserve_explicit_fragments_and_restore_inheritance_with_undo() {
     assert!(!props(&s, 1).no_proof);
 }
 #[test]
-fn docx_keeps_defaults_exceptions_and_disabled_review_while_odt_is_guarded() {
+fn files_keep_defaults_exceptions_and_disabled_review() {
     let mut s = Session::new(Document::from_text("heredado\nEnglish exception"));
     d::apply(&mut s, "es-ES", false).unwrap();
     para(&mut s, 1);
     d::text(&mut s, "en-US").unwrap();
-    let path = std::env::temp_dir().join(format!(
-        "leaf-proof-inheritance-{}.docx",
-        std::process::id()
-    ));
-    saving::save(&mut s, &path).unwrap();
-    let mut reopened = open_document(&path).unwrap();
-    assert_eq!(d::language(&reopened), "es-ES");
-    assert!(!d::review(&reopened));
-    para(&mut reopened, 0);
-    assert_eq!(d::choice(&reopened), "default");
-    para(&mut reopened, 1);
-    assert_eq!(d::choice(&reopened), "en-US");
-    assert!(saving::format_preservation_error(&reopened, &path.with_extension("odt")).is_some());
-    std::fs::remove_file(path).unwrap();
+    for ext in ["docx", "odt"] {
+        let path = std::env::temp_dir().join(format!(
+            "leaf-proof-inheritance-{}.{ext}",
+            std::process::id()
+        ));
+        saving::save(&mut s, &path).unwrap();
+        let mut reopened = open_document(&path).unwrap();
+        assert_eq!(d::language(&reopened), "es-ES");
+        assert!(!d::review(&reopened));
+        para(&mut reopened, 0);
+        assert_eq!(d::choice(&reopened), "default");
+        para(&mut reopened, 1);
+        assert_eq!(d::choice(&reopened), "en-US");
+        std::fs::remove_file(path).unwrap();
+    }
 }
 #[test]
 fn changing_defaults_is_protected_and_caret_default_uses_inheritance() {

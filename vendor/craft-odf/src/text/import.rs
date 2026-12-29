@@ -406,6 +406,9 @@ fn number_headings(doc: &mut Document, levels: &[super::styles::ListLevel]) {
         if let Some(a) = src.label.and_then(|l| l.align) {
             level.align = a;
         }
+        if let Some(l) = src.label {
+            level.suffix = l.follow;
+        }
         match src.label.filter(|_| src.ordered) {
             Some(l) => {
                 level.format = l.format;

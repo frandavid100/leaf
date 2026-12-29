@@ -103,14 +103,13 @@ impl<'a> Place<'a> {
 }
 
 /// A cropped picture's `fo:clip` (§20.179: top, right, bottom, left, in lengths of its original
-/// size, its pixels at 96 per inch); empty for one not cropped or whose size can't be read.
+/// size); empty for one not cropped or whose size can't be read.
 fn clip_attr(img: &model::Img) -> String {
     let [l, t, r, b] = img.crop.map(|c| if c.is_finite() { c.clamp(0.0, 0.99) } else { 0.0 });
     if l + t + r + b <= 0.0 {
         return String::new();
     }
-    let Some((pw, ph)) = model::image_px(&img.data).filter(|(w, h)| *w > 0 && *h > 0) else { return String::new() };
-    let (w, h) = (pw as f32 * 0.75, ph as f32 * 0.75);
+    let Some((w, h)) = crate::text::body::drawing::original_size(&img.data) else { return String::new() };
     format!(" fo:clip=\"rect({}, {}, {}, {})\"", pt(t * h), pt(r * w), pt(b * h), pt(l * w))
 }
 
@@ -177,7 +176,7 @@ pub(in crate::text) fn shape_look_attrs(look: &model::BoxLook, defs: &mut crate:
     a.push_str(&fill_attrs(look.fill.as_ref(), false, defs, prefix));
     // Its size is its own unless it resizes to fit its text (LibreOffice otherwise grows and
     // shrinks a shape with text to it).
-    a.push_str(&format!(" draw:auto-grow-height=\"{}\" draw:auto-grow-width=\"false\"", look.auto_fit));
+    a.push_str(&format!(" draw:auto-grow-height=\"{}\" draw:auto-grow-width=\"false\" fo:wrap-option=\"wrap\"", look.auto_fit));
     if let Some(inset) = look.inset {
         let [l, t, r, b] = inset.map(|v| if v.is_finite() { v.clamp(0.0, 1584.0) } else { 0.0 });
         a.push_str(&format!(

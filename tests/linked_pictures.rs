@@ -3,6 +3,7 @@ use serde_json::json;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use wordcraft_engine::Session;
+use wordcraft_gnome::losses::{self, Part};
 use wordcraft_gnome::{open_document, pdf_export, pictures, saving};
 
 const RELATIONSHIP: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -157,15 +158,17 @@ fn linked_pictures_travel_with_copy_and_paste() {
 }
 
 #[test]
-fn formats_that_cannot_hold_linked_pictures_say_so() {
+fn odt_keeps_linked_pictures_and_pdf_says_it_cannot() {
     let dir = folder();
     let original = dir.join("original.docx");
     fixture(&original);
     let mut s = open_document(&original).unwrap();
-    assert!(saving::requires_docx(&s));
     let odt = dir.join("texto.odt");
-    assert!(saving::save(&mut s, &odt).is_err());
-    assert!(!odt.exists());
+    saving::save(&mut s, &odt).unwrap();
+    assert_eq!(losses::only_for_leaf(&s.doc), [Part::LinkedPictures]);
+    let back = dir.join("vuelta.docx");
+    saving::save(&mut open_document(&odt).unwrap(), &back).unwrap();
+    assert_kept(&back);
     let missing = pdf_export::export_if_complete(&mut s, &dir.join("texto.pdf"))
         .unwrap()
         .expect("the PDF lacks the linked pictures");

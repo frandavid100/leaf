@@ -1795,9 +1795,6 @@ msgstr "Keywords"
 msgid "Category"
 msgstr "Category"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Save as DOCX to preserve the category."
-
 msgid "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
 msgstr "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
 
@@ -2155,9 +2152,6 @@ msgstr "Section Break (Odd Page)"
 msgid "Section {number}"
 msgstr "Section {number}"
 
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-
 msgid "Install Additional Languages…"
 msgstr "Install Additional Languages…"
 
@@ -2238,9 +2232,6 @@ msgstr "Each Page"
 
 msgid "Each Section"
 msgstr "Each Section"
-
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
 
 msgid "Custom Column Widths"
 msgstr "Custom Column Widths"
@@ -2712,15 +2703,6 @@ msgstr "After (pt)"
 
 msgid "Language Data"
 msgstr "Language Data"
-
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr "Save as DOCX to preserve caption associations and hidden caption text."
-
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr "Save as DOCX to preserve the original equation structure and formatting."
-
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr "Save as DOCX to preserve all table of contents and automatic field options."
 
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
@@ -4646,30 +4628,6 @@ msgstr "Nothing to Review"
 msgid "Nothing to Show"
 msgstr "Nothing to Show"
 
-msgid "ODT files cannot keep the category of this document. Save it as DOCX."
-msgstr "ODT files cannot keep the category of this document. Save it as DOCX."
-
-msgid "ODT files cannot keep the descriptions of the tables. Save the document as DOCX."
-msgstr "ODT files cannot keep the descriptions of the tables. Save the document as DOCX."
-
-msgid "ODT files cannot keep the effects of the images. Save the document as DOCX."
-msgstr "ODT files cannot keep the effects of the images. Save the document as DOCX."
-
-msgid "ODT files cannot keep the images that are linked to another file. Save the document as DOCX."
-msgstr "ODT files cannot keep the images that are linked to another file. Save the document as DOCX."
-
-msgid "ODT files cannot keep the language and review settings that this document inherits from its styles. Save it as DOCX."
-msgstr "ODT files cannot keep the language and review settings that this document inherits from its styles. Save it as DOCX."
-
-msgid "ODT files cannot keep this kind of break. Save the document as DOCX to use it."
-msgstr "ODT files cannot keep this kind of break. Save the document as DOCX to use it."
-
-msgid "ODT files cannot keep tracked formatting changes. Save the document as DOCX."
-msgstr "ODT files cannot keep tracked formatting changes. Save the document as DOCX."
-
-msgid "ODT files cannot keep tracked moves. Save the document as DOCX."
-msgstr "ODT files cannot keep tracked moves. Save the document as DOCX."
-
 msgid "OpenDocument Text (.odt)"
 msgstr "OpenDocument Text (.odt)"
 
@@ -4963,3 +4921,33 @@ msgstr "Title and Description…"
 
 msgid "Zoom"
 msgstr "Zoom"
+
+msgid "Fields that update by themselves"
+msgstr "Fields that update by themselves"
+
+msgid "Form fields"
+msgstr "Form fields"
+
+msgid "Indexes"
+msgstr "Indexes"
+
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
+msgstr "Leaf does not show these parts completely, and changing the text around them can remove them:"
+
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+
+msgid "Page setup of some sections"
+msgstr "Page setup of some sections"
+
+msgid "Pictures linked to other files"
+msgstr "Pictures linked to other files"
+
+msgid "Protected, hidden or linked sections"
+msgstr "Protected, hidden or linked sections"
+
+msgid "Shown Only in Leaf"
+msgstr "Shown Only in Leaf"
+
+msgid "Tracked moves and formatting changes"
+msgstr "Tracked moves and formatting changes"

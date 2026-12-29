@@ -286,18 +286,3 @@ pub fn description(session: &Session) -> Option<String> {
     let table = session.doc.table(focus.story, &path)?;
     Some(table.props.description.clone().unwrap_or_default())
 }
-
-/// Whether a table has a description, which only DOCX files keep.
-pub fn has_descriptions(doc: &wordcraft_doc::Document) -> bool {
-    fn any(blocks: &[Arc<wordcraft_doc::Block>]) -> bool {
-        blocks.iter().filter_map(|b| b.as_table()).any(|table| {
-            table.props.description.is_some()
-                || table
-                    .rows
-                    .iter()
-                    .flat_map(|row| &row.cells)
-                    .any(|cell| any(&cell.blocks))
-        })
-    }
-    any(&doc.body) || doc.parts.values().any(|part| any(&part.blocks))
-}

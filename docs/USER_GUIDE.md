@@ -11,8 +11,8 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
 - Ctrl+S saves. Ctrl+Shift+S saves a copy: choose Word (DOCX) or OpenDocument (ODT) in the list.
 - Leaf always keeps a recovery copy of unsaved work. To write to the file itself as you type,
   turn on **Preferences › Save Automatically**.
-- Use DOCX for footnotes, equations, contents, floating images and comments. Leaf says so before
-  it would lose something in ODT.
+- ODT files keep the whole document for Leaf. Other applications may not show some parts: a button
+  in the header says which. To share a document like that, use DOCX.
 - The document menu, with three dots, has Undo and Redo, Export (PDF and other formats), Print,
   Page Setup and Document Properties in one window, the zoom, **File** (rename, duplicate, template, password) and **Tools** (word count,
   go to page, compare versions, clean up text, reduce image size). Page Setup has the paper, the

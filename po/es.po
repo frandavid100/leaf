@@ -1795,9 +1795,6 @@ msgstr "Palabras clave"
 msgid "Category"
 msgstr "Categoría"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Guarda en DOCX para conservar la categoría."
-
 msgid "Group bookmarks under navigation headings, combine comment threads in shared bubbles, simplify the spelling sidebar and edit document title, subject, author, keywords and category."
 msgstr "Agrupa los marcadores bajo los títulos, reúne cada hilo de comentarios en una burbuja, simplifica la revisión lateral y permite editar título, asunto, autor, palabras clave y categoría del documento."
 
@@ -2155,9 +2152,6 @@ msgstr "Salto de sección (página impar)"
 msgid "Section {number}"
 msgstr "Sección {number}"
 
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr "Guarda como DOCX para conservar los saltos de columna y las secciones continuas, de página par o de página impar."
-
 msgid "Install Additional Languages…"
 msgstr "Instalar idiomas adicionales…"
 
@@ -2238,9 +2232,6 @@ msgstr "En cada página"
 
 msgid "Each Section"
 msgstr "En cada sección"
-
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr "Guarda como DOCX para conservar la encuadernación, la alineación, la dirección o la numeración de líneas de la sección."
 
 msgid "Custom Column Widths"
 msgstr "Anchuras de columna personalizadas"
@@ -2713,15 +2704,6 @@ msgstr "Después (pt)"
 msgid "Language Data"
 msgstr "Datos lingüísticos"
 
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr "Guarda como DOCX para conservar las asociaciones de las leyendas y su texto oculto."
-
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr "Guarda como DOCX para conservar la estructura y el formato originales de las ecuaciones."
-
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr "Guarda como DOCX para conservar todas las opciones del índice y de los campos automáticos."
-
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr "Guarda como ODT para conservar los grupos de botones de opción. Los archivos DOCX no pueden mantenerlos editables."
 
@@ -2935,43 +2917,33 @@ msgstr "Guarda como DOCX para conservar el estilo del párrafo siguiente. El exp
 msgid "Use DOCX to preserve changes to the following paragraph style."
 msgstr "Usa DOCX para conservar los cambios en el estilo del párrafo siguiente."
 
-#: data/*.in
 msgid "Leaf is a free word processor with a simple interface that integrates with GNOME. Write from scratch, work with DOCX and ODT documents and export the result to PDF."
 msgstr "Leaf es un procesador de textos libre con una interfaz sencilla e integrada en GNOME. Escribe desde cero, trabaja con documentos DOCX y ODT y exporta el resultado a PDF."
 
-#: data/*.in
 msgid "Shape your documents with styles, tables, images and columns. Add headers, footers, footnotes and tables of contents, and find each section using page thumbnails and the document outline."
 msgstr "Da forma a tus documentos con estilos, tablas, imágenes y columnas. Añade encabezados, pies de página, notas al pie e índices de contenido, y encuentra cada apartado mediante las miniaturas y la estructura del documento."
 
-#: data/*.in
 msgid "Format text and paragraphs with native controls."
 msgstr "Aplica formato al texto y a los párrafos con controles nativos."
 
-#: data/*.in
 msgid "Insert images and adjust their size and position alongside text."
 msgstr "Inserta imágenes y ajusta su tamaño y su disposición junto al texto."
 
-#: data/*.in
 msgid "Check spelling and work with comments and tracked changes."
 msgstr "Revisa la ortografía y trabaja con comentarios y seguimiento de cambios."
 
-#: data/*.in
 msgid "Search and replace text throughout the document or within a selection."
 msgstr "Busca y reemplaza texto en todo el documento o en una selección."
 
-#: data/*.in
 msgid "Open several documents in tabs and use your own templates."
 msgstr "Abre varios documentos en pestañas y utiliza tus propias plantillas."
 
-#: data/*.in
 msgid "Leaf is under development and its current versions are alphas. DOCX and ODT compatibility continues to improve: some documents may have formatting differences or contain features that are not yet supported. Keep a copy of important files."
 msgstr "Leaf está en desarrollo y sus versiones actuales son alfa. La compatibilidad con DOCX y ODT sigue mejorando: algunos documentos pueden presentar diferencias de formato o contener funciones todavía no compatibles. Conserva una copia de los archivos importantes."
 
-#: data/*.in
 msgid "Leaf uses the WordCraft engine. Its development, documentation and artwork have used artificial intelligence assistance."
 msgstr "Leaf utiliza el motor WordCraft. Su desarrollo, documentación e ilustraciones han contado con asistencia de inteligencia artificial."
 
-#: data/*.in
 msgid "Create and edit documents in GNOME"
 msgstr "Crea y edita documentos en GNOME"
 
@@ -3500,39 +3472,30 @@ msgstr "Altura de fila"
 msgid "Row Height Rule"
 msgstr "Modo de altura de fila"
 
-#: data/*.in
 msgid "Leaf brings advanced word processing to a simple, native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them."
 msgstr "Leaf reúne herramientas avanzadas de edición en una interfaz sencilla e integrada en GNOME. Crea informes con una maquetación cuidada, recorre documentos largos y revisa los cambios, con las herramientas habituales a mano y las opciones detalladas disponibles cuando las necesitas."
 
-#: data/*.in
 msgid "Create and edit DOCX and ODT documents with styles, tables, images and columns."
 msgstr "Crea y edita documentos DOCX y ODT con estilos, tablas, imágenes y columnas."
 
-#: data/*.in
 msgid "Find your way through long documents with page thumbnails, headings and bookmarks."
 msgstr "Recorre documentos largos mediante miniaturas de páginas, títulos y marcadores."
 
-#: data/*.in
 msgid "Add footnotes, and build automatic contents, numbered captions and cross-references in DOCX."
 msgstr "Añade notas al pie y crea índices automáticos, leyendas numeradas y referencias cruzadas en DOCX."
 
-#: data/*.in
 msgid "Review spelling, grammar, comments and tracked changes in a dedicated sidebar."
 msgstr "Revisa la ortografía, la gramática, los comentarios y el seguimiento de cambios desde un panel lateral."
 
-#: data/*.in
 msgid "Choose the tools on your toolbar, work across tabs and start from your own templates."
 msgstr "Elige las herramientas de tu barra, trabaja con varios documentos en pestañas y utiliza tus propias plantillas."
 
-#: data/*.in
 msgid "Use autosave and recovery, then export to PDF or print."
 msgstr "Utiliza el autoguardado y la recuperación, y exporta el resultado a PDF o imprímelo."
 
-#: data/*.in
 msgid "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve."
 msgstr "Leaf está en fase alfa. Pruébalo con copias de los documentos importantes: la compatibilidad sigue mejorando y algunas funciones avanzadas requieren DOCX. Leaf bloquea el guardado en ODT cuando detecta estructuras que todavía no puede conservar."
 
-#: data/*.in
 msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
 msgstr "Leaf utiliza el motor de documentos WordCraft. Buena parte de su interfaz nativa, pruebas y empaquetado se ha producido mediante vibe coding con ChatGPT/Codex; el icono también se ha creado con asistencia de IA."
 
@@ -4646,30 +4609,6 @@ msgstr "Nada que revisar"
 msgid "Nothing to Show"
 msgstr "Nada que mostrar"
 
-msgid "ODT files cannot keep the category of this document. Save it as DOCX."
-msgstr "Los archivos ODT no pueden conservar la categoría de este documento. Guárdalo como DOCX."
-
-msgid "ODT files cannot keep the descriptions of the tables. Save the document as DOCX."
-msgstr "Los archivos ODT no pueden conservar las descripciones de las tablas. Guarda el documento como DOCX."
-
-msgid "ODT files cannot keep the effects of the images. Save the document as DOCX."
-msgstr "Los archivos ODT no pueden conservar los efectos de las imágenes. Guarda el documento como DOCX."
-
-msgid "ODT files cannot keep the images that are linked to another file. Save the document as DOCX."
-msgstr "Los archivos ODT no pueden conservar las imágenes vinculadas a otro archivo. Guarda el documento como DOCX."
-
-msgid "ODT files cannot keep the language and review settings that this document inherits from its styles. Save it as DOCX."
-msgstr "Los archivos ODT no pueden conservar el idioma y los ajustes de revisión que este documento toma de sus estilos. Guárdalo como DOCX."
-
-msgid "ODT files cannot keep this kind of break. Save the document as DOCX to use it."
-msgstr "Los archivos ODT no pueden conservar este tipo de salto. Guarda el documento como DOCX para usarlo."
-
-msgid "ODT files cannot keep tracked formatting changes. Save the document as DOCX."
-msgstr "Los archivos ODT no pueden conservar los cambios de formato registrados. Guarda el documento como DOCX."
-
-msgid "ODT files cannot keep tracked moves. Save the document as DOCX."
-msgstr "Los archivos ODT no pueden conservar los movimientos de texto registrados. Guarda el documento como DOCX."
-
 msgid "OpenDocument Text (.odt)"
 msgstr "Texto OpenDocument (.odt)"
 
@@ -4963,3 +4902,33 @@ msgstr "Título y descripción…"
 
 msgid "Zoom"
 msgstr "Zoom"
+
+msgid "Fields that update by themselves"
+msgstr "Campos que se actualizan solos"
+
+msgid "Form fields"
+msgstr "Campos de formulario"
+
+msgid "Indexes"
+msgstr "Índices"
+
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
+msgstr "Leaf no muestra estas partes por completo, y al cambiar el texto que las rodea pueden perderse:"
+
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr "Leaf guarda estas partes en el archivo, pero otras aplicaciones no las mostrarán, o las mostrarán como texto normal:"
+
+msgid "Page setup of some sections"
+msgstr "Configuración de página de algunas secciones"
+
+msgid "Pictures linked to other files"
+msgstr "Imágenes vinculadas a otros archivos"
+
+msgid "Protected, hidden or linked sections"
+msgstr "Secciones protegidas, ocultas o vinculadas"
+
+msgid "Shown Only in Leaf"
+msgstr "Solo se ve en Leaf"
+
+msgid "Tracked moves and formatting changes"
+msgstr "Movimientos y cambios de formato registrados"

@@ -5,7 +5,7 @@ msgstr "Project-Id-Version: Leaf\nReport-Msgid-Bugs-To: https://github.com/frand
 msgid "1.15 Lines"
 msgstr ""
 
-#: src/gnome/menus.rs:919
+#: src/gnome/menus.rs:906
 msgid "1.5 Line Spacing"
 msgstr ""
 
@@ -57,7 +57,7 @@ msgstr ""
 msgid "Add Bookmark"
 msgstr ""
 
-#: src/gnome/menus.rs:699
+#: src/gnome/menus.rs:686
 msgid "Add Bookmark…"
 msgstr ""
 
@@ -93,11 +93,11 @@ msgstr ""
 msgid "After paragraph (pt)"
 msgstr ""
 
-#: src/gnome/format_bar.rs:830 src/gnome/menus.rs:906 src/gnome/paragraph.rs:507 src/gnome/paragraph.rs:919 src/gnome/paragraph_options.rs:220 src/gnome/paragraph_options.rs:680
+#: src/gnome/format_bar.rs:830 src/gnome/menus.rs:893 src/gnome/paragraph.rs:507 src/gnome/paragraph.rs:919 src/gnome/paragraph_options.rs:220 src/gnome/paragraph_options.rs:680
 msgid "Align Left"
 msgstr ""
 
-#: src/gnome/format_bar.rs:834 src/gnome/menus.rs:908 src/gnome/paragraph.rs:509 src/gnome/paragraph.rs:921 src/gnome/paragraph_options.rs:232 src/gnome/paragraph_options.rs:682
+#: src/gnome/format_bar.rs:834 src/gnome/menus.rs:895 src/gnome/paragraph.rs:509 src/gnome/paragraph.rs:921 src/gnome/paragraph_options.rs:232 src/gnome/paragraph_options.rs:682
 msgid "Align Right"
 msgstr ""
 
@@ -261,11 +261,11 @@ msgstr ""
 msgid "At Least (pt)"
 msgstr ""
 
-#: src/gnome/menus.rs:688
+#: src/gnome/menus.rs:675
 msgid "At the Cursor"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:448 src/gnome/menus.rs:571 src/gnome/menus.rs:712 src/toolbar.rs:386
+#: src/gnome/document_properties_dialog.rs:445 src/gnome/menus.rs:558 src/gnome/menus.rs:699 src/toolbar.rs:386
 msgid "Author"
 msgstr ""
 
@@ -293,7 +293,7 @@ msgstr ""
 msgid "Automatic Color"
 msgstr ""
 
-#: src/gnome/menus.rs:710 src/gnome/navigation.rs:1051 src/navigation.rs:323 src/toolbar.rs:340
+#: src/gnome/menus.rs:697 src/gnome/navigation.rs:1051 src/navigation.rs:323 src/toolbar.rs:340
 msgid "Automatic Fields"
 msgstr ""
 
@@ -369,7 +369,7 @@ msgstr ""
 msgid "Body Text"
 msgstr ""
 
-#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:370 src/gnome/menus.rs:897 src/gnome/tab.rs:302 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
+#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:370 src/gnome/menus.rs:884 src/gnome/tab.rs:302 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
 msgid "Bold"
 msgstr ""
 
@@ -385,7 +385,7 @@ msgstr ""
 msgid "Bold, Italic, Underline and Font Size"
 msgstr ""
 
-#: src/gnome/elements.rs:203 src/gnome/links.rs:111 src/gnome/menus.rs:938 src/gnome/references.rs:336 src/history.rs:360 src/toolbar.rs:214
+#: src/gnome/elements.rs:203 src/gnome/links.rs:111 src/gnome/menus.rs:925 src/gnome/references.rs:336 src/history.rs:360 src/toolbar.rs:214
 msgid "Bookmark"
 msgstr ""
 
@@ -457,7 +457,7 @@ msgstr ""
 msgid "Built-in styles cannot be deleted"
 msgstr ""
 
-#: src/gnome/menus.rs:912 src/gnome/paragraph.rs:540 src/gnome/paragraph.rs:889 src/toolbar.rs:21
+#: src/gnome/menus.rs:899 src/gnome/paragraph.rs:540 src/gnome/paragraph.rs:889 src/toolbar.rs:21
 msgid "Bulleted List"
 msgstr ""
 
@@ -465,7 +465,7 @@ msgstr ""
 msgid "Bullets"
 msgstr ""
 
-#: src/losses.rs:31
+#: src/losses.rs:39
 msgid "Bullets that are images"
 msgstr ""
 
@@ -473,7 +473,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:86 src/gnome/files.rs:273 src/gnome/files.rs:401 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:284 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/templates.rs:398
+#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:86 src/gnome/files.rs:263 src/gnome/files.rs:391 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:284 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/templates.rs:398
 msgid "Cancel"
 msgstr ""
 
@@ -513,7 +513,7 @@ msgstr ""
 msgid "Catalan"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:450
+#: src/gnome/document_properties_dialog.rs:447
 msgid "Category"
 msgstr ""
 
@@ -549,7 +549,7 @@ msgstr ""
 msgid "Cells"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:351 src/gnome/format_bar.rs:838 src/gnome/menus.rs:907 src/gnome/paragraph.rs:508 src/gnome/paragraph.rs:920 src/gnome/paragraph_options.rs:226 src/gnome/paragraph_options.rs:681 src/gnome/picture_controls.rs:551 src/gnome/tables.rs:482
+#: src/gnome/document_properties_dialog.rs:351 src/gnome/format_bar.rs:838 src/gnome/menus.rs:894 src/gnome/paragraph.rs:508 src/gnome/paragraph.rs:920 src/gnome/paragraph_options.rs:226 src/gnome/paragraph_options.rs:681 src/gnome/picture_controls.rs:551 src/gnome/tables.rs:482
 msgid "Center"
 msgstr ""
 
@@ -557,7 +557,7 @@ msgstr ""
 msgid "Centered"
 msgstr ""
 
-#: src/gnome/adaptive.rs:480 src/gnome/adaptive.rs:583 src/gnome/adaptive.rs:599 src/gnome/menus.rs:917 src/history.rs:230 src/toolbar.rs:152
+#: src/gnome/adaptive.rs:480 src/gnome/adaptive.rs:583 src/gnome/adaptive.rs:599 src/gnome/menus.rs:904 src/history.rs:230 src/toolbar.rs:152
 msgid "Change Case"
 msgstr ""
 
@@ -633,7 +633,7 @@ msgstr ""
 msgid "Choose a Dictionary Folder"
 msgstr ""
 
-#: src/gnome/file_actions.rs:180 src/gnome/files.rs:339 src/gnome/pdf_dialog.rs:138 src/gnome/picture_controls.rs:425 src/gnome/template_save.rs:34
+#: src/gnome/file_actions.rs:180 src/gnome/files.rs:329 src/gnome/pdf_dialog.rs:138 src/gnome/picture_controls.rs:425 src/gnome/template_save.rs:34
 msgid "Choose a Local File"
 msgstr ""
 
@@ -701,7 +701,7 @@ msgstr ""
 msgid "Circle"
 msgstr ""
 
-#: src/cleaning.rs:94 src/gnome/menus.rs:774
+#: src/cleaning.rs:94 src/gnome/menus.rs:761
 msgid "Clean Up Text"
 msgstr ""
 
@@ -729,7 +729,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:139 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:551 src/gnome/font_install.rs:174 src/gnome/font_install.rs:211 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:155
+#: src/gnome/application.rs:139 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:541 src/gnome/font_install.rs:174 src/gnome/font_install.rs:211 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:155
 msgid "Close"
 msgstr ""
 
@@ -741,7 +741,7 @@ msgstr ""
 msgid "Close Other Tabs"
 msgstr ""
 
-#: src/gnome/menus.rs:850
+#: src/gnome/menus.rs:837
 msgid "Close Tab"
 msgstr ""
 
@@ -761,7 +761,7 @@ msgstr ""
 msgid "Color and Effects"
 msgstr ""
 
-#: src/losses.rs:34
+#: src/losses.rs:42
 msgid "Color changes in images"
 msgstr ""
 
@@ -813,7 +813,7 @@ msgstr ""
 msgid "Columns for the Selected Text"
 msgstr ""
 
-#: src/gnome/menus.rs:937 src/gnome/review.rs:20
+#: src/gnome/menus.rs:924 src/gnome/review.rs:20
 msgid "Comment"
 msgstr ""
 
@@ -837,7 +837,7 @@ msgstr ""
 msgid "Comment…"
 msgstr ""
 
-#: src/gnome/menus.rs:770
+#: src/gnome/menus.rs:757
 msgid "Compare with an Earlier Version…"
 msgstr ""
 
@@ -885,7 +885,7 @@ msgstr ""
 msgid "Continue from Previous Section"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:220 src/gnome/document_properties_dialog.rs:420 src/gnome/document_properties_dialog.rs:901 src/gnome/references.rs:387
+#: src/gnome/document_properties_dialog.rs:220 src/gnome/document_properties_dialog.rs:420 src/gnome/document_properties_dialog.rs:898 src/gnome/references.rs:387
 msgid "Continuous"
 msgstr ""
 
@@ -893,11 +893,11 @@ msgstr ""
 msgid "Contrast (%)"
 msgstr ""
 
-#: src/gnome/menus.rs:667
+#: src/gnome/menus.rs:654
 msgid "Convert Endnotes to Footnotes"
 msgstr ""
 
-#: src/gnome/menus.rs:662
+#: src/gnome/menus.rs:649
 msgid "Convert Footnotes to Endnotes"
 msgstr ""
 
@@ -909,7 +909,7 @@ msgstr ""
 msgid "Copy Exported"
 msgstr ""
 
-#: src/gnome/context_clipboard.rs:92 src/gnome/menus.rs:872
+#: src/gnome/context_clipboard.rs:92 src/gnome/menus.rs:859
 msgid "Copy Formatting"
 msgstr ""
 
@@ -965,7 +965,7 @@ msgstr ""
 msgid "Could Not Open the Font Viewer"
 msgstr ""
 
-#: src/gnome/files.rs:545
+#: src/gnome/files.rs:535
 msgid "Could Not Open “{name}”"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
-#: src/gnome/menus.rs:822
+#: src/gnome/menus.rs:809
 msgid "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
 msgstr ""
 
@@ -1145,7 +1145,7 @@ msgstr ""
 msgid "Data"
 msgstr ""
 
-#: src/gnome/menus.rs:574 src/gnome/menus.rs:715 src/toolbar.rs:398
+#: src/gnome/menus.rs:561 src/gnome/menus.rs:702 src/toolbar.rs:398
 msgid "Date"
 msgstr ""
 
@@ -1153,11 +1153,11 @@ msgstr ""
 msgid "Date and Fields"
 msgstr ""
 
-#: src/gnome/insert_text.rs:52 src/gnome/menus.rs:928 src/history.rs:400
+#: src/gnome/insert_text.rs:52 src/gnome/menus.rs:915 src/history.rs:400
 msgid "Date and Time"
 msgstr ""
 
-#: src/gnome/menus.rs:707
+#: src/gnome/menus.rs:694
 msgid "Date and Time…"
 msgstr ""
 
@@ -1169,7 +1169,7 @@ msgstr ""
 msgid "Decrease Font Size"
 msgstr ""
 
-#: src/gnome/menus.rs:911 src/gnome/paragraph.rs:1032 src/gnome/paragraph_options.rs:307 src/toolbar.rs:122
+#: src/gnome/menus.rs:898 src/gnome/paragraph.rs:1032 src/gnome/paragraph_options.rs:307 src/toolbar.rs:122
 msgid "Decrease Indent"
 msgstr ""
 
@@ -1213,11 +1213,11 @@ msgstr ""
 msgid "Delete Image"
 msgstr ""
 
-#: src/gnome/menus.rs:877
+#: src/gnome/menus.rs:864
 msgid "Delete Next Word"
 msgstr ""
 
-#: src/gnome/menus.rs:874
+#: src/gnome/menus.rs:861
 msgid "Delete Previous Word"
 msgstr ""
 
@@ -1269,7 +1269,7 @@ msgstr ""
 msgid "Describe the image's meaning. A visible caption is separate from alternative text."
 msgstr ""
 
-#: src/gnome/menus.rs:867
+#: src/gnome/menus.rs:854
 msgid "Deselect"
 msgstr ""
 
@@ -1321,7 +1321,7 @@ msgstr ""
 msgid "Different Odd & Even Pages"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:491
+#: src/gnome/document_properties_dialog.rs:488
 msgid "Different Odd and Even Pages"
 msgstr ""
 
@@ -1385,7 +1385,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:74 src/gnome/files.rs:563 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:181
+#: src/gnome/application.rs:74 src/gnome/files.rs:553 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:181
 msgid "Document"
 msgstr ""
 
@@ -1405,7 +1405,7 @@ msgstr ""
 msgid "Document Options"
 msgstr ""
 
-#: src/document_properties.rs:157 src/gnome/document_properties_dialog.rs:82 src/gnome/menus.rs:753
+#: src/document_properties.rs:157 src/gnome/document_properties_dialog.rs:82 src/gnome/menus.rs:740
 msgid "Document Properties"
 msgstr ""
 
@@ -1413,7 +1413,7 @@ msgstr ""
 msgid "Document Sent to Printer"
 msgstr ""
 
-#: src/gnome/menus.rs:572 src/gnome/menus.rs:713 src/toolbar.rs:391
+#: src/gnome/menus.rs:559 src/gnome/menus.rs:700 src/toolbar.rs:391
 msgid "Document Title"
 msgstr ""
 
@@ -1425,7 +1425,7 @@ msgstr ""
 msgid "Document protection prevents changing header/footer settings"
 msgstr ""
 
-#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:212 src/gnome/menus.rs:842 src/gnome/tab.rs:813
+#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:212 src/gnome/menus.rs:829 src/gnome/tab.rs:813
 msgid "Documents"
 msgstr ""
 
@@ -1457,7 +1457,7 @@ msgstr ""
 msgid "Double"
 msgstr ""
 
-#: src/gnome/menus.rs:920
+#: src/gnome/menus.rs:907
 msgid "Double Line Spacing"
 msgstr ""
 
@@ -1505,11 +1505,11 @@ msgstr ""
 msgid "Duplicate in a New Tab"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:418 src/gnome/document_properties_dialog.rs:903 src/gnome/references.rs:389
+#: src/gnome/document_properties_dialog.rs:418 src/gnome/document_properties_dialog.rs:900 src/gnome/references.rs:389
 msgid "Each Page"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:419 src/gnome/document_properties_dialog.rs:902 src/gnome/references.rs:388
+#: src/gnome/document_properties_dialog.rs:419 src/gnome/document_properties_dialog.rs:899 src/gnome/references.rs:388
 msgid "Each Section"
 msgstr ""
 
@@ -1541,7 +1541,7 @@ msgstr ""
 msgid "Edit Footer"
 msgstr ""
 
-#: src/gnome/menus.rs:647
+#: src/gnome/menus.rs:634
 msgid "Edit Footnote"
 msgstr ""
 
@@ -1553,7 +1553,7 @@ msgstr ""
 msgid "Edit Table of Contents…"
 msgstr ""
 
-#: src/gnome/menus.rs:861
+#: src/gnome/menus.rs:848
 msgid "Editing and Search"
 msgstr ""
 
@@ -1577,7 +1577,7 @@ msgstr ""
 msgid "Ellipse"
 msgstr ""
 
-#: src/gnome/menus.rs:929
+#: src/gnome/menus.rs:916
 msgid "Em Dash"
 msgstr ""
 
@@ -1593,7 +1593,7 @@ msgstr ""
 msgid "Emoji"
 msgstr ""
 
-#: src/gnome/menus.rs:930
+#: src/gnome/menus.rs:917
 msgid "En Dash"
 msgstr ""
 
@@ -1673,7 +1673,7 @@ msgstr ""
 msgid "Equal"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:939 src/navigation.rs:315
+#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:926 src/navigation.rs:315
 msgid "Equation"
 msgstr ""
 
@@ -1737,7 +1737,7 @@ msgstr ""
 msgid "Exporting PDF…"
 msgstr ""
 
-#: src/gnome/menus.rs:741
+#: src/gnome/menus.rs:728
 msgid "Export…"
 msgstr ""
 
@@ -1757,15 +1757,19 @@ msgstr ""
 msgid "Field"
 msgstr ""
 
+#: src/losses.rs:46
+msgid "Fields that update by themselves"
+msgstr ""
+
 #: src/gnome/links.rs:112 src/gnome/references.rs:334
 msgid "Figure"
 msgstr ""
 
-#: src/gnome/menus.rs:748
+#: src/gnome/menus.rs:735
 msgid "File"
 msgstr ""
 
-#: src/gnome/file_actions.rs:21 src/gnome/menus.rs:573 src/gnome/menus.rs:714 src/toolbar.rs:396
+#: src/gnome/file_actions.rs:21 src/gnome/menus.rs:560 src/gnome/menus.rs:701 src/toolbar.rs:396
 msgid "File Name"
 msgstr ""
 
@@ -1773,7 +1777,7 @@ msgstr ""
 msgid "File Renamed"
 msgstr ""
 
-#: src/losses.rs:35
+#: src/losses.rs:43
 msgid "Files embedded in the document"
 msgstr ""
 
@@ -1813,7 +1817,7 @@ msgstr ""
 msgid "Fit Contents"
 msgstr ""
 
-#: src/gnome/menus.rs:948 src/gnome/tables.rs:332 src/gnome/view_modes.rs:86
+#: src/gnome/menus.rs:935 src/gnome/tables.rs:332 src/gnome/view_modes.rs:86
 msgid "Fit Width"
 msgstr ""
 
@@ -1837,7 +1841,7 @@ msgstr ""
 msgid "Flip Vertically"
 msgstr ""
 
-#: src/gnome/menus.rs:951
+#: src/gnome/menus.rs:938
 msgid "Focus Ruler"
 msgstr ""
 
@@ -1893,7 +1897,7 @@ msgstr ""
 msgid "Fonts in This Document"
 msgstr ""
 
-#: src/gnome/menus.rs:679 src/toolbar.rs:336
+#: src/gnome/menus.rs:666 src/toolbar.rs:336
 msgid "Footer"
 msgstr ""
 
@@ -1905,7 +1909,7 @@ msgstr ""
 msgid "Footers"
 msgstr ""
 
-#: src/gnome/menus.rs:936 src/navigation.rs:305 src/toolbar.rs:333
+#: src/gnome/menus.rs:923 src/navigation.rs:305 src/toolbar.rs:333
 msgid "Footnote"
 msgstr ""
 
@@ -1913,11 +1917,11 @@ msgstr ""
 msgid "Footnote Options"
 msgstr ""
 
-#: src/gnome/menus.rs:657
+#: src/gnome/menus.rs:644
 msgid "Footnote Options…"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:495 src/gnome/navigation.rs:1047
+#: src/gnome/document_properties_dialog.rs:492 src/gnome/navigation.rs:1047
 msgid "Footnotes"
 msgstr ""
 
@@ -1925,11 +1929,15 @@ msgstr ""
 msgid "Form Field"
 msgstr ""
 
+#: src/losses.rs:45
+msgid "Form fields"
+msgstr ""
+
 #: src/gnome/pdf_dialog.rs:20
 msgid "Format"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1279 src/gnome/menus.rs:895 src/gnome/review.rs:343
+#: src/gnome/format_bar.rs:1279 src/gnome/menus.rs:882 src/gnome/review.rs:343
 msgid "Formatting"
 msgstr ""
 
@@ -1949,7 +1957,7 @@ msgstr ""
 msgid "From This Point Onwards"
 msgstr ""
 
-#: src/gnome/menus.rs:857
+#: src/gnome/menus.rs:844
 msgid "Full Screen"
 msgstr ""
 
@@ -1981,15 +1989,15 @@ msgstr ""
 msgid "Go to Comment"
 msgstr ""
 
-#: src/gnome/menus.rs:652
+#: src/gnome/menus.rs:639
 msgid "Go to Its Place in the Text"
 msgstr ""
 
-#: src/gnome/menus.rs:888 src/gnome/page_jump.rs:11
+#: src/gnome/menus.rs:875 src/gnome/page_jump.rs:11
 msgid "Go to Page"
 msgstr ""
 
-#: src/gnome/menus.rs:765
+#: src/gnome/menus.rs:752
 msgid "Go to Page…"
 msgstr ""
 
@@ -2013,7 +2021,7 @@ msgstr ""
 msgid "Hanging"
 msgstr ""
 
-#: src/gnome/menus.rs:678 src/toolbar.rs:335
+#: src/gnome/menus.rs:665 src/toolbar.rs:335
 msgid "Header"
 msgstr ""
 
@@ -2033,7 +2041,7 @@ msgstr ""
 msgid "Headers"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:519 src/gnome/header_options.rs:81 src/gnome/search.rs:409
+#: src/gnome/document_properties_dialog.rs:516 src/gnome/header_options.rs:81 src/gnome/search.rs:409
 msgid "Headers and Footers"
 msgstr ""
 
@@ -2041,27 +2049,27 @@ msgstr ""
 msgid "Heading"
 msgstr ""
 
-#: src/gnome/menus.rs:900
+#: src/gnome/menus.rs:887
 msgid "Heading 1"
 msgstr ""
 
-#: src/gnome/menus.rs:901
+#: src/gnome/menus.rs:888
 msgid "Heading 2"
 msgstr ""
 
-#: src/gnome/menus.rs:902
+#: src/gnome/menus.rs:889
 msgid "Heading 3"
 msgstr ""
 
-#: src/gnome/menus.rs:903
+#: src/gnome/menus.rs:890
 msgid "Heading 4"
 msgstr ""
 
-#: src/gnome/menus.rs:904
+#: src/gnome/menus.rs:891
 msgid "Heading 5"
 msgstr ""
 
-#: src/gnome/menus.rs:905
+#: src/gnome/menus.rs:892
 msgid "Heading 6"
 msgstr ""
 
@@ -2085,7 +2093,7 @@ msgstr ""
 msgid "Height"
 msgstr ""
 
-#: src/gnome/menus.rs:472 src/gnome/menus.rs:957
+#: src/gnome/menus.rs:472 src/gnome/menus.rs:944
 msgid "Help"
 msgstr ""
 
@@ -2113,7 +2121,7 @@ msgstr ""
 msgid "Horizontal Line"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:468
+#: src/gnome/document_properties_dialog.rs:465
 msgid "Hyphenate at Line Ends"
 msgstr ""
 
@@ -2241,7 +2249,7 @@ msgstr ""
 msgid "Include .pdf in the file name"
 msgstr ""
 
-#: src/saving.rs:220 src/saving.rs:242
+#: src/saving.rs:89 src/saving.rs:111
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr ""
 
@@ -2257,7 +2265,7 @@ msgstr ""
 msgid "Increase Font Size"
 msgstr ""
 
-#: src/gnome/menus.rs:910 src/gnome/paragraph.rs:1027 src/gnome/paragraph_options.rs:301 src/toolbar.rs:117
+#: src/gnome/menus.rs:897 src/gnome/paragraph.rs:1027 src/gnome/paragraph_options.rs:301 src/toolbar.rs:117
 msgid "Increase Indent"
 msgstr ""
 
@@ -2277,7 +2285,11 @@ msgstr ""
 msgid "Independent copies keep the current content. Linking uses the previous section; existing separate content remains available through Undo."
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:485
+#: src/losses.rs:47
+msgid "Indexes"
+msgstr ""
+
+#: src/gnome/document_properties_dialog.rs:482
 msgid "Information"
 msgstr ""
 
@@ -2289,7 +2301,7 @@ msgstr ""
 msgid "Inline images move with the text automatically."
 msgstr ""
 
-#: src/gnome/context.rs:549 src/gnome/diagnostics/annotations.rs:157 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:924 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
+#: src/gnome/context.rs:549 src/gnome/diagnostics/annotations.rs:157 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:911 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
 msgid "Insert"
 msgstr ""
 
@@ -2325,7 +2337,7 @@ msgstr ""
 msgid "Insert Document"
 msgstr ""
 
-#: src/gnome/menus.rs:638
+#: src/gnome/menus.rs:625
 msgid "Insert Footnote"
 msgstr ""
 
@@ -2421,7 +2433,7 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
-#: src/gnome/menus.rs:943
+#: src/gnome/menus.rs:930
 msgid "Interface"
 msgstr ""
 
@@ -2429,7 +2441,7 @@ msgstr ""
 msgid "Invert"
 msgstr ""
 
-#: src/saving.rs:197
+#: src/saving.rs:66
 msgid "It is not certain that the document was saved. Save a copy to be sure."
 msgstr ""
 
@@ -2437,7 +2449,7 @@ msgstr ""
 msgid "Italian"
 msgstr ""
 
-#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:371 src/gnome/menus.rs:898 src/gnome/tab.rs:305 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
+#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:371 src/gnome/menus.rs:885 src/gnome/tab.rs:305 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
 msgid "Italic"
 msgstr ""
 
@@ -2453,7 +2465,7 @@ msgstr ""
 msgid "Joining these tables would change their contents or layout."
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:352 src/gnome/format_bar.rs:846 src/gnome/menus.rs:909 src/gnome/paragraph.rs:510 src/gnome/paragraph.rs:922 src/gnome/paragraph_options.rs:238
+#: src/gnome/document_properties_dialog.rs:352 src/gnome/format_bar.rs:846 src/gnome/menus.rs:896 src/gnome/paragraph.rs:510 src/gnome/paragraph.rs:922 src/gnome/paragraph_options.rs:238
 msgid "Justify"
 msgstr ""
 
@@ -2493,11 +2505,11 @@ msgstr ""
 msgid "Keep with Next"
 msgstr ""
 
-#: src/gnome/about.rs:161 src/gnome/menus.rs:468 src/gnome/menus.rs:954
+#: src/gnome/about.rs:161 src/gnome/menus.rs:468 src/gnome/menus.rs:941
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:449
+#: src/gnome/document_properties_dialog.rs:446
 msgid "Keywords"
 msgstr ""
 
@@ -2513,7 +2525,7 @@ msgstr ""
 msgid "Language Data"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:461
+#: src/gnome/document_properties_dialog.rs:458
 msgid "Language and Review"
 msgstr ""
 
@@ -2541,7 +2553,7 @@ msgstr ""
 msgid "Leading indent"
 msgstr ""
 
-#: src/gnome/menus.rs:816
+#: src/gnome/menus.rs:803
 msgid "Leaf Help"
 msgstr ""
 
@@ -2565,19 +2577,27 @@ msgstr ""
 msgid "Leaf cannot use a dictionary with this language or file name."
 msgstr ""
 
-#: src/gnome/losses.rs:36
+#: src/gnome/losses.rs:105
 msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
+msgstr ""
+
+#: src/gnome/losses.rs:101
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
 msgstr ""
 
 #: data/*.in
 msgid "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve."
 msgstr ""
 
+#: src/gnome/losses.rs:112
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr ""
+
 #: src/save_name.rs:106
 msgid "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
 msgstr ""
 
-#: src/gnome/files.rs:495
+#: src/gnome/files.rs:485
 msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
 msgstr ""
 
@@ -2653,7 +2673,7 @@ msgstr ""
 msgid "Line height multiplier"
 msgstr ""
 
-#: src/gnome/links.rs:59 src/gnome/menus.rs:935 src/navigation.rs:380
+#: src/gnome/links.rs:59 src/gnome/menus.rs:922 src/navigation.rs:380
 msgid "Link"
 msgstr ""
 
@@ -2697,7 +2717,7 @@ msgstr ""
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
-#: src/gnome/accessibility.rs:100 src/gnome/accessibility.rs:101 src/gnome/menus.rs:952 src/gnome/tab.rs:39 src/gnome/tab.rs:77
+#: src/gnome/accessibility.rs:100 src/gnome/accessibility.rs:101 src/gnome/menus.rs:939 src/gnome/tab.rs:39 src/gnome/tab.rs:77
 msgid "Main Menu"
 msgstr ""
 
@@ -2797,11 +2817,11 @@ msgstr ""
 msgid "More Text Options…"
 msgstr ""
 
-#: src/gnome/menus.rs:882 src/history.rs:395
+#: src/gnome/menus.rs:869 src/history.rs:395
 msgid "Move Paragraph Down"
 msgstr ""
 
-#: src/gnome/menus.rs:880 src/history.rs:396
+#: src/gnome/menus.rs:867 src/history.rs:396
 msgid "Move Paragraph Up"
 msgstr ""
 
@@ -2885,11 +2905,11 @@ msgstr ""
 msgid "New Style…"
 msgstr ""
 
-#: src/gnome/menus.rs:441 src/gnome/menus.rs:844
+#: src/gnome/menus.rs:441 src/gnome/menus.rs:831
 msgid "New Tab"
 msgstr ""
 
-#: src/gnome/menus.rs:435 src/gnome/menus.rs:845 data/*.in
+#: src/gnome/menus.rs:435 src/gnome/menus.rs:832 data/*.in
 msgid "New Window"
 msgstr ""
 
@@ -2897,7 +2917,7 @@ msgstr ""
 msgid "Next Column"
 msgstr ""
 
-#: src/gnome/menus.rs:886
+#: src/gnome/menus.rs:873
 msgid "Next Match"
 msgstr ""
 
@@ -2905,7 +2925,7 @@ msgstr ""
 msgid "Next Page"
 msgstr ""
 
-#: src/gnome/menus.rs:879
+#: src/gnome/menus.rs:866
 msgid "Next Paragraph"
 msgstr ""
 
@@ -3017,7 +3037,7 @@ msgstr ""
 msgid "No underline"
 msgstr ""
 
-#: src/gnome/menus.rs:932 src/history.rs:401
+#: src/gnome/menus.rs:919 src/history.rs:401
 msgid "Nonbreaking Space"
 msgstr ""
 
@@ -3061,7 +3081,7 @@ msgstr ""
 msgid "Nothing to Show"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:889 src/gnome/header_options.rs:100 src/gnome/list_options.rs:432 src/gnome/references.rs:424
+#: src/gnome/document_properties_dialog.rs:886 src/gnome/header_options.rs:100 src/gnome/list_options.rs:432 src/gnome/references.rs:424
 msgid "Number Format"
 msgstr ""
 
@@ -3069,48 +3089,16 @@ msgstr ""
 msgid "Number of Columns"
 msgstr ""
 
-#: src/gnome/menus.rs:681
+#: src/gnome/menus.rs:668
 msgid "Number the Pages…"
 msgstr ""
 
-#: src/gnome/menus.rs:913 src/gnome/paragraph.rs:542 src/gnome/paragraph.rs:890 src/toolbar.rs:26
+#: src/gnome/menus.rs:900 src/gnome/paragraph.rs:542 src/gnome/paragraph.rs:890 src/toolbar.rs:26
 msgid "Numbered List"
 msgstr ""
 
 #: src/gnome/header_options.rs:112 src/gnome/list_options.rs:89 src/gnome/paragraph.rs:818
 msgid "Numbering"
-msgstr ""
-
-#: src/saving.rs:37
-msgid "ODT files cannot keep the category of this document. Save it as DOCX."
-msgstr ""
-
-#: src/saving.rs:54
-msgid "ODT files cannot keep the descriptions of the tables. Save the document as DOCX."
-msgstr ""
-
-#: src/saving.rs:143
-msgid "ODT files cannot keep the effects of the images. Save the document as DOCX."
-msgstr ""
-
-#: src/saving.rs:49
-msgid "ODT files cannot keep the images that are linked to another file. Save the document as DOCX."
-msgstr ""
-
-#: src/saving.rs:29
-msgid "ODT files cannot keep the language and review settings that this document inherits from its styles. Save it as DOCX."
-msgstr ""
-
-#: src/gnome/menus.rs:510
-msgid "ODT files cannot keep this kind of break. Save the document as DOCX to use it."
-msgstr ""
-
-#: src/saving.rs:87
-msgid "ODT files cannot keep tracked formatting changes. Save the document as DOCX."
-msgstr ""
-
-#: src/saving.rs:92
-msgid "ODT files cannot keep tracked moves. Save the document as DOCX."
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:222
@@ -3149,7 +3137,7 @@ msgstr ""
 msgid "Only the fields of this form can be filled in."
 msgstr ""
 
-#: src/gnome/menus.rs:847 src/gnome/passwords.rs:37 src/gnome/pdf_dialog.rs:227
+#: src/gnome/menus.rs:834 src/gnome/passwords.rs:37 src/gnome/pdf_dialog.rs:227
 msgid "Open"
 msgstr ""
 
@@ -3181,7 +3169,7 @@ msgstr ""
 msgid "Open a Document"
 msgstr ""
 
-#: src/gnome/files.rs:239
+#: src/gnome/files.rs:229
 msgid "OpenDocument Text (.odt)"
 msgstr ""
 
@@ -3189,7 +3177,7 @@ msgstr ""
 msgid "Opening a document preserves its font names. Replace changes the document and can be undone."
 msgstr ""
 
-#: src/gnome/files.rs:512
+#: src/gnome/files.rs:502
 msgid "Opening “{name}”…"
 msgstr ""
 
@@ -3225,7 +3213,7 @@ msgstr ""
 msgid "PDF Exported"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:118 src/gnome/document_properties_dialog.rs:487 src/gnome/search.rs:184
+#: src/gnome/document_properties_dialog.rs:118 src/gnome/document_properties_dialog.rs:484 src/gnome/search.rs:184
 msgid "Page"
 msgstr ""
 
@@ -3233,7 +3221,7 @@ msgstr ""
 msgid "Page Background"
 msgstr ""
 
-#: src/gnome/menus.rs:489 src/gnome/menus.rs:926 src/toolbar.rs:347
+#: src/gnome/menus.rs:489 src/gnome/menus.rs:913 src/toolbar.rs:347
 msgid "Page Break"
 msgstr ""
 
@@ -3245,7 +3233,7 @@ msgstr ""
 msgid "Page Color"
 msgstr ""
 
-#: src/gnome/headers.rs:123 src/gnome/menus.rs:569 src/gnome/menus.rs:690 src/gnome/page_jump.rs:23 src/gnome/references.rs:341 src/header_footer.rs:175 src/toolbar.rs:376
+#: src/gnome/headers.rs:123 src/gnome/menus.rs:556 src/gnome/menus.rs:677 src/gnome/page_jump.rs:23 src/gnome/references.rs:341 src/header_footer.rs:175 src/toolbar.rs:376
 msgid "Page Number"
 msgstr ""
 
@@ -3267,6 +3255,10 @@ msgstr ""
 
 #: src/gnome/headers.rs:139
 msgid "Page numbers update automatically. Existing header and footer content is kept."
+msgstr ""
+
+#: src/losses.rs:49
+msgid "Page setup of some sections"
 msgstr ""
 
 #: src/gnome/tab.rs:24 src/gnome/tab.rs:179 src/gnome/tab.rs:180 src/gnome/tab.rs:182 src/gnome/tab.rs:211 src/gnome/view.rs:41 src/gnome/word_count.rs:69
@@ -3337,7 +3329,7 @@ msgstr ""
 msgid "Paste tabs or line endings directly. Plain-text line endings find both soft breaks and paragraph boundaries."
 msgstr ""
 
-#: src/gnome/menus.rs:869
+#: src/gnome/menus.rs:856
 msgid "Paste without Formatting"
 msgstr ""
 
@@ -3355,6 +3347,10 @@ msgstr ""
 
 #: src/gnome/adaptive.rs:478 src/gnome/adaptive.rs:719 src/gnome/adaptive.rs:751 src/toolbar.rs:187
 msgid "Phonetic Guide"
+msgstr ""
+
+#: src/losses.rs:44
+msgid "Pictures linked to other files"
 msgstr ""
 
 #: src/gnome/popovers.rs:101 src/gnome/popovers.rs:247 src/gnome/popovers.rs:248
@@ -3425,7 +3421,7 @@ msgstr ""
 msgid "Power"
 msgstr ""
 
-#: src/gnome/menus.rs:462 src/gnome/menus.rs:949 src/gnome/workspace.rs:350
+#: src/gnome/menus.rs:462 src/gnome/menus.rs:936 src/gnome/workspace.rs:350
 msgid "Preferences"
 msgstr ""
 
@@ -3437,19 +3433,19 @@ msgstr ""
 msgid "Preserve Capitalization"
 msgstr ""
 
-#: src/gnome/menus.rs:887
+#: src/gnome/menus.rs:874
 msgid "Previous Match"
 msgstr ""
 
-#: src/gnome/menus.rs:878
+#: src/gnome/menus.rs:865
 msgid "Previous Paragraph"
 msgstr ""
 
-#: src/gnome/menus.rs:855 src/gnome/printing.rs:51
+#: src/gnome/menus.rs:842 src/gnome/printing.rs:51
 msgid "Print"
 msgstr ""
 
-#: src/gnome/menus.rs:744
+#: src/gnome/menus.rs:731
 msgid "Print…"
 msgstr ""
 
@@ -3469,6 +3465,10 @@ msgstr ""
 msgid "Protect with a Password…"
 msgstr ""
 
+#: src/losses.rs:48
+msgid "Protected, hidden or linked sections"
+msgstr ""
+
 #: src/gnome/insert_text.rs:73
 msgid "Punctuation"
 msgstr ""
@@ -3477,7 +3477,7 @@ msgstr ""
 msgid "Quadratic Formula"
 msgstr ""
 
-#: src/gnome/menus.rs:856
+#: src/gnome/menus.rs:843
 msgid "Quit"
 msgstr ""
 
@@ -3497,7 +3497,7 @@ msgstr ""
 msgid "Recently Used"
 msgstr ""
 
-#: src/gnome/templates.rs:526 src/gnome/templates.rs:653 src/gnome/workspace.rs:709
+#: src/gnome/templates.rs:526 src/gnome/templates.rs:653 src/gnome/workspace.rs:711
 msgid "Recovered Document"
 msgstr ""
 
@@ -3513,7 +3513,7 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: src/gnome/history.rs:200 src/gnome/history.rs:210 src/gnome/menus.rs:864 src/gnome/tab.rs:287
+#: src/gnome/history.rs:200 src/gnome/history.rs:210 src/gnome/menus.rs:851 src/gnome/tab.rs:287
 msgid "Redo"
 msgstr ""
 
@@ -3525,7 +3525,7 @@ msgstr ""
 msgid "Redo History"
 msgstr ""
 
-#: src/gnome/menus.rs:776 src/pictures.rs:694
+#: src/gnome/menus.rs:763 src/pictures.rs:694
 msgid "Reduce Image Size"
 msgstr ""
 
@@ -3589,7 +3589,7 @@ msgstr ""
 msgid "Remove the space before the punctuation"
 msgstr ""
 
-#: src/gnome/menus.rs:550
+#: src/gnome/menus.rs:537
 msgid "Removed: {spaces} spaces, {paragraphs} empty paragraphs"
 msgstr ""
 
@@ -3609,7 +3609,7 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: src/gnome/menus.rs:852 src/gnome/recent.rs:73
+#: src/gnome/menus.rs:839 src/gnome/recent.rs:73
 msgid "Reopen Closed Tab"
 msgstr ""
 
@@ -3617,7 +3617,7 @@ msgstr ""
 msgid "Reopen Comment"
 msgstr ""
 
-#: src/gnome/menus.rs:865
+#: src/gnome/menus.rs:852
 msgid "Repeat"
 msgstr ""
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Repeated word: {word}"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:402 src/gnome/menus.rs:889 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:524
+#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:392 src/gnome/menus.rs:876 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:524
 msgid "Replace"
 msgstr ""
 
@@ -3657,7 +3657,7 @@ msgstr ""
 msgid "Replace All Matches"
 msgstr ""
 
-#: src/gnome/files.rs:387
+#: src/gnome/files.rs:377
 msgid "Replace File?"
 msgstr ""
 
@@ -3721,7 +3721,7 @@ msgstr ""
 msgid "Restart Line Numbers"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:899 src/gnome/references.rs:425
+#: src/gnome/document_properties_dialog.rs:896 src/gnome/references.rs:425
 msgid "Restart Numbering"
 msgstr ""
 
@@ -3745,7 +3745,7 @@ msgstr ""
 msgid "Restore Original Size"
 msgstr ""
 
-#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:466 src/gnome/navigation.rs:39 src/gnome/review.rs:307 src/gnome/tab.rs:230 src/gnome/tab.rs:232
+#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:39 src/gnome/review.rs:307 src/gnome/tab.rs:230 src/gnome/tab.rs:232
 msgid "Review"
 msgstr ""
 
@@ -3869,15 +3869,15 @@ msgstr ""
 msgid "Sample"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:24 src/gnome/files.rs:272 src/gnome/image_options.rs:65 src/gnome/menus.rs:731 src/gnome/menus.rs:848 src/gnome/table_description.rs:23
+#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:24 src/gnome/files.rs:262 src/gnome/image_options.rs:65 src/gnome/menus.rs:718 src/gnome/menus.rs:835 src/gnome/table_description.rs:23
 msgid "Save"
 msgstr ""
 
-#: src/gnome/menus.rs:849
+#: src/gnome/menus.rs:836
 msgid "Save As"
 msgstr ""
 
-#: src/gnome/menus.rs:737
+#: src/gnome/menus.rs:724
 msgid "Save As…"
 msgstr ""
 
@@ -3893,7 +3893,7 @@ msgstr ""
 msgid "Save Changes?"
 msgstr ""
 
-#: src/gnome/files.rs:245
+#: src/gnome/files.rs:235
 msgid "Save Document"
 msgstr ""
 
@@ -3917,43 +3917,19 @@ msgstr ""
 msgid "Save Image As…"
 msgstr ""
 
-#: src/gnome/files.rs:243
+#: src/gnome/files.rs:233
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/losses.rs:41 src/gnome/notices.rs:121 src/gnome/workspace.rs:730
+#: src/gnome/losses.rs:63 src/gnome/notices.rs:121 src/gnome/workspace.rs:735
 msgid "Save a Copy…"
 msgstr ""
 
-#: src/gnome/losses.rs:40
+#: src/gnome/losses.rs:61
 msgid "Save a copy to keep the original as it is."
 msgstr ""
 
-#: src/saving.rs:139
-msgid "Save as DOCX to preserve all table of contents and automatic field options."
-msgstr ""
-
-#: src/saving.rs:44
-msgid "Save as DOCX to preserve caption associations and hidden caption text."
-msgstr ""
-
-#: src/saving.rs:82
-msgid "Save as DOCX to preserve column breaks and continuous, even-page or odd-page sections."
-msgstr ""
-
-#: src/gnome/document_properties_dialog.rs:441
-msgid "Save as DOCX to preserve the category."
-msgstr ""
-
-#: src/saving.rs:135
-msgid "Save as DOCX to preserve the original equation structure and formatting."
-msgstr ""
-
-#: src/saving.rs:65
-msgid "Save as DOCX to preserve the section gutter, alignment, direction or line numbering."
-msgstr ""
-
-#: src/saving.rs:21
+#: src/saving.rs:14
 msgid "Save as ODT to preserve option button groups. DOCX files cannot keep them editable."
 msgstr ""
 
@@ -3985,7 +3961,7 @@ msgstr ""
 msgid "Scale (%)"
 msgstr ""
 
-#: src/gnome/menus.rs:885 src/gnome/navigation.rs:36
+#: src/gnome/menus.rs:872 src/gnome/navigation.rs:36
 msgid "Search"
 msgstr ""
 
@@ -4081,7 +4057,7 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
-#: src/gnome/context.rs:396 src/gnome/diagnostics/context.rs:151 src/gnome/menus.rs:866
+#: src/gnome/context.rs:396 src/gnome/diagnostics/context.rs:151 src/gnome/menus.rs:853
 msgid "Select All"
 msgstr ""
 
@@ -4137,7 +4113,7 @@ msgstr ""
 msgid "Select an image in the document to edit it."
 msgstr ""
 
-#: src/captions.rs:679
+#: src/captions.rs:673
 msgid "Select an image or place the cursor in a table to insert a caption."
 msgstr ""
 
@@ -4217,7 +4193,7 @@ msgstr ""
 msgid "Shadow"
 msgstr ""
 
-#: src/losses.rs:32
+#: src/losses.rs:40
 msgid "Shadows, 3D and other effects"
 msgstr ""
 
@@ -4233,7 +4209,7 @@ msgstr ""
 msgid "Shapes and Marks"
 msgstr ""
 
-#: src/losses.rs:33
+#: src/losses.rs:41
 msgid "Shapes filled with a pattern"
 msgstr ""
 
@@ -4245,7 +4221,7 @@ msgstr ""
 msgid "Show"
 msgstr ""
 
-#: src/gnome/menus.rs:447 src/gnome/menus.rs:846
+#: src/gnome/menus.rs:447 src/gnome/menus.rs:833
 msgid "Show All Tabs"
 msgstr ""
 
@@ -4269,7 +4245,7 @@ msgstr ""
 msgid "Show Page Numbers"
 msgstr ""
 
-#: src/gnome/accessibility.rs:85 src/gnome/menus.rs:945
+#: src/gnome/accessibility.rs:85 src/gnome/menus.rs:932
 msgid "Show or Hide Sidebar"
 msgstr ""
 
@@ -4277,11 +4253,15 @@ msgstr ""
 msgid "Show or Hide Sidebar (F9)"
 msgstr ""
 
+#: src/gnome/losses.rs:92
+msgid "Shown Only in Leaf"
+msgstr ""
+
 #: src/gnome/paragraph.rs:1076 src/gnome/paragraph_options.rs:416 src/gnome/paragraph_options.rs:1003 src/gnome/table_borders.rs:320 src/gnome/text_palette.rs:432 src/gnome/text_palette.rs:496
 msgid "Single"
 msgstr ""
 
-#: src/gnome/menus.rs:918
+#: src/gnome/menus.rs:905
 msgid "Single Line Spacing"
 msgstr ""
 
@@ -4365,7 +4345,7 @@ msgstr ""
 msgid "Space Around Image"
 msgstr ""
 
-#: src/losses.rs:29
+#: src/losses.rs:37
 msgid "Space between table cells"
 msgstr ""
 
@@ -4409,7 +4389,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:890 src/gnome/spellcheck.rs:569 src/gnome/workspace.rs:424
+#: src/gnome/menus.rs:877 src/gnome/spellcheck.rs:569 src/gnome/workspace.rs:424
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -4457,7 +4437,7 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:912 src/gnome/document_properties_dialog.rs:917 src/gnome/header_options.rs:115 src/gnome/references.rs:426
+#: src/gnome/document_properties_dialog.rs:909 src/gnome/document_properties_dialog.rs:914 src/gnome/header_options.rs:115 src/gnome/references.rs:426
 msgid "Start At"
 msgstr ""
 
@@ -4485,7 +4465,7 @@ msgstr ""
 msgid "Stop Using This Folder"
 msgstr ""
 
-#: src/gnome/adaptive.rs:469 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:914 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
+#: src/gnome/adaptive.rs:469 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:901 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
 msgid "Strikethrough"
 msgstr ""
 
@@ -4513,11 +4493,11 @@ msgstr ""
 msgid "Style Updated"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:447
+#: src/gnome/document_properties_dialog.rs:444
 msgid "Subject"
 msgstr ""
 
-#: src/gnome/equations.rs:39 src/gnome/menus.rs:915 src/gnome/text_palette.rs:519
+#: src/gnome/equations.rs:39 src/gnome/menus.rs:902 src/gnome/text_palette.rs:519
 msgid "Subscript"
 msgstr ""
 
@@ -4537,11 +4517,11 @@ msgstr ""
 msgid "Sum"
 msgstr ""
 
-#: src/gnome/menus.rs:916 src/gnome/text_palette.rs:63 src/gnome/text_palette.rs:67 src/gnome/text_palette.rs:518
+#: src/gnome/menus.rs:903 src/gnome/text_palette.rs:63 src/gnome/text_palette.rs:67 src/gnome/text_palette.rs:518
 msgid "Superscript"
 msgstr ""
 
-#: src/gnome/menus.rs:950
+#: src/gnome/menus.rs:937
 msgid "Switch Pane"
 msgstr ""
 
@@ -4549,7 +4529,7 @@ msgstr ""
 msgid "Symbol"
 msgstr ""
 
-#: src/gnome/insert_text.rs:94 src/gnome/menus.rs:927
+#: src/gnome/insert_text.rs:94 src/gnome/menus.rs:914
 msgid "Symbols and Emoji"
 msgstr ""
 
@@ -4741,7 +4721,7 @@ msgstr ""
 msgid "Text of the Field"
 msgstr ""
 
-#: src/losses.rs:30
+#: src/losses.rs:38
 msgid "Text stretched to fit its cell"
 msgstr ""
 
@@ -4801,7 +4781,7 @@ msgstr ""
 msgid "The document has changed. Close and reopen Columns."
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:680
+#: src/gnome/document_properties_dialog.rs:677
 msgid "The document has changed. Close and reopen its properties."
 msgstr ""
 
@@ -4817,7 +4797,7 @@ msgstr ""
 msgid "The document has changed; open the image tools again."
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/elements.rs:345 src/gnome/elements.rs:398 src/gnome/files.rs:332 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:173 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:106 src/gnome/tables.rs:251 src/history.rs:173 src/history.rs:306
+#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/elements.rs:345 src/gnome/elements.rs:398 src/gnome/files.rs:322 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:173 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:106 src/gnome/tables.rs:251 src/history.rs:173 src/history.rs:306
 msgid "The document has changed; open this dialog again."
 msgstr ""
 
@@ -4865,7 +4845,7 @@ msgstr ""
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
-#: src/gnome/files.rs:533
+#: src/gnome/files.rs:523
 msgid "The file is damaged or has content that Leaf cannot read."
 msgstr ""
 
@@ -4877,11 +4857,11 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/lib.rs:68 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:159 src/saving.rs:223 src/templates.rs:115 src/templates.rs:149
+#: src/lib.rs:68 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:28 src/saving.rs:92 src/templates.rs:115 src/templates.rs:149
 msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
 msgstr ""
 
-#: src/saving.rs:283
+#: src/saving.rs:152
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -4981,7 +4961,7 @@ msgstr ""
 msgid "The search result no longer matches."
 msgstr ""
 
-#: src/document_properties.rs:131 src/gnome/document_properties_dialog.rs:973
+#: src/document_properties.rs:131 src/gnome/document_properties_dialog.rs:970
 msgid "The section does not contain an editable paragraph"
 msgstr ""
 
@@ -5041,7 +5021,7 @@ msgstr ""
 msgid "There are no numbers above this cell or to its left."
 msgstr ""
 
-#: src/gnome/menus.rs:545
+#: src/gnome/menus.rs:532
 msgid "There are no spare spaces or empty paragraphs"
 msgstr ""
 
@@ -5137,11 +5117,11 @@ msgstr ""
 msgid "Three"
 msgstr ""
 
-#: src/gnome/menus.rs:575 src/gnome/menus.rs:716 src/toolbar.rs:399
+#: src/gnome/menus.rs:562 src/gnome/menus.rs:703 src/toolbar.rs:399
 msgid "Time"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:446 src/gnome/references.rs:258
+#: src/gnome/document_properties_dialog.rs:443 src/gnome/references.rs:258
 msgid "Title"
 msgstr ""
 
@@ -5153,7 +5133,7 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
-#: src/gnome/menus.rs:783
+#: src/gnome/menus.rs:770
 msgid "Tools"
 msgstr ""
 
@@ -5169,7 +5149,7 @@ msgstr ""
 msgid "Top to Bottom"
 msgstr ""
 
-#: src/gnome/menus.rs:570 src/gnome/menus.rs:691 src/toolbar.rs:381
+#: src/gnome/menus.rs:557 src/gnome/menus.rs:678 src/toolbar.rs:381
 msgid "Total Pages"
 msgstr ""
 
@@ -5179,6 +5159,10 @@ msgstr ""
 
 #: src/gnome/review.rs:18
 msgid "Tracked Change"
+msgstr ""
+
+#: src/losses.rs:50
+msgid "Tracked moves and formatting changes"
 msgstr ""
 
 #: src/gnome/ruler.rs:414
@@ -5241,7 +5225,7 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:466 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:899 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
+#: src/gnome/adaptive.rs:466 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:886 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
 msgid "Underline"
 msgstr ""
 
@@ -5249,7 +5233,7 @@ msgstr ""
 msgid "Underline Color"
 msgstr ""
 
-#: src/gnome/history.rs:195 src/gnome/menus.rs:863 src/gnome/tab.rs:284 src/gnome/widgets.rs:51
+#: src/gnome/history.rs:195 src/gnome/menus.rs:850 src/gnome/tab.rs:284 src/gnome/widgets.rs:51
 msgid "Undo"
 msgstr ""
 
@@ -5281,11 +5265,11 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:46 src/gnome/tab.rs:47 src/gnome/workspace.rs:761
+#: src/gnome/tab.rs:46 src/gnome/tab.rs:47 src/gnome/workspace.rs:766
 msgid "Unsaved Changes"
 msgstr ""
 
-#: src/gnome/losses.rs:17 src/gnome/losses.rs:18 src/gnome/losses.rs:35
+#: src/gnome/losses.rs:94
 msgid "Unsupported Parts"
 msgstr ""
 
@@ -5333,7 +5317,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:157
+#: src/saving.rs:26
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -5445,11 +5429,11 @@ msgstr ""
 msgid "Widths"
 msgstr ""
 
-#: src/gnome/menus.rs:760 src/gnome/menus.rs:891 src/gnome/word_count.rs:50 src/gnome/word_count.rs:159
+#: src/gnome/menus.rs:747 src/gnome/menus.rs:878 src/gnome/word_count.rs:50 src/gnome/word_count.rs:159
 msgid "Word Count"
 msgstr ""
 
-#: src/gnome/files.rs:237
+#: src/gnome/files.rs:228
 msgid "Word Document (.docx)"
 msgstr ""
 
@@ -5497,7 +5481,7 @@ msgstr ""
 msgid "Your changes are kept as suggestions"
 msgstr ""
 
-#: src/gnome/workspace.rs:727
+#: src/gnome/workspace.rs:732
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 
@@ -5509,7 +5493,7 @@ msgstr ""
 msgid "Zoom"
 msgstr ""
 
-#: src/gnome/accessibility.rs:87 src/gnome/menus.rs:946
+#: src/gnome/accessibility.rs:87 src/gnome/menus.rs:933
 msgid "Zoom In"
 msgstr ""
 
@@ -5517,7 +5501,7 @@ msgstr ""
 msgid "Zoom In (Ctrl++)"
 msgstr ""
 
-#: src/gnome/accessibility.rs:90 src/gnome/menus.rs:947
+#: src/gnome/accessibility.rs:90 src/gnome/menus.rs:934
 msgid "Zoom Out"
 msgstr ""
 
@@ -5601,7 +5585,7 @@ msgstr ""
 msgid "“{name}” Was Not Saved"
 msgstr ""
 
-#: src/gnome/files.rs:389
+#: src/gnome/files.rs:379
 msgid "“{name}” already exists. Its content will be replaced."
 msgstr ""
 

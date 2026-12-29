@@ -118,7 +118,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             );
             assert_eq!(session.path, None);
         }
-        let request = SaveRequest::new(&ui, document_path(&ui).as_deref(), false);
+        let request = SaveRequest::new(&ui, document_path(&ui).as_deref());
         assert_eq!(request.name, "notes.docx");
         assert_eq!(host.tabs.n_pages(), 2, "the open document stays");
         eprintln!("FINDING48_UI_OK");

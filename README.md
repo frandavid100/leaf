@@ -63,7 +63,7 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 **Windows:** an [experimental installer and portable ZIP](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.44-windows.1) are available. Windows releases are occasional and unsigned. [Installation and limitations](docs/WINDOWS.md).
 
-**Leaf is in alpha. Use copies of important documents.** Complex document compatibility is still being tested, and some advanced features require DOCX. Leaf blocks ODT saves that would lose supported document structures. [Current capabilities and limitations](PROJECT_STATUS.md).
+**Leaf is in alpha. Use copies of important documents.** Complex document compatibility is still being tested, and other applications don't show everything Leaf can save in an ODT file; Leaf says so when it happens. [Current capabilities and limitations](PROJECT_STATUS.md).
 
 [User guide](docs/USER_GUIDE.md) · [Report a problem](https://github.com/frandavid100/leaf/issues/new/choose) · [Testing guide](docs/TESTING.md) · [Help translate on Weblate](https://hosted.weblate.org/projects/leaf/application/) · [Translation guide](docs/TRANSLATING.md)
 

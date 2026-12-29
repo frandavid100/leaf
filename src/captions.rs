@@ -195,12 +195,6 @@ pub fn text(doc: &Document, caption: &Caption) -> String {
         })
         .unwrap_or_default()
 }
-pub fn requires_docx(doc: &Document) -> bool {
-    doc.bookmarks()
-        .iter()
-        .any(|(name, _)| identifier(name, CAPTION).is_some() || identifier(name, OBJECT).is_some())
-        || doc.custom_props.iter().any(|p| p.name.starts_with(HIDDEN))
-}
 fn next_id(doc: &Document) -> Result<String, CmdError> {
     let mut largest = 0u64;
     for (name, _) in doc.bookmarks() {

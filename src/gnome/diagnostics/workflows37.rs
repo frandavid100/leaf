@@ -542,10 +542,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         input(4, None, &window).await;
         settle().await;
         unchanged(&ui, &before);
-        assert_eq!(
-            SaveRequest::new(&ui, None, false).name,
-            "First save 37.docx"
-        );
+        assert_eq!(SaveRequest::new(&ui, None).name, "First save 37.docx");
         input(5, None, &window).await;
         settle().await;
         unchanged(&ui, &before);

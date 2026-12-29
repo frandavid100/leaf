@@ -132,11 +132,9 @@ fn transparency_stays_editable_and_never_rewrites_the_picture() {
         Some(0.)
     );
 
-    assert!(
-        wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("a.odt"))
-            .is_some(),
-        "ODT cannot keep it, so saving there must not drop it silently"
-    );
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &s.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, s.doc, "what ODF cannot say goes beside it");
     s.run("edit.undo", &json!({})).unwrap();
     assert_eq!(s.doc, before);
 }
@@ -183,10 +181,9 @@ fn borders_are_drawn_separately_and_round_trip_docx() {
     }
     assert_eq!(s.doc.media, before.media, "the picture itself is untouched");
     assert_eq!(pictures::layout(&s).unwrap().effect, [1.5; 4]);
-    assert!(
-        wordcraft_gnome::saving::format_preservation_error(&s, std::path::Path::new("a.odt"))
-            .is_some()
-    );
+    let bytes = wordcraft_engine::io::save_bytes("copy.odt", &s.doc).unwrap();
+    let odt = wordcraft_engine::io::open_bytes("copy.odt", &bytes).unwrap();
+    assert_eq!(odt, s.doc);
     let valid = s.doc.clone();
     for bad in [
         json!({"width":0}),

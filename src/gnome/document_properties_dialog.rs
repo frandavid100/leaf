@@ -438,9 +438,6 @@ fn show_properties(
     stack.set_vexpand(true);
     let information = adw::PreferencesPage::new();
     let properties = adw::PreferencesGroup::new();
-    properties.set_description(Some(wordcraft_gnome::t!(
-        "Save as DOCX to preserve the category."
-    )));
     information.add(&properties);
     let metadata = [
         ("title", wordcraft_gnome::t!("Title"), info.title),

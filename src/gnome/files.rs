@@ -123,7 +123,7 @@ fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     ui.save_path.replace(Some(path.to_path_buf()));
     matches_disk(ui, path);
     recent::remember(path);
-    ui.losses.clear();
+    losses::saved(ui, path);
     if derived_changed {
         refresh_after_content_change(ui);
     }
@@ -177,21 +177,11 @@ pub(super) fn save_document_result(
         .borrow()
         .clone()
         .or_else(|| ui.source_path.borrow().clone());
-    let needs_docx = ui
-        .current
-        .borrow()
-        .as_ref()
-        .is_some_and(|d| wordcraft_gnome::saving::requires_docx(&d.session));
-    let incompatible = needs_docx
-        && existing
-            .as_ref()
-            .is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("odt")));
     let imported = existing
         .as_deref()
         .is_some_and(wordcraft_gnome::is_imported);
     let mut read_only = false;
     if !save_as
-        && !incompatible
         && !imported
         && let Some(path) = existing.as_ref()
     {
@@ -212,7 +202,7 @@ pub(super) fn save_document_result(
         }
     }
     let source = existing.or_else(|| ui.source_path.borrow().clone());
-    let mut request = SaveRequest::new(ui, source.as_deref(), needs_docx);
+    let mut request = SaveRequest::new(ui, source.as_deref());
     if read_only {
         // The folder may refuse new files too, as a document portal grant does.
         request.folder = None;
@@ -229,15 +219,15 @@ pub(super) struct SaveRequest {
 }
 
 impl SaveRequest {
-    pub(super) fn new(ui: &Ui, source: Option<&Path>, needs_docx: bool) -> Self {
+    pub(super) fn new(ui: &Ui, source: Option<&Path>) -> Self {
         let current = ui.current.borrow();
         let name = current
             .as_ref()
-            .map(|doc| wordcraft_gnome::save_name::suggestion(&doc.session, source, needs_docx));
-        let mut formats = vec![(wordcraft_gnome::t!("Word Document (.docx)"), "docx")];
-        if !needs_docx {
-            formats.push((wordcraft_gnome::t!("OpenDocument Text (.odt)"), "odt"));
-        }
+            .map(|doc| wordcraft_gnome::save_name::suggestion(&doc.session, source, false));
+        let formats = vec![
+            (wordcraft_gnome::t!("Word Document (.docx)"), "docx"),
+            (wordcraft_gnome::t!("OpenDocument Text (.odt)"), "odt"),
+        ];
         Self {
             title: if source.is_some_and(|path| !wordcraft_gnome::is_imported(path)) {
                 wordcraft_gnome::t!("Save a Copy")

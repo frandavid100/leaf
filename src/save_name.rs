@@ -26,7 +26,7 @@ fn stem(text: &str) -> Option<String> {
 
 /// Existing files use a copy suffix; unnamed documents use metadata, then a heading.
 /// This never changes document metadata, selection or history.
-pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool) -> String {
+pub fn suggestion(session: &Session, source: Option<&Path>, docx: bool) -> String {
     let title = stem(&session.doc.core.title);
     let name = source
         .and_then(Path::file_stem)
@@ -39,7 +39,7 @@ pub fn suggestion(session: &Session, source: Option<&Path>, requires_docx: bool)
                 .find_map(|h| stem(&h.text))
         })
         .unwrap_or_else(|| crate::t!("Document").into());
-    let ext = if !requires_docx
+    let ext = if !docx
         && source
             .and_then(Path::extension)
             .is_some_and(|e| e.eq_ignore_ascii_case("odt"))
