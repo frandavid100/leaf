@@ -94,6 +94,8 @@ pub fn clean(s: &mut Session) -> Result<Cleaned, String> {
     crate::operations::atomic(s, crate::t!("Clean Up Text"), |s| {
         for (a, b) in &spans {
             crate::selection::select_range(s, a, b)?;
+            // One step for all: the history could not hold one for each and what was before them.
+            s.join_next_undo();
             s.run("text.delete", &json!({}))
                 .map_err(|e| e.to_string())?;
         }
