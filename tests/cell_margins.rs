@@ -236,27 +236,23 @@ fn a_cell_is_deleted_or_emptied_apart_from_the_table() {
 }
 
 #[test]
-fn the_description_is_kept_in_docx_and_odt_warns() {
+fn the_description_is_kept_in_docx_and_odt() {
     let mut s = sample();
-    let odt = std::path::Path::new("tabla.odt");
     assert_eq!(tables::description(&s).as_deref(), Some(""));
-    assert!(saving::format_preservation_error(&s, odt).is_none());
     run(&mut s, "table.altText", json!({"text":"Ventas por región"}));
     assert_eq!(
         tables::description(&s).as_deref(),
         Some("Ventas por región")
     );
     assert!(table(&s).props.caption.is_none(), "apart from the caption");
-    assert!(saving::requires_docx(&s));
-    assert!(saving::format_preservation_error(&s, odt).is_some());
-    let path = std::env::temp_dir().join(format!("leaf-table-{}.docx", std::process::id()));
-    wordcraft_engine::io::save_path(&path, &s.doc).unwrap();
-    let reopened = wordcraft_gnome::open_document(&path).unwrap();
-    std::fs::remove_file(path).unwrap();
-    assert_eq!(
-        table(&reopened).props.description,
-        table(&s).props.description
-    );
-    run(&mut s, "table.altText", json!({"text":""}));
-    assert!(!saving::requires_docx(&s));
+    for ext in ["docx", "odt"] {
+        let path = std::env::temp_dir().join(format!("leaf-table-{}.{ext}", std::process::id()));
+        saving::save(&mut s, &path).unwrap();
+        let reopened = wordcraft_gnome::open_document(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(
+            table(&reopened).props.description,
+            table(&s).props.description
+        );
+    }
 }

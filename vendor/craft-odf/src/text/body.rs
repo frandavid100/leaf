@@ -278,6 +278,8 @@ pub(super) struct Body<'a> {
     ruby: Option<(String, String, Option<bool>, Fmt)>,
     /// A placeholder being read (§7.7.2 `text:placeholder`): its text, its run's formatting.
     placeholder: Option<(String, Fmt, &'static str, String)>,
+    /// Leaf: the content control of the text being read, and where in the paragraph it started.
+    content_control: Option<(craft_wordmodel::control::ContentControl, usize, usize)>,
     /// The form controls of `office:forms`, placed where a `draw:control` names them.
     forms: super::forms::FormsReader,
     /// A watermark found (in a header): see [`Self::start_shape`].
@@ -472,6 +474,7 @@ impl<'a> Body<'a> {
             sources: Vec::new(),
             ruby: None,
             placeholder: None,
+            content_control: None,
             index_marks: Vec::new(),
             conn_ids: HashMap::new(),
             shape_places: HashMap::new(),
@@ -942,6 +945,44 @@ impl<'a> Body<'a> {
                     }
                 }
             }
+            // Leaf: a content control of the text, one that holds text of one format.
+            Ev::Start(q, a) if q == "loext:content-control" => {
+                if let Some(p) = self.para.as_ref().filter(|_| self.field.is_none()) {
+                    self.content_control = super::forms::read_content_control(&a).map(|c| {
+                        let text = p.inlines.last().map_or(0, |i| if let Inline::Text(t, _) = i { t.len() } else { 0 });
+                        (c, p.inlines.len(), text)
+                    });
+                }
+            }
+            Ev::Start(q, a) if q == "loext:list-item" => {
+                if let Some((c, ..)) = &mut self.content_control {
+                    super::forms::read_list_item(c, &a);
+                }
+            }
+            Ev::End(q) if q == "loext:list-item" => {}
+            Ev::End(q) if q == "loext:content-control" => {
+                if let Some((mut control, from, before)) = self.content_control.take()
+                    && let Some(p) = &mut self.para
+                {
+                    // Its text of the same format as what comes before it was joined to that.
+                    if p.inlines.len() == from
+                        && let Some(Inline::Text(t, f)) = p.inlines.last_mut()
+                        && before < t.len()
+                        && t.is_char_boundary(before)
+                    {
+                        let own = Inline::Text(t.split_off(before), f.clone());
+                        p.inlines.push(own);
+                    }
+                    if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
+                        let (text, fmt) = (text.clone(), fmt.clone());
+                        if control.showing_placeholder {
+                            control.placeholder_text.clone_from(&text);
+                        }
+                        p.inlines.truncate(from);
+                        p.inlines.push(Inline::Control { control: Box::new(control), text, fmt });
+                    }
+                }
+            }
             // A placeholder (§7.7.2): a plain text content control showing its text until
             // something is typed in its place.
             Ev::Start(q, a) if q == "text:placeholder" && self.para.is_some() && self.field.is_none() && self.placeholder.is_none() => {
@@ -1110,9 +1151,9 @@ impl Body<'_> {
     /// that page's setup and, when the style says so, page numbering restarted (ODF 1.3 applies
     /// `style:page-number` only with a master page). The section that starts there, if any.
     ///
-    /// Rare cases left simple: a master-page paragraph first inside a columned `text:section`
-    /// replaces that (still empty) column section, so the columns are lost; a columned section
-    /// nested in another is read as part of the outer one.
+    /// A page that starts inside a columned `text:section` keeps the section's columns (Leaf).
+    /// A rare case left simple: a columned section nested in another is read as part of the
+    /// outer one.
     fn page_section(&mut self, name: &str) -> Option<SectionProps> {
         if !self.in_body() {
             return None;
@@ -1122,7 +1163,12 @@ impl Body<'_> {
         self.pending_master = master.map(str::to_string);
         let page = master.and_then(|m| self.pages.masters.get(m))?.clone();
         self.page = page.clone();
-        Some(SectionProps { start: SectionStart::NextPage, page_num_start: restart, ..page })
+        let mut next = SectionProps { start: SectionStart::NextPage, page_num_start: restart, ..page };
+        if self.cols_at.is_some() {
+            next.columns = self.sec.columns.clone();
+            next.balance_columns = self.sec.balance_columns;
+        }
+        Some(next)
     }
 
     fn start_para(&mut self, style: Option<&str>, heading: Option<u8>) {
@@ -1683,8 +1729,10 @@ impl Body<'_> {
         // ODF's `table:align` is the page's side (§20.300); the model's is the table's own (left
         // is where a right-to-left table starts, at the right).
         let align = align.map(|al| al.visual(rtl));
+        // Leaf: where a table at the left stands from the margin.
+        let left = get(a, "table:style-name").and_then(|s| self.styles.table_left(s)).filter(|_| !rtl && align == Some(craft_wordmodel::Align::Left));
         let extra =
-            model::TableExtra { align, width: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
+            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
         let background = get(a, "table:style-name").and_then(|s| self.styles.table_background(s));
         self.tables.push(TableB {
             rows: Vec::new(),

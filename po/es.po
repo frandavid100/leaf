@@ -1915,9 +1915,6 @@ msgstr "Palabras clave"
 msgid "Category"
 msgstr "Categoría"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Guarda en DOCX para conservar la categoría."
-
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr "Guarda en DOCX para conservar la categoría del documento. El exportador ODT actual no puede guardarla."
 
@@ -2289,9 +2286,6 @@ msgstr "Salto de sección (página par)"
 
 msgid "Section Break (Odd Page)"
 msgstr "Salto de sección (página impar)"
-
-msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-msgstr "Guarda como DOCX para usar este salto. El exportador ODT actual no puede conservarlo."
 
 msgid "Breaks"
 msgstr "Saltos"
@@ -4873,6 +4867,36 @@ msgstr "Cambios de color en las imágenes"
 
 msgid "Files embedded in the document"
 msgstr "Archivos incrustados en el documento"
+
+msgid "Pictures linked to other files"
+msgstr "Imágenes vinculadas a otros archivos"
+
+msgid "Form fields"
+msgstr "Campos de formulario"
+
+msgid "Fields that update by themselves"
+msgstr "Campos que se actualizan solos"
+
+msgid "Indexes"
+msgstr "Índices"
+
+msgid "Protected, hidden or linked sections"
+msgstr "Secciones protegidas, ocultas o vinculadas"
+
+msgid "Page setup of some sections"
+msgstr "Configuración de página de algunas secciones"
+
+msgid "Tracked moves and formatting changes"
+msgstr "Movimientos y cambios de formato registrados"
+
+msgid "Shown Only in Leaf"
+msgstr "Solo se ve en Leaf"
+
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
+msgstr "Leaf no muestra estas partes por completo, y al cambiar el texto que las rodea pueden perderse:"
+
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr "Leaf guarda estas partes en el archivo, pero otras aplicaciones no las mostrarán, o las mostrarán como texto normal:"
 
 msgid "Mark Changes in Text"
 msgstr "Marcar los cambios en el texto"

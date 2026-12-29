@@ -93,7 +93,7 @@ fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     ui.save_path.replace(Some(path.to_path_buf()));
     matches_disk(ui, path);
     recent::remember(path);
-    ui.losses.clear();
+    losses::saved(ui, path);
     if derived_changed {
         refresh_after_content_change(ui);
     }
@@ -147,21 +147,11 @@ pub(super) fn save_document_result(
         .borrow()
         .clone()
         .or_else(|| ui.source_path.borrow().clone());
-    let needs_docx = ui
-        .current
-        .borrow()
-        .as_ref()
-        .is_some_and(|d| wordcraft_gnome::saving::requires_docx(&d.session));
-    let incompatible = needs_docx
-        && existing
-            .as_ref()
-            .is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("odt")));
     let imported = existing
         .as_deref()
         .is_some_and(wordcraft_gnome::is_imported);
     let mut read_only = false;
     if !save_as
-        && !incompatible
         && !imported
         && let Some(path) = existing.as_ref()
     {
@@ -186,7 +176,7 @@ pub(super) fn save_document_result(
         }
     }
     let source = existing.or_else(|| ui.source_path.borrow().clone());
-    let dialog = save_chooser(ui, source.as_deref(), needs_docx);
+    let dialog = save_chooser(ui, source.as_deref());
     if read_only {
         // The folder may refuse new files too, as a document portal grant does.
         dialog.set_initial_folder(None::<&gio::File>);
@@ -359,7 +349,7 @@ pub(super) fn show_opened(host: &Rc<Workspace>, path: &Path, session: Session) {
 }
 
 /// Native file chooser configuration is shared with the integration probe.
-pub(super) fn save_chooser(ui: &Ui, source: Option<&Path>, needs_docx: bool) -> gtk::FileDialog {
+pub(super) fn save_chooser(ui: &Ui, source: Option<&Path>) -> gtk::FileDialog {
     let dialog = gtk::FileDialog::new();
     dialog.set_title(
         if source.is_some_and(|path| !wordcraft_gnome::is_imported(path)) {
@@ -379,7 +369,7 @@ pub(super) fn save_chooser(ui: &Ui, source: Option<&Path>, needs_docx: bool) -> 
     let name = wordcraft_gnome::save_name::suggestion(
         &ui.current.borrow().as_ref().unwrap().session,
         source,
-        needs_docx,
+        false,
     );
     dialog.set_initial_name(Some(&name));
     if let Some(folder) = source.and_then(|p| p.parent()) {

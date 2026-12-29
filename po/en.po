@@ -1915,9 +1915,6 @@ msgstr "Keywords"
 msgid "Category"
 msgstr "Category"
 
-msgid "Save as DOCX to preserve the category."
-msgstr "Save as DOCX to preserve the category."
-
 msgid "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 msgstr "Save as DOCX to preserve the document category. The current ODT exporter cannot keep it."
 
@@ -2289,9 +2286,6 @@ msgstr "Section Break (Even Page)"
 
 msgid "Section Break (Odd Page)"
 msgstr "Section Break (Odd Page)"
-
-msgid "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-msgstr "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
 
 msgid "Breaks"
 msgstr "Breaks"
@@ -4873,6 +4867,36 @@ msgstr "Color changes in pictures"
 
 msgid "Files embedded in the document"
 msgstr "Files embedded in the document"
+
+msgid "Pictures linked to other files"
+msgstr "Pictures linked to other files"
+
+msgid "Form fields"
+msgstr "Form fields"
+
+msgid "Fields that update by themselves"
+msgstr "Fields that update by themselves"
+
+msgid "Indexes"
+msgstr "Indexes"
+
+msgid "Protected, hidden or linked sections"
+msgstr "Protected, hidden or linked sections"
+
+msgid "Page setup of some sections"
+msgstr "Page setup of some sections"
+
+msgid "Tracked moves and formatting changes"
+msgstr "Tracked moves and formatting changes"
+
+msgid "Shown Only in Leaf"
+msgstr "Shown Only in Leaf"
+
+msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
+msgstr "Leaf does not show these parts completely, and changing the text around them can remove them:"
+
+msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
+msgstr "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
 
 msgid "Mark Changes in Text"
 msgstr "Mark Changes in Text"

@@ -114,7 +114,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             );
             assert_eq!(session.path, None);
         }
-        let chooser = save_chooser(&ui, document_path(&ui).as_deref(), false);
+        let chooser = save_chooser(&ui, document_path(&ui).as_deref());
         assert_eq!(chooser.initial_name().as_deref(), Some("notes.docx"));
         assert_eq!(host.tabs.n_pages(), 2, "the open document stays");
         eprintln!("FINDING48_UI_OK");

@@ -482,19 +482,6 @@ fn break_items() -> [(&'static str, &'static str); 7] {
 }
 
 pub(super) fn insert_break(ui: &Rc<Ui>, kind: &str) {
-    let odt = ui
-        .save_path
-        .borrow()
-        .as_deref()
-        .or(ui.source_path.borrow().as_deref())
-        .and_then(Path::extension)
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("odt"));
-    if odt && matches!(kind, "column" | "continuous" | "evenPage" | "oddPage") {
-        ui.toasts.add_toast(Toast::new(wordcraft_gnome::t!(
-            "Save as DOCX to use this break. The current ODT exporter cannot preserve it."
-        )));
-        return;
-    }
     let result = {
         let mut current = ui.current.borrow_mut();
         let Some(doc) = current.as_mut() else { return };

@@ -44,7 +44,7 @@ fn file(name: &str, body: &str, lists: &str) -> PathBuf {
 
 fn lost(path: &PathBuf) -> Vec<Part> {
     let session = wordcraft_gnome::open_document(path).unwrap();
-    losses::lost(&losses::in_file(path), &session.doc)
+    losses::lost(&losses::in_file(path), &session.doc, losses::is_odt(path))
 }
 
 fn table(properties: &str, cell: &str) -> String {

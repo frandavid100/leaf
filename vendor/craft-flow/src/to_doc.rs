@@ -786,6 +786,7 @@ impl<'a> Builder<'a> {
                     if let Some((indent, hanging)) = l.position() {
                         (level.indent, level.hanging) = (indent, hanging);
                     }
+                    level.suffix = l.follow;
                     if let Some(a) = l.align {
                         level.align = a;
                     }
@@ -1003,6 +1004,11 @@ impl<'a> Builder<'a> {
                     }
                 }
             }
+        }
+        // Leaf: its edge's place, as the indent that puts it there.
+        if let Some(left) = t.extra.as_ref().and_then(|x| x.left).filter(|v| v.is_finite() && *v != 0.0) {
+            tb.props.indent = Some(0.0);
+            tb.props.indent = Some((left + super::from_doc::table_outdent(self.doc, &tb, depth)).clamp(-1584.0, 1584.0));
         }
         // Its markup kept for the writer, by its place among the top's tables.
         if depth == 0 {

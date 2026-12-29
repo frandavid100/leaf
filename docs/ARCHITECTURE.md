@@ -74,7 +74,7 @@ session while inspecting it.
 | Comparing versions | [comparison.rs](../src/comparison.rs), [comparison.rs](../src/gnome/comparison.rs) | The engine's `review.compare` on a disposable session; the current text passes through a private temporary folder. |
 | Text boxes and shapes | [drawings.rs](../src/drawings.rs), [drawings.rs](../src/gnome/drawings.rs) | Selection, dragging and the frame are shared with pictures in [picture_pointer.rs](../src/gnome/picture_pointer.rs). `tests/drawings.rs`, `tools/drawings48-key-test.sh`. |
 | Forms and restricted editing | [forms.rs](../src/forms.rs), [forms.rs](../src/gnome/forms.rs) | The first finds the fields and says what the protection allows; the second handles pointer, keyboard, popovers and the notice. `tests/forms.rs`, `tools/forms53-key-test.sh`. |
-| Parts a file would lose | [losses.rs](../src/losses.rs), [losses.rs](../src/gnome/losses.rs) | After opening a DOCX, a worker compares the file with what saving would write, and a button in the header names what would go. A part stops being named when the engine keeps it. `tests/losses.rs`, `tools/losses62-key-test.sh`. |
+| Parts a file would lose | [losses.rs](../src/losses.rs), [losses.rs](../src/gnome/losses.rs) | After opening a DOCX or ODT, a worker compares the file with what saving would write, and a button in the header names what would go. After saving an ODT, it names what only Leaf will show. A part stops being named when the engine keeps it. `tests/losses.rs`, `tests/odt_saving.rs`, `tools/losses62-key-test.sh`. |
 | Table data | [table_data.rs](../src/table_data.rs), [table_data.rs](../src/gnome/table_data.rs) | Sorting, calculations and conversion. `tests/files_and_table_data.rs`. |
 | Page background and view | [page_background.rs](../src/page_background.rs), [view_modes.rs](../src/gnome/view_modes.rs) | Watermark, page color, drop caps, whole pages. `tests/page_design.rs`, `tools/design48-key-test.sh`. |
 | Cleaning text | [cleaning.rs](../src/cleaning.rs) | Public engine deletions in one undo step. |
@@ -120,7 +120,7 @@ purpose: CI runs them against the installed Flatpak that is published.
 
 | Workflow | Native controls | Document operation |
 | --- | --- | --- |
-| Following style | `src/gnome/styles.rs` | `src/styles.rs`; public `styles.modify`, plus the ODT preservation guard in `src/saving.rs`. |
+| Following style | `src/gnome/styles.rs` | `src/styles.rs`; public `styles.modify`. |
 | Personal templates | `src/gnome/templates.rs` | `src/templates.rs`; public `file.newFromTemplate`, untitled copy and read-only source access. |
 | Advanced search | `src/gnome/search.rs` | `src/search.rs`; public pattern compiler/matcher, original-paragraph capture expansion and revision-bound selected ranges. |
 | Format painter | `src/gnome/format_painter.rs` | `src/format_painter.rs`; transient engine painter payload and public `edit.pasteFormat`. |

@@ -108,7 +108,7 @@ fn deletions_resolve_in_both_editing_modes_and_leave_comments_independent() {
     }
 }
 #[test]
-fn formatting_proposals_survive_docx_and_odt_refuses_silent_loss() {
+fn formatting_proposals_survive_docx_and_odt() {
     let mut s = Session::new(Document::from_text("Bold proposal"));
     s.run("review.trackingOptions", &json!({"trackFormatting":true}))
         .unwrap();
@@ -124,9 +124,9 @@ fn formatting_proposals_survive_docx_and_odt_refuses_silent_loss() {
         .unwrap();
     let path =
         std::env::temp_dir().join(format!("leaf29-format-review-{}.odt", std::process::id()));
-    let before = s.doc.clone();
-    assert!(saving::save(&mut s, &path).is_err());
-    assert_eq!(s.doc, before);
+    saving::save(&mut s, &path).unwrap();
+    assert_eq!(open_document(&path).unwrap().doc, s.doc);
+    std::fs::remove_file(&path).unwrap();
     let path = path.with_extension("docx");
     saving::save(&mut s, &path).unwrap();
     let mut copy = open_document(&path).unwrap();
