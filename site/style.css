@@ -1,0 +1,108 @@
+/* Leaf website. Colours come from the app icon and the GNOME palette. */
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#1d1d20);--ink:light-dark(#241f31,#f6f5f4);--soft:light-dark(#5e5c64,#c0bfbc);
+  --paper:light-dark(#f6f5f4,#28282c);--card:light-dark(#fff,#36363a);--line:light-dark(#deddda,#48484e);
+  --link:light-dark(#1a5fb4,#99c1f1);--field:light-dark(#1c71d8,#174a8c);--deep:light-dark(#1a5fb4,#113a70);--lit:light-dark(#3584e4,#1f5ba6);--edge:light-dark(#62a0ea,#3d7fcf)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Adwaita Sans",Inter,system-ui,sans-serif;overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+h1,h2,h3,p,ul{margin:0}
+p{text-wrap:pretty}
+.intro p{text-wrap:balance}
+h1,h2{font-weight:800;line-height:1.08;letter-spacing:-.022em;text-wrap:balance}
+h2{font-size:clamp(30px,4.2vw,46px)}
+h3{font-size:19px;font-weight:700}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--edge);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1160px;margin-inline:auto;padding-inline:20px}
+.pad{padding-block:clamp(64px,9vw,120px)}
+.soft{color:var(--soft)}
+
+/* First screen */
+.hero{position:relative;color:#fff;isolation:isolate}
+.sky{position:absolute;inset:0 0 clamp(120px,24vw,330px);background:var(--field);overflow:hidden;z-index:-1}
+.sky svg{position:absolute;overflow:visible}
+.sky .a{width:clamp(420px,62vw,980px);right:-14%;bottom:-24%}
+.sky .b{width:clamp(320px,46vw,720px);left:-15%;bottom:-34%;transform:scaleX(-1) rotate(-14deg)}
+.under{fill:var(--deep)}.blade{fill:var(--lit)}.light{fill:var(--edge)}.stem{fill:none;stroke:var(--deep);stroke-linecap:round}
+nav{display:flex;align-items:center;gap:4px 24px;padding-block:18px}
+nav a{color:#fff;text-decoration:none;font-weight:600;font-size:16px;padding-block:9px}
+nav a:hover{text-decoration:underline;text-underline-offset:4px}
+nav .name{margin-right:auto;font-weight:800;font-size:20px}
+.intro{text-align:center;padding-block:clamp(16px,3vw,40px) clamp(32px,4vw,52px)}
+.intro .icon{width:clamp(100px,9vw,116px);margin-inline:auto;filter:drop-shadow(0 6px 14px #0004)}
+.intro h1{font-size:clamp(36px,5vw,58px);margin-top:14px}
+.intro h1 span{display:block}
+.intro p{max-width:37em;margin:18px auto 0;font-size:clamp(17px,1.7vw,20px)}
+.intro .note{font-size:15px;margin-top:16px;max-width:none;text-wrap:balance}
+.buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:28px}
+.button{display:inline-block;padding:13px 28px;border-radius:99px;font-weight:700;text-decoration:none;background:#fff;color:#1a5fb4}
+.button:hover{background:#deebfb}
+.button.quiet{background:#0003;color:#fff}.button.quiet:hover{background:#0005}
+.hero .shot{width:min(1074px,100%);margin-inline:auto}
+
+/* The five advantages share one shape: title, text and picture */
+.feature{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,10fr);gap:clamp(28px,5vw,64px);align-items:center;padding-block:clamp(56px,7vw,96px)}
+.feature.flip{grid-template-columns:minmax(0,10fr) minmax(0,9fr)}
+.feature.flip .figure{order:-1}
+.feature h2{font-size:clamp(34px,3.7vw,46px);letter-spacing:-.03em;line-height:1.04}
+.feature h2 span{display:block;text-wrap:balance}
+.feature p{margin-top:20px;font-size:clamp(19px,1.8vw,22px);line-height:1.45;color:var(--soft)}
+.word{background:var(--field);color:#fff}
+.word .feature p{color:#fff}
+
+/* The closing sections share another: title, text and buttons */
+.close{position:relative;isolation:isolate;text-align:center;padding:clamp(72px,9vw,128px) 20px}
+.close>*{margin-inline:auto}
+.close h2{font-size:clamp(34px,5vw,60px);max-width:18em}
+.close p{margin-top:18px;max-width:33em;font-size:clamp(18px,1.7vw,21px);line-height:1.5;color:var(--soft);text-wrap:balance}
+.close .buttons{margin-top:30px}
+
+/* Flat colours: light blue, and the green Leaf uses in app stores */
+.sea{background:light-dark(#cfe2fa,#172c47)}
+.sage{background:light-dark(#d3ebda,#1b3327)}
+.sea,.sage{--card:light-dark(#fff,#ffffff14);--line:light-dark(#deddda,#ffffff1f);--soft:light-dark(#4a4852,#cfd3d6)}
+/* Boxed lists, like the ones in GNOME apps */
+.box{list-style:none;padding:0;margin-top:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000d,0 1px 3px #0000001a}
+.box li+li{border-top:1px solid var(--line)}
+.box li{padding:14px 18px}
+.box li:has(>a){padding:0}
+.box a{display:flex;align-items:center;gap:16px;padding:14px 18px;color:inherit;text-decoration:none;border-radius:14px}
+.box a::after{content:"";flex:none;width:8px;height:8px;border:solid var(--soft);border-width:2px 2px 0 0;rotate:45deg;margin-left:auto}
+.box a:hover{background:light-dark(#0000000a,#ffffff12)}
+.box b{display:block;font-weight:600}
+.box small{display:block;font-size:15px;color:var(--soft);line-height:1.45}
+
+/* Installation */
+.main{background:var(--link);color:light-dark(#fff,#1d1d20)}
+.main:hover{background:light-dark(#1c71d8,#c4dcf8)}
+.get{color:#fff}
+.get .sky{inset:0}
+.get p{color:#fff}
+.get .note{font-size:16px}
+.get details{max-width:620px}
+.get .box,.code{text-align:left;color:var(--ink)}
+summary{display:inline-block;margin-top:14px;padding-block:8px;font-weight:600;cursor:pointer}
+summary:hover{text-decoration:underline;text-underline-offset:4px}
+.code{margin-top:8px;background:var(--paper);border-radius:14px;padding:16px 18px 18px}
+.code pre{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.6 "Adwaita Mono",ui-monospace,monospace}
+.code button{font:600 15px/1 inherit;font-family:inherit;min-height:40px;padding:0 18px;border:0;border-radius:99px;background:light-dark(#0000001a,#ffffff1f);color:var(--ink);cursor:pointer}
+.code button:hover{background:light-dark(#0000002b,#ffffff33)}
+
+footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
+footer p+p{margin-top:8px}
+
+@media(max-width:820px){
+  .feature,.feature.flip{grid-template-columns:minmax(0,1fr)}
+  .feature.flip .figure{order:0}
+}
+@media(max-width:520px){
+  .sky .a{width:300px;right:-26%;bottom:-12%}
+  nav .far{display:none}
+  /* Whole windows, as wide as the phone allows */
+  .shot,.hero .shot{max-width:none;width:calc(100% + 32px);margin-inline:-16px}
+}

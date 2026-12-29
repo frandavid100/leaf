@@ -4886,6 +4886,33 @@ msgstr "Word documents can't have comments here. Add it in the text."
 msgid "Update Indexes"
 msgstr "Update Indexes"
 
+msgid "Nothing is kept until you save"
+msgstr "Nothing is kept until you save"
+
+msgid "A separate copy every 10 seconds"
+msgstr "A separate copy every 10 seconds"
+
+msgid "Your document is saved every 30 seconds"
+msgstr "Your document is saved every 30 seconds"
+
+msgid "Language, font and templates"
+msgstr "Language, font and templates"
+
+msgid "Quotes, capitals, lists and replacements"
+msgstr "Quotes, capitals, lists and replacements"
+
+msgid "Add More Tools"
+msgstr "Add More Tools"
+
+msgid "These are the tools in the toolbar, in order. Drag them to change it."
+msgstr "These are the tools in the toolbar, in order. Drag them to change it."
+
+msgid "Split or Join"
+msgstr "Split or Join"
+
+msgid "Sort and Calculate"
+msgstr "Sort and Calculate"
+
 msgid "Export…"
 msgstr "Export…"
 

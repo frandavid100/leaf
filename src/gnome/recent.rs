@@ -67,6 +67,14 @@ fn fill(menu: &gio::Menu) {
         list.append_item(&item);
     }
     menu.append_section(None, &list);
+    let closed = gio::Menu::new();
+    menu_item(
+        &closed,
+        wordcraft_gnome::t!("Reopen Closed Tab"),
+        "reopen-tab",
+        Some("<Control><Shift>t"),
+    );
+    menu.append_section(None, &closed);
     if !files.is_empty() {
         let clear = gio::Menu::new();
         clear.append(

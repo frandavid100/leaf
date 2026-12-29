@@ -1,6 +1,6 @@
 # Alpha.48: fifty everyday improvements
 
-Not published. David has to test this candidate and approve it.
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 
@@ -49,9 +49,11 @@ sidebar on purpose, new tabs now remember it, and it later expected the Start pa
 visible. The older GTK of the native tests did not notice. Before the third candidate, the
 remaining installed checks were run here against GTK 4.20, the one in GNOME 49.
 
-## Pending
+## David's test of the fourth candidate
 
-- David's test of the four corrections above.
-- Except for those four, the tests of the new features run against the native build, not the
-  installed Flatpak.
-- Nothing was tried in Microsoft Word.
+On 29/12 David repeated the four checks and approved publishing it. Exporting, the changes and
+Shift+F3 worked. In the list, the bullet and the text moved together but also down a little. He
+chose to publish and leave that for the next version.
+
+Except for those four, the tests of the new features run against the native build, not the
+installed Flatpak. Nothing was tried in Microsoft Word.

@@ -94,6 +94,7 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
         }
         4 | 5 | 6 => {
             if stage == 4 {
+                place_font_size(u, wordcraft_gnome::toolbar::Placement::More);
                 {
                     let mut v = u.current.borrow_mut();
                     selection::select_range(
@@ -214,6 +215,7 @@ fn interaction_stage(t: Rc<InteractionTest>, stage: u8) {
             eprintln!(
                 "INTERACTION_POINTER_OK shift=true words=true link=true font_keyboard=true pinned=true canvas_keyboard=true"
             );
+            place_font_size(u, wordcraft_gnome::toolbar::Placement::Adaptive);
             t.app.quit();
         } else {
             interaction_stage(t, stage + 1);

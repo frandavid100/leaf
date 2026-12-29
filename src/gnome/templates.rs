@@ -762,7 +762,6 @@ pub(super) fn refresh_folders() {
 }
 pub(super) fn preferences(parent: &adw::PreferencesDialog) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
-    group.set_title(wordcraft_gnome::t!("Templates"));
     let row = adw::ActionRow::new();
     row.set_title(wordcraft_gnome::t!("Templates Folder"));
     row.set_widget_name("preferences-template-folder");

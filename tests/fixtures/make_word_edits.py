@@ -30,7 +30,7 @@ def bullet_style(number):
     return (
         f'<w:style w:type="paragraph" w:styleId="ListBullet{suffix}"><w:name w:val="{name}"/>'
         f'<w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:numId w:val="{number}"/></w:numPr>'
-        "</w:pPr></w:style>"
+        "<w:contextualSpacing/></w:pPr></w:style>"
     )
 
 
@@ -73,7 +73,8 @@ parts = {
     f'<Relationship Id="r2" Type="{OFFICE}/numbering" Target="numbering.xml"/></Relationships>',
     "word/document.xml": f'{HEAD}<w:document xmlns:w="{MAIN}"><w:body>{body}</w:body></w:document>',
     "word/styles.xml": f'{HEAD}<w:styles xmlns:w="{MAIN}"><w:style w:type="paragraph" '
-    'w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+    'w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>'
+    '<w:pPr><w:spacing w:after="120"/></w:pPr></w:style>'
     f"{bullet_style(1)}{bullet_style(2)}</w:styles>",
     "word/numbering.xml": f'{HEAD}<w:numbering xmlns:w="{MAIN}">{bullet_list(1)}{bullet_list(2)}'
     + "".join(f'<w:num w:numId="{n}"><w:abstractNumId w:val="{n}"/></w:num>' for n in (1, 2))
