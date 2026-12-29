@@ -620,6 +620,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
     // The ODT check walks the whole document, so it is only computed when the
     // document-file mode needs it, and reused while the document is unchanged.
     let preservation = RefCell::new(None);
+    let left_out = simple_format::Check::default();
     let source = glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
         let Some(ui) = weak.upgrade() else {
             return glib::ControlFlow::Break;
@@ -661,6 +662,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                                 result
                             }
                         }
+                        .or_else(|| left_out.blocked(&ui, &doc.session, p, ticks.get() + 1))
                     }
                     _ => None,
                 };

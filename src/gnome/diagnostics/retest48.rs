@@ -72,13 +72,13 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         eprintln!("RETEST48_READY format");
         let copy = folder.join("word-edits.rtf");
         until("the exported RTF", || is_rtf(&copy)).await;
-        // Save As also writes them, and the document keeps its own file.
+        // Save As also writes RTF, and the document is that file from then on.
         pause(700).await;
         act("save-as");
         eprintln!("RETEST48_READY save-as");
         let typed = folder.join("typed.rtf");
         until("the RTF of Save As", || is_rtf(&typed)).await;
-        assert_eq!(document_path(&ui), Some(source));
+        assert_eq!(document_path(&ui), Some(typed));
         assert_eq!(body(&ui), before);
         pause(700).await;
 

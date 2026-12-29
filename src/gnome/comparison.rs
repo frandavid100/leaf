@@ -7,7 +7,7 @@ fn choose(host: &Rc<Workspace>, ui: &Rc<Ui>) {
     dialog.set_modal(true);
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(wordcraft_gnome::t!("Documents")));
-    for extension in ["docx", "odt"].into_iter().chain(wordcraft_gnome::IMPORTED) {
+    for extension in wordcraft_gnome::OPENED {
         filter.add_suffix(extension);
     }
     let filters = gio::ListStore::new::<gtk::FileFilter>();

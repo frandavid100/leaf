@@ -4951,3 +4951,54 @@ msgstr "Shown Only in Leaf"
 
 msgid "Tracked moves and formatting changes"
 msgstr "Tracked moves and formatting changes"
+
+msgid "Footnotes and endnotes"
+msgstr "Footnotes and endnotes"
+
+msgid "Headers and footers"
+msgstr "Headers and footers"
+
+msgid "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:"
+msgstr "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:"
+
+msgid "Markdown has no place for these parts of the document, and the file will not have them:"
+msgstr "Markdown has no place for these parts of the document, and the file will not have them:"
+
+msgid "Merged or colored cells"
+msgstr "Merged or colored cells"
+
+msgid "Page breaks"
+msgstr "Page breaks"
+
+msgid "Save Anyway"
+msgstr "Save Anyway"
+
+msgid "Save as Word Document…"
+msgstr "Save as Word Document…"
+
+msgid "Save “{name}” Without Some Parts?"
+msgstr "Save “{name}” Without Some Parts?"
+
+msgid "Some alignment, indents, spacing and borders of paragraphs"
+msgstr "Some alignment, indents, spacing and borders of paragraphs"
+
+msgid "Some fonts, sizes, colors and underlines of the text"
+msgstr "Some fonts, sizes, colors and underlines of the text"
+
+msgid "Text boxes and shapes"
+msgstr "Text boxes and shapes"
+
+msgid "Text of the file that Leaf does not show"
+msgstr "Text of the file that Leaf does not show"
+
+msgid "The password: anyone can read the file"
+msgstr "The password: anyone can read the file"
+
+msgid "This format cannot keep all of the document. Save it to see what would be left out."
+msgstr "This format cannot keep all of the document. Save it to see what would be left out."
+
+msgid "Tracked changes"
+msgstr "Tracked changes"
+
+msgid "{name} — Copy"
+msgstr "{name} — Copy"

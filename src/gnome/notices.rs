@@ -110,7 +110,7 @@ pub(super) fn check_writable(ui: &Ui, path: &Path) {
             None::<&gio::Cancellable>,
         )
         .is_ok_and(|info| !info.has_attribute(attribute) || info.boolean(attribute));
-    // Other formats are never written over, so it makes no difference to them.
+    // Web pages, plain text and older Word files are never written over, so it makes no difference to them.
     if writable || wordcraft_gnome::is_imported(path) {
         ui.notices.hide(Kind::ReadOnly);
         return;
