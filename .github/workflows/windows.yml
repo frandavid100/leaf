@@ -53,6 +53,16 @@ jobs:
         with:
           key: windows-gnu
           cache-on-failure: true
+      - name: TEMPORARY, the same test on alpha.49
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $v = '0.1.0-alpha.49-windows.1'
+          Invoke-WebRequest "https://github.com/frandavid100/leaf/releases/download/v$v/Leaf-$v-x86_64-portable.zip" -OutFile old.zip
+          Expand-Archive old.zip "$env:RUNNER_TEMP/old"
+          Remove-Item old.zip
+          python tools/test_windows_maximize.py "$env:RUNNER_TEMP/old/Leaf-$v-x86_64/bin/leaf.exe"
+          exit $LASTEXITCODE
       - name: Configure native build
         run: |
           echo "$(cygpath -u "$USERPROFILE")/.cargo/bin" >> /tmp/leaf-cargo-path
