@@ -38,7 +38,14 @@ pub(super) fn run() {
     let app = Application::builder()
         .application_id(APP_ID)
         .flags(if shared {
-            gio::ApplicationFlags::HANDLES_COMMAND_LINE
+            // A Mac sends the documents opened from Finder in a message, not as arguments, and GTK
+            // only passes it on to an application with this flag.
+            let mut flags = gio::ApplicationFlags::HANDLES_COMMAND_LINE;
+            flags.set(
+                gio::ApplicationFlags::HANDLES_OPEN,
+                cfg!(target_os = "macos"),
+            );
+            flags
         } else {
             gio::ApplicationFlags::NON_UNIQUE
         })
@@ -193,6 +200,9 @@ pub(super) fn run() {
         receive(app, new_window, &files);
         glib::ExitCode::SUCCESS
     });
+    if cfg!(target_os = "macos") {
+        app.connect_open(|app, files, _| receive(app, false, files));
+    }
     app.run_with_args(&arguments);
 }
 

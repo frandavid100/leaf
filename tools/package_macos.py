@@ -61,6 +61,16 @@ for points in (16, 32, 128, 256, 512):
 run("iconutil", "-c", "icns", "-o", RESOURCES / "Leaf.icns", iconset)
 shutil.rmtree(iconset)
 
+# What Finder offers Leaf for. "Alternate" leaves the default application of each type as it is.
+MARKDOWN = "net.daringfireball.markdown"
+OPENS = {
+    "Word document": ["org.openxmlformats.wordprocessingml.document", "com.microsoft.word.doc"],
+    "OpenDocument text": ["org.oasis-open.opendocument.text"],
+    "Rich text": ["public.rtf"],
+    "Text": ["public.plain-text", MARKDOWN],
+    "Web page": ["public.html"],
+}
+
 with (APP / "Contents/Info.plist").open("wb") as f:
     plistlib.dump({
         "CFBundleName": "Leaf",
@@ -74,6 +84,22 @@ with (APP / "Contents/Info.plist").open("wb") as f:
         "LSMinimumSystemVersion": "15.0",
         "NSHighResolutionCapable": True,
         "NSHumanReadableCopyright": "Leaf contributors — GPL-3.0-or-later",
+        "CFBundleDocumentTypes": [
+            {
+                "CFBundleTypeName": name,
+                "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Alternate",
+                "LSItemContentTypes": types,
+            }
+            for name, types in OPENS.items()
+        ],
+        # macOS has no Markdown type of its own.
+        "UTImportedTypeDeclarations": [{
+            "UTTypeIdentifier": MARKDOWN,
+            "UTTypeDescription": "Markdown text",
+            "UTTypeConformsTo": ["public.plain-text"],
+            "UTTypeTagSpecification": {"public.filename-extension": ["md", "markdown"]},
+        }],
     }, f, sort_keys=True)
 
 # Native GTK resources and runtime dependencies.
@@ -144,18 +170,14 @@ launcher = textwrap.dedent("""\
     export XDG_DATA_DIRS="$RES/share:/usr/local/share:/usr/share"
     export GDK_PIXBUF_MODULEDIR="$RES/lib/gdk-pixbuf-2.0/2.10.0/loaders"
     if [ -f "$RES/lib/loaders.cache.in" ]; then
-        CACHE="${TMPDIR:-/tmp}/leaf-pixbuf-$$.cache"
-        sed "s|@GDK_PIXBUF_MODULEDIR@|$GDK_PIXBUF_MODULEDIR|g" "$RES/lib/loaders.cache.in" > "$CACHE"
+        CACHE="${TMPDIR:-/tmp}/leaf-pixbuf-$(id -u).cache"
+        sed "s|@GDK_PIXBUF_MODULEDIR@|$GDK_PIXBUF_MODULEDIR|g" "$RES/lib/loaders.cache.in" > "$CACHE.$$"
+        mv -f "$CACHE.$$" "$CACHE"
         export GDK_PIXBUF_MODULE_FILE="$CACHE"
     fi
-    "$HERE/leaf-bin" "$@"
-    STATUS=$?
-    if [ -n "${CACHE:-}" ]; then rm -f "$CACHE"; fi
-    exit "$STATUS"
+    # The same process: Finder sends the documents to the one that it started.
+    exec "$HERE/leaf-bin" "$@"
 """)
-# Let exec inherit signals and return codes; set -e is intentionally absent here
-# because we need to clean up the generated loader cache.
-launcher = launcher.replace("set -eu", "set -u")
 (MACOS / "leaf").write_text(launcher)
 (MACOS / "leaf").chmod(0o755)
 
