@@ -1,5 +1,6 @@
 //! Shared GTK tree helpers; no document or panel state.
 use super::*;
+use std::collections::HashMap;
 
 pub(super) fn clear_box(parent: &gtk::Box) {
     while let Some(child) = parent.first_child() {
@@ -35,6 +36,27 @@ pub(super) fn find_widget(root: &impl IsA<gtk::Widget>, name: &str) -> Option<gt
         child = w.next_sibling();
     }
     None
+}
+
+/// The widgets under `root` whose names start in one of these ways, the first of each name.
+pub(super) fn named_widgets(
+    root: &impl IsA<gtk::Widget>,
+    starts: &[&str],
+) -> HashMap<String, gtk::Widget> {
+    fn walk(w: gtk::Widget, starts: &[&str], found: &mut HashMap<String, gtk::Widget>) {
+        let name = w.widget_name();
+        if starts.iter().any(|s| name.starts_with(s)) {
+            found.entry(name.into()).or_insert_with(|| w.clone());
+        }
+        let mut child = w.first_child();
+        while let Some(w) = child {
+            child = w.next_sibling();
+            walk(w, starts, found);
+        }
+    }
+    let mut found = HashMap::new();
+    walk(root.as_ref().clone(), starts, &mut found);
+    found
 }
 
 /// The text of a panel that has nothing to show yet: what is missing and how it gets there.

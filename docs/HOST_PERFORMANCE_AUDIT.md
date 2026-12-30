@@ -127,3 +127,29 @@ regressions. Artifacts downloaded/verified and eight assets cross-checked;
 revisions, hashes and installed results are in the linked JSON.
 The public screenshots have not been replaced and Weblate remains the user's
 responsibility.
+
+## Typing in long documents (30 December 2026)
+
+Measured with a synthetic 142-page document with 20 pictures and a 2-page one, in Xvfb without a
+graphics card: a key is sent with XTest and the page is read until the letters after the caret
+move. Median of 14 keys, the same computer for every build.
+
+| Build | 142 pages, Cairo | 142 pages, OpenGL in software | 2 pages, Cairo |
+| --- | --- | --- | --- |
+| beta.1 | 134 ms | 126 ms | 31–39 ms |
+| this change | 44 ms | 55 ms | 18 ms |
+
+What took the time, found with `perf`:
+
+- Each key looked for the captions of pictures and tables through all the text several times.
+  Now a quick look at the paragraphs' objects says that there are none.
+- The spelling panel checked again every paragraph with a finding. A paragraph that did not
+  change, under the same styles, preferences and dictionaries, keeps its findings.
+- The caret was drawn inside its page, so each frame of its fade or its glide painted the whole
+  page. The canvas draws it now. A blinking caret went from 37 % of a core to 3 % with OpenGL
+  in software.
+- Page pictures were in an order of colors that Cairo converts again on each frame.
+- Tooltips, the Undo and Redo lists and the rows of the format bar are only written when they
+  change. The lists are written again when they open.
+
+What is left is mostly the engine's layout, about 14 ms per key in this document.

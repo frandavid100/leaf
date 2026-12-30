@@ -215,18 +215,13 @@ impl SpellReview {
             return;
         }
         self.queued.set(false);
-        let Some((doc, prefs, rules)) = ui
-            .current
-            .borrow()
-            .as_ref()
-            .map(|d| {
-                (
-                    d.session.doc.clone(),
-                    d.session.prefs.clone(),
-                    proofing::Rules::of(&d.session),
-                )
-            })
-        else {
+        let Some((doc, prefs, rules)) = ui.current.borrow().as_ref().map(|d| {
+            (
+                d.session.doc.clone(),
+                d.session.prefs.clone(),
+                proofing::Rules::of(&d.session),
+            )
+        }) else {
             return;
         };
         let identity = document_identity(&ui);

@@ -1,11 +1,22 @@
 use super::*;
 
-pub(super) fn texture(img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture {
+pub(super) fn texture(mut img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture {
+    // Cairo's own order of colors. In any other, drawing without a graphics card converts
+    // every pixel of the page again on each frame.
+    #[cfg(target_endian = "little")]
+    let format = {
+        for pixel in img.rgba.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        gdk::MemoryFormat::B8g8r8a8Premultiplied
+    };
+    #[cfg(target_endian = "big")]
+    let format = gdk::MemoryFormat::R8g8b8a8Premultiplied;
     let bytes = glib::Bytes::from_owned(img.rgba);
     gdk::MemoryTexture::new(
         img.width as i32,
         img.height as i32,
-        gdk::MemoryFormat::R8g8b8a8Premultiplied,
+        format,
         &bytes,
         img.width as usize * 4,
     )
@@ -662,7 +673,6 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         area.set_valign(gtk::Align::Fill);
         {
             let data = ui.selection_data.clone();
-            let motion = ui.caret_motion.clone();
             let search = ui.search_highlights.clone();
             let weak = Rc::downgrade(ui);
             area.set_draw_func(move |widget, cr, _, _| {
@@ -712,26 +722,6 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
                     paint_table_pointer(&ui, widget, cr, i, z);
                     paint_picture_frame(&ui, cr, i, z);
                     image_drop::paint(&ui, cr, i, z);
-                }
-                if let Some(ui) = weak.upgrade().filter(caret_is_shown) {
-                    let now = widget.frame_clock().map(|c| c.frame_time()).unwrap_or(0);
-                    let alpha = caret_opacity(&ui, now);
-                    if let Some(r) = motion.borrow().position().filter(|r| r.page == i) {
-                        let color = if adw::StyleManager::default().is_dark() {
-                            1.0
-                        } else {
-                            0.0
-                        };
-                        cr.set_source_rgba(color, color, color, alpha);
-                        let density = f64::from(widget.scale_factor().max(1));
-                        cr.rectangle(
-                            (r.x * z * density).round() / density,
-                            (r.y * z * density).round() / density,
-                            (r.width * z * density).round().max(1.0) / density,
-                            (r.height * z * density).round().max(2.0) / density,
-                        );
-                        let _ = cr.fill();
-                    }
                 }
             });
         }
