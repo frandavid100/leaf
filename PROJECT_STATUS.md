@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 30/12/2026 — documents opened from Finder, after beta.1
+
+Finder didn't offer Leaf for any document, and Leaf would have ignored it. The Mac package now
+declares its types as an alternative, never as the default (`tools/package_macos.py`), and only on
+a Mac the application takes the message that macOS sends (`src/gnome/application.rs`).
+`tools/check_macos_open.py` checks both in each Mac build. Issue #386.
+
 ## 30/12/2026 — the keys of a Mac, in beta.1
 
 In a Mac, shortcuts, clicks, menus and help texts use Command, and Option moves and deletes by words
