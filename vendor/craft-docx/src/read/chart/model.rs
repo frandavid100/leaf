@@ -1,19 +1,23 @@
 use super::Rgb;
+use super::style::{Ground, Labels, Layout, Style, Title};
 
-/// A data label to draw once the chart is: the value at (`x`, `y`), centred there (`inside`, in
-/// white on the fill) or just beside it (above, or right of a horizontal bar's end).
+/// A data label to draw once the chart is, beside or centred on (`x`, `y`).
 pub(super) struct DataLabel {
     pub(super) x: f32,
     pub(super) y: f32,
-    pub(super) text: String,
-    pub(super) inside: bool,
-    /// Where a label that is not `inside` sits relative to (`x`, `y`).
+    pub(super) lines: Vec<String>,
+    /// Where the label sits relative to (`x`, `y`): one of the five plain places.
     pub(super) pos: LabelPos,
     /// Distance from (`x`, `y`) to the label for `pos` other than `Center`, points (half the marker).
     pub(super) off: f32,
+    pub(super) style: Style,
+    pub(super) ground: Ground,
+    /// How far the file moves it, shares of the chart's size.
+    pub(super) moved: (f32, f32),
 }
 
-/// Where a data label sits beside its point (`c:dLblPos`: `t`, `b`, `l`, `r`, `ctr`).
+/// Where a data label sits beside its point (`c:dLblPos`). The last four are places on a bar or
+/// slice, which its drawing turns into one of the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum LabelPos {
     Above,
@@ -21,6 +25,10 @@ pub(super) enum LabelPos {
     Left,
     Right,
     Center,
+    OutEnd,
+    InEnd,
+    InBase,
+    BestFit,
 }
 
 impl LabelPos {
@@ -31,6 +39,10 @@ impl LabelPos {
             "l" => LabelPos::Left,
             "r" => LabelPos::Right,
             "ctr" => LabelPos::Center,
+            "outEnd" => LabelPos::OutEnd,
+            "inEnd" => LabelPos::InEnd,
+            "inBase" => LabelPos::InBase,
+            "bestFit" => LabelPos::BestFit,
             _ => return None,
         })
     }
@@ -50,13 +62,13 @@ pub(super) enum Kind {
 
 impl Kind {
     /// The kind of a plot-area chart type element (`c:barChart`, `c:bubbleChart`…); `None` for
-    /// types WordCraft doesn't draw.
+    /// types WordCraft doesn't draw. The 3-D ones are drawn flat.
     pub(super) fn of(name: &str) -> Option<Kind> {
         Some(match name {
-            "c:barChart" => Kind::Bar,
-            "c:lineChart" => Kind::Line,
-            "c:areaChart" => Kind::Area,
-            "c:pieChart" => Kind::Pie,
+            "c:barChart" | "c:bar3DChart" => Kind::Bar,
+            "c:lineChart" | "c:line3DChart" => Kind::Line,
+            "c:areaChart" | "c:area3DChart" => Kind::Area,
+            "c:pieChart" | "c:pie3DChart" => Kind::Pie,
             "c:doughnutChart" => Kind::Doughnut,
             "c:scatterChart" => Kind::Scatter,
             "c:radarChart" => Kind::Radar,
@@ -120,6 +132,75 @@ pub(crate) struct Axis {
     pub(crate) labels: bool,
 }
 
+/// Where an axis crosses the other one (`c:crosses`, `c:crossesAt`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Cross {
+    /// At zero, or the end nearest to it.
+    #[default]
+    Auto,
+    Min,
+    Max,
+    At(f64),
+}
+
+/// Which side of the plot the labels of an axis are on (`c:tickLblPos`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum LabelSide {
+    #[default]
+    Axis,
+    Low,
+    High,
+}
+
+/// How an axis looks and where it stands, beyond what [`Axis`] says.
+#[derive(Clone, Debug)]
+pub(super) struct AxisLook {
+    /// Of its tick labels.
+    pub(super) style: Style,
+    pub(super) title: Option<Title>,
+    /// `c:orientation val="maxMin"`: it runs from its far end.
+    pub(super) reversed: bool,
+    /// Colour and width of its line, of its major gridlines and of its minor ones, if it has them.
+    pub(super) line: (Rgb, f32),
+    pub(super) grid: (Rgb, f32),
+    pub(super) minor: Option<(Rgb, f32)>,
+    /// Its major tick marks reach into and out of the plot.
+    pub(super) ticks: (bool, bool),
+    /// Where this axis crosses the other one.
+    pub(super) cross: Cross,
+    pub(super) side: LabelSide,
+    pub(super) unit: Option<f64>,
+    pub(super) minor_unit: Option<f64>,
+    /// `c:tickLblSkip`: one category in so many has a label.
+    pub(super) skip: Option<usize>,
+}
+
+/// The table of values under the plot (`c:dTable`).
+#[derive(Clone, Debug)]
+pub(super) struct DataTable {
+    pub(super) style: Style,
+    /// Lines between its rows, between its columns and around it, and their colour and width.
+    pub(super) across: bool,
+    pub(super) down: bool,
+    pub(super) outline: bool,
+    pub(super) line: (Rgb, f32),
+    /// The series' legend keys beside their names.
+    pub(super) keys: bool,
+}
+
+/// The chart's legend.
+#[derive(Clone, Debug)]
+pub(super) struct Legend {
+    pub(super) pos: Pos,
+    pub(super) layout: Option<Layout>,
+    pub(super) style: Style,
+    pub(super) ground: Ground,
+    /// Drawn over the plot, which leaves it no room.
+    pub(super) overlay: bool,
+    /// Entries the file takes out (`c:legendEntry/c:delete`).
+    pub(super) hidden: Vec<usize>,
+}
+
 /// The shape of a series' point markers (`ST_MarkerStyle`, ECMA-376 §21.2.3.28).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) enum Symbol {
@@ -150,6 +231,13 @@ impl Symbol {
             _ => Symbol::Circle,
         }
     }
+
+    /// The symbol Office picks by itself for the series with this `c:idx`.
+    pub(super) fn auto(idx: usize) -> Symbol {
+        const AUTO: [Symbol; 9] =
+            [Symbol::Diamond, Symbol::Square, Symbol::Triangle, Symbol::X, Symbol::Star, Symbol::Circle, Symbol::Plus, Symbol::Dot, Symbol::Dash];
+        AUTO.get(idx % AUTO.len()).copied().unwrap_or_default()
+    }
 }
 
 /// One point's own colours, from its `c:dPt`: the fill (bars, slices, bubbles), the line into
@@ -161,6 +249,8 @@ pub(super) struct PointFmt {
     pub(super) no_fill: bool,
     pub(super) line: Option<Rgb>,
     pub(super) marker: Option<Rgb>,
+    /// `c:explosion`: how far a slice is pulled out, as a share of the radius.
+    pub(super) explosion: Option<f32>,
 }
 
 impl PointFmt {
@@ -208,13 +298,10 @@ pub(super) struct Series {
     pub(super) fmt: Option<String>,
     /// Format code of the scatter x values' cache.
     pub(super) x_fmt: Option<String>,
-    /// Data labels on or off for this series (`c:dLbls` of its own), when it says.
-    pub(super) labels: Option<bool>,
-    /// The labels' number format (`c:dLbls/c:numFmt`): `None` when not given (the chart type's
-    /// applies), `Some(None)` when linked to the source, else `Some(Some(code))`.
-    pub(super) label_fmt: Option<Option<String>>,
-    /// The data labels' `c:dLblPos`, when the file gives a known one.
-    pub(super) label_pos: Option<LabelPos>,
+    /// What its data labels show, its `c:dLbls` over the chart type's.
+    pub(super) labels: Labels,
+    /// `c:explosion` of all its slices, as a share of the radius.
+    pub(super) explosion: f32,
     /// The marker's own fill (`c:marker/c:spPr`); without it markers take the automatic colour.
     pub(super) marker_color: Option<Rgb>,
     /// The values as the file has them, for data labels (`values` become shares in a 100%

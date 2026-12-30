@@ -1,7 +1,9 @@
+use super::canvas::{Entry, Key, LINE_KEY, SWATCH};
 use super::format::{date_text, excel_stamp, format_value, is_date_code};
-use super::model::{Axis, BubbleOpts, Grouping, Kind, LabelPos, PointFmt, Pos, Series, Symbol};
-use super::plot::label;
-use super::{Chart, El, FONT, MAX_CELLS, MAX_POINTS, MAX_RADAR_SERIES, MAX_SERIES, MAX_SPOKES, Rgb, fill_colour, int, measure, slot};
+use super::model::{Axis, AxisLook, BubbleOpts, Cross, DataTable, Grouping, Kind, LabelSide, Legend, PointFmt, Pos, Series, Symbol};
+use super::plot::{key_mark, label};
+use super::style::{Ground, Labels, Layout, Style, Title};
+use super::{AXIS, Chart, El, GRID, LINE_W, MAX_CELLS, MAX_POINTS, MAX_RADAR_SERIES, MAX_SERIES, MAX_SPOKES, Rgb, fill_colour, int, measure, slot};
 
 impl Chart {
     /// The chart of a `c:chartSpace`, read from the cached data of the plot area's first
@@ -10,7 +12,63 @@ impl Chart {
     pub(super) fn parse(space: &El, theme: &[Rgb]) -> Option<Chart> {
         let chart = space.child("c:chart")?;
         let plot = chart.child("c:plotArea")?;
-        let ty = plot.els().find(|e| Kind::of(&e.name).is_some())?;
+        let mut types = plot.els().filter(|e| Kind::of(&e.name).is_some());
+        let ty = types.next()?;
+        let mut main = Chart::of_type(space, chart, plot, ty, theme)?;
+        if !main.combines() {
+            return Some(main);
+        }
+        // The other types of a combined chart (columns with a line…) share its categories.
+        let mut cells = main.n.saturating_mul(main.series.len());
+        for ty in types {
+            let Some(o) = Chart::of_type(space, chart, plot, ty, theme).filter(Chart::combines) else { continue };
+            cells = cells.saturating_add(main.n.max(o.n).saturating_mul(o.series.len()));
+            if cells > MAX_CELLS {
+                break;
+            }
+            main.over.push(o);
+        }
+        if main.over.is_empty() {
+            return Some(main);
+        }
+        let all = || std::iter::once(&main).chain(&main.over);
+        let (n, series_n) = (all().map(|c| c.n).max().unwrap_or(0), all().map(|c| c.series_n).max().unwrap_or(0));
+        let cats = all().map(|c| &c.cats).find(|c| c.iter().any(|t| !t.is_empty())).cloned().unwrap_or_default();
+        let main_ids = axis_ids(ty);
+        let types = plot.els().filter(|e| Kind::of(&e.name).is_some()).skip(1);
+        let own: Vec<Vec<&str>> = types.map(axis_ids).collect();
+        for (c, ids) in std::iter::once(&mut main.over).flatten().zip(own) {
+            c.second = !ids.is_empty() && !ids.iter().any(|i| main_ids.contains(i));
+            c.pad(n, series_n, &cats);
+        }
+        main.pad(n, series_n, &cats);
+        // The title takes a series' name only when there's just one.
+        if chart.child("c:title").is_some() {
+            main.title = title_of(chart, &[], &Style::base(space, theme).title(space), theme);
+        }
+        Some(main)
+    }
+
+    /// Whether other chart types can be drawn over this one, or this one over them.
+    fn combines(&self) -> bool {
+        matches!(self.kind, Kind::Bar | Kind::Line | Kind::Area) && !self.horizontal
+    }
+
+    /// Makes this one of the charts of a combined one: `n` categories, automatic colours out of
+    /// `series_n`, and a legend of its series.
+    fn pad(&mut self, n: usize, series_n: usize, cats: &[String]) {
+        for s in &mut self.series {
+            s.values.resize(n, None);
+            s.raw.resize(n, None);
+            s.xs.resize(n, None);
+        }
+        self.cats = cats.to_vec();
+        self.cats.resize(n, String::new());
+        (self.n, self.series_n, self.vary, self.point_legend) = (n, series_n, false, false);
+    }
+
+    /// The chart that one chart type element of the plot area makes.
+    fn of_type(space: &El, chart: &El, plot: &El, ty: &El, theme: &[Rgb]) -> Option<Chart> {
         let kind = Kind::of(&ty.name)?;
         let scatter = kind.xy();
         let date1904 = space.child("c:date1904").is_some_and(|d| d.attr("val").is_none_or(truthy));
@@ -43,27 +101,30 @@ impl Chart {
         let mut cats = cats;
         cats.resize(n, String::new());
         let radar_style = ty.child("c:radarStyle").and_then(|r| r.attr("val"));
-        let type_labels = show_values(ty.child("c:dLbls"));
-        let type_fmt = label_format(ty.child("c:dLbls"));
-        let type_pos = label_position(ty.child("c:dLbls"));
+        let base = Style::base(space, theme);
+        let type_labels = Labels::none(&base).with(ty.child("c:dLbls"), theme);
+        // `c:lineChart/c:marker`: its series have markers unless they say otherwise.
+        let marked = kind == Kind::Line && ty.child("c:marker").is_some_and(|m| m.attr("val").is_none_or(truthy));
         for s in &mut series {
             s.values.resize(n, None);
             s.xs.resize(n, None);
-            s.labels = Some(s.labels.or(type_labels).unwrap_or(false));
-            // Absent (`None`) inherits the chart type's; explicitly source-linked (`Some(None)`) does not.
-            if s.label_fmt.is_none() {
-                s.label_fmt.clone_from(&type_fmt);
-            }
-            // The series' own position first, else the chart type's.
-            s.label_pos = s.label_pos.or(type_pos);
-            if s.labels == Some(true) {
-                s.raw = s.values.clone();
+            s.raw = s.values.clone();
+        }
+        for (s, e) in series.iter_mut().zip(ty.children("c:ser")) {
+            s.labels = type_labels.with(e.child("c:dLbls"), theme);
+            if marked && s.markers.is_none() {
+                s.markers = Some(true);
             }
         }
         if grouping == Grouping::Percent {
             to_percent(&mut series, n);
         }
-        let (cat, val) = chart_axes(plot, scatter);
+        let (cat_el, val_el) = axis_elements(plot, scatter);
+        // The value axis it names, when there are several.
+        let ids = axis_ids(ty);
+        let named = plot.children("c:valAx").find(|a| a.child("c:axId").and_then(|i| i.attr("val")).is_some_and(|i| ids.contains(&i)));
+        let val_el = if scatter { val_el } else { named.or(val_el) };
+        let (cat, val) = (axis(cat_el), axis(val_el));
         let val_fmt = if grouping == Grouping::Percent {
             "0%".to_string()
         } else {
@@ -89,16 +150,26 @@ impl Chart {
             n,
             series_n,
             cats,
-            title: title_of(chart, &series),
+            title: title_of(chart, &series, &base.title(space), theme),
             series,
             accents: (4..10).map(|i| slot(theme, i)).collect(),
-            legend: legend_pos(chart),
+            mono: mono_style(space),
+            over: Vec::new(),
+            second: false,
+            legend: legend_of(chart, &base, theme),
+            cat_look: axis_look(cat_el, &base, theme),
+            val_look: axis_look(val_el, &base, theme),
             cat,
             val,
-            text_size: text_size(space),
             val_fmt,
             date1904,
-            plot_border: plot.child("c:spPr").and_then(|p| p.child("a:ln")).and_then(|l| fill_colour(l, theme)),
+            plot_ground: Ground::of(plot.child("c:spPr"), theme),
+            plot_layout: Layout::of(plot),
+            table: plot
+                .child("c:dTable")
+                .filter(|_| !scatter && !matches!(kind, Kind::Pie | Kind::Doughnut | Kind::Radar))
+                .map(|t| data_table(t, &base, theme)),
+            size: (0.0, 0.0),
             bubble: (kind == Kind::Bubble).then(|| bubble_opts(ty)),
         })
     }
@@ -111,10 +182,14 @@ impl Chart {
     /// `n / 6 + 1` groups of six (so six colours already make two), the early groups shaded and
     /// the late ones tinted, the further from the middle the more (measured in Word, #5961).
     fn auto_colour(&self, i: usize, n: usize) -> Rgb {
-        let accent = self.accents.get(i % 6).copied().unwrap_or(Rgb::BLACK);
-        let groups = (n / 6 + 1) as f64;
+        // A style of a single accent has a shade of it for each colour.
+        let (accent, group, groups) = match self.mono {
+            Some(a) => (a, i, n.max(1) as f64),
+            None => (i % 6, i / 6, (n / 6 + 1) as f64),
+        };
+        let accent = self.accents.get(accent).copied().unwrap_or(Rgb::BLACK);
         // From the middle group: < 0 for the early groups, > 0 for the late ones.
-        let d = 2.0 * (i / 6) as f64 - (groups - 1.0);
+        let d = 2.0 * group as f64 - (groups - 1.0);
         let f = 1.0 - 0.7 * d.abs() / (groups + 1.0);
         if d < 0.0 {
             shade_linear(accent, f)
@@ -129,7 +204,10 @@ impl Chart {
     /// `c:order` doesn't matter), else the one its place in the file picks.
     pub(super) fn series_colour(&self, j: usize) -> Rgb {
         let s = self.series.get(j);
-        s.and_then(|s| s.color).unwrap_or_else(|| self.auto_colour(s.and_then(|s| s.idx).unwrap_or(j), self.series_n))
+        // An outline doesn't colour what it surrounds.
+        let filled = matches!(self.kind, Kind::Bar | Kind::Area | Kind::Pie | Kind::Doughnut | Kind::Bubble);
+        s.and_then(|s| if filled && !s.no_fill { s.fill } else { s.color })
+            .unwrap_or_else(|| self.auto_colour(s.and_then(|s| s.idx).unwrap_or(j), self.series_n))
     }
 
     /// Colour of point `i` of series `j`: its `c:dPt` fill, else the varied automatic colour when
@@ -237,21 +315,35 @@ impl Chart {
     /// colour, as Word does), and for a one-series chart that could vary with a point coloured on
     /// its own (#5978); else one entry per series. Points without a category name (scatter) are
     /// numbered.
-    pub(super) fn legend_entries(&self) -> Vec<(String, Rgb)> {
+    pub(super) fn legend_entries(&self) -> Vec<Entry> {
         if self.point_legend {
             let n = if self.cats.is_empty() { self.n } else { self.cats.len() };
             return (0..n)
                 .map(|i| {
                     let name = self.cats.get(i).filter(|c| !c.is_empty()).cloned().unwrap_or_else(|| (i + 1).to_string());
-                    (name, self.key_colour(0, i))
+                    Entry { text: name, colour: self.key_colour(0, i), key: Key::Box }
                 })
                 .collect();
         }
-        self.series
-            .iter()
-            .enumerate()
-            .map(|(j, s)| (if s.name.is_empty() { format!("Series {}", j + 1) } else { s.name.clone() }, self.series_colour(j)))
-            .collect()
+        let own = (0..self.series.len()).map(|j| self.series_entry(j));
+        own.chain(self.over.iter().flat_map(Chart::legend_entries)).collect()
+    }
+
+    /// The legend's entry for series `j`, keyed by the line and marker it is drawn with, if it is.
+    pub(super) fn series_entry(&self, j: usize) -> Entry {
+        let s = self.series.get(j);
+        let text = s.map(|s| s.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("Series {}", j + 1));
+        let key = if matches!(self.kind, Kind::Line | Kind::Scatter) {
+            Key::Line { width: s.filter(|s| s.line).map_or(0.0, |s| s.line_w.unwrap_or(LINE_W)), mark: key_mark(self, j) }
+        } else {
+            Key::Box
+        };
+        Entry { text, colour: self.series_colour(j), key }
+    }
+
+    /// The width of the legend's keys, points.
+    pub(super) fn key_width(&self) -> f32 {
+        if !self.point_legend && matches!(self.kind, Kind::Line | Kind::Scatter) { LINE_KEY } else { SWATCH }
     }
 }
 
@@ -297,6 +389,12 @@ fn to_percent(series: &mut [Series], n: usize) {
 
 /// The category axis (scatter: the horizontal value axis) and the value axis of a plot area.
 pub(crate) fn chart_axes(plot: &El, scatter: bool) -> (Axis, Axis) {
+    let (cat, val) = axis_elements(plot, scatter);
+    (axis(cat), axis(val))
+}
+
+/// The elements [`chart_axes`] reads.
+fn axis_elements(plot: &El, scatter: bool) -> (Option<&El>, Option<&El>) {
     let vals_ax: Vec<&El> = plot.children("c:valAx").collect();
     let horiz_pos = |a: &&El| matches!(a.child("c:axPos").and_then(|p| p.attr("val")), Some("b" | "t"));
     let (val_el, x_el) = if scatter {
@@ -307,59 +405,110 @@ pub(crate) fn chart_axes(plot: &El, scatter: bool) -> (Axis, Axis) {
         (vals_ax.first().copied(), None)
     };
     let cat_el = plot.els().find(|e| matches!(e.name.as_str(), "c:catAx" | "c:dateAx"));
-    (axis(if scatter { x_el } else { cat_el }), axis(val_el))
+    (if scatter { x_el } else { cat_el }, val_el)
+}
+
+/// The axes a chart type element is drawn on (`c:axId`).
+fn axis_ids(ty: &El) -> Vec<&str> {
+    ty.children("c:axId").filter_map(|a| a.attr("val")).collect()
+}
+
+/// The accent all automatic colours come from in the chart's `c:style`, when it is one of a
+/// single colour: the last six of each eight styles have one accent each.
+fn mono_style(space: &El) -> Option<usize> {
+    // (Office 2010 writes the plain style beside its own as the fallback.)
+    let own = space.child("c:style").or_else(|| space.child("mc:AlternateContent").and_then(|a| a.find("c:style")));
+    let style = own.and_then(|s| s.attr("val")).and_then(int).filter(|s| (1..=48).contains(s))?;
+    usize::try_from((style - 1) % 8 - 2).ok()
+}
+
+/// The colour and width of a line (`c:spPr/a:ln`), over `colour` and three quarters of a point.
+fn line_look(e: Option<&El>, colour: Rgb, theme: &[Rgb]) -> (Rgb, f32) {
+    let g = Ground::of(e.and_then(|e| e.child("c:spPr")), theme);
+    (g.stroke.unwrap_or(colour), g.width)
+}
+
+fn data_table(t: &El, base: &Style, theme: &[Rgb]) -> DataTable {
+    let on = |n: &str| t.child(n).is_some_and(|e| e.attr("val").is_none_or(truthy));
+    DataTable {
+        style: base.with(t.child("c:txPr"), theme),
+        across: on("c:showHorzBorder"),
+        down: on("c:showVertBorder"),
+        outline: on("c:showOutline"),
+        line: line_look(Some(t), AXIS, theme),
+        keys: on("c:showKeys"),
+    }
+}
+
+fn axis_look(a: Option<&El>, base: &Style, theme: &[Rgb]) -> AxisLook {
+    let val = |n: &str| a.and_then(|a| a.child(n)).and_then(|e| e.attr("val")).map(str::trim);
+    let num = |n: &str| val(n).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
+    let minor = a.and_then(|a| a.child("c:minorGridlines"));
+    AxisLook {
+        style: base.with(a.and_then(|a| a.child("c:txPr")), theme),
+        title: a.and_then(|a| a.child("c:title")).and_then(|t| {
+            // Without a text of its own Word writes this one.
+            Title::parse(t, &base.bold(), t.child("c:tx").is_none().then(|| "Axis Title".to_string()), theme)
+        }),
+        reversed: a.and_then(|a| a.child("c:scaling")).and_then(|s| s.child("c:orientation")).and_then(|o| o.attr("val")) == Some("maxMin"),
+        line: line_look(a, AXIS, theme),
+        grid: line_look(a.and_then(|a| a.child("c:majorGridlines")), GRID, theme),
+        minor: minor.map(|m| line_look(Some(m), MINOR, theme)),
+        ticks: match val("c:majorTickMark") {
+            Some("none") => (false, false),
+            Some("in") => (true, false),
+            Some("cross") => (true, true),
+            _ => (false, a.is_some()),
+        },
+        cross: match val("c:crosses") {
+            Some("min") => Cross::Min,
+            Some("max") => Cross::Max,
+            _ => num("c:crossesAt").map_or(Cross::Auto, Cross::At),
+        },
+        side: match val("c:tickLblPos") {
+            Some("low") => LabelSide::Low,
+            Some("high") => LabelSide::High,
+            _ => LabelSide::Axis,
+        },
+        unit: num("c:majorUnit").filter(|v| *v > 0.0),
+        minor_unit: num("c:minorUnit").filter(|v| *v > 0.0),
+        skip: val("c:tickLblSkip").and_then(int).and_then(|v| usize::try_from(v).ok()).filter(|v| *v > 0),
+    }
 }
 
 /// The chart's title. An empty `c:title` shows the series name (Word's automatic title of a
 /// one-series chart) unless the automatic title is deleted.
-pub(super) fn title_of(chart: &El, series: &[Series]) -> Option<String> {
+pub(super) fn title_of(chart: &El, series: &[Series], style: &Style, theme: &[Rgb]) -> Option<Title> {
     let auto_deleted = chart.child("c:autoTitleDeleted").and_then(|a| a.attr("val")).is_some_and(truthy);
     let auto = if !auto_deleted && series.len() == 1 { series.first().map(|s| s.name.clone()).filter(|s| !s.is_empty()) } else { None };
-    chart.child("c:title").and_then(|t| title_text(t).or(auto))
+    chart.child("c:title").and_then(|t| Title::parse(t, style, auto, theme))
 }
 
-/// Whether a `c:dLbls` shows the values (`None` when there's none, or it doesn't say).
-fn show_values(d: Option<&El>) -> Option<bool> {
-    let d = d?;
-    if d.child("c:delete").and_then(|e| e.attr("val")).is_some_and(truthy) {
-        return Some(false);
-    }
-    d.child("c:showVal").map(|v| v.attr("val").is_none_or(truthy))
-}
-
-/// A `c:dLbls`' `c:dLblPos`, when it gives a known one.
-fn label_position(d: Option<&El>) -> Option<LabelPos> {
-    d?.child("c:dLblPos")?.attr("val").and_then(LabelPos::parse)
-}
-
-/// The number format of data labels (`c:dLbls/c:numFmt`): `None` when the labels say nothing,
-/// `Some(None)` when they are linked to the source (so a chart-level format does not apply),
-/// `Some(Some(code))` for their own format code.
-fn label_format(d: Option<&El>) -> Option<Option<String>> {
-    let f = d?.child("c:numFmt")?;
-    if f.attr("sourceLinked").is_some_and(truthy) {
-        return Some(None);
-    }
-    f.attr("formatCode").filter(|f| f.chars().count() <= craft_wordmodel::chart::MAX_FMT).map(|f| Some(f.to_string()))
-}
-
-fn legend_pos(chart: &El) -> Option<Pos> {
-    chart.child("c:legend").map(|l| match l.child("c:legendPos").and_then(|p| p.attr("val")).unwrap_or("r") {
-        "l" => Pos::Left,
-        "t" | "tr" => Pos::Top,
-        "b" => Pos::Bottom,
-        _ => Pos::Right,
+fn legend_of(chart: &El, base: &Style, theme: &[Rgb]) -> Option<Legend> {
+    let l = chart.child("c:legend")?;
+    Some(Legend {
+        pos: match l.child("c:legendPos").and_then(|p| p.attr("val")).unwrap_or("r") {
+            "l" => Pos::Left,
+            "t" | "tr" => Pos::Top,
+            "b" => Pos::Bottom,
+            _ => Pos::Right,
+        },
+        layout: Layout::of(l),
+        style: base.with(l.child("c:txPr"), theme),
+        ground: Ground::of(l.child("c:spPr"), theme),
+        overlay: l.child("c:overlay").is_some_and(|o| o.attr("val").is_none_or(truthy)),
+        hidden: l
+            .children("c:legendEntry")
+            .filter(|e| e.child("c:delete").is_some_and(|d| d.attr("val").is_none_or(truthy)))
+            .filter_map(|e| e.child("c:idx")?.attr("val").and_then(int).and_then(|i| usize::try_from(i).ok()))
+            .take(MAX_SERIES)
+            .collect(),
     })
 }
 
-/// The chart's text size (its `c:txPr` default run size), points.
-pub(super) fn text_size(space: &El) -> f32 {
-    space
-        .child("c:txPr")
-        .and_then(|t| t.find("a:defRPr"))
-        .and_then(|d| d.attr("sz"))
-        .and_then(int)
-        .map_or(FONT, |v| (v as f32 / 100.0).clamp(6.0, 24.0))
+/// A slice's `c:explosion`, as a share of the radius.
+fn explosion(e: &El) -> Option<f32> {
+    e.child("c:explosion").and_then(|x| x.attr("val")).and_then(int).map(|v| v.clamp(0, 400) as f32 / 100.0)
 }
 
 impl Series {
@@ -382,7 +531,10 @@ impl Series {
         // series show markers unless the file says not; line series only when it says so.
         let symbol = ser.child("c:marker").and_then(|m| m.child("c:symbol")).and_then(|s| s.attr("val")).map(str::to_string);
         let markers = symbol.as_deref().map(|s| s != "none").or_else(|| scatter.then_some(true));
-        let symbol = symbol.as_deref().map_or(Symbol::Circle, Symbol::parse);
+        let symbol = match symbol.as_deref() {
+            None | Some("auto") => Symbol::auto(idx.unwrap_or(0)),
+            Some(s) => Symbol::parse(s),
+        };
         let marker_size = ser
             .child("c:marker")
             .and_then(|m| m.child("c:size"))
@@ -415,13 +567,11 @@ impl Series {
                 // outlines); without one the point has the series line.
                 *own_outline = sp.child("a:ln").map_or(outline, |l| fill_colour(l, theme));
             }
+            slot.explosion = explosion(dpt).or(slot.explosion);
             if let Some(m) = dpt.child("c:marker") {
                 slot.marker = m.child("c:spPr").and_then(|p| fill_colour(p, theme));
             }
         }
-        let labels = show_values(ser.child("c:dLbls"));
-        let label_fmt = label_format(ser.child("c:dLbls"));
-        let label_pos = label_position(ser.child("c:dLbls"));
         Series {
             name,
             idx,
@@ -441,14 +591,17 @@ impl Series {
             outlines,
             fmt,
             x_fmt,
-            labels,
-            label_fmt,
-            label_pos,
+            // Read over the chart type's once that is known.
+            labels: Labels::none(&Style::plain()),
+            explosion: explosion(ser).unwrap_or(0.0),
             marker_color,
             raw: Vec::new(),
         }
     }
 }
+
+/// Colour of minor gridlines without one of their own.
+const MINOR: Rgb = Rgb(0xB7, 0xB7, 0xB7);
 
 /// Longest number-format code honoured (the limit spreadsheet apps use); longer ones are ignored.
 const MAX_FORMAT_CODE: usize = 255;
@@ -605,6 +758,6 @@ fn to_srgb(x: f64) -> u8 {
     (v * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
-fn truthy(v: &str) -> bool {
+pub(super) fn truthy(v: &str) -> bool {
     matches!(v.trim(), "1" | "true")
 }

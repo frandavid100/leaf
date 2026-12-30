@@ -1,5 +1,16 @@
 # Current state of Leaf
 
+## 30/12/2026 — charts, for the release after alpha.49
+
+- Charts look as their document asks: size and color of the letters, titles, data labels, legend, axes
+  and data table. Columns with a line over them show both, and 3D charts are drawn flat; they were an
+  empty box.
+- A floating table or a picture that doesn't fit goes to the next page instead of over the text, and
+  invisible line separators pasted from other programs no longer show as small boxes.
+
+Seen beside LibreOffice in 74 [real documents](docs/REAL_DOCUMENTS.md). Four engine changes, listed in
+[UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the chart reader (`patches/README.md`).
+
 ## 30/12/2026 — shapes and older drawings, for the release after alpha.49
 
 - Clouds, callouts, hexagons, brackets and the rest of Word's preset shapes are drawn and saved as
