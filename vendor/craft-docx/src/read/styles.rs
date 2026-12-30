@@ -491,12 +491,12 @@ impl Reader<'_> {
         }
         if let Some(ind) = l.child("w:pPr").and_then(|p| p.child("w:ind")) {
             if let Some(v) = tw_i16(ind, "w:left").or_else(|| tw_i16(ind, "w:start")) {
-                lv.indent = v;
+                (lv.indent, lv.unsaid[0]) = (v, false);
             }
             if let Some(h) = tw_i16(ind, "w:hanging") {
-                lv.hanging = h;
+                (lv.hanging, lv.unsaid[1]) = (h, false);
             } else if let Some(f) = tw_i16(ind, "w:firstLine") {
-                lv.hanging = -f;
+                (lv.hanging, lv.unsaid[1]) = (-f, false);
             }
         }
         if let Some(r) = l.child("w:rPr") {
@@ -525,9 +525,9 @@ impl Reader<'_> {
 }
 
 /// A level as the file defines it before its own elements: no indents (a level without `w:ind`
-/// leaves the label at the paragraph's left edge, as Word shows it), no text.
+/// leaves the paragraph's style its own, as Word does), no text.
 fn default_level(_i: usize) -> Level {
-    Level { indent: 0.0, hanging: 0.0, text: String::new(), ..Level::default() }
+    Level { indent: 0.0, hanging: 0.0, unsaid: [true; 2], text: String::new(), ..Level::default() }
 }
 
 /// A style's kind from its `w:type` (a paragraph style when it has none).

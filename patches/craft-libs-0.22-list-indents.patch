@@ -1,0 +1,182 @@
+diff --git a/craft-doc-binary/src/list.rs b/craft-doc-binary/src/list.rs
+index b4fb79c..2d4061a 100644
+--- a/craft-doc-binary/src/list.rs
++++ b/craft-doc-binary/src/list.rs
+@@ -88,7 +88,7 @@ pub(crate) fn parse(table: &[u8], fib: &Fib, fonts: &[String]) -> Numbering {
+         numbering.abstracts.push(AbstractNum {
+             id: i as u32,
+             name: None,
+-            levels: def.levels.iter().enumerate().map(|(j, l)| level_of(l, j, fonts)).collect(),
++            levels: def.levels.iter().map(|l| level_of(l, fonts)).collect(),
+             ..Default::default()
+         });
+     }
+@@ -228,7 +228,7 @@ fn parse_plf_lfo(table: &[u8], fc: u32, defs: &[ListDef], numbering: &mut Number
+             let mut levels = numbering.abstracts.get(def).map(|a| a.levels.clone()).unwrap_or_default();
+             for (lvl, raw) in overrides {
+                 if let Some(slot) = levels.get_mut(lvl) {
+-                    *slot = level_of(&raw, lvl, fonts);
++                    *slot = level_of(&raw, fonts);
+                 }
+             }
+             let id = numbering.abstracts.len() as u32;
+@@ -253,7 +253,7 @@ fn skip_lfodatas(table: &[u8], mut off: usize, n: u8) -> usize {
+ }
+ 
+ /// Turn a stored LVL into a model level.
+-fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
++fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
+     // Number text: characters listed in rgbxchNums are level placeholders (their value is
+     // the zero-based level); bullet chars carry 0xF000 flag bits to strip.
+     let mut text = String::new();
+@@ -275,8 +275,9 @@ fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
+             fmt::apply_para(&mut props, &prl);
+         }
+     }
+-    let indent = props.indent_left.unwrap_or(18.0 * (lvl_index as f32 + 1.0)).clamp(0.0, 1000.0);
+-    let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(18.0);
++    let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
++    let indent = props.indent_left.unwrap_or(0.0).clamp(0.0, 1000.0);
++    let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(0.0);
+     let mut chr = CharProps::default();
+     let base = chr.clone();
+     for prl in sprm::iter(&l.chpx) {
+@@ -304,6 +305,7 @@ fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
+         restart: l.flags & 0x08 == 0,
+         legal: l.flags & 0x04 != 0,
+         style: None,
++        unsaid,
+         ..Level::default()
+     }
+ }
+diff --git a/craft-doc-binary/src/write/lists.rs b/craft-doc-binary/src/write/lists.rs
+index 37c5b4e..13e380b 100644
+--- a/craft-doc-binary/src/write/lists.rs
++++ b/craft-doc-binary/src/write/lists.rs
+@@ -137,7 +137,7 @@ fn lvl(level: &Level, ctx: &mut (impl CharCtx + ParaCtx)) -> Vec<u8> {
+     xst.truncate(64);
+     nums.retain(|&p| usize::from(p) <= xst.len());
+ 
+-    let mut papx = grpprl::papx(&ParaProps { indent_left: Some(level.indent), indent_first: Some(-level.hanging), ..Default::default() }, ctx);
++    let mut papx = grpprl::papx(&ParaProps { indent_left: level.left(), indent_first: level.hang().map(|h| -h), ..Default::default() }, ctx);
+     papx.truncate_to(255);
+     let mut chpx = grpprl::chpx(&level.chr, ctx);
+     chpx.truncate_to(255);
+diff --git a/craft-docx/src/read/styles.rs b/craft-docx/src/read/styles.rs
+index 6cab4de..5093ea8 100644
+--- a/craft-docx/src/read/styles.rs
++++ b/craft-docx/src/read/styles.rs
+@@ -491,12 +491,12 @@ impl Reader<'_> {
+         }
+         if let Some(ind) = l.child("w:pPr").and_then(|p| p.child("w:ind")) {
+             if let Some(v) = tw_i16(ind, "w:left").or_else(|| tw_i16(ind, "w:start")) {
+-                lv.indent = v;
++                (lv.indent, lv.unsaid[0]) = (v, false);
+             }
+             if let Some(h) = tw_i16(ind, "w:hanging") {
+-                lv.hanging = h;
++                (lv.hanging, lv.unsaid[1]) = (h, false);
+             } else if let Some(f) = tw_i16(ind, "w:firstLine") {
+-                lv.hanging = -f;
++                (lv.hanging, lv.unsaid[1]) = (-f, false);
+             }
+         }
+         if let Some(r) = l.child("w:rPr") {
+@@ -525,9 +525,9 @@ impl Reader<'_> {
+ }
+ 
+ /// A level as the file defines it before its own elements: no indents (a level without `w:ind`
+-/// leaves the label at the paragraph's left edge, as Word shows it), no text.
++/// leaves the paragraph's style its own, as Word does), no text.
+ fn default_level(_i: usize) -> Level {
+-    Level { indent: 0.0, hanging: 0.0, text: String::new(), ..Level::default() }
++    Level { indent: 0.0, hanging: 0.0, unsaid: [true; 2], text: String::new(), ..Level::default() }
+ }
+ 
+ /// A style's kind from its `w:type` (a paragraph style when it has none).
+diff --git a/craft-docx/src/write/styles.rs b/craft-docx/src/write/styles.rs
+index fb467c8..a9d317a 100644
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -359,11 +359,11 @@ fn write_level(w: &mut W, i: usize, l: &Level) {
+         w.empty("w:tab", &[("w:val", "num"), ("w:pos", &crate::units::twips(t.clamp(-1584.0, 1584.0)))]);
+         w.close("w:tabs");
+     }
+-    let ind = crate::units::twips(l.indent);
+-    if l.hanging >= 0.0 {
+-        w.empty("w:ind", &[("w:left", &ind), ("w:hanging", &crate::units::twips(l.hanging))]);
+-    } else {
+-        w.empty("w:ind", &[("w:left", &ind), ("w:firstLine", &crate::units::twips(-l.hanging))]);
++    let left = l.left().map(|v| ("w:left", crate::units::twips(v)));
++    let first = l.hang().map(|h| (if h >= 0.0 { "w:hanging" } else { "w:firstLine" }, crate::units::twips(h.abs())));
++    let ind: Vec<(&str, &str)> = left.iter().chain(&first).map(|(k, v)| (*k, v.as_str())).collect();
++    if !ind.is_empty() {
++        w.empty("w:ind", &ind);
+     }
+     w.close("w:pPr");
+     props::rpr(w, &l.chr);
+diff --git a/craft-flow/src/from_doc.rs b/craft-flow/src/from_doc.rs
+index 6f4ac85..c33376e 100644
+--- a/craft-flow/src/from_doc.rs
++++ b/craft-flow/src/from_doc.rs
+@@ -1265,10 +1265,20 @@ fn flow_paras_at(doc: &Document, p: &Paragraph, opts: FlowOpts, at: &mut ItemTex
+     let rp = doc.styles.resolve_para(&p.props);
+     // (Its own indent, or its style's.)
+     let left = rp.indent_left;
+-    let mut paras = flow_paras_in(doc, p, opts, links);
++    // Leaf: a level that gives no indent leaves the paragraph its style's, which the list's place
++    // would hide: here it is the paragraph's own.
++    let unsaid = rp.numbering.filter(|n| n.num != 0).and_then(|n| doc.numbering.level(n.num, n.level)).map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
++    let mut own = std::borrow::Cow::Borrowed(p);
++    if unsaid[0] && p.props.indent_left.is_none() && left != 0.0 {
++        own.to_mut().props.indent_left = Some(left);
++    }
++    if unsaid[1] && p.props.indent_first.is_none() && rp.indent_first != 0.0 {
++        own.to_mut().props.indent_first = Some(rp.indent_first);
++    }
++    let mut paras = flow_paras_in(doc, &own, opts, links);
+     if let Some(n) = rp.numbering.filter(|n| n.num != 0) {
+         // The paragraph's own indent, else its level's, else its style's (as Word places it).
+-        let level = doc.numbering.level(n.num, n.level).map(|l| l.indent);
++        let level = doc.numbering.level(n.num, n.level).and_then(|l| l.left());
+         // Nonzero character indents override point indents, including an explicit zero.
+         let text = if rp.indent_chars[0] != 0.0 { left } else { p.props.indent_left.or(level).unwrap_or(left) };
+         if let Some(t) = at.get_mut(usize::from(n.level)) {
+diff --git a/craft-wordmodel/src/numbering.rs b/craft-wordmodel/src/numbering.rs
+index 4fc6f88..8f4ebcc 100644
+--- a/craft-wordmodel/src/numbering.rs
++++ b/craft-wordmodel/src/numbering.rs
+@@ -48,6 +48,25 @@ pub struct Level {
+     pub legal: bool,
+     /// Paragraph style linked to this level (e.g. Heading 1 for outline numbering).
+     pub style: Option<String>,
++    /// The file gives the level no left indent (first) or no first-line one (second): zero then
++    /// stands for "not said", and a paragraph of the list keeps its style's (see [`Level::left`]).
++    #[serde(skip_serializing_if = "indents_said")]
++    pub unsaid: [bool; 2],
++}
++
++fn indents_said(unsaid: &[bool; 2]) -> bool {
++    *unsaid == [false; 2]
++}
++
++impl Level {
++    /// The left indent the level gives its paragraphs, points; `None` leaves them their style's.
++    pub fn left(&self) -> Option<f32> {
++        (self.indent != 0.0 || !self.unsaid[0]).then_some(self.indent)
++    }
++    /// The hanging indent the level gives its paragraphs, points; `None` leaves them their style's.
++    pub fn hang(&self) -> Option<f32> {
++        (self.hanging != 0.0 || !self.unsaid[1]).then_some(self.hanging)
++    }
+ }
+ 
+ impl Default for Level {
+@@ -66,6 +85,7 @@ impl Default for Level {
+             tab: None,
+             legal: false,
+             style: None,
++            unsaid: [false; 2],
+         }
+     }
+ }

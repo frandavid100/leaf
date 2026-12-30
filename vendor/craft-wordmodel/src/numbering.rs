@@ -48,6 +48,25 @@ pub struct Level {
     pub legal: bool,
     /// Paragraph style linked to this level (e.g. Heading 1 for outline numbering).
     pub style: Option<String>,
+    /// The file gives the level no left indent (first) or no first-line one (second): zero then
+    /// stands for "not said", and a paragraph of the list keeps its style's (see [`Level::left`]).
+    #[serde(skip_serializing_if = "indents_said")]
+    pub unsaid: [bool; 2],
+}
+
+fn indents_said(unsaid: &[bool; 2]) -> bool {
+    *unsaid == [false; 2]
+}
+
+impl Level {
+    /// The left indent the level gives its paragraphs, points; `None` leaves them their style's.
+    pub fn left(&self) -> Option<f32> {
+        (self.indent != 0.0 || !self.unsaid[0]).then_some(self.indent)
+    }
+    /// The hanging indent the level gives its paragraphs, points; `None` leaves them their style's.
+    pub fn hang(&self) -> Option<f32> {
+        (self.hanging != 0.0 || !self.unsaid[1]).then_some(self.hanging)
+    }
 }
 
 impl Default for Level {
@@ -66,6 +85,7 @@ impl Default for Level {
             tab: None,
             legal: false,
             style: None,
+            unsaid: [false; 2],
         }
     }
 }

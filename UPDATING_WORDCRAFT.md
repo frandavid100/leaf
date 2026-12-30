@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `35e449bba1db425697917e85748b3ff72db50016` of
+- Engine/doc/render: `acee7261bc134c92bfc3fc5f3a5518ca10c0f6e3` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -90,6 +90,10 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Spacing where a row splits | Own; storytold/wordcraft#11794 is open for it and does more | Where a page ends inside a row, a paragraph's last line stays only with room for the space after it, and a cell that would be left empty takes the whole row to the next page. | The engine's layout tests |
 | Border below a split row | Own; storytold/wordcraft#6640 is open for it and does more | Where a page ends inside a row, the table's bottom border is drawn there and needs its room below the lines that stay. | The engine's layout tests |
 | Objects wrapped in headers and footers | Own, not proposed upstream yet | Body text goes on beside a floating object of the page's header or footer that reaches it, and tables with no room start below, on every page. Before mode 15, only Tight and Through ones in a header. | The engine's layout tests |
+| Long field results | Own; storytold/wordcraft#11701 is open for it and does less | A citation, reference or form field's result breaks into lines between its words like typed text, and the caret goes past it line by line. | The engine's layout tests |
+| Lists without indents | Own; it goes with the list indents patch in `vendor/`: change both together | A list level that says nothing about an indent leaves the paragraph its style's; an empty number still tabs to the next stop. | `tests/real_documents.rs`, the engine's layout tests |
+| Double and triple borders | Own; storytold/wordcraft#6542 is open for it and does more | They take the room of all their lines and gaps, not of one line. | The engine's layout tests |
+| Tables kept together | Own; storytold/wordcraft#7737 is open for a part of it | A heading goes with all the rows its table moves with, a last row can keep with what follows the table, and kept rows taller than a page start on a new one. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and
