@@ -250,6 +250,24 @@ craft-wordmodel and craft-doc-binary, on top of the ones above:
   was dropped, in VML and DOC, so the text went under the drawing.
 - Shading said to be none was the same as not said, so the one of the style came back.
 
+### Charts as the document asks for them
+
+[craft-libs-0.22-charts.patch](craft-libs-0.22-charts.patch) changes only the chart reader of
+craft-docx (`src/read/chart`), on top of the ones above. Every chart had the same small letter, no
+title style and one place for each part. Now:
+
+- Letters, titles, labels, legends, axes and the plot take the size, color, place and angle of the
+  file, and Word's own when it says none. Long names wrap or turn instead of running into each other.
+- Data labels show the value, the share, the category or their own text, each point's included.
+- Axes can be reversed, cross where the file says and carry tick marks and minor gridlines. A data
+  table is drawn under the plot.
+- A line or area over columns is drawn, on its own scale if it has one. Slices can be pulled out.
+- Bar, line, area and pie charts in 3D are drawn flat; before, an empty box took their place.
+
+The saved chart is the original's, as before. Pattern and gradient fills, and the shapes a user draws
+on a chart, are not read. storytold/craft-libs#3651, open, covers part of this: drop ours when an
+upgrade brings it.
+
 craft-doc-binary depends on craft-docx since this patch, for the table of shape numbers. The engine's
 `doc` crate has the same fields and draws them: change both together.
 

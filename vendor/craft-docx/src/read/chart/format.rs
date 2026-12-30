@@ -125,13 +125,15 @@ fn decimals(body: &str) -> usize {
     body.split_once('.').map_or(0, |(_, d)| d.chars().filter(|c| matches!(c, '0' | '#')).count()).min(12)
 }
 
-/// `v` with no number format (`General`): as many decimals as the tick step needs.
+/// `v` with no number format (`General`): no more decimals than the tick step needs, and no zeros
+/// at their end (0, 0.5, 1, 1.5, as Word and Excel number an axis).
 fn general(v: f64, step: f64) -> String {
     let mut d = 0;
     while d < 6 && (step * 10f64.powi(d)).fract().abs() > 1e-9 {
         d += 1;
     }
     let s = format!("{:.*}", d as usize, v);
+    let s = if d > 0 { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
     if s.trim_start_matches(['-', '0', '.']).is_empty() { s.trim_start_matches('-').to_string() } else { s }
 }
 
