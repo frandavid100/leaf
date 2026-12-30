@@ -3771,7 +3771,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 [[package]]
 name = "wordcraft-doc"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "base64 0.23.1",
  "craft-codepage",
@@ -3788,7 +3788,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-docbin"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "craft-doc-binary",
  "craft-wordmodel",
@@ -3800,7 +3800,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-docx"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "craft-docx",
  "craft-wordmodel",
@@ -3814,7 +3814,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-engine"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "chrono",
  "craft-codepage",
@@ -3854,7 +3854,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-fonts"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "brotli-decompressor 5.0.3",
  "harfrust 0.15.0",
@@ -3870,7 +3870,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-formats"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "chrono",
  "craft-flow",
@@ -3898,7 +3898,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-geom"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "craft-image-codecs",
  "craft-tiff",
@@ -3928,7 +3928,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-layout"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "craft-metafile",
  "craft-proof",
@@ -3949,7 +3949,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-pdf"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "chrono",
  "craft-metafile",
@@ -3968,7 +3968,7 @@ dependencies = [
 [[package]]
 name = "wordcraft-render"
 version = "0.22.0"
-source = "git+https://github.com/frandavid100/wordcraft?rev=4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404#4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404"
+source = "git+https://github.com/frandavid100/wordcraft?rev=6ec99b0214c8abd0255182fc28fb6c56a88e388d#6ec99b0214c8abd0255182fc28fb6c56a88e388d"
 dependencies = [
  "craft-metafile",
  "image",

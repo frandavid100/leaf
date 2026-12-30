@@ -229,9 +229,25 @@ fn object(object: &InlineObject, add: &mut impl FnMut(Part, &str)) {
             if fx.outline.is_some() {
                 add(Part::Effects, "outline");
             }
+            if fx.look_3d.is_some() {
+                add(Part::Effects, "3d");
+            }
             effects(fx.effects(), add);
         }
-        InlineObject::Shape { effects: own, .. } => effects(*own, add),
+        InlineObject::Shape {
+            effects: own,
+            fill,
+            extra,
+            ..
+        } => {
+            if matches!(fill, Some(wordcraft_doc::fill::Fill::Pattern(_))) {
+                add(Part::Patterns, "");
+            }
+            if extra.look_3d.is_some() {
+                add(Part::Effects, "3d");
+            }
+            effects(*own, add);
+        }
         InlineObject::Group { children, .. } => {
             children.iter().for_each(|c| self::object(&c.obj, add));
         }
@@ -443,6 +459,8 @@ impl Scan {
 
 fn drawn(name: &str, tag: &BytesStart) -> Option<Part> {
     Some(match name {
+        // Without a radius the edge is sharp.
+        "a:softEdge" if attribute(tag, "rad").as_deref() == Some("0") => return None,
         "a:outerShdw" | "a:innerShdw" | "a:prstShdw" | "a:glow" | "a:reflection" | "a:softEdge"
         | "a:bevelT" | "a:bevelB" => Part::Effects,
         // The plain front view that Word writes with every effect changes nothing.

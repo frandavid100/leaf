@@ -191,6 +191,9 @@ pub fn emu(pt: f32) -> String {
     craft_wordmodel::geom::to_emu(pt.clamp(-MAX_LEN_PT, MAX_LEN_PT)).to_string()
 }
 
+/// Longest 3D look (`a:scene3d` and `a:sp3d`) kept from a file, in bytes; real ones are under 1 kB.
+pub(crate) const MAX_LOOK_3D: usize = 4096;
+
 #[cfg(test)]
 mod tests {
     use super::*;

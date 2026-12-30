@@ -225,6 +225,15 @@ The engine's `doc` crate has the same fields (`PicFx`, `Level::picture`) and dra
 together. storytold/craft-libs#10335 is open for the shadow and glow of pictures, and
 storytold/craft-libs#11067 for picture bullets.
 
+### Pattern fills and 3D looks
+
+[craft-libs-0.22-pattern-fills.patch](craft-libs-0.22-pattern-fills.patch) changes craft-docx and
+craft-wordmodel, on top of the ones above. A shape filled with a pattern (`a:pattFill`) was read as its
+foreground color alone, and saved so. It is a kind of `Fill` now, with its name and two colors. The 3D
+look of a picture or shape (`a:scene3d` and `a:sp3d`: bevels, light and camera) was dropped; it is kept
+as markup, up to 4 kB, and written back. The engine's `doc` crate has the same fields and draws the
+patterns, but not the 3D looks: change both together.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the

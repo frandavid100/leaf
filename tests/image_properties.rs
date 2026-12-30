@@ -624,6 +624,11 @@ fn shadow_glow_and_soft_edges_of_a_picture_are_shown_and_stay_after_saving() {
     assert!(glow.color != Rgb::BLACK && glow.size == 10.0);
     let e = open(r#"<a:effectLst><a:softEdge rad="63500"/></a:effectLst>"#);
     assert!(e.soft_edge == Some(5.0));
+    // Drawn flat, and written back as it was; one that changes nothing isn't missed.
+    open(
+        r#"<a:scene3d><a:camera prst="orthographicFront"/><a:lightRig rig="twoPt" dir="t"><a:rot lat="0" lon="0" rev="7200000"/></a:lightRig></a:scene3d><a:sp3d contourW="6350"><a:bevelT w="25400" h="19050"/><a:contourClr><a:srgbClr val="969696"/></a:contourClr></a:sp3d>"#,
+    );
+    open(r#"<a:effectLst><a:softEdge rad="0"/></a:effectLst>"#);
     std::fs::remove_file(path).unwrap();
 }
 

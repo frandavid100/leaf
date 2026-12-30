@@ -692,3 +692,37 @@ fn the_shadow_of_an_older_shape_is_shown_and_stays_after_saving() {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+/// A shape filled with a pattern opens with it and keeps it after saving, and its bevel too.
+#[test]
+fn a_pattern_fill_and_a_bevel_stay_after_saving() {
+    use wordcraft_doc::fill::Fill;
+    let body = r#"<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="1270000" cy="635000"/><wp:docPr id="1" name="Shape"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:pattFill prst="wdUpDiag"><a:fgClr><a:srgbClr val="92D050"><a:alpha val="80000"/></a:srgbClr></a:fgClr><a:bgClr><a:srgbClr val="FFFFFF"/></a:bgClr></a:pattFill><a:sp3d prstMaterial="matte"><a:bevelT w="57150" h="57150"/></a:sp3d></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#;
+    let path = docx("pattern.docx", body, "", "");
+    let fill = |s: &Session| {
+        let p = s
+            .doc
+            .para(StoryRef::Body, &s.doc.para_paths(StoryRef::Body)[0]);
+        match p.unwrap().objects.first() {
+            Some(InlineObject::Shape {
+                fill: Some(Fill::Pattern(p)),
+                ..
+            }) => (p.preset.clone(), p.fg, p.fg_transparency.round(), p.bg),
+            other => panic!("{other:?}"),
+        }
+    };
+    let mut s = open_document(&path).unwrap();
+    let expected = (
+        "wdUpDiag".to_string(),
+        Rgb(0x92, 0xd0, 0x50),
+        20.0,
+        Rgb::WHITE,
+    );
+    assert_eq!(fill(&s), expected);
+    use wordcraft_gnome::losses::{Part, in_file, lost, only_for_leaf};
+    assert_eq!(lost(&in_file(&path), &s.doc, false), []);
+    assert_eq!(only_for_leaf(&s.doc), [Part::Effects, Part::Patterns]);
+    saving::save(&mut s, &path).unwrap();
+    assert_eq!(fill(&open_document(&path).unwrap()), expected);
+    std::fs::remove_file(path).unwrap();
+}

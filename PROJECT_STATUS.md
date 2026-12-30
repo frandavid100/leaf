@@ -1,5 +1,15 @@
 # Current state of Leaf
 
+## 30/12/2026 — pattern fills and bevels, for the release after alpha.49
+
+- Shapes filled with a pattern in Word, such as the hatched areas of a map, show it and keep it after
+  saving as DOCX. They were filled with one color (10 of 5,000 [real documents](docs/REAL_DOCUMENTS.md)).
+- The bevels and light of pictures and shapes stay in the document after saving. Leaf draws them flat.
+
+Of the 5,000 DOCX, 8 still lose some effect or embedded file on saving. One engine change, listed
+in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the DOCX reader and writer
+(`patches/README.md`).
+
 ## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
 
 The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses
