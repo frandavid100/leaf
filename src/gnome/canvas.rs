@@ -22,6 +22,7 @@ pub(super) mod document_canvas {
         pub struct DocumentCanvas {
             pub(super) state: RefCell<State>,
             pub(super) ui: RefCell<std::rc::Weak<Ui>>,
+            pub(super) sync_pending: Cell<bool>,
         }
         #[glib::object_subclass]
         impl ObjectSubclass for DocumentCanvas {
@@ -126,6 +127,31 @@ pub(super) mod document_canvas {
             self.update_caret_position();
             self.update_selection_bound();
         }
+        /// [`Self::sync`], after the next frame when the text changed: it reads the whole
+        /// document, and what was typed must not wait for that to be on screen.
+        pub(in crate::gnome) fn sync_soon(&self, ui: &Rc<Ui>) {
+            let known = ui.current.try_borrow().ok().and_then(|current| {
+                let s = &current.as_ref()?.session;
+                Some((s.document_id(), s.rev(), s.sel.focus.story))
+            });
+            let read = self.imp().state.borrow().identity;
+            if read.is_none() || known == read {
+                self.sync(ui);
+                return;
+            }
+            if self.imp().sync_pending.replace(true) {
+                return;
+            }
+            let ui = Rc::downgrade(ui);
+            let after_drawing = glib::Priority::from(gdk::ffi::GDK_PRIORITY_REDRAW + 5);
+            glib::idle_add_local_full(after_drawing, move || {
+                if let Some(ui) = ui.upgrade().filter(|u| !u.closed.get()) {
+                    ui.document_box.imp().sync_pending.set(false);
+                    ui.document_box.sync(&ui);
+                }
+                glib::ControlFlow::Break
+            });
+        }
         pub(in crate::gnome) fn sync(&self, ui: &Rc<Ui>) {
             let (identity, next, caret, selection, readonly) = {
                 let Ok(current) = ui.current.try_borrow() else {
@@ -190,3 +216,49 @@ pub(super) mod document_canvas {
     }
 }
 pub(super) use document_canvas::DocumentCanvas;
+
+/// What is drawn over a page: highlights, handles and cues. Most pages have none, and then it
+/// gives GTK nothing to draw, instead of an empty drawing as large as the page.
+mod page_overlay {
+    use super::*;
+    use gtk::subclass::prelude::*;
+    mod imp {
+        use super::*;
+        #[derive(Default)]
+        pub struct PageOverlay {
+            pub(super) page: std::cell::OnceCell<(std::rc::Weak<Ui>, usize)>,
+        }
+        #[glib::object_subclass]
+        impl ObjectSubclass for PageOverlay {
+            const NAME: &'static str = "LeafPageOverlay";
+            type Type = super::PageOverlay;
+            type ParentType = gtk::DrawingArea;
+        }
+        impl ObjectImpl for PageOverlay {}
+        impl WidgetImpl for PageOverlay {
+            fn snapshot(&self, snapshot: &gtk::Snapshot) {
+                let used = self
+                    .page
+                    .get()
+                    .and_then(|(ui, page)| Some(overlay_used(&ui.upgrade()?, *page)));
+                if used.unwrap_or(true) {
+                    self.parent_snapshot(snapshot);
+                }
+            }
+        }
+        impl DrawingAreaImpl for PageOverlay {}
+    }
+    glib::wrapper! {
+        pub struct PageOverlay(ObjectSubclass<imp::PageOverlay>)
+        @extends gtk::DrawingArea, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+    }
+    impl PageOverlay {
+        pub(in crate::gnome) fn new(ui: &Rc<Ui>, page: usize) -> Self {
+            let overlay: Self = glib::Object::new();
+            let _ = overlay.imp().page.set((Rc::downgrade(ui), page));
+            overlay
+        }
+    }
+}
+pub(super) use page_overlay::PageOverlay;

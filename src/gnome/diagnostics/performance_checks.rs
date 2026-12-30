@@ -45,8 +45,8 @@ pub(in crate::gnome) fn host_cache_ui_test(ui: &Rc<Ui>, app: &Application) {
             }
         });
         assert!(
-            result["counts"]["overlay_queue"].as_u64().unwrap() < 120,
-            "only old/new caret layers need repainting"
+            result["counts"]["overlay_queue"].as_u64().unwrap_or(0) < 40,
+            "the caret must not repaint what is drawn over its page"
         );
         assert_eq!(
             result["counts"]["toc_lookup_scans"].as_u64().unwrap_or(0),
@@ -90,7 +90,14 @@ pub(in crate::gnome) fn host_cache_ui_test(ui: &Rc<Ui>, app: &Application) {
             clear["counts"]["overlay_queue"].as_u64().unwrap() >= marked as u64,
             "erase every formerly selected page"
         );
-        assert_eq!(ui.current.borrow().as_ref().unwrap().overlay_pages.len(), 1);
+        assert!(
+            ui.current
+                .borrow()
+                .as_ref()
+                .unwrap()
+                .overlay_pages
+                .is_empty()
+        );
         let search = ui.search.borrow().as_ref().unwrap().clone();
         search.show(false);
         search.query.set_text("needle");
@@ -100,7 +107,14 @@ pub(in crate::gnome) fn host_cache_ui_test(ui: &Rc<Ui>, app: &Application) {
         assert!(search_pages > 2);
         let clear = perf_phase("close_search", || search.toggle.set_active(false));
         assert!(clear["counts"]["overlay_queue"].as_u64().unwrap() >= search_pages as u64);
-        assert_eq!(ui.current.borrow().as_ref().unwrap().overlay_pages.len(), 1);
+        assert!(
+            ui.current
+                .borrow()
+                .as_ref()
+                .unwrap()
+                .overlay_pages
+                .is_empty()
+        );
         let hidden = perf_phase("hidden_search", || {
             search.refresh();
             search.schedule();

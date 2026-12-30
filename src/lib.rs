@@ -90,6 +90,12 @@ pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, St
         // Saving asks for a document file: nothing writes over the original.
         session.path = None;
     }
+    // Pictures come in buffers up to twice their size.
+    for bytes in session.doc.media.values_mut() {
+        if let Some(bytes) = std::sync::Arc::get_mut(bytes) {
+            bytes.shrink_to_fit();
+        }
+    }
     Ok(session)
 }
 
@@ -123,6 +129,87 @@ pub fn render_page_screen(
     render_page_pixels(session, page_index, scale, true, dark)
 }
 
+/// What a page raster on screen shows, kept to draw only what an edit changes.
+pub struct ShownPage {
+    draws: wordcraft_render::PageDraws,
+    scale: f32,
+    dark: bool,
+}
+
+/// How the raster of a [`ShownPage`] becomes the page as it is now.
+pub enum PageUpdate {
+    Same,
+    /// These rows of pixels, the first at the given one, over the raster.
+    Rows(u32, PageImage),
+    Whole(PageImage),
+}
+
+/// The page for the screen, as [`render_page_screen`] draws it: only the rows that differ from
+/// `shown`, when a raster of that is still at hand.
+pub fn update_page_screen(
+    session: &mut Session,
+    page_index: usize,
+    scale: f32,
+    dark: bool,
+    shown: Option<&ShownPage>,
+) -> Result<(ShownPage, PageUpdate), String> {
+    use wordcraft_render::{PageChange, PageDraws, pixel_rows, render_rows};
+    let options = screen_options(session, dark);
+    let layout = session.layout();
+    let page = layout
+        .pages
+        .get(page_index)
+        .ok_or(wordcraft_gnome::t!("The requested page does not exist"))?;
+    let next = ShownPage {
+        draws: PageDraws::of(&session.doc, page, &options),
+        scale,
+        dark,
+    };
+    let change = shown
+        .filter(|old| old.scale == scale && old.dark == dark && scale >= MIN_PAGE_SCALE)
+        .map_or(PageChange::All, |old| next.draws.changed_since(&old.draws));
+    match change {
+        PageChange::None => return Ok((next, PageUpdate::Same)),
+        PageChange::Rows(top, bottom) => {
+            let mut rows = pixel_rows(page, scale, top, bottom);
+            // Drawing by software, Mesa compiles another shader for textures whose height is a
+            // power of two. One such line among others would hold up a key for 0.2 s.
+            if (rows.end - rows.start).is_power_of_two() {
+                rows.end += 8;
+            }
+            // Past half the page, a whole raster costs about the same and leaves nothing over it.
+            let few = f64::from(rows.end - rows.start) < f64::from(page.h * scale) / 2.0;
+            let first = rows.start;
+            if few
+                && let Some(output) =
+                    render_rows(&session.doc, page, &next.draws, scale, rows, &options)
+            {
+                let image = PageImage {
+                    width: output.width,
+                    height: output.height,
+                    rgba: output.pixels,
+                    total_pages: layout.pages.len(),
+                };
+                return Ok((next, PageUpdate::Rows(first, image)));
+            }
+        }
+        PageChange::All => {}
+    }
+    let image = render_page_screen(session, page_index, scale, dark)?;
+    Ok((next, PageUpdate::Whole(image)))
+}
+
+/// Pages are never drawn smaller than this.
+const MIN_PAGE_SCALE: f32 = 0.15;
+
+fn screen_options(session: &Session, dark: bool) -> wordcraft_render::RenderOptions {
+    let mut options = wordcraft_render::RenderOptions::default();
+    options.display.marks = session.view.marks;
+    options.display.markup = session.view.show_markup;
+    options.dark = dark;
+    options
+}
+
 fn render_page_pixels(
     session: &mut Session,
     page_index: usize,
@@ -131,14 +218,11 @@ fn render_page_pixels(
     dark: bool,
 ) -> Result<PageImage, String> {
     let scale = if scale.is_finite() {
-        scale.max(0.15)
+        scale.max(MIN_PAGE_SCALE)
     } else {
         1.0
     };
-    let mut options = wordcraft_render::RenderOptions::default();
-    options.display.marks = session.view.marks;
-    options.display.markup = session.view.show_markup;
-    options.dark = dark;
+    let options = screen_options(session, dark);
     let layout = session.layout();
     let count = layout.pages.len();
     let page = layout
@@ -171,6 +255,7 @@ fn render_page_pixels(
     })
 }
 
+pub mod memory;
 pub mod viewer_layout;
 
 pub mod selection;

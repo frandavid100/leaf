@@ -159,3 +159,35 @@ The pages of the 10,000 documents of [REAL_DOCUMENTS](REAL_DOCUMENTS.md), before
 are the same with both versions.
 
 Without a graphics card, OpenGL needs about 20 ms more than Cairo to draw a page.
+
+### Second round: only what changes
+
+Same document and computer, median of 30 keys. LibreOffice Writer 24.2 takes 3 to 5 ms there.
+
+| Build | 142 pages, Cairo | 142 pages, OpenGL in software |
+| --- | --- | --- |
+| after the first round | 27 ms | 41 ms |
+| now | 15 ms | 18 ms |
+
+| Resident memory, Cairo | open | after typing | after paging through |
+| --- | --- | --- | --- |
+| after the first round | 295 MB | 323 MB | 352 MB |
+| now | 264 MB | 281 MB | 321 MB |
+| Writer, GTK 3 interface | 304 MB | 308 MB | 332 MB |
+
+- An edit draws again only the rows of the page that differ, in the engine (`PageDraws`,
+  `render_rows`) and on screen: `PagePaintable` keeps the page in tiles and puts those rows over
+  them. Heights that are a power of two are avoided: Mesa compiles another shader for them, 0.2 s
+  in the middle of a word.
+- The text for screen readers is read after the frame that shows the letter.
+- The layer over each page is only drawn when it has something: a selection, a table's handles, a
+  search. The caret alone doesn't repaint it.
+- On a dense screen, a page whose raster lacked a pixel of its place was stretched to fit, which
+  blurred its text a little. The last row and column are repeated instead.
+- Laid-out paragraphs and pictures keep no spare room, and free memory goes back to the system
+  after 4 seconds of rest.
+
+`cargo run --release --example page_updates 0 1 FILES` types in real documents and compares what
+is drawn over the page with the whole page. In the 10,000 documents of
+[REAL_DOCUMENTS](REAL_DOCUMENTS.md), 327,627 updates: 27, in 9 documents, differ by more than one
+level of color, by 2 levels or in at most 6 values of the page.

@@ -88,32 +88,25 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
     if let Some(elements) = ui.elements.borrow().as_ref() {
         elements.sync();
     }
-    ui.document_box.sync(ui);
+    ui.document_box.sync_soon(ui);
     forms::sync(ui);
 }
 
-pub(super) fn refresh_overlay_layers(ui: &Rc<Ui>) {
+/// The pages with something drawn over them because of the selection, the search or the caret's
+/// place. The caret itself is drawn by the canvas.
+fn overlay_pages(ui: &Rc<Ui>, doc: &mut Current) -> HashSet<usize> {
     let selection = ui.selection_data.borrow();
     let search = ui.search_highlights.borrow();
-    let motion = ui.caret_motion.borrow();
-    let mut next: HashSet<usize> = selection
+    let mut pages: HashSet<usize> = selection
         .highlights
         .iter()
         .chain(search.iter())
         .map(|r| r.page)
-        .chain(selection.caret.iter().map(|r| r.page))
-        .chain(motion.position().map(|r| r.page))
         .collect();
-    let Ok(mut current) = ui.current.try_borrow_mut() else {
-        return;
-    };
-    let Some(doc) = current.as_mut() else {
-        return;
-    };
-    next.extend(ui.image_drop.borrow().as_ref().map(|p| p.rect.page));
-    next.extend(caption_cue_pages(ui, doc));
+    pages.extend(ui.image_drop.borrow().as_ref().map(|p| p.rect.page));
+    pages.extend(caption_cue_pages(ui, doc));
     if let Some((a, b)) = cached_toc_span(ui, &doc.session, &doc.session.sel.focus) {
-        next.extend(
+        pages.extend(
             doc.session
                 .layout()
                 .selection_rects(&doc.session.doc, &a, &b, doc.session.page_hint)
@@ -121,6 +114,50 @@ pub(super) fn refresh_overlay_layers(ui: &Rc<Ui>) {
                 .map(|(page, _)| page),
         );
     }
+    // Table handles, a selected drawing's frame and the fields of a form follow the caret.
+    if doc.session.sel.focus.path.cell().is_some()
+        || !ui.table_pointer.borrow().idle()
+        || ui.picture_drag.borrow().is_some()
+        || ui.reference_hover.borrow().is_some()
+        || ui.caption_hover.borrow().is_some()
+        || doc.session.doc.settings.protection.is_some()
+        || wordcraft_gnome::drawings::selected(&doc.session).is_some()
+    {
+        let motion = ui.caret_motion.borrow();
+        pages.extend(selection.caret.iter().map(|r| r.page));
+        pages.extend(motion.position().map(|r| r.page));
+    }
+    pages
+}
+
+/// Whether anything may be drawn over a page.
+pub(super) fn overlay_used(ui: &Rc<Ui>, page: usize) -> bool {
+    let Ok(mut current) = ui.current.try_borrow_mut() else {
+        return true;
+    };
+    let Some(doc) = current.as_mut() else {
+        return false;
+    };
+    // These may be on any page.
+    header_footer::active(&doc.session).is_some()
+        || !ui.table_pointer.borrow().idle()
+        || ui.picture_drag.borrow().is_some()
+        || ui.reference_hover.borrow().is_some()
+        || ui.caption_hover.borrow().is_some()
+        || doc.session.doc.settings.protection.is_some()
+        || doc.session.sel.focus.path.cell().is_some()
+        || wordcraft_gnome::drawings::selected(&doc.session).is_some()
+        || overlay_pages(ui, doc).contains(&page)
+}
+
+pub(super) fn refresh_overlay_layers(ui: &Rc<Ui>) {
+    let Ok(mut current) = ui.current.try_borrow_mut() else {
+        return;
+    };
+    let Some(doc) = current.as_mut() else {
+        return;
+    };
+    let next = overlay_pages(ui, doc);
     let header = header_footer::active(&doc.session);
     let mut damaged = std::mem::replace(&mut doc.overlay_pages, next);
     damaged.extend(doc.overlay_pages.iter().copied());

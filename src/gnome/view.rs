@@ -1,6 +1,16 @@
 use super::*;
 
-pub(super) fn texture(mut img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture {
+pub(super) fn texture(img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture {
+    let height = img.height.max(1);
+    textures(img, height).remove(0).0
+}
+
+/// The image in textures of at most `rows` rows, each with the row where it starts. They share
+/// the image's pixels.
+pub(super) fn textures(
+    mut img: wordcraft_gnome::PageImage,
+    rows: u32,
+) -> Vec<(gdk::MemoryTexture, u32)> {
     // Cairo's own order of colors. In any other, drawing without a graphics card converts
     // every pixel of the page again on each frame.
     #[cfg(target_endian = "little")]
@@ -13,13 +23,18 @@ pub(super) fn texture(mut img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture
     #[cfg(target_endian = "big")]
     let format = gdk::MemoryFormat::R8g8b8a8Premultiplied;
     let bytes = glib::Bytes::from_owned(img.rgba);
-    gdk::MemoryTexture::new(
-        img.width as i32,
-        img.height as i32,
-        format,
-        &bytes,
-        img.width as usize * 4,
-    )
+    let stride = img.width as usize * 4;
+    (0..img.height.max(1))
+        .step_by(rows.max(1) as usize)
+        .map(|top| {
+            let height = rows.min(img.height - top);
+            let start = top as usize * stride;
+            let part = glib::Bytes::from_bytes(&bytes, start..start + height as usize * stride);
+            let texture =
+                gdk::MemoryTexture::new(img.width as i32, height as i32, format, &part, stride);
+            (texture, top)
+        })
+        .collect()
 }
 
 pub(super) fn document_page_picture() -> gtk::Picture {
@@ -96,10 +111,12 @@ pub(super) fn refresh_document_appearance(ui: &Rc<Ui>) {
     }
     if let Some(d) = ui.current.borrow_mut().as_mut() {
         d.painted_pages.clear();
+        d.shown_pages.clear();
         for p in &d.pages {
             p.set_paintable(None::<&gdk::Paintable>);
         }
         d.painted_thumbs.clear();
+        d.shown_thumbs.clear();
         for p in &d.thumbs {
             p.set_paintable(None::<&gdk::Paintable>);
         }
@@ -134,6 +151,35 @@ pub(super) fn viewport_page(ui: &Ui, doc: &Current) -> usize {
     )
 }
 
+/// Put a page in its picture. Where the picture has the page from before an edit, only the rows
+/// that differ are drawn, and nothing when none does.
+fn show_page(
+    session: &mut Session,
+    index: usize,
+    scale: f32,
+    picture: &gtk::Picture,
+    size: (i32, i32),
+    shown: &mut std::collections::HashMap<usize, wordcraft_gnome::ShownPage>,
+) -> Result<(), String> {
+    let raster = picture
+        .paintable()
+        .and_downcast::<page_paintable::PagePaintable>()
+        .filter(|raster| raster.can_patch());
+    let old = shown.remove(&index).filter(|_| raster.is_some());
+    let dark = adw::StyleManager::default().is_dark();
+    let (now, update) =
+        wordcraft_gnome::update_page_screen(session, index, scale, dark, old.as_ref())?;
+    shown.insert(index, now);
+    match (update, raster) {
+        (PageUpdate::Same, _) => {}
+        (PageUpdate::Rows(first, image), Some(raster)) => raster.patch(first, image),
+        (PageUpdate::Rows(_, image) | PageUpdate::Whole(image), _) => {
+            picture.set_paintable(Some(&page_paintable::new(image, size.0, size.1)));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn refresh_pages(ui: &Rc<Ui>) {
     let _perf = perf_scope("leaf.refresh_pages");
     sync_raster_scale(ui);
@@ -150,28 +196,35 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
             for index in old {
                 doc.pages[index].set_paintable(None::<&gdk::Paintable>);
                 doc.painted_pages.remove(&index);
+                doc.shown_pages.remove(&index);
             }
             for index in visible {
-                if !doc.painted_pages.contains(&index) {
+                if !doc.painted_pages.contains(&index) || doc.edited_pages.remove(&index) {
                     let zoom = doc.page_zoom(index);
-                    match {
+                    let shown = (
+                        (doc.sizes[index].0 * zoom).ceil() as i32,
+                        (doc.sizes[index].1 * zoom).ceil() as i32,
+                    );
+                    let result = {
                         let _p = perf_scope("boundary.page_raster");
-                        render_page(
+                        show_page(
                             &mut doc.session,
                             index,
                             zoom * doc.raster_scale as f32,
-                            adw::StyleManager::default().is_dark(),
+                            &doc.pages[index],
+                            shown,
+                            &mut doc.shown_pages,
                         )
-                    } {
-                        Ok(img) => {
-                            doc.pages[index].set_paintable(Some(&page_paintable::new(
-                                img,
-                                (doc.sizes[index].0 * zoom).ceil() as i32,
-                                (doc.sizes[index].1 * zoom).ceil() as i32,
-                            )));
+                    };
+                    match result {
+                        Ok(()) => {
                             doc.painted_pages.insert(index);
                         }
-                        Err(error) => errors.push(error),
+                        Err(error) => {
+                            doc.pages[index].set_paintable(None::<&gdk::Paintable>);
+                            doc.painted_pages.remove(&index);
+                            errors.push(error);
+                        }
                     }
                 }
             }
@@ -180,6 +233,13 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
     for e in errors {
         ui.toasts.add_toast(toast(&e));
     }
+    // Once opening, typing or scrolling have been over for a while.
+    ui.memory_release_pending.schedule(
+        ui,
+        std::time::Duration::from_secs(4),
+        |ui| &ui.memory_release_pending,
+        |_| wordcraft_gnome::memory::release_unused(),
+    );
     update_status(ui);
 }
 
@@ -233,25 +293,28 @@ pub(super) fn refresh_thumbnails(ui: &Rc<Ui>) {
                 .collect();
             for i in old {
                 doc.painted_thumbs.remove(&i);
+                doc.shown_thumbs.remove(&i);
                 doc.thumbs[i].set_paintable(None::<&gdk::Paintable>);
             }
             for i in visible {
-                if !doc.painted_thumbs.contains(&i) {
+                if !doc.painted_thumbs.contains(&i) || doc.edited_thumbs.remove(&i) {
                     let scale = viewer_layout::thumbnail_scale(doc.sizes[i].0);
-                    if let Ok(image) = {
+                    let shown = (
+                        (doc.sizes[i].0 * scale).ceil() as i32,
+                        (doc.sizes[i].1 * scale).ceil() as i32,
+                    );
+                    let result = {
                         let _p = perf_scope("boundary.thumbnail_raster");
-                        render_page(
+                        show_page(
                             &mut doc.session,
                             i,
                             scale * doc.raster_scale as f32,
-                            adw::StyleManager::default().is_dark(),
+                            &doc.thumbs[i],
+                            shown,
+                            &mut doc.shown_thumbs,
                         )
-                    } {
-                        doc.thumbs[i].set_paintable(Some(&page_paintable::new(
-                            image,
-                            (doc.sizes[i].0 * scale).ceil() as i32,
-                            (doc.sizes[i].1 * scale).ceil() as i32,
-                        )));
+                    };
+                    if result.is_ok() {
                         doc.painted_thumbs.insert(i);
                     }
                 }
@@ -501,6 +564,7 @@ pub(super) fn layout_pages(ui: &Rc<Ui>) {
             picture.set_size_request(w, h);
         }
         doc.painted_pages.clear();
+        doc.shown_pages.clear();
         doc.page_scales = scales;
     }
     if doc.fit_to_width {
@@ -667,7 +731,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         picture.set_margin_top(0);
         picture.set_margin_bottom(0);
         frame.set_child(Some(&picture));
-        let area = gtk::DrawingArea::new();
+        let area = PageOverlay::new(ui, i);
         area.set_can_target(false);
         area.set_halign(gtk::Align::Fill);
         area.set_valign(gtk::Align::Fill);
@@ -730,7 +794,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         ui.document_box.put(&frame, position.x, position.y);
         pages.push(picture);
         page_frames.push(frame);
-        selection_areas.push(area);
+        selection_areas.push(area.upcast());
 
         let thumb_scale = viewer_layout::thumbnail_scale(width);
         let thumb = gtk::Picture::new();
@@ -807,6 +871,10 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         thumb_buttons,
         raster_scale: 0,
         painted_pages: HashSet::new(),
+        shown_pages: std::collections::HashMap::new(),
+        edited_pages: HashSet::new(),
+        shown_thumbs: std::collections::HashMap::new(),
+        edited_thumbs: HashSet::new(),
         painted_thumbs: HashSet::new(),
         overlay_pages: HashSet::new(),
         overlay_header: None,
@@ -867,9 +935,7 @@ pub(super) fn schedule_thumbnail_refresh(ui: &Rc<Ui>) {
                 return;
             }
             if let Some(doc) = ui.current.borrow_mut().as_mut() {
-                for index in doc.painted_thumbs.drain() {
-                    doc.thumbs[index].set_paintable(None::<&gdk::Paintable>);
-                }
+                doc.edited_thumbs = doc.painted_thumbs.clone();
             }
             refresh_thumbnails(ui);
         },

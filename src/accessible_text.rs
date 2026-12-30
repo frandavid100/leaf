@@ -67,7 +67,7 @@ pub struct TextIndex {
     story: StoryRef,
     text: String,
     // UTF-8 byte boundaries for AT-SPI's Unicode character offsets, including EOF.
-    bytes: Vec<usize>,
+    bytes: Vec<u32>,
     paragraphs: Vec<Paragraph>,
     paths: BTreeMap<Path, usize>,
 }
@@ -146,8 +146,9 @@ impl TextIndex {
             });
         }
         out.bytes = Vec::with_capacity(count as usize + 1);
-        out.bytes.extend(out.text.char_indices().map(|(i, _)| i));
-        out.bytes.push(out.text.len());
+        out.bytes
+            .extend(out.text.char_indices().map(|(i, _)| i as u32));
+        out.bytes.push(out.text.len() as u32);
         out
     }
     pub fn text(&self) -> &str {
@@ -165,7 +166,7 @@ impl TextIndex {
             return None;
         }
         self.text
-            .get(*self.bytes.get(start as usize)?..*self.bytes.get(end as usize)?)
+            .get(*self.bytes.get(start as usize)? as usize..*self.bytes.get(end as usize)? as usize)
     }
     pub fn offset(&self, pos: &Pos) -> Option<u32> {
         if pos.story != self.story {
@@ -237,10 +238,10 @@ impl TextIndex {
         let (start, end) = self.paragraph(offset)?;
         let text = self.contents(start, end)?;
         let mut starts = vec![0];
-        let base = self.bytes[start as usize];
+        let base = self.bytes[start as usize] as usize;
         starts.extend(text.unicode_word_indices().filter_map(|(i, _)| {
             self.bytes
-                .binary_search(&(base + i))
+                .binary_search(&((base + i) as u32))
                 .ok()
                 .map(|n| n as u32 - start)
         }));
@@ -301,15 +302,17 @@ impl TextIndex {
         let (old, new) = (self.text.as_bytes(), next.text.as_bytes());
         let same = old.iter().zip(new).take_while(|(a, b)| a == b).count();
         // A character that only begins the same is a different one.
-        let prefix = self.bytes.partition_point(|b| *b <= same) - 1;
-        let start = self.bytes[prefix];
+        let prefix = self.bytes.partition_point(|b| *b as usize <= same) - 1;
+        let start = self.bytes[prefix] as usize;
         let same = old[start..]
             .iter()
             .rev()
             .zip(new[start..].iter().rev())
             .take_while(|(a, b)| a == b)
             .count();
-        let first = self.bytes.partition_point(|b| *b < old.len() - same);
+        let first = self
+            .bytes
+            .partition_point(|b| (*b as usize) < old.len() - same);
         let suffix = self.len() - first as u32;
         let prefix = prefix as u32;
         Some(Change {
