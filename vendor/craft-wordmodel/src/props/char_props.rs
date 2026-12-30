@@ -508,6 +508,9 @@ pub struct CharProps {
     /// [`Underline::Words`] skips them. Last, so that positional arguments keep their places.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub underline_words: Option<bool>,
+    /// No shading, even where the style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_shading: Option<bool>,
 }
 
 /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
@@ -678,7 +681,7 @@ impl CharProps {
 
     fn minus_text_style(&mut self, base: &CharProps) {
         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
-            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl, no_shading);
     }
 
     fn minus_run_visibility(&mut self, base: &CharProps) {
@@ -747,6 +750,12 @@ impl CharProps {
     fn overlay_text_style(&mut self, patch: &CharProps) {
         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
             highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        // A shading replaces a stated lack of one, and the other way round.
+        if patch.shading.is_some() {
+            self.no_shading = None;
+        } else if patch.no_shading == Some(true) {
+            (self.shading, self.no_shading) = (None, Some(true));
+        }
     }
 
     fn overlay_run_visibility(&mut self, patch: &CharProps) {

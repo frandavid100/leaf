@@ -37,6 +37,13 @@ impl Writer<'_> {
         crate::linked::target(media).map(crate::linked::file_name).or_else(|| self.media_files.get(media).cloned())
     }
 
+    /// The relationship, in the part `rels` belongs to, of a picture bullet's picture.
+    pub(crate) fn bullet_rel(&mut self, media: &str, rels: &mut PartRels) -> Option<String> {
+        let file = self.media_files.get(media)?;
+        self.used_media.insert(media.to_string());
+        Some(rels.add(rt::IMAGE, &format!("media/{file}"), false))
+    }
+
     /// A picture's `pic:pic` (the image in `media/{file}`, or the one it links to), at `off` in
     /// its group (or 0, 0).
     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
@@ -65,6 +72,31 @@ impl Writer<'_> {
             w.open("a:blip", &[(source, &rid)]);
             if fx.transparency != 0 {
                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
+            }
+            if let Some(c) = fx.recolor.clear {
+                let c = c.hex();
+                w.open("a:clrChange", &[]);
+                w.open("a:clrFrom", &[]);
+                w.empty("a:srgbClr", &[("val", &c)]);
+                w.close("a:clrFrom");
+                w.open("a:clrTo", &[]);
+                w.open("a:srgbClr", &[("val", &c)]);
+                w.empty("a:alpha", &[("val", "0")]);
+                w.close("a:srgbClr");
+                w.close("a:clrTo");
+                w.close("a:clrChange");
+            }
+            if fx.recolor.gray {
+                w.empty("a:grayscl", &[]);
+            }
+            if let Some((dark, light)) = fx.recolor.duotone {
+                w.open("a:duotone", &[]);
+                w.empty("a:srgbClr", &[("val", &dark.hex())]);
+                w.empty("a:srgbClr", &[("val", &light.hex())]);
+                w.close("a:duotone");
+            }
+            if let Some(from) = fx.recolor.black_white {
+                w.empty("a:biLevel", &[("thresh", &n(i64::from(from)))]);
             }
             if fx.bright != 0 || fx.contrast != 0 {
                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
@@ -99,11 +131,11 @@ impl Writer<'_> {
             }
             w.close("a:ln");
         }
-        if let Some(radius) = fx.soft_edge_emu {
-            w.open("a:effectLst", &[]);
-            w.empty("a:softEdge", &[("rad", &n(i64::from(radius)))]);
-            w.close("a:effectLst");
+        let effects = fx.effects();
+        if !effects.is_empty() {
+            effect_list(w, &effects);
         }
+        look_3d(w, fx.look_3d.as_deref());
         w.close("pic:spPr");
         w.close("pic:pic");
     }
@@ -149,27 +181,10 @@ impl Writer<'_> {
         }
         w.open("wps:spPr", &[]);
         xfrm(w, member.off, *sw, *sh, float.spin());
-        let prst = match kind {
-            ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
-            ShapeKind::RoundedRectangle => "roundRect",
-            ShapeKind::Ellipse => "ellipse",
-            ShapeKind::FlowchartOr => "flowChartOr",
-            ShapeKind::Triangle => "triangle",
-            ShapeKind::RightTriangle => "rtTriangle",
-            ShapeKind::Diamond => "diamond",
-            ShapeKind::Line => "line",
-            ShapeKind::StraightConnector => "straightConnector1",
-            ShapeKind::ElbowConnector => "bentConnector3",
-            ShapeKind::CurvedConnector => "curvedConnector3",
-            ShapeKind::Arrow => "rightArrow",
-            ShapeKind::ArrowLeft => "leftArrow",
-            ShapeKind::ArrowUp => "upArrow",
-            ShapeKind::ArrowDown => "downArrow",
-            ShapeKind::Star => "star5",
-            ShapeKind::Heart => "heart",
-            ShapeKind::Frame => "frame",
-        };
+        let prst = preset_name(*kind);
+        let preset = kept_preset(extra.preset.as_deref());
         match geom {
+            _ if preset.is_some() => w.raw(&preset.unwrap_or_default()),
             Some(f) => cust_geom(w, f, *sw, *sh),
             None => {
                 w.open("a:prstGeom", &[("prst", prst)]);
@@ -231,6 +246,7 @@ impl Writer<'_> {
             }
         }
         effect_list(w, effects);
+        look_3d(w, extra.look_3d.as_deref());
         w.close("wps:spPr");
         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
         // from another (Create Link) shows the rest of that box's text: it names the chain and
@@ -505,13 +521,24 @@ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f3
         w.empty("a:pt", &[("x", &emu(x)), ("y", &emu(y))]);
         w.close(tag);
     };
+    let mut open = false;
     for p in f.paths.iter().take(craft_wordmodel::freeform::MAX_PATHS) {
-        let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
-        if !p.closed || f.is_ink() {
-            attrs.push(("fill", "none".to_string()));
+        // A path filled as one with the one before it goes in the same `a:path`.
+        if !(open && p.joined) {
+            if open {
+                w.close("a:path");
+            }
+            let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
+            if !p.closed || p.no_fill || f.is_ink() {
+                attrs.push(("fill", "none".to_string()));
+            }
+            if p.no_stroke {
+                attrs.push(("stroke", "0".to_string()));
+            }
+            let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            w.open("a:path", &attrs);
+            open = true;
         }
-        let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        w.open("a:path", &attrs);
         for (i, xy) in p.pts.iter().take(craft_wordmodel::freeform::MAX_POINTS).enumerate() {
             pt(w, if i == 0 { "a:moveTo" } else { "a:lnTo" }, *xy);
         }
@@ -522,6 +549,8 @@ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f3
         if p.closed {
             w.empty("a:close", &[]);
         }
+    }
+    if open {
         w.close("a:path");
     }
     w.close("a:pathLst");
@@ -627,6 +656,48 @@ fn effect_list(w: &mut W, effects: &ShapeEffects) {
     w.close("a:effectLst");
 }
 
+/// The DrawingML preset geometry (`a:prstGeom`) a shape of kind `kind` is saved as.
+pub(crate) fn preset_name(kind: ShapeKind) -> &'static str {
+    match kind {
+        ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
+        ShapeKind::RoundedRectangle => "roundRect",
+        ShapeKind::Ellipse => "ellipse",
+        ShapeKind::FlowchartOr => "flowChartOr",
+        ShapeKind::Triangle => "triangle",
+        ShapeKind::RightTriangle => "rtTriangle",
+        ShapeKind::Diamond => "diamond",
+        ShapeKind::Line => "line",
+        ShapeKind::StraightConnector => "straightConnector1",
+        ShapeKind::ElbowConnector => "bentConnector3",
+        ShapeKind::CurvedConnector => "curvedConnector3",
+        ShapeKind::Arrow => "rightArrow",
+        ShapeKind::ArrowLeft => "leftArrow",
+        ShapeKind::ArrowUp => "upArrow",
+        ShapeKind::ArrowDown => "downArrow",
+        ShapeKind::Star => "star5",
+        ShapeKind::Heart => "heart",
+        ShapeKind::Frame => "frame",
+    }
+}
+
+/// The preset geometry a file drew a shape with (`ShapeExtra::preset`), when it still reads as one.
+fn kept_preset(preset: Option<&String>) -> Option<String> {
+    let preset = preset.filter(|p| p.len() <= crate::units::MAX_PRESET)?;
+    let xml = format!(r#"<shape xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{preset}</shape>"#);
+    let shape = crate::xml::parse(xml.as_bytes()).ok()?;
+    shape.child("a:prstGeom").map(crate::xml::El::to_xml)
+}
+
+/// A kept 3D look (`a:scene3d`, `a:sp3d`), when it still reads as one.
+fn look_3d(w: &mut W, look: Option<&String>) {
+    let Some(look) = look.filter(|l| l.len() <= crate::units::MAX_LOOK_3D) else { return };
+    let xml = format!(r#"<look xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{look}</look>"#);
+    let Ok(look) = crate::xml::parse(xml.as_bytes()) else { return };
+    for part in ["a:scene3d", "a:sp3d"].iter().filter_map(|name| look.child(name)) {
+        w.raw(&part.to_xml());
+    }
+}
+
 fn xfrm(w: &mut W, (x, y): (f32, f32), cw: f32, ch: f32, spin: craft_wordmodel::geom::Spin) {
     w.open("a:xfrm", &spin_attrs(spin).iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
     w.empty("a:off", &[("x", &emu(x)), ("y", &emu(y))]);
@@ -691,7 +762,7 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
 }
 
 /// A shape's fill: `a:solidFill` (with `a:alpha` when transparent), `a:gradFill` with everything
-/// read from the file, or `a:noFill`.
+/// read from the file, `a:pattFill`, or `a:noFill`.
 pub(super) fn write_fill(w: &mut W, f: Option<&Fill>) {
     let pct = |v: f32| n((v * 1000.0).round() as i64);
     let color = |w: &mut W, c: Rgb, transparency: f32| {
@@ -751,6 +822,16 @@ pub(super) fn write_fill(w: &mut W, f: Option<&Fill>) {
                 w.empty("a:tileRect", &r.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
             }
             w.close("a:gradFill");
+        }
+        Some(Fill::Pattern(p)) => {
+            w.open("a:pattFill", &[("prst", &p.preset)]);
+            w.open("a:fgClr", &[]);
+            color(w, p.fg, p.fg_transparency);
+            w.close("a:fgClr");
+            w.open("a:bgClr", &[]);
+            color(w, p.bg, p.bg_transparency);
+            w.close("a:bgClr");
+            w.close("a:pattFill");
         }
     }
 }

@@ -128,9 +128,6 @@ def main():
         )
         time.sleep(2)
         picture("open")
-        if "--menu-only" in sys.argv:
-            system_menu(app)
-            return
 
         def same(expected):
             return lambda text, _: text == expected

@@ -225,6 +225,16 @@ pub struct ShapeExtra {
     /// line, and is drawn across [`HorizontalRule::pct`] of it or at the shape's own width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hr: Option<HorizontalRule>,
+    /// The 3D look (`a:scene3d` and `a:sp3d`: bevels, light, camera) as the file writes it, kept
+    /// for saving; the shape is drawn flat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look_3d: Option<std::sync::Arc<String>>,
+    /// The DrawingML preset (`a:prstGeom`, with its adjust values) a file drew the shape with,
+    /// when its kind alone doesn't say it: saved back as it was. A preset with no kind of its own
+    /// is a freeform, its paths worked out from this one. Dropped when the shape is made another
+    /// kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<std::sync::Arc<String>>,
 }
 
 /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:

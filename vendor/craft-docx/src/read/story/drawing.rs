@@ -336,13 +336,9 @@ impl Reader<'_> {
         let media = self.picture_for(rels, blip.attr("r:embed").or_else(|| blip.attr("r:link"))?)?;
         let rect = pic.find("a:srcRect");
         let crop = ["l", "t", "r", "b"].map(|side| rect.and_then(|r| r.attr(side)).and_then(crop_fraction).unwrap_or(0.0));
-        let radius = props
-            .and_then(|e| e.child("a:effectLst"))
-            .and_then(|e| e.child("a:softEdge"))
-            .and_then(|e| e.attr("rad"))
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(0);
-        let mut fx = crate::units::blip_fx(blip).with_soft_edge_emu(radius);
+        let theme = &self.doc.settings.theme_colors;
+        let effects = props.and_then(|e| e.child("a:effectLst")).map(|l| effect_list(l, theme)).unwrap_or_default();
+        let mut fx = crate::units::blip_fx(blip, theme).with_effects(effects);
         // Its outline, read as a shape's is (theme colours and `pic:style` included).
         let paint = shape_paint(props, pic.find("pic:style"), &self.doc.settings.theme_colors, &self.theme_fills, None);
         let ln = props.and_then(|p| p.child("a:ln"));
@@ -351,6 +347,7 @@ impl Reader<'_> {
             let compound = ln.and_then(|l| l.attr("cmpd")).map(CompoundLine::from_ooxml).unwrap_or_default();
             PicOutline::new(color, paint.stroke_width, dash, compound)
         });
+        fx.look_3d = look_3d(props);
         Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
     }
 
@@ -407,7 +404,7 @@ impl Reader<'_> {
                 alt: String::new(),
                 float: Float::default(),
                 crop: [0.0; 4],
-                fx: crate::units::blip_fx(blip),
+                fx: crate::units::blip_fx(blip, &self.doc.settings.theme_colors),
                 ole: None,
             };
             children.push(craft_wordmodel::para::GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() });
@@ -580,7 +577,8 @@ impl Reader<'_> {
         let txbx = wsp.child("wps:txbx").and_then(|t| t.child("w:txbxContent"));
         let mut kind = preset_kind(prst);
         let is_tb = wsp.child("wps:cNvSpPr").and_then(|c| c.attr("txBox")).is_some_and(|v| v == "1" || v == "true");
-        if is_tb || (txbx.is_some() && kind == ShapeKind::Rectangle) {
+        // A text box given another shape keeps that shape.
+        if kind == ShapeKind::Rectangle && (is_tb || txbx.is_some()) {
             kind = ShapeKind::TextBox;
         }
         // Explicit paint, else the theme's through the style references (#611).
@@ -588,7 +586,8 @@ impl Reader<'_> {
         let (stroke, stroke_width) = (paint.stroke, paint.stroke_width);
         let fill = if kind.is_open() { None } else { paint.fill };
         let ln = sppr.and_then(|s| s.child("a:ln"));
-        let effects = sppr.and_then(|s| s.child("a:effectLst")).map(effect_list).unwrap_or_default();
+        let paint_fill = fill.is_some();
+        let effects = sppr.and_then(|s| s.child("a:effectLst")).map(|l| effect_list(l, &self.doc.settings.theme_colors)).unwrap_or_default();
         let story = match txbx {
             Some(t) if sc.story_depth < MAX_STORY_DEPTH => Some(self.read_textbox(sc, t, rels)),
             _ => None,
@@ -649,6 +648,7 @@ impl Reader<'_> {
             dash: crate::read::shape_style::line_dash(ln),
             cap: craft_wordmodel::connector::LineCap::from_ooxml(ln.and_then(|e| e.attr("cap")).unwrap_or("flat")),
             outline_fill: paint.outline_fill,
+            look_3d: look_3d(sppr),
             ..ShapeExtra::default()
         };
         // A rounded rectangle's own corner (`adj`, ECMA-376 §20.1.10.56), a frame's own border
@@ -697,8 +697,28 @@ impl Reader<'_> {
             self.glued.extend(extra.start.iter().chain(extra.end.iter()).map(|e| e.id));
         }
         extra.warp = wsp.child("wps:bodyPr").and_then(|b| b.child("a:prstTxWarp")).and_then(text_warp);
-        // A freeform: its custom geometry (#743: in a group too).
-        let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, stroke.is_some())).map(|mut f| {
+        // A freeform: its custom geometry (#743: in a group too), or that of a preset with no kind
+        // of its own, or with adjust values its kind has no place for.
+        let painted = crate::read::freeform::Painted { outline: stroke.is_some(), fill: paint_fill };
+        let mut freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, painted));
+        if let Some(geom) = sppr.and_then(|s| s.child("a:prstGeom")).filter(|_| freeform.is_none())
+            && let Some((name, adj)) = preset_values(geom)
+        {
+            let shown = crate::read::freeform::preset_geom(name, &adj, w, h, painted);
+            // Where the text goes in a shape that isn't a rectangle.
+            if let (Some(id), Some((_, area))) = (story, &shown)
+                && let Some(part) = self.doc.parts.get_mut(&id)
+            {
+                part.body.area = (*area != [0; 4]).then_some(*area);
+            }
+            if !kind_says(kind, name, &adj) {
+                extra.preset = kept_preset(geom);
+                // Connectors are drawn along their own route, and a plain box is one already.
+                let own = !kind.is_open() && !matches!(name, "rect" | "flowChartProcess");
+                freeform = shown.map(|(f, _)| f).filter(|_| own && extra.preset.is_some());
+            }
+        }
+        let freeform = freeform.map(|mut f| {
             f.alpha = crate::read::freeform::line_alpha(ln);
             kind = ShapeKind::Freeform;
             Arc::new(f)
@@ -911,6 +931,14 @@ fn graphic_work(items: &[GraphicItem]) -> usize {
     items.iter().map(|it| if let GraphicItem::Path { segs, .. } = it { segs.len() + 1 } else { 1 }).sum()
 }
 
+/// The 3D look of a picture or shape with properties `props`, as markup for saving: its
+/// `a:scene3d` and `a:sp3d` (ECMA-376 Part 1 §20.1.4.1.26 and §20.1.5.12). `None` without any, or
+/// with more than a real one holds.
+fn look_3d(props: Option<&El>) -> Option<Arc<String>> {
+    let look: String = ["a:scene3d", "a:sp3d"].iter().filter_map(|name| props?.child(name)).map(El::to_xml).collect();
+    (!look.is_empty() && look.len() <= crate::units::MAX_LOOK_3D).then(|| Arc::new(look))
+}
+
 /// A shape's `a:effectLst` (ECMA-376 Part 1 §20.1.8.26): its outer shadow, glow and soft edges.
 /// Other effects are dropped.
 /// A preset text warp (`a:prstTxWarp`, ECMA-376 §20.1.9.19) and its adjust values
@@ -927,15 +955,56 @@ fn text_warp(e: &El) -> Option<TextWarp> {
 }
 
 /// A preset geometry's adjust value `name` (`a:avLst/a:gd` with `fmla="val N"`).
+/// Most adjust values read of one preset (the most any has is 8).
+const MAX_ADJUST: usize = 16;
+
+/// A preset geometry's name and adjust values, in the order the standard numbers them (`adj` or
+/// `adj1` first): `None` for those the file leaves out.
+fn preset_values(geom: &El) -> Option<(&str, Vec<Option<i64>>)> {
+    let name = geom.attr("prst")?;
+    let mut out = Vec::new();
+    for gd in geom.child("a:avLst").into_iter().flat_map(|l| l.children("a:gd")).take(MAX_ADJUST) {
+        let Some(n) = gd.attr("name").and_then(|n| n.strip_prefix("adj")) else { continue };
+        let i = if n.is_empty() { 0 } else { n.parse::<usize>().unwrap_or(0).saturating_sub(1) };
+        if i < MAX_ADJUST
+            && let Some(v) = gd.attr("fmla").and_then(|f| f.trim().strip_prefix("val")).and_then(|v| v.trim().parse::<i64>().ok())
+        {
+            if out.len() <= i {
+                out.resize(i + 1, None);
+            }
+            if let Some(slot) = out.get_mut(i) {
+                *slot = Some(v);
+            }
+        }
+    }
+    Some((name, out))
+}
+
+/// Whether shape kind `kind` alone draws and saves preset `name` with adjust values `adj`.
+fn kind_says(kind: ShapeKind, name: &str, adj: &[Option<i64>]) -> bool {
+    let same = crate::write::preset_name(kind) == name;
+    // A rounded rectangle and a frame keep their one adjust value (`ShapeExtra::corner`).
+    let kept = matches!(kind, ShapeKind::RoundedRectangle | ShapeKind::Frame) && adj.len() <= 1;
+    let defaults = craft_drawingml::preset::adjust_defaults(name);
+    let usual = adj.iter().enumerate().all(|(i, v)| v.is_none_or(|v| defaults.get(i).is_some_and(|d| *d == v as f64)));
+    same && (kept || usual)
+}
+
+/// A preset geometry's markup for saving: `None` when it is longer than a real one.
+fn kept_preset(geom: &El) -> Option<Arc<String>> {
+    let xml = geom.to_xml();
+    (xml.len() <= crate::units::MAX_PRESET).then(|| Arc::new(xml))
+}
+
 fn preset_adj(geom: &El, name: &str) -> Option<i64> {
     let gd = geom.child("a:avLst")?.children("a:gd").find(|g| g.attr("name") == Some(name))?;
     gd.attr("fmla")?.trim().strip_prefix("val")?.trim().parse::<i64>().ok()
 }
 
-fn effect_list(l: &El) -> ShapeEffects {
+fn effect_list(l: &El, theme: &[Rgb]) -> ShapeEffects {
     let pt = |e: &El, n: &str| e.attr(n).and_then(|v| measure(v, 12_700.0)).unwrap_or(0.0);
     let shadow = l.child("a:outerShdw").map(|e| {
-        let (color, transparency) = effect_color(e);
+        let (color, transparency) = effect_color(e, theme);
         // `dir`: 60000ths of a degree, clockwise.
         let angle = e.attr("dir").and_then(int).map(|v| (v.rem_euclid(21_600_000) as f32) / 60_000.0).unwrap_or(0.0);
         // `rotWithShape` is true unless it says otherwise (ECMA-376 §20.1.8.49).
@@ -943,34 +1012,16 @@ fn effect_list(l: &El) -> ShapeEffects {
         Shadow { color: color.unwrap_or(Rgb::BLACK), transparency, blur: pt(e, "blurRad"), distance: pt(e, "dist"), angle, rot_with_shape }
     });
     let glow = l.child("a:glow").map(|e| {
-        let (color, transparency) = effect_color(e);
+        let (color, transparency) = effect_color(e, theme);
         Glow { color: color.unwrap_or(Glow::default().color), size: pt(e, "rad"), transparency }
     });
     let soft_edge = l.child("a:softEdge").map(|e| pt(e, "rad"));
     ShapeEffects { shadow, glow, soft_edge }.sanitized()
 }
 
-/// The colour inside an effect (`a:srgbClr`, `a:prstClr`, `a:sysClr`; theme colours aren't
-/// resolved here) and its transparency, percent (from `a:alpha`, opaque when absent).
-fn effect_color(e: &El) -> (Option<Rgb>, f32) {
-    let Some(c) = e.els().find(|c| matches!(c.name.as_str(), "a:srgbClr" | "a:prstClr" | "a:sysClr" | "a:schemeClr" | "a:scrgbClr" | "a:hslClr"))
-    else {
-        return (None, 0.0);
-    };
-    let rgb = match c.name.as_str() {
-        "a:srgbClr" => c.attr("val").and_then(Rgb::parse),
-        "a:sysClr" => c.attr("lastClr").and_then(Rgb::parse),
-        "a:prstClr" => match c.attr("val").unwrap_or("") {
-            "black" => Some(Rgb::BLACK),
-            "white" => Some(Rgb::WHITE),
-            "gray" | "grey" => Some(Rgb(0x80, 0x80, 0x80)),
-            _ => None,
-        },
-        _ => None,
-    };
-    // `a:alpha`: opacity in 1000ths of a percent.
-    let opacity = c.child("a:alpha").and_then(|a| a.attr("val")).and_then(int).map(|v| v.clamp(0, 100_000) as f32 / 1000.0).unwrap_or(100.0);
-    (rgb, 100.0 - opacity)
+/// The colour inside an effect and its transparency, percent (from `a:alpha`, opaque when absent).
+fn effect_color(e: &El, theme: &[Rgb]) -> (Option<Rgb>, f32) {
+    crate::read::drawing_color::color_alpha(e, theme, None).map_or((None, 0.0), |(rgb, transparency)| (Some(rgb), transparency))
 }
 
 /// A DrawingML `a:xfrm` (ECMA-376 §20.1.7.5/6) in points: offset, extent and, for a group, its

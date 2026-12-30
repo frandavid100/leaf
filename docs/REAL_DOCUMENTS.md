@@ -84,14 +84,20 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   one). Six more documents have Word's page count and none lost it, among the 3,829 with breaks
   and a count. Forms made of many short table rows still fit about one row too many per page (4009).
 - **Floating tables.** 734 documents have them. In 53, Leaf drew text over other text where
-  LibreOffice did not; now in 20, most for other causes (chart labels, footers, framed paragraphs).
+  LibreOffice did not; now in 20, most for other causes (footers, framed paragraphs).
   Word splits some tables placed on the page (3133, 1481, 1369); Leaf does not.
 - **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
   boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
   drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file
-  asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
-  one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
-  floating picture can wrap the text of the page before (1201).
+  asks. Every preset shape is drawn as itself since 30/12/2026: before, about 35 kinds in some 65 DOCX
+  and 103 DOC were the nearest one or a rectangle. In 30 DOCX whose older drawings count in very fine
+  units, the pictures and texts of a cover or a diagram piled up in a corner (4964). Still wrong:
+  WordArt is not stretched to its frame (4755), and a floating picture can wrap the text of the page
+  before (1201). With these shapes 1,457 of 1,542 DOCX have Word's number of pages.
+- **Charts.** 74 DOCX have charts that Leaf draws. Since 30/12/2026 their letters, titles, labels,
+  legends and axes follow the file, columns with a line over them show both, and 3D charts are drawn
+  flat instead of as an empty box; all 74 were looked at beside LibreOffice. Pattern and gradient fills
+  and shapes drawn on a chart are missing.
 - **Ink.** Only 5 documents have drawings made by hand in Word, 15 in all. Each is kept on saving
   and drawn at the size of the picture Word keeps of it, pen included; before, dots vanished and a
   signature was slightly shrunk (3641). Ink without that picture would show an empty box; none of
@@ -105,8 +111,9 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Fields that the author disabled stay so.
 - **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
   5,000 at first: space between cells (48) and text fitted to its cell (22), both saved since
-  29/12/2026, color changes in pictures (41), shadows and other effects (40), embedded files whose picture stays (21), picture bullets that a
-  paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
+  29/12/2026, color changes in pictures (41, all saved since 30/12/2026), shadows and other effects
+  (40, now 6), embedded files whose picture stays (21, now 2), picture bullets that a paragraph shows
+  (16, all saved) and pattern fills (10, all saved). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
 - **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
   rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
@@ -288,3 +295,16 @@ automatic hyphenation makes no difference.
 All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,449 of 1,542
 DOCX have Word's number of pages (one less: 3686, whose five page starts are now all in Word's place,
 and none was before).
+
+### Frames of text and what pictures look like
+
+A frame (`w:framePr`) takes what it doesn't say from its style, paragraphs that share one go below each
+other in it, and one anchored to the text stands where it says. 8 documents have more page starts in
+place and none fewer: 21,462 of the 25,736 compared, from 21,444. A width, height or distance that a
+frame leaves automatic is now written too: the first run found 57 documents where it became the style's
+after saving.
+
+The color changes, shadow, glow and soft edges of pictures, embedded files that float, picture bullets
+and the shadow of older shapes are kept on saving (see "Lost in DOCX" above). All 10,000 were opened,
+saved and reopened without a failure, and nothing more is lost. 1,450 of 1,542 DOCX have Word's number
+of pages.

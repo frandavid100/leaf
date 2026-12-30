@@ -1,6 +1,7 @@
 use super::{Level, LevelSuffix, ParaProps, Style, StyleKind, TablePart, VAlign, W, Writer, props, xml};
 use crate::write::props::open_change;
 use craft_wordmodel::Document;
+use craft_wordmodel::numbering::BulletPicture;
 use craft_wordmodel::styles::TableStyleParts;
 
 /// `w:tcFitText` for a conditional table-style part: on, off, or absent (inherit).
@@ -275,11 +276,30 @@ fn style_property_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style) {
     }
 }
 
-pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
+/// `numbering.xml`; `media` gives the relationship of a picture bullet's picture.
+pub(super) fn numbering_xml(doc: &Document, media: &mut dyn FnMut(&str) -> Option<String>) -> Vec<u8> {
     let mut w = W::new();
     let ns = xml::body_ns();
     let ns_refs: Vec<(&str, &str)> = ns.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     w.open("w:numbering", &ns_refs);
+    let overrides = doc.numbering.nums.iter().flat_map(|n| n.level_overrides.iter().map(|(_, l)| l));
+    let mut bullets: Vec<&BulletPicture> = Vec::new();
+    for p in doc.numbering.abstracts.iter().flat_map(|a| a.levels.iter().take(9)).chain(overrides).filter_map(|l| l.picture.as_ref()) {
+        if bullets.contains(&p) {
+            continue;
+        }
+        let Some(rel) = media(&p.media) else { continue };
+        let id = bullets.len().to_string();
+        w.open("w:numPicBullet", &[("w:numPicBulletId", &id)]);
+        w.open("w:pict", &[]);
+        let style = format!("width:{:.2}pt;height:{:.2}pt", p.w, p.h);
+        w.open("v:shape", &[("id", &format!("_x0000_i{}", 1025 + bullets.len())), ("style", &style), ("o:bullet", "t")]);
+        w.empty("v:imagedata", &[("r:id", &rel), ("o:title", "")]);
+        w.close("v:shape");
+        w.close("w:pict");
+        w.close("w:numPicBullet");
+        bullets.push(p);
+    }
     let mut nsids: std::collections::HashSet<&str> = std::collections::HashSet::new();
     for a in &doc.numbering.abstracts {
         let id = a.id.to_string();
@@ -302,7 +322,7 @@ pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
             w.val("w:name", n);
         }
         for (i, l) in a.levels.iter().take(9).enumerate() {
-            write_level(&mut w, i, l);
+            write_level(&mut w, i, l, &bullets);
         }
         w.close("w:abstractNum");
     }
@@ -320,7 +340,7 @@ pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
                 w.val("w:startOverride", &start.to_string());
             }
             if let Some(level) = level {
-                write_level(&mut w, lvl as usize, level);
+                write_level(&mut w, lvl as usize, level, &bullets);
             }
             w.close("w:lvlOverride");
         }
@@ -331,7 +351,7 @@ pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
 }
 
 /// One `w:lvl` (list level `i`).
-fn write_level(w: &mut W, i: usize, l: &Level) {
+fn write_level(w: &mut W, i: usize, l: &Level, bullets: &[&BulletPicture]) {
     w.open("w:lvl", &[("w:ilvl", &i.to_string())]);
     w.val("w:start", &l.start.to_string());
     w.val("w:numFmt", l.format.ooxml());
@@ -352,6 +372,9 @@ fn write_level(w: &mut W, i: usize, l: &Level) {
         LevelSuffix::Nothing => w.val("w:suff", "nothing"),
     }
     w.val("w:lvlText", &l.text);
+    if let Some(id) = l.picture.as_ref().and_then(|p| bullets.iter().position(|b| *b == p)) {
+        w.val("w:lvlPicBulletId", &id.to_string());
+    }
     w.val("w:lvlJc", props::align_val(l.align));
     w.open("w:pPr", &[]);
     if let Some(t) = l.tab.filter(|t| t.is_finite()) {

@@ -3,7 +3,7 @@
 pub(crate) mod chart;
 mod chunk;
 pub(crate) mod diagram;
-mod drawing_color;
+pub(crate) mod drawing_color;
 mod embed;
 mod freeform;
 mod glossary;
@@ -11,7 +11,7 @@ pub(crate) mod math;
 mod props;
 mod sdt;
 mod shape_style;
-mod story;
+pub(crate) mod story;
 mod wordart;
 
 use std::collections::{HashMap, HashSet};
@@ -51,6 +51,7 @@ use toc::{is_toc, toc_control_to_toc, toc_field_to_heading, unstyle_toc_links};
 use chunk::ChunkState;
 pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
 pub use props::lang_script;
+pub use shape_style::{MsoShape, Painted, mso_kind, mso_shape};
 
 /// Most fonts read from a font table, and the longest name (hostile files).
 const MAX_TABLE_FONTS: usize = 2000;

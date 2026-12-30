@@ -196,6 +196,81 @@ it doesn't say (`unsaid`, a field the engine's `doc` crate has too: change both 
 aren't written. An ODT list has a place of its own, so there the paragraph gets its style's indent.
 storytold/craft-libs#4850 is open for the reading and saving half.
 
+### Text frames that leave something to their style
+
+[craft-libs-0.22-style-frames.patch](craft-libs-0.22-style-frames.patch) changes craft-docx, on top of
+the ones above. Word writes in a paragraph's `w:framePr` only what differs from its style's, and in a
+style's only what differs from the one it is based on. The rest was read as the format's defaults,
+which are measured from the corner of the page: the entries of a framed table of contents were drawn
+there, over each other. An offset takes the place of the style's alignment along the same axis, and
+a height that of its height and rule. Saving writes the whole frame,
+with what is zero or automatic too: the style would fill it in.
+
+### Pictures, their looks and what goes with them
+
+[craft-libs-0.22-kept-pictures.patch](craft-libs-0.22-kept-pictures.patch) changes craft-docx and
+craft-wordmodel (and one line of craft-doc-binary), on top of the ones above. These things of a Word
+document were dropped on opening:
+
+- Its color changes (a color made see-through, gray, two colors, black and white), also those of older
+  VML pictures.
+- Its shadow and glow. The soft edge was read and written already, but the engine's model had no
+  place for it. The color of an effect can now be one of the theme's, in shapes too.
+- The file behind a floating picture, a `w:pict` with an `o:OLEObject`: only those in the line stayed.
+  Such a picture keeps its markup, with the place and wrapping it has when it is saved.
+- The pictures that lists use as bullets (`w:numPicBullet`). Changing the bullet drops its picture.
+- The shadow of older VML shapes and WordArt. Shapes are saved with it as DrawingML.
+
+The engine's `doc` crate has the same fields (`PicFx`, `Level::picture`) and draws them: change both
+together. storytold/craft-libs#10335 is open for the shadow and glow of pictures, and
+storytold/craft-libs#11067 for picture bullets.
+
+### Pattern fills and 3D looks
+
+[craft-libs-0.22-pattern-fills.patch](craft-libs-0.22-pattern-fills.patch) changes craft-docx and
+craft-wordmodel, on top of the ones above. A shape filled with a pattern (`a:pattFill`) was read as its
+foreground color alone, and saved so. It is a kind of `Fill` now, with its name and two colors. The 3D
+look of a picture or shape (`a:scene3d` and `a:sp3d`: bevels, light and camera) was dropped; it is kept
+as markup, up to 4 kB, and written back. The engine's `doc` crate has the same fields and draws the
+patterns, but not the 3D looks: change both together.
+
+### Preset shapes, older drawings and shading taken off
+
+[craft-libs-0.22-preset-shapes.patch](craft-libs-0.22-preset-shapes.patch) changes craft-docx,
+craft-wordmodel and craft-doc-binary, on top of the ones above:
+
+- A shape that the model has no kind for (a cloud, a callout, a hexagon) was read as a rectangle and
+  saved so. Its outline is now built by craft-drawingml from the preset and its adjustments, in DOCX,
+  VML and DOC; its text goes in the area the preset gives it, and the preset is written back.
+- Each path of a freeform keeps whether it is filled and outlined, and holes stay holes.
+- The lines of DOC files have their arrowheads and dashes, and their text boxes their margins and
+  alignment. The dashes of VML outlines are read too.
+- Groups of VML that count in units finer than 1/14,400 of their size had their members cut to that
+  number, and piled up in a corner. The empty shape that keeps the room of a drawing in line with text
+  was dropped, in VML and DOC, so the text went under the drawing.
+- Shading said to be none was the same as not said, so the one of the style came back.
+
+### Charts as the document asks for them
+
+[craft-libs-0.22-charts.patch](craft-libs-0.22-charts.patch) changes only the chart reader of
+craft-docx (`src/read/chart`), on top of the ones above. Every chart had the same small letter, no
+title style and one place for each part. Now:
+
+- Letters, titles, labels, legends, axes and the plot take the size, color, place and angle of the
+  file, and Word's own when it says none. Long names wrap or turn instead of running into each other.
+- Data labels show the value, the share, the category or their own text, each point's included.
+- Axes can be reversed, cross where the file says and carry tick marks and minor gridlines. A data
+  table is drawn under the plot.
+- A line or area over columns is drawn, on its own scale if it has one. Slices can be pulled out.
+- Bar, line, area and pie charts in 3D are drawn flat; before, an empty box took their place.
+
+The saved chart is the original's, as before. Pattern and gradient fills, and the shapes a user draws
+on a chart, are not read. storytold/craft-libs#3651, open, covers part of this: drop ours when an
+upgrade brings it.
+
+craft-doc-binary depends on craft-docx since this patch, for the table of shape numbers. The engine's
+`doc` crate has the same fields and draws them: change both together.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the

@@ -22,23 +22,25 @@ mod model;
 mod parse;
 mod plot;
 mod polar;
+mod style;
 
 #[cfg(test)]
 use canvas::SWATCH;
 pub(super) use canvas::text_w;
-use canvas::{Rect, clip_text, legend, text};
+use canvas::{Entry, Rect, clip_text, ground, legend, put, text};
 #[cfg(test)]
 use format::{civil, excel_stamp, format_value};
 pub(crate) use model::Axis;
-use model::{BubbleOpts, Grouping, Kind, Pos, Series};
+use model::{AxisLook, BubbleOpts, DataTable, Grouping, Kind, Legend, Pos, Series};
 pub(crate) use parse::chart_axes;
 #[cfg(test)]
 use parse::{axis, category_text, labels, numbers};
-use parse::{read_series, text_size, title_of};
+use parse::{read_series, title_of};
 #[cfg(test)]
 use plot::{BUBBLE_COVER, Scale, narrow, nice_scale};
 use plot::{backdrop, cartesian, label};
 use polar::{pie, radar};
+use style::{Ground, Layout, Style, Title};
 
 /// Most series read from one chart.
 const MAX_SERIES: usize = 256;
@@ -55,14 +57,17 @@ const MAX_RADAR_SERIES: usize = 50;
 /// Most axis ticks drawn.
 const MAX_TICKS: usize = 20;
 /// Default text size, points.
-const FONT: f32 = 9.0;
+const FONT: f32 = 10.0;
 /// Average character width estimate, em (charts and diagrams measure text before shaping).
 pub(super) const CHAR_W: f32 = 0.55;
 /// Widest share of the chart a legend entry's text takes.
 const LEGEND_SHARE: f32 = 0.4;
 /// Most rows of a legend above or below the plot.
 const MAX_LEGEND_ROWS: usize = 3;
-const TITLE_SIZE: f32 = 14.0;
+/// Default size of a chart's title, points.
+const TITLE_SIZE: f32 = 18.0;
+/// Widest share of the chart a title takes before it goes on to another line.
+const TITLE_SHARE: f32 = 0.85;
 /// Space between the frame and the content, points.
 const PAD: f32 = 6.0;
 /// Line height as a multiple of the font size.
@@ -71,9 +76,14 @@ const LINE: f32 = 1.3;
 const GAP: f32 = 4.0;
 /// Default width of a line series, points (Word's 2.25 pt).
 const LINE_W: f32 = 2.25;
+/// Text of a placeholder.
 const TEXT: Rgb = Rgb(0x59, 0x59, 0x59);
-const GRID: Rgb = Rgb(0xD9, 0xD9, 0xD9);
-const AXIS: Rgb = Rgb(0xBF, 0xBF, 0xBF);
+/// Gridlines and axes without a colour of their own: the text colour at three quarters (the axes
+/// are the least bit darker, so the two can be told apart).
+const GRID: Rgb = Rgb(0x86, 0x86, 0x86);
+const AXIS: Rgb = Rgb(0x85, 0x85, 0x85);
+/// Frame of a placeholder.
+const FRAME: Rgb = Rgb(0xBF, 0xBF, 0xBF);
 
 /// Items for a chart part, sized `w` x `h` points: a placeholder when only unsupported chart
 /// types are in it, empty when there's nothing to draw.
@@ -82,25 +92,27 @@ pub(crate) fn chart_items(space: &El, theme: &[Rgb], w: f32, h: f32) -> Vec<Grap
     if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
         return out;
     }
-    let Some(chart) = Chart::parse(space, theme) else {
+    let Some(mut chart) = Chart::parse(space, theme) else {
         placeholder(&mut out, space, theme, w, h);
         return out;
     };
     backdrop(&mut out, space, theme, w, h);
     let mut area = Rect { x: PAD, y: PAD, w: (w - 2.0 * PAD).max(1.0), h: (h - 2.0 * PAD).max(1.0) };
+    chart.size = (w, h);
     if let Some(t) = &chart.title {
-        area = title_block(&mut out, t, area);
+        area = draw_title(&mut out, t, area, chart.size);
     }
-    if let Some(pos) = chart.legend {
+    if let Some(l) = &chart.legend {
         // Word lists bar series in the order they are drawn: reversed for clustered horizontal bars
         // and for stacked columns with a vertical legend. A legend of categories keeps their order.
-        let vertical = matches!(pos, Pos::Left | Pos::Right);
+        let vertical = matches!(l.pos, Pos::Left | Pos::Right);
         let reverse = chart.kind == Kind::Bar && !chart.point_legend && if chart.horizontal { !chart.stacked() } else { chart.stacked() && vertical };
-        let mut entries = chart.legend_entries();
+        let entries = chart.legend_entries().into_iter().enumerate();
+        let mut entries: Vec<Entry> = entries.filter(|(i, _)| !l.hidden.contains(i)).map(|(_, e)| e).collect();
         if reverse {
             entries.reverse();
         }
-        area = legend(&mut out, &entries, pos, area, chart.text_size);
+        area = legend(&mut out, &entries, l, area, chart.size);
     }
     match chart.kind {
         Kind::Pie | Kind::Doughnut => pie(&mut out, &chart, area),
@@ -110,7 +122,31 @@ pub(crate) fn chart_items(space: &El, theme: &[Rgb], w: f32, h: f32) -> Vec<Grap
     out
 }
 
-/// The title at the top of `area`; returns the room left under it.
+/// The chart's title, centred at the top of `area` or where the file puts it on a chart of
+/// `size`; returns the room left under it.
+fn draw_title(out: &mut Vec<GraphicItem>, t: &Title, area: Rect, (w, h): (f32, f32)) -> Rect {
+    let most = (w * TITLE_SHARE).min(area.w);
+    let lines = t.wrapped(most);
+    let tall: f32 = lines.iter().map(|(_, s)| s.line()).sum();
+    let wide = lines.iter().map(|(l, s)| s.width(l)).fold(0.0, f32::max).min(most) + 4.0;
+    let (x, y) = match &t.layout {
+        Some(l) => ((l.x * w).min(w - wide).max(0.0), (l.y * h).min(h - tall).max(0.0)),
+        None => (area.x + (area.w - wide) / 2.0, area.y),
+    };
+    ground(out, Rect { x: x - 3.0, y: y - 2.0, w: wide + 6.0, h: tall + 4.0 }, &t.ground);
+    let mut top = y;
+    for (l, s) in &lines {
+        put(out, Rect { x, y: top, w: wide, h: s.line() }, &s.clip(l, most), s, TextAlign::Center, 0.0);
+        top += s.line();
+    }
+    if t.overlay || y > h / 2.0 {
+        return area;
+    }
+    let used = (top + PAD - area.y).max(0.0);
+    Rect { y: area.y + used, h: (area.h - used).max(1.0), ..area }
+}
+
+/// A placeholder's title at the top of `area`; returns the room left under it.
 fn title_block(out: &mut Vec<GraphicItem>, t: &str, area: Rect) -> Rect {
     let lh = TITLE_SIZE * LINE;
     text(out, Rect { x: area.x, y: area.y, w: area.w, h: lh }, t, TITLE_SIZE, TextAlign::Center, true);
@@ -133,15 +169,16 @@ fn placeholder(out: &mut Vec<GraphicItem>, space: &El, theme: &[Rgb], w: f32, h:
         rect: [0.0, 0.0, w, h],
         kind: ShapeKind::Rectangle,
         fill: None,
-        stroke: Some(AXIS),
+        stroke: Some(FRAME),
         stroke_width: 0.75,
         alpha: 1.0,
     });
     let mut area = Rect { x: PAD, y: PAD, w: (w - 2.0 * PAD).max(1.0), h: (h - 2.0 * PAD).max(1.0) };
-    if let Some(t) = title_of(chart, &read_series(ty, false, theme)) {
-        area = title_block(out, &t, area);
+    let base = Style::base(space, theme);
+    if let Some(t) = title_of(chart, &read_series(ty, false, theme), &base.title(space), theme) {
+        area = draw_title(out, &t, area, (w, h));
     }
-    let size = text_size(space);
+    let size = base.size;
     let lh = size * LINE;
     let msg = format!("{} (not supported yet)", unsupported_name(&ty.name));
     let line = Rect { x: area.x, y: area.y + ((area.h - lh) / 2.0).max(0.0), w: area.w, h: lh };
@@ -161,7 +198,7 @@ pub(crate) fn chartex_items(space: Option<&El>, w: f32, h: f32) -> Vec<GraphicIt
         rect: [0.0, 0.0, w, h],
         kind: ShapeKind::Rectangle,
         fill: None,
-        stroke: Some(AXIS),
+        stroke: Some(FRAME),
         stroke_width: 0.75,
         alpha: 1.0,
     });
@@ -206,10 +243,6 @@ fn unsupported_name(name: &str) -> &'static str {
         "c:stockChart" => "Stock chart",
         "c:surfaceChart" | "c:surface3DChart" => "Surface chart",
         "c:ofPieChart" => "Pie of pie chart",
-        "c:bar3DChart" => "3-D bar chart",
-        "c:line3DChart" => "3-D line chart",
-        "c:area3DChart" => "3-D area chart",
-        "c:pie3DChart" => "3-D pie chart",
         _ => "Chart",
     }
 }
@@ -242,17 +275,29 @@ struct Chart {
     cats: Vec<String>,
     series: Vec<Series>,
     accents: Vec<Rgb>,
-    title: Option<String>,
-    legend: Option<Pos>,
+    /// The one accent the automatic colours are shades of, when the chart's style has one.
+    mono: Option<usize>,
+    /// The other chart types of a combined chart, drawn over this one on its categories.
+    over: Vec<Chart>,
+    /// It is drawn over another one on a value axis of its own, at the right.
+    second: bool,
+    title: Option<Title>,
+    legend: Option<Legend>,
     /// Category axis (scatter: the x axis).
     cat: Axis,
     val: Axis,
-    text_size: f32,
+    cat_look: AxisLook,
+    val_look: AxisLook,
+    /// Size of the chart, points.
+    size: (f32, f32),
     val_fmt: String,
     /// Serial days count from 1904 (`c:date1904`), not 1900.
     date1904: bool,
-    /// Outline of the plot area, when the file draws one.
-    plot_border: Option<Rgb>,
+    /// Fill and outline of the plot area, when the file draws them.
+    plot_ground: Ground,
+    /// Where the file puts the plot area.
+    plot_layout: Option<Layout>,
+    table: Option<DataTable>,
     /// Bubble sizing; `None` for other chart types.
     bubble: Option<BubbleOpts>,
 }

@@ -51,6 +51,16 @@ fn toggle(w: &mut W, name: &str, v: Option<bool>) {
     }
 }
 
+/// `w:shd` of text or a cell: its colour, or none where that takes a style's away.
+fn shd(w: &mut W, shading: Option<craft_wordmodel::Rgb>, none: Option<bool>) {
+    let fill = match shading {
+        Some(c) => c.hex(),
+        None if none == Some(true) => "auto".into(),
+        None => return,
+    };
+    w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &fill)]);
+}
+
 fn round(v: f32) -> i64 {
     let v = craft_wordmodel::geom::finite(v);
     v.round().clamp(-1e9, 1e9) as i64
@@ -174,9 +184,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
     if let Some(b) = &c.border {
         border_el(w, "w:bdr", b);
     }
-    if let Some(s) = c.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, c.shading, c.no_shading);
     if let Some(v) = c.vert_align {
         w.val(
             "w:vertAlign",
@@ -369,9 +377,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     if let Some(b) = &p.borders {
         borders(w, "w:pBdr", b, Some("w:between"), &[]);
     }
-    if let Some(s) = p.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, p.shading, p.no_shading);
     write_tabs(w, p);
     write_text_flow(w, p);
     write_spacing(w, p);
@@ -410,19 +416,13 @@ fn write_frame(w: &mut W, p: &ParaProps, framed: bool) {
         let (fw, fh, fx, fy) = (f.w.map(twips), f.h.map(twips), twips(f.x), twips(f.y));
         let (hs, vs) = (twips(f.h_space), twips(f.v_space));
         let mut a: Vec<(&str, &str)> = Vec::new();
-        if let Some(v) = &fw {
-            a.push(("w:w", v));
+        // Leaf: also what is automatic (0) or zero, or it would be the style's.
+        a.push(("w:w", fw.as_deref().unwrap_or("0")));
+        match &fh {
+            Some(v) => a.extend([("w:h", v.as_str()), ("w:hRule", if f.h_exact { "exact" } else { "atLeast" })]),
+            None => a.extend([("w:h", "0"), ("w:hRule", "auto")]),
         }
-        if let Some(v) = &fh {
-            a.push(("w:h", v));
-            a.push(("w:hRule", if f.h_exact { "exact" } else { "atLeast" }));
-        }
-        if f.h_space > 0.0 {
-            a.push(("w:hSpace", &hs));
-        }
-        if f.v_space > 0.0 {
-            a.push(("w:vSpace", &vs));
-        }
+        a.extend([("w:hSpace", hs.as_str()), ("w:vSpace", vs.as_str())]);
         a.push(("w:wrap", &f.wrap));
         if let Some(anchor_lock) = f.anchor_lock {
             a.push(("w:anchorLock", if anchor_lock { "1" } else { "0" }));
@@ -797,9 +797,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
     if let Some(b) = &c.borders {
         borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
     }
-    if let Some(s) = c.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, c.shading, c.no_shading);
     if c.no_wrap {
         w.empty("w:noWrap", &[]);
     }

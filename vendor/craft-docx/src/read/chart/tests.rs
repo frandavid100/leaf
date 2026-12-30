@@ -136,7 +136,9 @@ fn number_formats() {
     assert_eq!(format_value(1234567.0, "#,##0", 1.0), "1,234,567");
     assert_eq!(format_value(-1500.0, "#,##0", 500.0), "-1,500");
     assert_eq!(format_value(0.25, "0%", 0.05), "25%");
-    assert_eq!(format_value(0.5, "General", 0.25), "0.50");
+    assert_eq!(format_value(0.5, "General", 0.25), "0.5");
+    assert_eq!(format_value(1.0, "General", 0.5), "1");
+    assert_eq!(format_value(100.0, "General", 50.0), "100");
     assert_eq!(format_value(10.0, "\"€\"0.00", 5.0), "€10.00");
 }
 
@@ -468,7 +470,13 @@ fn side_legend_keeps_only_the_entries_that_fit() {
 fn swatches(items: &[GraphicItem]) -> Vec<(f32, f32)> {
     items
         .iter()
-        .filter_map(|it| if let GraphicItem::Shape { rect, .. } = it { (rect[2] == SWATCH).then_some((rect[0], rect[1])) } else { None })
+        .filter_map(|it| {
+            if let GraphicItem::Shape { rect, .. } = it {
+                ([SWATCH, canvas::LINE_KEY].contains(&rect[2])).then_some((rect[0], rect[1]))
+            } else {
+                None
+            }
+        })
         .collect()
 }
 
@@ -506,7 +514,7 @@ fn long_legend_names_are_cut_to_a_share_of_the_chart() {
         _ => None,
     });
     let (text, w) = cut.expect("the long name is cut");
-    assert!(text_w(&text, FONT) <= 200.0 * LEGEND_SHARE && w <= 200.0 * LEGEND_SHARE + 2.0, "{text:?} {w}");
+    assert!(Style::plain().width(&text) <= 200.0 * LEGEND_SHARE && w <= 200.0 * LEGEND_SHARE + 2.0, "{text:?} {w}");
 }
 
 #[test]
@@ -581,7 +589,13 @@ fn accent(k: usize) -> Rgb {
 fn swatch_colours(items: &[GraphicItem]) -> Vec<Rgb> {
     items
         .iter()
-        .filter_map(|it| if let GraphicItem::Shape { rect, fill, .. } = it { (rect[2] == SWATCH).then_some(*fill).flatten() } else { None })
+        .filter_map(|it| {
+            if let GraphicItem::Shape { rect, fill, .. } = it {
+                ([SWATCH, canvas::LINE_KEY].contains(&rect[2])).then_some(*fill).flatten()
+            } else {
+                None
+            }
+        })
         .collect()
 }
 
@@ -693,7 +707,7 @@ fn a_smoothed_varied_line_stays_smooth_in_each_points_colour() {
 fn scatter(vary: &str, no_line: bool) -> String {
     let ln = if no_line { "<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>" } else { "" };
     let s = ser(0, "S", None, &["1", "2", "3"], &["1", "3", "2"]).replace("c:cat>", "c:xVal>").replace("c:val>", "c:yVal>");
-    let s = s.replace("</c:tx>", &format!("</c:tx>{ln}"));
+    let s = s.replace("</c:tx>", &format!("</c:tx>{ln}")).replace("<c:xVal>", &format!("{}<c:xVal>", marker_xml("circle", 6)));
     format!(
         r#"<c:scatterChart><c:scatterStyle val="lineMarker"/>{vary}{s}<c:axId val="1"/><c:axId val="2"/></c:scatterChart><c:valAx><c:axId val="1"/></c:valAx><c:valAx><c:axId val="2"/></c:valAx>"#
     )
@@ -1265,8 +1279,7 @@ fn auto_bubble_chart(sers: &[String], extra: &str, w: f32, h: f32) -> Vec<Graphi
     chart_items(&space(&plot), &theme(), w, h)
 }
 
-/// The plot area's box [left, top, right, bottom], from the axis lines (x axis along the bottom,
-/// y axis down the left).
+/// The plot area's box [left, top, right, bottom], from the axis lines (they cross at zero).
 fn plot_box(items: &[GraphicItem]) -> [f32; 4] {
     let lines: Vec<(f32, f32, f32, f32)> = items
         .iter()
@@ -1280,7 +1293,7 @@ fn plot_box(items: &[GraphicItem]) -> [f32; 4] {
         .collect();
     let x_axis = lines.iter().find(|l| l.1 == l.3).expect("an x axis line");
     let y_axis = lines.iter().find(|l| l.0 == l.2).expect("a y axis line");
-    [x_axis.0, y_axis.1.min(y_axis.3), x_axis.2, x_axis.1]
+    [x_axis.0, y_axis.1.min(y_axis.3), x_axis.2, y_axis.1.max(y_axis.3)]
 }
 
 /// The box [left, top, right, bottom] of each thing painted in `col`: whole bubbles (ellipses)
@@ -2074,7 +2087,8 @@ fn a_cut_bubbles_label_stays_inside_the_plot() {
 fn a_scatter_drawn_as_markers_alone_keys_in_its_marker_colour() {
     // No line, green markers, and point 1 with a blue line of its own (which doesn't show): the
     // legend lists the points (#5978), each key in the green its marker is drawn in.
-    let green = r#"<c:marker><c:symbol val="circle"/><c:spPr><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></c:spPr></c:marker>"#;
+    let green =
+        r#"<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></c:spPr></c:marker>"#;
     let dpt = r#"<c:dPt><c:idx val="1"/><c:spPr><a:ln><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill></a:ln></c:spPr></c:dPt>"#;
     let plot = scatter("", true).replacen("</a:ln></c:spPr>", &format!("</a:ln></c:spPr>{green}"), 1);
     let plot = plot.replacen("<c:xVal>", &format!("{dpt}<c:xVal>"), 1);
@@ -2102,4 +2116,168 @@ fn a_cut_bubbles_label_wider_than_the_plot_is_cut_short() {
     let (text, rect) = label;
     assert!(text.ends_with('…'), "cut short: {text}");
     assert!(rect[0] >= p[0] - 0.01 && rect[0] + rect[2] <= p[2] + 0.01, "{text} {rect:?} in plot {p:?}");
+}
+
+/// The first text that reads `want`: its box, size, colour, bold and angle.
+fn text_look(items: &[GraphicItem], want: &str) -> Option<([f32; 4], f32, Rgb, bool, f32)> {
+    items.iter().find_map(|it| match it {
+        GraphicItem::Text { text, rect, size, color, bold, angle, .. } if text == want => Some((*rect, *size, *color, *bold, *angle)),
+        _ => None,
+    })
+}
+
+/// A whole chart: what comes before the plot area, the plot area, what comes after it.
+fn full_chart(before: &str, plot: &str, after: &str) -> Vec<GraphicItem> {
+    let x = format!(r#"<c:chartSpace {NS}><c:chart>{before}<c:plotArea>{plot}</c:plotArea>{after}</c:chart></c:chartSpace>"#);
+    chart_items(&crate::xml::parse(x.as_bytes()).unwrap(), &theme(), 300.0, 200.0)
+}
+
+#[test]
+fn a_title_is_larger_than_the_labels_and_wraps_instead_of_running_out() {
+    let plot = column_chart(OFF, &[ser(0, "S", None, &CATS, &["1", "2", "3"])]);
+    let title = |t: &str| format!(r#"<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>{t}</a:t></a:r></a:p></c:rich></c:tx></c:title>"#);
+    let items = full_chart(&title("Sales"), &plot, "");
+    let (big, small) = (text_look(&items, "Sales").unwrap(), text_look(&items, "Q1").unwrap());
+    assert!(big.1 > small.1 && big.3 && !small.3, "{big:?} {small:?}");
+    // The text takes the theme's dark colour, not the page's.
+    assert_eq!((big.2, small.2), (theme()[0], theme()[0]));
+    let long = full_chart(&title(&"Sales by region and quarter ".repeat(4)), &plot, "");
+    let lines: Vec<[f32; 4]> =
+        long.iter().filter_map(|it| if let GraphicItem::Text { rect, bold: true, .. } = it { Some(*rect) } else { None }).collect();
+    assert!(lines.len() > 1, "the title takes several lines");
+    assert!(lines.iter().all(|r| r[0] >= -0.01 && r[0] + r[2] <= 300.01), "{lines:?}");
+    assert!(lines.windows(2).all(|w| w[1][1] > w[0][1]), "one under the other: {lines:?}");
+}
+
+#[test]
+fn data_labels_show_the_share_the_category_and_a_points_own_text() {
+    let labels = r#"<c:dLbls><c:dLbl><c:idx val="1"/><c:tx><c:rich><a:p><a:r><a:t>Mine</a:t></a:r></a:p></c:rich></c:tx><c:showVal val="1"/></c:dLbl><c:showVal val="0"/><c:showCatName val="1"/><c:showPercent val="1"/><c:separator>: </c:separator></c:dLbls>"#;
+    let s = ser(0, "S", None, &CATS, &["1", "1", "2"]).replace("<c:cat>", &format!("{labels}<c:cat>"));
+    let items = full_chart("", &format!(r#"<c:pieChart><c:varyColors val="1"/>{s}</c:pieChart>"#), "");
+    let shown = texts(&items).join("|");
+    assert!(shown.contains("Q1") && shown.contains("25%") && shown.contains("50%"), "{shown}");
+    assert!(shown.contains("Mine") && !shown.contains("Q2"), "the second point has its own text: {shown}");
+}
+
+#[test]
+fn a_reversed_axis_turns_the_bars_round() {
+    let s = ser(0, "S", Some("FF0000"), &CATS, &["1", "2", "3"]);
+    let plot = |cat: &str, val: &str| {
+        column_chart(OFF, std::slice::from_ref(&s))
+            .replace(r#"<c:catAx><c:axId val="1"/>"#, &format!(r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="{cat}"/></c:scaling>"#))
+            .replace(r#"<c:valAx><c:axId val="2"/>"#, &format!(r#"<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="{val}"/></c:scaling>"#))
+    };
+    let x = |items: &[GraphicItem], t: &str| text_centre(items, t).unwrap().0;
+    let plain = full_chart("", &plot("minMax", "minMax"), "");
+    assert!(x(&plain, "Q1") < x(&plain, "Q3"));
+    let turned = full_chart("", &plot("maxMin", "minMax"), "");
+    assert!(x(&turned, "Q1") > x(&turned, "Q3"));
+    // Upside down the bars hang from the top, so the tallest one ends lowest.
+    let ends = |items: &[GraphicItem]| filled(items).iter().map(|b| (b.1, b.2)).collect::<Vec<_>>();
+    let (up, down) = (ends(&plain), ends(&full_chart("", &plot("minMax", "maxMin"), "")));
+    assert!(up[2].0 < up[0].0 && (up[2].1 - up[0].1).abs() < 0.01, "{up:?}");
+    assert!(down[2].1 > down[0].1 && (down[2].0 - down[0].0).abs() < 0.01, "{down:?}");
+}
+
+#[test]
+fn bars_below_zero_hang_from_the_axis() {
+    let items = full_chart("", &column_chart(OFF, &[ser(0, "S", Some("FF0000"), &CATS, &["2", "-2", "1"])]), "");
+    let b = filled(&items);
+    assert!((b[0].2 - b[1].1).abs() < 0.01, "both start at zero: {b:?}");
+    assert!(b[1].2 > b[0].2);
+}
+
+#[test]
+fn long_category_names_share_the_width_without_running_into_each_other() {
+    let names: Vec<String> = (0..12).map(|k| format!("Category number {k}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let items = full_chart("", &column_chart(OFF, &[ser(0, "S", None, &names, &["1"; 12])]), "");
+    let turned = items.iter().filter(|it| matches!(it, GraphicItem::Text { angle, text, .. } if *angle != 0.0 && text.starts_with("Cat"))).count();
+    assert!(turned > 1, "too long side by side, so they are turned");
+    // The file's own angle wins.
+    let own = column_chart(OFF, &[ser(0, "S", None, &CATS, &["1", "2", "3"])])
+        .replace(r#"<c:catAx><c:axId val="1"/>"#, r#"<c:catAx><c:axId val="1"/><c:txPr><a:bodyPr rot="-5400000"/></c:txPr>"#);
+    assert_eq!(text_look(&full_chart("", &own, ""), "Q1").unwrap().4, -90.0);
+}
+
+#[test]
+fn a_data_table_lists_the_values_under_the_plot() {
+    let table = r#"<c:dTable><c:showHorzBorder val="1"/><c:showVertBorder val="1"/><c:showOutline val="1"/><c:showKeys val="1"/></c:dTable>"#;
+    let sers = [ser(0, "North", Some("FF0000"), &CATS, &["11", "22", "33"]), ser(1, "South", Some("0000FF"), &CATS, &["7", "8", "9"])];
+    let items = full_chart("", &format!("{}{table}", column_chart(OFF, &sers)), "");
+    let y = |t: &str| text_centre(&items, t).unwrap_or_else(|| panic!("{t}: {:?}", texts(&items))).1;
+    assert!(y("Q1") < y("22") && y("22") < y("8"), "names, then a row a series");
+    assert!((y("North") - y("22")).abs() < 1.0 && (y("South") - y("8")).abs() < 1.0);
+    let bottom = filled(&items).iter().map(|b| b.2).fold(0.0, f32::max);
+    assert!(bottom.is_finite() && y("22") > plot_box(&items)[3]);
+}
+
+#[test]
+fn a_line_over_columns_keeps_its_own_scale_on_the_right() {
+    let bars = ser(0, "Bars", Some("FF0000"), &CATS, &["1", "2", "3"]);
+    let line = ser(1, "Line", Some("0000FF"), &CATS, &["1000", "3000", "2000"]);
+    let plot = format!(
+        r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{bars}<c:axId val="1"/><c:axId val="2"/></c:barChart><c:lineChart><c:grouping val="standard"/>{line}<c:axId val="3"/><c:axId val="4"/></c:lineChart><c:catAx><c:axId val="1"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:crossAx val="1"/></c:valAx><c:catAx><c:axId val="3"/><c:delete val="1"/><c:crossAx val="4"/></c:catAx><c:valAx><c:axId val="4"/><c:crosses val="max"/><c:crossAx val="3"/></c:valAx>"#
+    );
+    let items = full_chart("", &plot, r#"<c:legend><c:legendPos val="b"/></c:legend>"#);
+    let shown = texts(&items);
+    assert!(shown.contains(&"Bars") && shown.contains(&"Line"), "{shown:?}");
+    let [left, _, right, _] = plot_box(&items);
+    assert!(text_centre(&items, "3000").unwrap().0 > right && text_centre(&items, "3").unwrap().0 < left, "{shown:?}");
+    assert!(!strokes_in(&items, &[BLUE]).is_empty(), "the line is drawn");
+    // On their own scales the bars aren't flattened by the line's thousands.
+    let bars = filled(&items).into_iter().filter(|b| b.0 == RED).map(|b| b.2 - b.1).fold(0.0, f32::max);
+    assert!(bars > 40.0, "{bars}");
+}
+
+#[test]
+fn an_exploded_slice_stands_away_from_the_others() {
+    let slices = |extra: &str| {
+        let s = ser(0, "S", None, &CATS, &["1", "1", "1"]).replace("<c:cat>", &format!("{extra}<c:cat>"));
+        filled(&full_chart("", &format!(r#"<c:pieChart><c:varyColors val="1"/>{s}</c:pieChart>"#), ""))
+    };
+    let (whole, apart) = (slices(""), slices(r#"<c:dPt><c:idx val="1"/><c:explosion val="40"/></c:dPt>"#));
+    assert_eq!((whole.len(), apart.len()), (3, 3));
+    let height = |s: &(Rgb, f32, f32)| s.2 - s.1;
+    assert!(height(&apart[0]) < height(&whole[0]), "the pie shrinks to leave room for it");
+}
+
+#[test]
+fn three_dimensional_charts_are_drawn_flat() {
+    let sers = [ser(0, "S", Some("FF0000"), &CATS, &["1", "2", "3"])];
+    let deep = column_chart(OFF, &sers).replace("c:barChart", "c:bar3DChart");
+    assert_eq!(filled(&full_chart("", &deep, "")).len(), 3);
+    let pie = format!(r#"<c:pie3DChart><c:varyColors val="1"/>{}</c:pie3DChart>"#, sers.concat());
+    assert_eq!(filled(&full_chart(r#"<c:view3D><c:rotX val="30"/></c:view3D>"#, &pie, "")).len(), 3);
+}
+
+#[test]
+fn a_break_inside_a_name_is_a_space() {
+    let items = full_chart("", &column_chart(OFF, &[ser(0, "S", None, &["A\nB", "C"], &["1", "2"])]), "");
+    assert!(items.iter().all(|it| !matches!(it, GraphicItem::Text { text, .. } if text.contains(char::is_control))), "{:?}", texts(&items));
+}
+
+#[test]
+fn hostile_places_and_sizes_never_panic() {
+    let odd = ["-1", "0", "2", "1e39", "NaN", "x", ""];
+    let plot = column_chart(OFF, &[ser(0, "S", None, &CATS, &["1", "2", "3"])]);
+    for v in odd {
+        let place = format!(
+            r#"<c:layout><c:manualLayout><c:layoutTarget val="inner"/><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="{v}"/><c:y val="{v}"/><c:w val="{v}"/><c:h val="{v}"/></c:manualLayout></c:layout>"#
+        );
+        let look = format!(r#"<c:txPr><a:bodyPr rot="{v}"/><a:p><a:pPr><a:defRPr sz="{v}"/></a:pPr></a:p></c:txPr>"#);
+        let title = format!("<c:title>{place}{look}</c:title>");
+        let axis = plot.replace(
+            r#"<c:catAx><c:axId val="1"/>"#,
+            &format!(r#"<c:catAx><c:axId val="1"/>{look}<c:tickLblSkip val="{v}"/><c:crossesAt val="{v}"/>"#),
+        );
+        let legend = format!(r#"<c:legend><c:legendPos val="{v}"/>{place}{look}</c:legend>"#);
+        let dl = format!(r#"<c:dLbls><c:dLbl><c:idx val="{v}"/>{place}</c:dLbl>{look}<c:showVal val="1"/></c:dLbls>"#);
+        let items = full_chart(&title, &format!("{place}{}", axis.replace("<c:cat>", &format!("{dl}<c:cat>"))), &legend);
+        for it in &items {
+            if let GraphicItem::Text { rect, size, .. } = it {
+                assert!(rect.iter().all(|r| r.is_finite()) && size.is_finite() && *size > 0.0, "{v}: {it:?}");
+            }
+        }
+    }
 }

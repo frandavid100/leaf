@@ -12,11 +12,63 @@ About, Preferences and Quit work in the menu that macOS shows with the name of t
 quitting from the Dock asks about unsaved changes. GTK looks for those actions in the application;
 Leaf only had them in its window.
 
+## 30/12/2026 — charts, for the release after alpha.49
+
+- Charts look as their document asks: size and color of the letters, titles, data labels, legend, axes
+  and data table. Columns with a line over them show both, and 3D charts are drawn flat; they were an
+  empty box.
+- A floating table or a picture that doesn't fit goes to the next page instead of over the text, and
+  invisible line separators pasted from other programs no longer show as small boxes.
+
+Seen beside LibreOffice in 74 [real documents](docs/REAL_DOCUMENTS.md). Four engine changes, listed in
+[UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the chart reader (`patches/README.md`).
+
+## 30/12/2026 — shapes and older drawings, for the release after alpha.49
+
+- Clouds, callouts, hexagons, brackets and the rest of Word's preset shapes are drawn and saved as
+  what they are, with their text inside. They were rectangles, or the nearest shape.
+- Older documents (DOC, and DOCX saved in compatibility mode) show their arrowheads and dashed lines,
+  and their diagrams and covers no longer pile up in a corner or fall over the text.
+- No blank page before some sections, and shading that a text takes off its style stays off.
+
+Seen page by page in [real documents](docs/REAL_DOCUMENTS.md). Five engine changes, listed in
+[UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), three corrections asked for by WordCraft's reviewers,
+and a patch to the document readers (`patches/README.md`).
+
+## 30/12/2026 — pattern fills and bevels, for the release after alpha.49
+
+- Shapes filled with a pattern in Word, such as the hatched areas of a map, show it and keep it after
+  saving as DOCX. They were filled with one color (10 of 5,000 [real documents](docs/REAL_DOCUMENTS.md)).
+- The bevels and light of pictures and shapes stay in the document after saving. Leaf draws them flat.
+
+Of the 5,000 DOCX, 8 still lose some effect or embedded file on saving. One engine change, listed
+in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the DOCX reader and writer
+(`patches/README.md`).
+
 ## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
 
 The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses
 GNOME 51, as FlatPark's already did. Suggested in #334 by the person who tried alpha.49 on an ARM
 computer.
+
+## 30/12/2026 — how pictures look, and frames of text, for the release after alpha.49
+
+What a DOCX lost on opening and saving, from the list in [real documents](docs/REAL_DOCUMENTS.md):
+
+- Pictures made gray, two-colored, black and white or partly see-through in Word look that way, and
+  stay so after saving (41 of 5,000 documents lost it).
+- The shadow, glow and soft edges of a picture are shown and saved.
+- A spreadsheet, slide or other file behind a floating picture stays in the document: it was dropped
+  on saving and only its picture was left (19 of the 21 documents where that happened).
+- Lists with a picture for a bullet show it and keep it (16 documents), and so do older shapes with
+  their shadow.
+- Text in frames is where Word puts it: several paragraphs of one frame go below each other, and a
+  framed table of contents is no longer written over the top of the page.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Three engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and two patches to
+the DOCX reader and writer (`patches/README.md`). Tests: the engine's, `tests/image_properties.rs` and
+`tests/real_documents.rs`.
 
 ## 30/12/2026 — long references, lists and tables kept together, for the release after alpha.49
 

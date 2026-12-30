@@ -88,9 +88,8 @@ fn commands_before_input_method(
     first.set_propagation_phase(gtk::PropagationPhase::Capture);
     let ui = Rc::downgrade(ui);
     let controller = controller.downgrade();
-    first.connect_key_pressed(move |_, key, code, modifiers| {
+    first.connect_key_pressed(move |_, _, _, modifiers| {
         if let (Some(ui), Some(controller)) = (ui.upgrade(), controller.upgrade()) {
-            eprintln!("MACKEY {key:?} {code} {modifiers:?}");
             if ui.document_box.has_focus() {
                 // While a word is being composed, Control belongs to the input method.
                 let composing = !ui.input_context.preedit_string().0.is_empty();

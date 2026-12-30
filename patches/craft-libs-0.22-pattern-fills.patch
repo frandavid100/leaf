@@ -1,0 +1,351 @@
+--- a/craft-docx/src/read/drawing_color.rs
++++ b/craft-docx/src/read/drawing_color.rs
+@@ -4,7 +4,7 @@
+ use std::sync::Arc;
+ 
+ use craft_wordmodel::THEME_COLORS;
+-use craft_wordmodel::fill::{Fill, Gradient, GradientFlip, GradientKind, PathShape};
++use craft_wordmodel::fill::{Fill, Gradient, GradientFlip, GradientKind, PathShape, Pattern};
+ use craft_wordmodel::props::Rgb;
+ use craft_wordmodel::wordart::{GradStop, MAX_STOPS};
+ 
+@@ -99,13 +99,20 @@
+     Some((Rgb(c.r, c.g, c.b), (100.0 - opacity).clamp(0.0, 100.0)))
+ }
+ 
+-/// Fill element `e` (`a:solidFill`, `a:gradFill`; a pattern as its foreground colour) as a
++/// Fill element `e` (`a:solidFill`, `a:gradFill`, `a:pattFill`) as a
+ /// shape's fill; `None` for no fill, picture and group fills. `ph` as in [`color_alpha`].
+ pub(crate) fn fill(e: &El, theme: &[Rgb], ph: Option<(Rgb, f32)>) -> Option<Fill> {
+     let solid = |c: Option<&El>| c.and_then(|c| color_alpha(c, theme, ph)).map(|(color, transparency)| Fill::Solid { color, transparency });
+     match e.name.as_str() {
+         "a:solidFill" => solid(Some(e)),
+-        "a:pattFill" => solid(e.child("a:fgClr")),
++        "a:pattFill" => {
++            let colour = |name: &str| e.child(name).and_then(|c| color_alpha(c, theme, ph));
++            let ((fg, fg_transparency), Some((bg, bg_transparency))) = (colour("a:fgClr")?, colour("a:bgClr")) else {
++                return solid(e.child("a:fgClr"));
++            };
++            let preset = e.attr("prst").unwrap_or_default().to_string();
++            Fill::Pattern(Arc::new(Pattern { preset, fg, fg_transparency, bg, bg_transparency })).sanitized()
++        }
+         "a:gradFill" => {
+             let pct = |v: Option<&str>| v.and_then(int).map_or(0.0, |v| v.clamp(-100_000_000, 100_000_000) as f32 / 1000.0);
+             let rect = |r: Option<&El>| r.map_or([0.0; 4], |r| ["l", "t", "r", "b"].map(|k| pct(r.attr(k))));
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -347,6 +347,7 @@
+             let compound = ln.and_then(|l| l.attr("cmpd")).map(CompoundLine::from_ooxml).unwrap_or_default();
+             PicOutline::new(color, paint.stroke_width, dash, compound)
+         });
++        fx.look_3d = look_3d(props);
+         Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
+     }
+ 
+@@ -645,6 +646,7 @@
+             dash: crate::read::shape_style::line_dash(ln),
+             cap: craft_wordmodel::connector::LineCap::from_ooxml(ln.and_then(|e| e.attr("cap")).unwrap_or("flat")),
+             outline_fill: paint.outline_fill,
++            look_3d: look_3d(sppr),
+             ..ShapeExtra::default()
+         };
+         // A rounded rectangle's own corner (`adj`, ECMA-376 §20.1.10.56), a frame's own border
+@@ -907,6 +909,14 @@
+     items.iter().map(|it| if let GraphicItem::Path { segs, .. } = it { segs.len() + 1 } else { 1 }).sum()
+ }
+ 
++/// The 3D look of a picture or shape with properties `props`, as markup for saving: its
++/// `a:scene3d` and `a:sp3d` (ECMA-376 Part 1 §20.1.4.1.26 and §20.1.5.12). `None` without any, or
++/// with more than a real one holds.
++fn look_3d(props: Option<&El>) -> Option<Arc<String>> {
++    let look: String = ["a:scene3d", "a:sp3d"].iter().filter_map(|name| props?.child(name)).map(El::to_xml).collect();
++    (!look.is_empty() && look.len() <= crate::units::MAX_LOOK_3D).then(|| Arc::new(look))
++}
++
+ /// A shape's `a:effectLst` (ECMA-376 Part 1 §20.1.8.26): its outer shadow, glow and soft edges.
+ /// Other effects are dropped.
+ /// A preset text warp (`a:prstTxWarp`, ECMA-376 §20.1.9.19) and its adjust values
+--- a/craft-docx/src/units.rs
++++ b/craft-docx/src/units.rs
+@@ -191,6 +191,9 @@
+     craft_wordmodel::geom::to_emu(pt.clamp(-MAX_LEN_PT, MAX_LEN_PT)).to_string()
+ }
+ 
++/// Longest 3D look (`a:scene3d` and `a:sp3d`) kept from a file, in bytes; real ones are under 1 kB.
++pub(crate) const MAX_LOOK_3D: usize = 4096;
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -135,6 +135,7 @@
+         if !effects.is_empty() {
+             effect_list(w, &effects);
+         }
++        look_3d(w, fx.look_3d.as_deref());
+         w.close("pic:spPr");
+         w.close("pic:pic");
+     }
+@@ -262,6 +263,7 @@
+             }
+         }
+         effect_list(w, effects);
++        look_3d(w, extra.look_3d.as_deref());
+         w.close("wps:spPr");
+         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
+         // from another (Create Link) shows the rest of that box's text: it names the chain and
+@@ -658,6 +660,16 @@
+     w.close("a:effectLst");
+ }
+ 
++/// A kept 3D look (`a:scene3d`, `a:sp3d`), when it still reads as one.
++fn look_3d(w: &mut W, look: Option<&String>) {
++    let Some(look) = look.filter(|l| l.len() <= crate::units::MAX_LOOK_3D) else { return };
++    let xml = format!(r#"<look xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{look}</look>"#);
++    let Ok(look) = crate::xml::parse(xml.as_bytes()) else { return };
++    for part in ["a:scene3d", "a:sp3d"].iter().filter_map(|name| look.child(name)) {
++        w.raw(&part.to_xml());
++    }
++}
++
+ fn xfrm(w: &mut W, (x, y): (f32, f32), cw: f32, ch: f32, spin: craft_wordmodel::geom::Spin) {
+     w.open("a:xfrm", &spin_attrs(spin).iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
+     w.empty("a:off", &[("x", &emu(x)), ("y", &emu(y))]);
+@@ -722,7 +734,7 @@
+ }
+ 
+ /// A shape's fill: `a:solidFill` (with `a:alpha` when transparent), `a:gradFill` with everything
+-/// read from the file, or `a:noFill`.
++/// read from the file, `a:pattFill`, or `a:noFill`.
+ pub(super) fn write_fill(w: &mut W, f: Option<&Fill>) {
+     let pct = |v: f32| n((v * 1000.0).round() as i64);
+     let color = |w: &mut W, c: Rgb, transparency: f32| {
+@@ -783,6 +795,16 @@
+             }
+             w.close("a:gradFill");
+         }
++        Some(Fill::Pattern(p)) => {
++            w.open("a:pattFill", &[("prst", &p.preset)]);
++            w.open("a:fgClr", &[]);
++            color(w, p.fg, p.fg_transparency);
++            w.close("a:fgClr");
++            w.open("a:bgClr", &[]);
++            color(w, p.bg, p.bg_transparency);
++            w.close("a:bgClr");
++            w.close("a:pattFill");
++        }
+     }
+ }
+ 
+--- a/craft-wordmodel/src/connector.rs
++++ b/craft-wordmodel/src/connector.rs
+@@ -225,6 +225,10 @@
+     /// line, and is drawn across [`HorizontalRule::pct`] of it or at the shape's own width.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub hr: Option<HorizontalRule>,
++    /// The 3D look (`a:scene3d` and `a:sp3d`: bevels, light, camera) as the file writes it, kept
++    /// for saving; the shape is drawn flat.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub look_3d: Option<std::sync::Arc<String>>,
+ }
+ 
+ /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:
+--- a/craft-wordmodel/src/fill.rs
++++ b/craft-wordmodel/src/fill.rs
+@@ -1,5 +1,5 @@
+ //! Shape fills: what paints a shape's, text box's or canvas's interior, and a shape outline's
+-//! gradient (DrawingML `a:solidFill` / `a:gradFill`, ECMA-376 §20.1.8.54 and §20.1.8.33; VML
++//! gradient (DrawingML `a:solidFill` / `a:gradFill` / `a:pattFill`, ECMA-376 §20.1.8.54, §20.1.8.33 and §20.1.8.47; VML
+ //! `v:fill`).
+ //!
+ //! A gradient is kept as the file states it (stops, linear angle or path focus, tile rectangle,
+@@ -21,8 +21,82 @@
+ pub enum Fill {
+     Solid { color: Rgb, transparency: f32 },
+     Gradient(Arc<Gradient>),
++    Pattern(Arc<Pattern>),
+ }
+ 
++/// A two-colour pattern (`a:pattFill`, ECMA-376 §20.1.8.47): Word's preset `preset` in colour
++/// `fg` over `bg`, each with its transparency (percent).
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct Pattern {
++    /// One of [`PATTERNS`].
++    pub preset: String,
++    pub fg: Rgb,
++    #[serde(default)]
++    pub fg_transparency: f32,
++    pub bg: Rgb,
++    #[serde(default)]
++    pub bg_transparency: f32,
++}
++
++/// The preset patterns (`ST_PresetPatternVal`, ECMA-376 §20.1.10.51).
++pub const PATTERNS: [&str; 54] = [
++    "pct5",
++    "pct10",
++    "pct20",
++    "pct25",
++    "pct30",
++    "pct40",
++    "pct50",
++    "pct60",
++    "pct70",
++    "pct75",
++    "pct80",
++    "pct90",
++    "horz",
++    "vert",
++    "ltHorz",
++    "ltVert",
++    "dkHorz",
++    "dkVert",
++    "narHorz",
++    "narVert",
++    "dashHorz",
++    "dashVert",
++    "cross",
++    "dnDiag",
++    "upDiag",
++    "ltDnDiag",
++    "ltUpDiag",
++    "dkDnDiag",
++    "dkUpDiag",
++    "wdDnDiag",
++    "wdUpDiag",
++    "dashDnDiag",
++    "dashUpDiag",
++    "diagCross",
++    "smCheck",
++    "lgCheck",
++    "smGrid",
++    "lgGrid",
++    "dotGrid",
++    "smConfetti",
++    "lgConfetti",
++    "horzBrick",
++    "diagBrick",
++    "solidDmnd",
++    "openDmnd",
++    "dotDmnd",
++    "plaid",
++    "sphere",
++    "weave",
++    "divot",
++    "shingle",
++    "wave",
++    "trellis",
++    "zigZag",
++];
++
+ /// A gradient fill.
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+@@ -92,17 +166,18 @@
+     pub fn solid(color: Rgb) -> Fill {
+         Fill::Solid { color, transparency: 0.0 }
+     }
+-    /// The one colour standing for the fill where only one fits: the solid colour, or a
+-    /// gradient's middle stop.
++    /// The one colour standing for the fill where only one fits: the solid colour, a
++    /// gradient's middle stop, or a pattern's foreground.
+     pub fn main_color(&self) -> Rgb {
+         match self {
+             Fill::Solid { color, .. } => *color,
+             Fill::Gradient(g) => g.stops.get(g.stops.len() / 2).map_or(Rgb::BLACK, |s| s.color),
++            Fill::Pattern(p) => p.fg,
+         }
+     }
+     /// Finite, in range: at most `MAX_STOPS` stops, in order, positions and transparencies
+     /// 0–100%, angles 0–360°. A gradient with one stop is that stop's solid colour; with none,
+-    /// no fill (`None`).
++    /// no fill (`None`). A pattern with an unknown name is its foreground colour.
+     pub fn sanitized(&self) -> Option<Fill> {
+         Some(match self {
+             Fill::Solid { color, transparency } => Fill::Solid { color: *color, transparency: clamp(*transparency, 0.0, 100.0, 0.0) },
+@@ -121,6 +196,14 @@
+                 };
+                 Fill::Gradient(Arc::new(Gradient { stops, kind, tile: g.tile.map(rect), rot_with_shape: g.rot_with_shape, flip: g.flip }))
+             }
++            Fill::Pattern(p) => {
++                let pct = |v: f32| clamp(v, 0.0, 100.0, 0.0);
++                let (fg_transparency, bg_transparency) = (pct(p.fg_transparency), pct(p.bg_transparency));
++                if !PATTERNS.contains(&p.preset.as_str()) {
++                    return Some(Fill::Solid { color: p.fg, transparency: fg_transparency });
++                }
++                Fill::Pattern(Arc::new(Pattern { fg_transparency, bg_transparency, ..Pattern::clone(p) }))
++            }
+         })
+     }
+ }
+@@ -135,6 +218,7 @@
+         transparency: f32,
+     },
+     Gradient(Gradient),
++    Pattern(Pattern),
+ }
+ 
+ #[derive(Deserialize)]
+@@ -150,6 +234,7 @@
+             Fill::Solid { color, transparency: 0.0 } => color.serialize(s),
+             Fill::Solid { color, transparency } => Tagged::Solid { color: *color, transparency: *transparency }.serialize(s),
+             Fill::Gradient(g) => Tagged::Gradient(Gradient::clone(g)).serialize(s),
++            Fill::Pattern(p) => Tagged::Pattern(Pattern::clone(p)).serialize(s),
+         }
+     }
+ }
+@@ -160,6 +245,7 @@
+             AnyForm::Plain(color) => Fill::solid(color),
+             AnyForm::Tagged(Tagged::Solid { color, transparency }) => Fill::Solid { color, transparency },
+             AnyForm::Tagged(Tagged::Gradient(g)) => Fill::Gradient(Arc::new(g)),
++            AnyForm::Tagged(Tagged::Pattern(p)) => Fill::Pattern(Arc::new(p)),
+         })
+     }
+ }
+--- a/craft-wordmodel/src/picfx.rs
++++ b/craft-wordmodel/src/picfx.rs
+@@ -36,7 +36,7 @@
+ const MAX_SOFT_EDGE_EMU: i64 = crate::effects::MAX_SOFT_EDGE as i64 * 12_700;
+ 
+ /// Per-picture effects (see the module docs).
+-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+ #[serde(default)]
+ pub struct PicFx {
+     /// −100 000 (black) ..= 100 000 (white).
+@@ -60,6 +60,10 @@
+     /// A glow (`a:glow`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub glow: Option<PicGlow>,
++    /// The 3D look (`a:scene3d` and `a:sp3d`: bevels, light, camera) as the file writes it, kept
++    /// for saving; the picture is drawn flat.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub look_3d: Option<std::sync::Arc<String>>,
+ }
+ 
+ /// A picture's outer shadow: a [`Shadow`] in whole EMUs, thousandths of a percent and 60000ths of
+@@ -271,13 +275,19 @@
+             recolor: Recolor::default(),
+             shadow: None,
+             glow: None,
++            look_3d: None,
+         }
+     }
+ 
+     /// The same corrections, each clamped to its range (for values that came from anywhere).
+-    pub fn clamped(self) -> PicFx {
+-        PicFx { outline: self.outline, recolor: self.recolor, ..PicFx::new(self.bright, self.contrast, self.transparency) }
+-            .with_effects(self.effects())
++    pub fn clamped(&self) -> PicFx {
++        PicFx {
++            outline: self.outline,
++            recolor: self.recolor,
++            look_3d: self.look_3d.clone(),
++            ..PicFx::new(self.bright, self.contrast, self.transparency)
++        }
++        .with_effects(self.effects())
+     }
+ 
+     /// Sets and bounds the picture's soft-edge radius without changing its other effects.

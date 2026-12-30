@@ -9,6 +9,12 @@ pub const MAX_LEN_PT: f32 = 14_400.0;
 /// `3mm`, `1pc`, `1pi`). `per_pt` is how many file units make a point when there's no unit
 /// suffix (20 for twips, 2 for half-points, 8 for eighths, 12700 for EMU). Returns points.
 pub fn measure(s: &str, per_pt: f32) -> Option<f32> {
+    measure_to(s, per_pt, MAX_LEN_PT)
+}
+
+/// [`measure`] with another bound than [`MAX_LEN_PT`]: the units of a group's own space, which a
+/// scale then turns into points, may be far finer.
+pub fn measure_to(s: &str, per_pt: f32, max: f32) -> Option<f32> {
     let t = s.trim();
     if t.is_empty() || t.len() > 40 {
         return None;
@@ -61,7 +67,7 @@ pub fn measure(s: &str, per_pt: f32) -> Option<f32> {
     if pt.is_nan() {
         return None;
     }
-    Some(pt.clamp(-f64::from(MAX_LEN_PT), f64::from(MAX_LEN_PT)) as f32)
+    Some(pt.clamp(-f64::from(max), f64::from(max)) as f32)
 }
 
 /// `w:line` under `lineRule="auto"`: the multiple of single line spacing, in 240ths (240 =
@@ -103,12 +109,29 @@ pub fn vml_number(s: &str) -> Option<f64> {
 }
 
 /// A picture's brightness, contrast and transparency: `a:lum` (ECMA-376 §20.1.8.42) and
-/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766).
-pub fn blip_fx(blip: &El) -> craft_wordmodel::picfx::PicFx {
+/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766), and its colour changes
+/// ([`Recolor`](craft_wordmodel::picfx::Recolor)).
+pub fn blip_fx(blip: &El, theme: &[craft_wordmodel::props::Rgb]) -> craft_wordmodel::picfx::PicFx {
     let val = |el: Option<&El>, k: &str| el.and_then(|e| e.attr(k)).and_then(int).map(|v| v.clamp(-1_000_000, 1_000_000) as i32);
     let lum = blip.child("a:lum");
     let amt = val(blip.child("a:alphaModFix"), "amt").unwrap_or(100_000).clamp(0, 100_000);
-    craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt)
+    let color = |e: &El| crate::read::drawing_color::color_alpha(e, theme, None);
+    let recolor = craft_wordmodel::picfx::Recolor {
+        // Only a colour made see-through: Word's interface makes no other change.
+        clear: blip.child("a:clrChange").and_then(|c| {
+            let (_, gone) = color(c.child("a:clrTo")?)?;
+            let (from, _) = color(c.child("a:clrFrom")?)?;
+            (gone >= 100.0).then_some(from)
+        }),
+        gray: blip.child("a:grayscl").is_some(),
+        duotone: blip.child("a:duotone").and_then(|d| {
+            let mut colors = d.els().filter_map(|c| color(c).map(|(c, _)| c));
+            Some((colors.next()?, colors.next()?))
+        }),
+        black_white: blip.child("a:biLevel").map(|b| val(Some(b), "thresh").unwrap_or(50_000).clamp(0, 100_000)),
+    };
+    let fx = craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt);
+    craft_wordmodel::picfx::PicFx { recolor, ..fx }
 }
 
 pub fn u32_of(s: &str) -> Option<u32> {
@@ -173,6 +196,12 @@ pub fn twips(pt: f32) -> String {
 pub fn emu(pt: f32) -> String {
     craft_wordmodel::geom::to_emu(pt.clamp(-MAX_LEN_PT, MAX_LEN_PT)).to_string()
 }
+
+/// Longest 3D look (`a:scene3d` and `a:sp3d`) kept from a file, in bytes; real ones are under 1 kB.
+pub(crate) const MAX_LOOK_3D: usize = 4096;
+/// Longest preset geometry (`a:prstGeom` with its adjust values) kept from a file, in bytes; real
+/// ones are under 1 kB.
+pub(crate) const MAX_PRESET: usize = 4096;
 
 #[cfg(test)]
 mod tests {

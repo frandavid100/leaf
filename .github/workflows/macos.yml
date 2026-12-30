@@ -9,7 +9,7 @@ on:
       runner:
         description: Only macos-15 can publish; the others are for testing when GitHub has no free macos-15 Mac
         type: choice
-        options: [macos-15, macos-14, macos-26, macos-15-intel, macos-26-intel]
+        options: [macos-15, macos-14, macos-26]
         default: macos-15
   push:
     branches: [main]
@@ -53,27 +53,15 @@ jobs:
       - name: Check translations and native build
         run: |
           python3 tools/update_translations.py --check --compile
-          if [ "$(uname -m)" = arm64 ]; then cargo test --locked --no-fail-fast; fi # TEMPORARY
+          cargo test --locked --no-fail-fast
           cargo build --release --locked --features gui --bin wordcraft-gnome
       - name: Create, relocate, and smoke-test Apple Silicon app
         run: |
-          sed -i '' "s/machine != \"arm64\"/machine == \"\"/" tools/package_macos.py # TEMPORARY
           python3 tools/package_macos.py
           (cd dist/macos && shasum -a 256 -c SHA256SUMS)
       - name: Type the shortcuts of a Mac in the packaged app
         timeout-minutes: 15
         run: python3 tools/check_macos_keys.py "$(ls -d dist/macos/Leaf.app)/Contents/MacOS/leaf"
-      - name: TEMPORARY the published version
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir /tmp/old && cd /tmp/old
-          gh release download v0.1.0-alpha.49-macos.1 -R ${{ github.repository }} -p '*.zip'
-          ditto -x -k *.zip . ; find . -maxdepth 3
-          app=$(find "$PWD" -name Leaf.app -maxdepth 3 | head -1)
-          python3 "$GITHUB_WORKSPACE/tools/check_macos_keys.py" "$app/Contents/MacOS/leaf" --menu-only
       - name: Upload preview and integrity records
         uses: actions/upload-artifact@v4
         with:

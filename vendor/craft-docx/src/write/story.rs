@@ -16,6 +16,7 @@ use crate::xml::W;
 
 mod blocks;
 mod drawing;
+pub(crate) use drawing::preset_name;
 mod field;
 mod object;
 mod para;
@@ -23,6 +24,7 @@ mod section;
 mod toc;
 
 pub(super) use drawing::spin_attrs;
+pub(super) use object::{vml_place, vml_wrap};
 pub(super) use section::note_pr_inner;
 pub(crate) use toc::written_toc_span;
 

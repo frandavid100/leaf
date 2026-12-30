@@ -1,7 +1,9 @@
 use super::{
-    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, Paragraph, PartKind, Reader, Rels, Rgb,
-    ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction, vml_preset_kind,
+    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Paragraph,
+    PartKind, Reader, Rels, Rgb, Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, mso_kind, mso_shape,
+    para_block, vml_color, vml_fill, vml_fraction,
 };
+use crate::units::measure_to;
 
 #[derive(Clone, Copy)]
 struct VmlGroupSpace {
@@ -124,6 +126,10 @@ impl Reader<'_> {
         // The members' space; without a usable `coordsize` it is the group's own box.
         let (ch_w, ch_h) = vml_coordpair(grp, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((w.max(1.0), h.max(1.0)));
         let (cx, cy) = vml_coordpair(grp, "coordorigin").unwrap_or((0.0, 0.0));
+        // A space finer than a member's place can say (a canvas of Word 2010 counts in 1/127 pt)
+        // is brought to the group's own box.
+        let (kx, ky) = if ch_w.max(ch_h) > crate::units::MAX_LEN_PT && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+        let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
         let mut children = Vec::new();
         let mut remaining = craft_wordmodel::para::MAX_GROUP_CHILDREN;
         self.vml_group_members(
@@ -131,7 +137,7 @@ impl Reader<'_> {
             links,
             grp,
             rels,
-            VmlGroupSpace { origin: (-cx, -cy), scale: (1.0, 1.0), depth: 0 },
+            VmlGroupSpace { origin: (-cx * kx, -cy * ky), scale: (kx, ky), depth: 0 },
             (&mut children, &mut remaining),
         );
         if children.is_empty() {
@@ -169,7 +175,7 @@ impl Reader<'_> {
                 continue;
             }
             let style = e.attr("style").unwrap_or("");
-            let num = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).map_or(0.0, craft_wordmodel::geom::finite);
+            let num = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, MAX_GROUP_UNIT)).map_or(0.0, craft_wordmodel::geom::finite);
             let (ox, oy) = (num("left"), num("top"));
             let link = links.keep(self, e);
             let Some(mut obj) = self.read_vml_shape(sc, links.pict, e, rels, Some((sx, sy))) else { continue };
@@ -205,7 +211,7 @@ impl Reader<'_> {
         let (x0, y0) = space.origin;
         let (sx, sy) = space.scale;
         let style = e.attr("style").unwrap_or("");
-        let num = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).map_or(0.0, craft_wordmodel::geom::finite);
+        let num = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, MAX_GROUP_UNIT)).map_or(0.0, craft_wordmodel::geom::finite);
         let ((ox, oy), (ew, eh)) = ((num("left"), num("top")), (num("width"), num("height")));
         let (cw, ch) = vml_coordpair(e, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((ew.max(1.0), eh.max(1.0)));
         let (cox, coy) = vml_coordpair(e, "coordorigin").unwrap_or((0.0, 0.0));
@@ -253,7 +259,9 @@ impl Reader<'_> {
     /// it. `grp` scales a member from its group's space, and leaves placing it to the caller.
     fn read_vml_shape(&mut self, sc: &mut StoryCtx, pict: &El, shape: &El, rels: &Rels, grp: Option<(f32, f32)>) -> Option<InlineObject> {
         let style = shape.attr("style").unwrap_or("");
-        let len = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).unwrap_or(0.0).clamp(0.0, crate::units::MAX_LEN_PT);
+        // A member's own lengths are in its group's units, however fine, until they are scaled.
+        let longest = if grp.is_some() { MAX_GROUP_UNIT } else { crate::units::MAX_LEN_PT };
+        let len = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, longest)).unwrap_or(0.0).max(0.0);
         let (sx, sy) = grp.unwrap_or((1.0, 1.0));
         let (mut w, mut h) = ((len("width") * sx).min(crate::units::MAX_LEN_PT), (len("height") * sy).min(crate::units::MAX_LEN_PT));
         // A member of a group never floats: the group does, and places it.
@@ -265,14 +273,37 @@ impl Reader<'_> {
             }
             None => vml_float(shape, style, sc.in_hf),
         };
+        // A drawing in line with text is, in older files, a floating canvas and in the line a shape
+        // that shows nothing but keeps its room: a rectangle, or a picture without a file.
+        let room = move |float: Float| InlineObject::Shape {
+            kind: ShapeKind::Rectangle,
+            w,
+            h,
+            fill: None,
+            stroke: None,
+            stroke_width: 0.0,
+            float,
+            story: None,
+            freeform: None,
+            effects: ShapeEffects::default(),
+            extra: ShapeExtra::default(),
+        };
+        let keeps_room = grp.is_none() && float.wrap == Wrap::Inline && w > 0.0 && h > 0.0;
         if let Some(img) = shape.find("v:imagedata") {
+            if keeps_room && !["r:id", "r:pict", "r:href", "src"].iter().any(|k| img.attr(k).is_some()) {
+                return Some(room(float));
+            }
             // `r:href` names a file outside the package: kept, but never fetched.
             let id = img.attr("r:id").or_else(|| img.attr("r:pict")).or_else(|| img.attr("r:href"))?;
             let media = self.picture_for(rels, id)?;
             let alt = shape.attr("alt").or_else(|| img.attr("o:title")).unwrap_or("").to_string();
             // Brightness and contrast (Word's picture watermark "Washout" sets them, #1711).
             let frac = |k: &str| img.attr(k).and_then(crate::units::vml_number);
-            let fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
+            let mut fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
+            let on = |k: &str| img.attr(k).is_some_and(|v| matches!(v.trim(), "t" | "true"));
+            fx.recolor.clear = img.attr("chromakey").and_then(vml_color);
+            fx.recolor.gray = on("grayscale");
+            fx.recolor.black_white = on("bilevel").then_some(50_000);
             let crop =
                 ["cropleft", "croptop", "cropright", "cropbottom"].map(|key| img.attr(key).and_then(vml_fraction).unwrap_or(0.0).clamp(0.0, 1.0));
             return Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None });
@@ -299,11 +330,13 @@ impl Reader<'_> {
         let stroke = freeform_stroke.filter(|_| !transparent);
         let stroke_width = attr("strokeweight").and_then(|v| measure(v, 1.0)).unwrap_or(0.75).clamp(0.0, 100.0);
         let fill = vml_fill(shape, shapetype);
+        let effects = ShapeEffects { shadow: vml_shadow(shape), ..Default::default() };
         let cap = match stroke_prop("endcap", None) {
             Some("square") => craft_wordmodel::connector::LineCap::Square,
             Some("round") => craft_wordmodel::connector::LineCap::Round,
             _ => craft_wordmodel::connector::LineCap::Flat,
         };
+        let dash = stroke_prop("dashstyle", None).map(vml_dash).unwrap_or_default();
         let kind = match shape.local() {
             "line" => Some(ShapeKind::Line),
             "rect" => Some(ShapeKind::Rectangle),
@@ -311,10 +344,21 @@ impl Reader<'_> {
             "oval" => Some(ShapeKind::Ellipse),
             // A preset, unless the shape's own path replaces its shapetype's geometry.
             "shape" if shape.attr("path").is_none() && shape.child("v:path").and_then(|p| p.attr("v")).is_none() => {
-                vml_spt(shape, shapetype, type_id).and_then(vml_preset_kind)
+                vml_spt(shape, shapetype, type_id).and_then(mso_kind)
             }
             _ => None,
         };
+        // What that preset is drawn from, when no kind draws it.
+        let mso = if kind.is_some() && shape.local() == "shape" {
+            let mut adj = shape.attr("adj").unwrap_or("").split(',').map(|v| v.trim().parse::<i64>().ok());
+            let adj = [adj.next().flatten(), adj.next().flatten()];
+            let painted = Painted { outline: stroke.is_some(), fill: fill.is_some() };
+            vml_spt(shape, shapetype, type_id).map(|spt| mso_shape(spt, adj, w, h, painted)).unwrap_or_default()
+        } else {
+            MsoShape::default()
+        };
+        let area = mso.area;
+        let (geometry, preset) = mso.own.unzip();
         // Word 2007 WordArt: a `v:shape` whose `v:textpath` draws its `string` (the header watermark
         // is taken before this). Shown as a text box holding that text, in the textpath's font and the
         // shape's `fillcolor`; the box itself has neither fill nor outline, as the letters are the art.
@@ -342,6 +386,8 @@ impl Reader<'_> {
                 font,
                 size: Some(((h * 0.75).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
                 color: attr("fillcolor").and_then(vml_color).map(TextColor::Rgb),
+                // The letters cast the shadow, as the box has no fill.
+                text_effects: effects.shadow.map(|s| Box::new(craft_wordmodel::wordart::TextEffects { shadow: Some(s), ..Default::default() })),
                 ..CharProps::default()
             };
             let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
@@ -404,8 +450,13 @@ impl Reader<'_> {
                 }
             }
             let story = Some(id);
+            if let Some(part) = self.doc.parts.get_mut(&id) {
+                part.body.area = area;
+            }
             // Text in a preset shape keeps the shape around it; otherwise it is a text box.
-            let kind = kind.filter(|k| *k != ShapeKind::Rectangle && !k.is_open()).unwrap_or(ShapeKind::TextBox);
+            let kind = if geometry.is_some() { Some(ShapeKind::Freeform) } else { kind }
+                .filter(|k| *k != ShapeKind::Rectangle && !k.is_open())
+                .unwrap_or(ShapeKind::TextBox);
             return Some(InlineObject::Shape {
                 kind,
                 w,
@@ -415,9 +466,9 @@ impl Reader<'_> {
                 stroke_width,
                 float,
                 story,
-                freeform: None,
-                effects: Default::default(),
-                extra: ShapeExtra { cap, ..Default::default() },
+                freeform: geometry,
+                effects,
+                extra: ShapeExtra { cap, preset, dash, ..Default::default() },
             });
         }
         // A freeform: its `path`, in its `coordsize` space; a `v:fill` with no opacity
@@ -445,12 +496,12 @@ impl Reader<'_> {
                 float,
                 story: None,
                 freeform: Some(Arc::new(f)),
-                effects: Default::default(),
-                extra: ShapeExtra { cap, ..Default::default() },
+                effects,
+                extra: ShapeExtra { cap, dash, ..Default::default() },
             });
         }
-        let kind = kind?;
-        let mut extra = ShapeExtra { cap, ..Default::default() };
+        let kind = if geometry.is_some() { ShapeKind::Freeform } else { kind? };
+        let mut extra = ShapeExtra { cap, preset, dash, ..Default::default() };
         // A horizontal rule (`o:hr`, a pasted `<hr>`): across `o:hrpct` tenths of a percent of its
         // line, or its own width (`o:hrpct="0"`); a width of 0 with no percentage is the whole
         // line. `o:hralign` places a shorter one (Word, measured: 50 % centred, left, right).
@@ -493,21 +544,20 @@ impl Reader<'_> {
             let pt = |name: &str| -> (f32, f32) {
                 let v = shape.attr(name).unwrap_or("0,0");
                 let (x, y) = v.split_once(',').unwrap_or((v, "0"));
-                let m =
-                    |s: &str| measure(s, 1.0).map_or(0.0, craft_wordmodel::geom::finite).clamp(-crate::units::MAX_LEN_PT, crate::units::MAX_LEN_PT);
+                let m = |s: &str| measure_to(s, 1.0, longest).map_or(0.0, craft_wordmodel::geom::finite);
                 (m(x), m(y))
             };
             let ((x0, y0), (x1, y1)) = (pt("from"), pt("to"));
             let max = crate::units::MAX_LEN_PT;
             (w, h) = (((x1 - x0).abs() * sx).min(max), ((y1 - y0).abs() * sy).min(max));
-            float.x = (float.x + x0.min(x1)).clamp(-max, max);
-            float.y = (float.y + y0.min(y1)).clamp(-max, max);
+            float.x = (float.x + x0.min(x1)).clamp(-longest, longest);
+            float.y = (float.y + y0.min(y1)).clamp(-longest, longest);
             // Drawn top-left to bottom-right; flipped for the other directions.
             float.flip_h ^= x1 < x0;
             float.flip_v ^= y1 < y0;
         }
         if stroke.is_none() && !transparent && (fill.is_none() || kind == ShapeKind::Line) {
-            return None;
+            return (keeps_room && kind == ShapeKind::Rectangle).then(|| room(float));
         }
         Some(InlineObject::Shape {
             kind,
@@ -518,8 +568,8 @@ impl Reader<'_> {
             stroke_width,
             float,
             story: None,
-            freeform: None,
-            effects: Default::default(),
+            freeform: geometry,
+            effects,
             extra,
         })
     }
@@ -549,11 +599,12 @@ impl Reader<'_> {
     /// A Word signature line (Insert › Signature Line): a `w:pict` whose one VML picture carries
     /// an `o:signatureline` (the suggested signer, title, e-mail and instructions). Shown as its
     /// picture, and kept whole like an OLE object so saving writes the signature line back,
-    /// still signable in Word, not a plain picture. `None` for any other `w:pict`.
-    pub(super) fn read_signature_line(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
+    /// still signable in Word, not a plain picture. The same for a floating OLE object, which Word
+    /// writes as such a `w:pict` with its `o:OLEObject`. `None` for any other `w:pict`.
+    pub(super) fn read_kept_pict(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
         let mut drawings = pict.els().filter(|e| e.name.starts_with("v:") && e.local() != "shapetype");
         let shape = drawings.next().filter(|s| s.name == "v:shape")?;
-        if drawings.next().is_some() || shape.child("o:signatureline").is_none() {
+        if drawings.next().is_some() || shape.child("o:signatureline").or_else(|| pict.child("o:OLEObject")).is_none() {
             return None;
         }
         let mut o = self.read_vml_shape(sc, pict, shape, rels, None)?;
@@ -609,6 +660,27 @@ const VML_TEXT_WARPS: [&str; 40] = [
     "textCanDown",
 ];
 
+/// The largest number read in a group's own units, before its scale turns them into points.
+const MAX_GROUP_UNIT: f32 = 1e9;
+
+/// A VML outline's dashes (`dashstyle`, ECMA-376 Part 4 §19.1.2.21): a name, or dash and space
+/// lengths in line widths, of which the ones Word writes are read.
+fn vml_dash(v: &str) -> LineDash {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "shortdash" | "3 1" => LineDash::SystemDash,
+        "shortdot" | "1 1" => LineDash::SystemDot,
+        "shortdashdot" | "3 1 1 1" => LineDash::SystemDashDot,
+        "shortdashdotdot" | "3 1 1 1 1 1" => LineDash::SystemDashDotDot,
+        "dot" => LineDash::Dot,
+        "dash" => LineDash::Dash,
+        "longdash" => LineDash::LongDash,
+        "dashdot" => LineDash::DashDot,
+        "longdashdot" => LineDash::LongDashDot,
+        "longdashdotdot" => LineDash::LongDashDotDot,
+        _ => LineDash::Solid,
+    }
+}
+
 /// A VML shape's preset type (`o:spt`): its own, its shapetype's, or the number in Word's
 /// shapetype id `_x0000_tNN` (`type_id`), Word writing each shapetype only at its first use.
 fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<u32> {
@@ -628,7 +700,7 @@ fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<
 fn vml_coordpair(e: &El, name: &str) -> Option<(f32, f32)> {
     let v = e.attr(name)?;
     let (x, y) = v.split_once(',')?;
-    let n = |s: &str| measure(s.trim(), 1.0).map(craft_wordmodel::geom::finite);
+    let n = |s: &str| measure_to(s.trim(), 1.0, MAX_GROUP_UNIT).map(craft_wordmodel::geom::finite);
     Some((n(x)?, n(y)?))
 }
 
@@ -642,7 +714,7 @@ fn vml_textbox(e: &El, depth: usize) -> Option<(&El, &El)> {
     })
 }
 
-fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
     style.rsplit(';').filter_map(|d| d.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case(key)).map(|(_, v)| v.trim())
 }
 
@@ -695,7 +767,7 @@ fn css_string(v: &str) -> String {
 /// `mso-position-horizontal` / `mso-position-vertical`), wrapped as its `w10:wrap` says. Without
 /// wrapping (`none`, or no `w10:wrap`) it's in front of the text, or behind it at a negative
 /// `z-index`, which is also its stacking order. Anything else stays inline.
-fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
+pub(crate) fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
     let get = |k: &str| vml_style(style, k);
     let hidden = get("visibility").is_some_and(|v| v.eq_ignore_ascii_case("hidden"));
     if !get("position").is_some_and(|p| p.eq_ignore_ascii_case("absolute")) {
@@ -817,6 +889,27 @@ fn vml_watermark(shape: &El) -> Option<craft_wordmodel::Watermark> {
     let len = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).filter(|v| v.is_finite() && *v > 0.0).map(|v| v.min(4000.0));
     let size = len("width").zip(len("height")).map(|(w, h)| [w, h]);
     Some(craft_wordmodel::Watermark { text, font, color, diagonal: vml_spin(style).deg != 0.0, semitransparent: opacity < 1.0, size })
+}
+
+/// A `v:shadow` that is on: Word draws it without a blur, `offset` away (2 pt each way when it
+/// doesn't say). The second shadow of an embossed or double one is left out.
+fn vml_shadow(shape: &El) -> Option<Shadow> {
+    let v = shape.child("v:shadow")?;
+    if !v.attr("on").is_some_and(|v| matches!(v.trim(), "t" | "true" | "1")) {
+        return None;
+    }
+    let mut offset = v.attr("offset").unwrap_or("").split(',').map(|v| measure(v.trim(), 1.0).unwrap_or(2.0));
+    let (dx, dy) = (offset.next().unwrap_or(2.0), offset.next().unwrap_or(2.0));
+    let opacity = v.attr("opacity").and_then(vml_opacity).unwrap_or(1.0);
+    let shadow = Shadow {
+        color: v.attr("color").and_then(vml_color).unwrap_or(Rgb(0x80, 0x80, 0x80)),
+        transparency: (1.0 - opacity) * 100.0,
+        blur: 0.0,
+        distance: dx.hypot(dy),
+        angle: dy.atan2(dx).to_degrees(),
+        rot_with_shape: false,
+    };
+    Some(shadow.sanitized())
 }
 
 /// A VML `opacity`, 0..=1.

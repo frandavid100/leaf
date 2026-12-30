@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `acee7261bc134c92bfc3fc5f3a5518ca10c0f6e3` of
+- Engine/doc/render: `d9a2303fd7a34ef63f393ecacd40221ae9360f76` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -94,6 +94,16 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Lists without indents | Own; it goes with the list indents patch in `vendor/`: change both together | A list level that says nothing about an indent leaves the paragraph its style's; an empty number still tabs to the next stop. | `tests/real_documents.rs`, the engine's layout tests |
 | Double and triple borders | Own; storytold/wordcraft#6542 is open for it and does more | They take the room of all their lines and gaps, not of one line. | The engine's layout tests |
 | Tables kept together | Own; storytold/wordcraft#7737 is open for a part of it | A heading goes with all the rows its table moves with, a last row can keep with what follows the table, and kept rows taller than a page start on a new one. | The engine's layout tests |
+| Text frames | Own; storytold/wordcraft#11698, #12382, #5630 and #2523 are open for parts of it | Paragraphs that share a frame go below each other in it, and body frames anchored to the text stand where they say with the text around them. The frame of a whole table leaves its text in the cells. | The engine's layout tests |
+| Looks of pictures and picture bullets | Own; it goes with the kept pictures patch in `vendor/`: change both together. storytold/craft-libs#10335 and storytold/wordcraft#2645 are open for shadows and soft edges, and storytold/craft-libs#11067 for the bullets | Color changes, shadow, glow and soft edges that Word gives a picture are drawn, in PDF files too, and so are the pictures lists use as bullets, as tall as the bullet's font. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render tests |
+| Pattern fills and 3D looks | Own; it goes with the pattern fills patch in `vendor/`: change both together | Shapes are filled with Word's preset patterns, in PDF files too. The bevels of pictures and shapes are kept for saving and not drawn. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render and PDF tests |
+| Blank page before a section, and the non-breaking hyphen | Own, not proposed yet | An empty paragraph that only closes a section, after a page break, no longer starts a page of its own. A non-breaking hyphen is drawn with the hyphen of its font when the font has none. | The engine's layout tests |
+| Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
+| Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
+| Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header; a page break inside a table row takes the header rows along. | The engine's tests |
+| Drawings in line with text of older files | Own, not proposed yet | An object placed from its line or its character goes with it. | `tests/real_documents.rs`, the engine's layout tests |
+| Floating tables, wrapped objects and empty paragraphs | Own, not proposed yet | A floating table that doesn't fit goes whole to the next page, also in a section that starts low on its page. An object with the text around it goes to the next page rather than over the text before it. Empty paragraphs keep clear of a table placed on the page. | The engine's layout tests |
+| Line separators in the text | Own, not proposed yet | The line and paragraph separators of Unicode, pasted with a text, draw nothing instead of a box. | The engine's fonts tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

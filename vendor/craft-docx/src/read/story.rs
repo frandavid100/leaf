@@ -6,6 +6,7 @@ use craft_wordmodel::connector::{ConnEnd, ShapeExtra};
 use craft_wordmodel::control::{ContentControl, ControlWrap};
 use craft_wordmodel::effects::{Glow, Shadow, ShapeEffects};
 use craft_wordmodel::graphic::{Embedded, Graphic, GraphicItem, GraphicKind};
+use craft_wordmodel::line_dash::LineDash;
 use craft_wordmodel::para::{AltText, Anchor, Float, FloatAlign, NoteKind, PTabAlign, PTabBase, ShapeKind, Wrap, WrapText, cap_alt};
 use craft_wordmodel::props::{CharProps, NumChange, PropChange, Rgb, TextColor};
 use craft_wordmodel::table::{Cell, MAX_COLS, MAX_ROWS, Row, Table};
@@ -13,7 +14,7 @@ use craft_wordmodel::{Block, Blocks, InlineObject, Paragraph, PartKind, Revision
 
 use super::Reader;
 use super::props::{sectpr, tcpr, trpr};
-use super::shape_style::{own_fill, preset_kind, shape_paint, vml_color, vml_fill, vml_fraction, vml_preset_kind};
+use super::shape_style::{MsoShape, Painted, mso_kind, mso_shape, own_fill, preset_kind, shape_paint, vml_color, vml_fill, vml_fraction};
 use crate::package::{ContentTypes, Rels, rt};
 use crate::units::{int, measure, u32_of};
 use crate::xml::{El, Node};
@@ -25,6 +26,8 @@ mod fields;
 mod locked_canvas;
 mod runs;
 mod vml;
+
+pub(crate) use vml::{vml_float, vml_style};
 
 const INK_URI: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingInk";
 const INK_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml";

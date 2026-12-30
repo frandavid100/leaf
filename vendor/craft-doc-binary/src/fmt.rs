@@ -374,8 +374,8 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
         C_LID0_80 | C_LID0 => p.lang = language(prl).or(p.lang.take()),
         C_LID1_80 | C_LID1 => p.lang_ea = language(prl).or(p.lang_ea.take()),
         C_LID_BI => p.lang_bidi = language(prl).or(p.lang_bidi.take()),
-        C_SHD_80 => p.shading = shd80_rgb(prl.operand),
-        C_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
+        C_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
+        C_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
         C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
         C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
         C_ISTD => {} // resolved separately through the style table
@@ -554,6 +554,11 @@ fn pattern_colour(ink: Option<Rgb>, paper: Option<Rgb>, ipat: u16) -> Option<Rgb
     Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
 }
 
+/// A shading and whether it says there is none, which takes away the style's.
+fn said(fill: Option<Rgb>) -> (Option<Rgb>, Option<bool>) {
+    (fill, fill.is_none().then_some(true))
+}
+
 /// The fill a 10-byte `Shd` draws: cvFore, cvBack (COLORREFs), ipat. Nil (0xFFFF) and automatic
 /// colours are no fill.
 pub(crate) fn shd_rgb(b: &[u8]) -> Option<Rgb> {
@@ -661,8 +666,8 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
         P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
         P_BIDI => p.bidi = flag(prl).or(p.bidi),
         P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
-        P_SHD_80 => p.shading = shd80_rgb(prl.operand),
-        P_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
+        P_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
+        P_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
         P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
         P_OUTLVL => {
             if let Some(&l) = prl.operand.first() {
