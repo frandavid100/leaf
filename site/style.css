@@ -86,6 +86,7 @@ nav .name{margin-right:auto;font-weight:800;font-size:20px}
 .get .sky{inset:0}
 .get p{color:#fff}
 .get .note{font-size:16px}
+.get .note a{color:inherit;font-weight:600}
 .get details{max-width:620px}
 .get .box,.code{text-align:left;color:var(--ink)}
 summary{display:inline-block;margin-top:14px;padding-block:8px;font-weight:600;cursor:pointer}
