@@ -729,7 +729,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:139 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:570 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:183
+#: src/gnome/application.rs:142 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:570 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:183
 msgid "Close"
 msgstr ""
 
@@ -949,7 +949,7 @@ msgstr ""
 msgid "Could Not Load Recovery List"
 msgstr ""
 
-#: src/gnome/application.rs:136
+#: src/gnome/application.rs:139
 msgid "Could Not Open Document"
 msgstr ""
 
@@ -1385,7 +1385,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:74 src/gnome/files.rs:582 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:77 src/gnome/files.rs:582 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -3137,7 +3137,7 @@ msgstr ""
 msgid "Only comments can be added to this document."
 msgstr ""
 
-#: src/gnome/application.rs:66
+#: src/gnome/application.rs:69
 msgid "Only local files are supported"
 msgstr ""
 

@@ -80,6 +80,40 @@ def picture(name):
         print(f"PICTURE {name} {base64.b64encode(path.read_bytes()).decode()}", flush=True)
 
 
+MENU = 'tell application "System Events" to tell (first process whose name contains "leaf") to '
+
+
+def system_menu(app):
+    """The menu that macOS shows with the name of the application, and quitting from outside."""
+    items = "every menu item of menu 1 of menu bar item 2 of menu bar 1"
+    print("MENU", script(MENU + f"get {{name, enabled}} of {items}"), flush=True)
+    for name, place in [("about", "first"), ("preferences", "second"), ("quit", "last")]:
+        found = "menu 1 of menu bar item 2 of menu bar 1 whose name is not \"\""
+        enabled = script(MENU + f"get enabled of {place} menu item of {found}")
+        good = enabled == "true"
+        print("ok   " if good else "WRONG", f"the {name} entry works in the system menu", flush=True)
+        if not good:
+            failed.append(name)
+        elif name != "quit":
+            script(MENU + f"click {place} menu item of {found}")
+            time.sleep(4)
+            picture(f"menu-{name}")
+            press(ESCAPE)
+            time.sleep(2)
+    write("B")
+    time.sleep(1)
+    bundle = Path(sys.argv[1]).resolve().parents[2]
+    script("ignoring application responses", f'tell application "{bundle}" to quit', "end ignoring")
+    time.sleep(6)
+    asked = app.poll() is None
+    print("ok   " if asked else "WRONG", "quitting from the Dock asks about changes", flush=True)
+    picture("quit-asks")
+    if not asked:
+        failed.append("quit asks")
+    press(ESCAPE)
+    time.sleep(2)
+
+
 def main():
     document = Path(tempfile.mkdtemp()) / "keys.docx"
     with zipfile.ZipFile(document, "w") as package:
@@ -94,6 +128,9 @@ def main():
         )
         time.sleep(2)
         picture("open")
+        if "--menu-only" in sys.argv:
+            system_menu(app)
+            return
 
         def same(expected):
             return lambda text, _: text == expected
@@ -136,6 +173,9 @@ def main():
         time.sleep(4)
         picture("shortcuts")
         press(ESCAPE)
+        system_menu(app)
+        press("s", "command")
+        time.sleep(3)
         press("q", "command")
         for _ in range(20):
             if app.poll() is None:

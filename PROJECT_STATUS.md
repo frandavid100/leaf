@@ -8,6 +8,10 @@ shortcut of Linux, which is the one the code always sees (`src/gnome/keys.rs`). 
 because the system has them: Replace is Shift+Cmd+H, full screen Ctrl+Cmd+F, the shortcuts Cmd+/, an equation Ctrl+= and
 the date Ctrl+Shift+D. `tools/check_macos_keys.py` types them in the packaged application.
 
+About, Preferences and Quit work in the menu that macOS shows with the name of the application, and
+quitting from the Dock asks about unsaved changes. GTK looks for those actions in the application;
+Leaf only had them in its window.
+
 ## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
 
 The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses
