@@ -11,13 +11,18 @@ const CURVE_STEPS: usize = 8;
 /// Largest path coordinate kept, in EMUs.
 const MAX_EMU: f64 = 1.0e12;
 
+/// How a shape's geometry is painted, as far as its paths need to know.
+#[derive(Clone, Copy)]
+pub struct Painted {
+    pub outline: bool,
+    pub fill: bool,
+}
+
 /// The paths of the custom geometry in `sppr` (`wps:spPr`), read by `craft-drawingml` (guides,
 /// arcs as Bézier curves), mapped onto a `w` × `h` shape (points): each path in its own
 /// coordinate space (EMUs of the shape's size when it gives none). Curves are flattened. `None`
-/// when there is no `a:custGeom` or it has no points. A filled path is filled whether it is closed
-/// or not, but a [`FreePath`] only when it is closed: with no outline (`outlined`) to draw the
-/// closing side of, the paths left open are closed.
-pub fn cust_geom(sppr: &El, w: f32, h: f32, outlined: bool) -> Option<Freeform> {
+/// when there is no `a:custGeom` or it has no points.
+pub fn cust_geom(sppr: &El, w: f32, h: f32, painted: Painted) -> Option<Freeform> {
     let cg = sppr.child("a:custGeom")?;
     let (w_emu, h_emu) = (w as f64 * 12_700.0, h as f64 * 12_700.0);
     let mut paths = Vec::new();
@@ -29,54 +34,138 @@ pub fn cust_geom(sppr: &El, w: f32, h: f32, outlined: bool) -> Option<Freeform> 
         let (pw, ph) = (if p.w > 0.0 { p.w } else { w_emu }, if p.h > 0.0 { p.h } else { h_emu });
         let sx = if pw > 0.0 { w as f64 / pw } else { 1.0 / 12_700.0 };
         let sy = if ph > 0.0 { h as f64 / ph } else { 1.0 / 12_700.0 };
-        let scale = |[x, y]: [f64; 2]| -> [f32; 2] { [(x * sx) as f32, (y * sy) as f32] };
-        let at =
-            |a: &[f64], i: usize| -> Option<[f64; 2]> { Some([a.get(2 * i)?.clamp(-MAX_EMU, MAX_EMU), a.get(2 * i + 1)?.clamp(-MAX_EMU, MAX_EMU)]) };
-        // Each subpath (from a move) becomes a path of its own.
-        let mut cur: Vec<[f64; 2]> = Vec::new();
-        let mut done: Vec<(Vec<[f64; 2]>, bool)> = Vec::new();
-        for (op, args) in craft_drawingml::custgeom::parse_path(&p.d) {
-            if cur.len() >= MAX_POINTS || done.len() >= MAX_PATHS {
-                break;
-            }
-            match op {
-                'M' => {
-                    if !cur.is_empty() {
-                        done.push((std::mem::take(&mut cur), false));
-                    }
-                    cur.extend(at(&args, 0));
-                }
-                'L' => cur.extend(at(&args, 0)),
-                'C' | 'Q' => {
-                    let n = if op == 'C' { 3 } else { 2 };
-                    let pts: Vec<[f64; 2]> = (0..n).filter_map(|i| at(&args, i)).collect();
-                    let Some(&start) = cur.last() else {
-                        cur.extend(pts.last());
-                        continue;
-                    };
-                    let ctrl: Vec<[f64; 2]> = std::iter::once(start).chain(pts).collect();
-                    for i in 1..=CURVE_STEPS {
-                        cur.push(bezier(&ctrl, i as f64 / CURVE_STEPS as f64));
-                    }
-                }
-                'Z' if !cur.is_empty() => done.push((std::mem::take(&mut cur), true)),
-                _ => {}
-            }
-        }
-        if !cur.is_empty() {
-            // A path drawn back to where it started is closed, though it has no `a:close` (#743:
-            // Word's cover pages), so it's filled.
-            let back = cur.len() > 2 && cur.first() == cur.last();
-            done.push((cur, back));
-        }
-        let fill_none = p.fill == craft_drawingml::preset::FillMode::None;
-        for (pts, closed) in done.into_iter().take(MAX_PATHS.saturating_sub(paths.len())) {
-            let closed = closed || (!outlined && pts.len() > 2);
-            paths.push(FreePath { pts: pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed: closed && !fill_none });
-        }
+        let fill = p.fill != craft_drawingml::preset::FillMode::None;
+        add_path(&mut paths, &p.d, (sx, sy), Painted { outline: p.stroke, fill }, painted);
     }
     let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
     (!f.paths.is_empty()).then_some(f)
+}
+
+/// The geometry of the DrawingML preset `prst` (ECMA-376 Part 1 §20.1.10.56) on a `w` × `h`
+/// shape (points), with the adjust values `adj` its file gives (the preset's own for the rest),
+/// and how far in from each side it keeps its text (see `TextBody::area`). `None` for a name that
+/// isn't a preset's.
+pub fn preset_geom(prst: &str, adj: &[Option<i64>], w: f32, h: f32, painted: Painted) -> Option<(Freeform, [u32; 4])> {
+    let defaults = craft_drawingml::preset::adjust_defaults(prst);
+    let adj: Vec<f64> = (0..defaults.len().max(adj.len()))
+        .map(|i| adj.get(i).copied().flatten().map(|v| v as f64).or_else(|| defaults.get(i).copied()).unwrap_or(0.0))
+        .collect();
+    let (dw, dh) = (w as f64, h as f64);
+    let g = craft_drawingml::preset::build(prst, dw, dh, &adj)?;
+    let mut paths = Vec::new();
+    for p in g.paths.iter().take(MAX_PATHS) {
+        let d = craft_drawingml::custgeom::CustomPath::from_bez(&p.path, dw, dh, true).d;
+        let fill = p.fill != craft_drawingml::preset::FillMode::None;
+        add_path(&mut paths, &d, (1.0, 1.0), Painted { outline: p.stroke, fill }, painted);
+    }
+    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
+    let part = |v: f64, of: f64| if of > 0.0 { (v / of * 100_000.0).round().clamp(0.0, 100_000.0) as u32 } else { 0 };
+    let r = g.text_rect;
+    let area = [part(r.x0, dw), part(r.y0, dh), part(dw - r.x1, dw), part(dh - r.y1, dh)];
+    // Too narrow to hold text (a thin shape, wild adjust values): the text keeps the whole frame.
+    let area = if area[0] + area[2] < 95_000 && area[1] + area[3] < 95_000 { area } else { [0; 4] };
+    (!f.paths.is_empty()).then_some((f, area))
+}
+
+/// Add the subpaths of path `d` (as `craft_drawingml::custgeom::parse_path` reads it), scaled by
+/// `sx`, `sy`, to a shape painted as `shape` says; `own` is what the path itself allows. They are
+/// filled as one figure, in which a subpath inside another is a hole. A subpath left open is
+/// filled too, as if closed, but its closing side has no outline.
+fn add_path(paths: &mut Vec<FreePath>, d: &str, (sx, sy): (f64, f64), own: Painted, shape: Painted) {
+    let scale = |[x, y]: [f64; 2]| -> [f32; 2] { [(x * sx) as f32, (y * sy) as f32] };
+    let at = |a: &[f64], i: usize| -> Option<[f64; 2]> { Some([a.get(2 * i)?.clamp(-MAX_EMU, MAX_EMU), a.get(2 * i + 1)?.clamp(-MAX_EMU, MAX_EMU)]) };
+    // Each subpath (from a move) becomes a path of its own.
+    let mut cur: Vec<[f64; 2]> = Vec::new();
+    let mut done: Vec<(Vec<[f64; 2]>, bool)> = Vec::new();
+    for (op, args) in craft_drawingml::custgeom::parse_path(d) {
+        if cur.len() >= MAX_POINTS || done.len() >= MAX_PATHS {
+            break;
+        }
+        match op {
+            'M' => {
+                if !cur.is_empty() {
+                    done.push((std::mem::take(&mut cur), false));
+                }
+                cur.extend(at(&args, 0));
+            }
+            'L' => cur.extend(at(&args, 0)),
+            'C' | 'Q' => {
+                let n = if op == 'C' { 3 } else { 2 };
+                let pts: Vec<[f64; 2]> = (0..n).filter_map(|i| at(&args, i)).collect();
+                let Some(&start) = cur.last() else {
+                    cur.extend(pts.last());
+                    continue;
+                };
+                let ctrl: Vec<[f64; 2]> = std::iter::once(start).chain(pts).collect();
+                for i in 1..=CURVE_STEPS {
+                    cur.push(bezier(&ctrl, i as f64 / CURVE_STEPS as f64));
+                }
+            }
+            'Z' if !cur.is_empty() => done.push((std::mem::take(&mut cur), true)),
+            _ => {}
+        }
+    }
+    if !cur.is_empty() {
+        // A path drawn back to where it started is closed, though it has no `a:close` (#743:
+        // Word's cover pages), so it's filled.
+        let back = cur.len() > 2 && cur.first() == cur.last();
+        done.push((cur, back));
+    }
+    let mut subs: Vec<(Vec<[f32; 2]>, bool)> =
+        done.into_iter().map(|(pts, closed)| (pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed)).collect();
+    let (fill, outline) = (own.fill && shape.fill, own.outline && shape.outline);
+    // What is filled, as one figure: apart from the outline when a side of it has none.
+    if fill && subs.iter().any(|(pts, _)| pts.len() > 2) {
+        wind(&mut subs);
+        let apart = outline && subs.iter().any(|(_, closed)| !closed);
+        let mut joined = false;
+        for (pts, _) in subs.iter().filter(|(pts, _)| pts.len() > 2) {
+            if paths.len() >= MAX_PATHS {
+                return;
+            }
+            paths.push(FreePath { pts: pts.clone(), closed: true, no_stroke: apart || !own.outline, joined, ..FreePath::default() });
+            joined = true;
+        }
+        if !apart {
+            return;
+        }
+    }
+    if own.outline {
+        for (pts, closed) in subs.into_iter().take(MAX_PATHS.saturating_sub(paths.len())) {
+            // With an outline only: one that may be filled later still is.
+            paths.push(FreePath { pts, closed, no_fill: closed && (fill || !own.fill), ..FreePath::default() });
+        }
+    }
+}
+
+/// Most subpaths of one path whose holes are worked out: each is compared with all the others.
+const MAX_WOUND: usize = 64;
+
+/// Turn the subpaths of a figure so that a hole in it (one inside an odd number of others) runs
+/// the other way around: filled together, it stays empty.
+fn wind(subs: &mut [(Vec<[f32; 2]>, bool)]) {
+    if subs.len() < 2 || subs.len() > MAX_WOUND {
+        return;
+    }
+    let area = |p: &[[f32; 2]]| -> f64 {
+        let next = p.iter().cycle().skip(1);
+        p.iter().zip(next).map(|(a, b)| a[0] as f64 * b[1] as f64 - b[0] as f64 * a[1] as f64).sum()
+    };
+    let inside = |poly: &[[f32; 2]], [x, y]: [f32; 2]| -> bool {
+        let next = poly.iter().cycle().skip(1);
+        poly.iter().zip(next).filter(|(a, b)| (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]).count() % 2 == 1
+    };
+    let odd: Vec<bool> = (0..subs.len())
+        .map(|i| {
+            let Some(at) = subs.get(i).and_then(|(p, _)| p.first()).copied() else { return false };
+            subs.iter().enumerate().filter(|(j, (p, _))| *j != i && inside(p, at)).count() % 2 == 1
+        })
+        .collect();
+    for ((pts, _), odd) in subs.iter_mut().zip(odd) {
+        if (area(pts) < 0.0) != odd {
+            pts.reverse();
+        }
+    }
 }
 
 /// Largest VML path coordinate kept (coordinate-space units).
@@ -178,7 +267,8 @@ pub fn vml_path(path: &str, coordsize: Option<&str>, coordorigin: Option<&str>, 
         }
     }
     d.end(false);
-    let paths = d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed }).collect();
+    let paths =
+        d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed, ..FreePath::default() }).collect();
     let freeform = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
     (!freeform.paths.is_empty()).then_some(VmlPath { freeform, no_fill, no_stroke })
 }
@@ -374,14 +464,14 @@ mod tests {
         // control polygon is capped, so flattening stays a handful of points and returns at once.
         let pts = "<a:pt x=\"1\" y=\"1\"/>".repeat(50_000);
         let sppr = sppr(&format!("<a:cubicBezTo>{pts}</a:cubicBezTo>"));
-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
+        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
         assert!(f.paths.iter().all(|p| p.pts.len() <= 1 + CURVE_STEPS), "{:?}", f.paths.iter().map(|p| p.pts.len()).collect::<Vec<_>>());
     }
 
     #[test]
     fn a_conformant_cubic_still_flattens_to_a_curve() {
         let sppr = sppr("<a:cubicBezTo><a:pt x=\"0\" y=\"100\"/><a:pt x=\"100\" y=\"100\"/><a:pt x=\"100\" y=\"0\"/></a:cubicBezTo>");
-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
+        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: false }).expect("a path");
         assert_eq!(f.paths.len(), 1);
         assert!(f.paths[0].pts.len() >= 2 && f.paths[0].pts.len() <= 1 + CURVE_STEPS);
     }
@@ -391,7 +481,7 @@ mod tests {
     #[test]
     fn arcs_and_guides_are_read() {
         let sppr = sppr("<a:arcTo wR=\"50\" hR=\"50\" stAng=\"10800000\" swAng=\"10800000\"/><a:close/>");
-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
+        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
         assert!(f.paths[0].pts.len() > 3, "the arc is curved: {:?}", f.paths[0].pts);
         assert!(f.paths[0].closed);
         // From (0,0), half a circle of radius 50 starting at 180 degrees ends at (100,0) and
@@ -401,7 +491,43 @@ mod tests {
         let xml = "<wps:spPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">\
             <a:custGeom><a:gdLst><a:gd name=\"mid\" fmla=\"val 50\"/></a:gdLst><a:pathLst><a:path w=\"100\" h=\"100\">\
             <a:moveTo><a:pt x=\"0\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"mid\" y=\"100\"/></a:lnTo></a:path></a:pathLst></a:custGeom></wps:spPr>";
-        let f = cust_geom(&crate::xml::parse(xml.as_bytes()).unwrap(), 100.0, 100.0, true).expect("a path");
+        let f = cust_geom(&crate::xml::parse(xml.as_bytes()).unwrap(), 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
         assert_eq!(f.paths[0].pts, vec![[0.0, 0.0], [50.0, 100.0]]);
+    }
+
+    const BOTH: Painted = Painted { outline: true, fill: true };
+
+    /// A path left open is filled as if closed, and only the sides it draws have an outline.
+    #[test]
+    fn an_open_path_is_filled_and_its_missing_side_has_no_outline() {
+        let sppr = sppr("<a:lnTo><a:pt x=\"100\" y=\"0\"/></a:lnTo><a:lnTo><a:pt x=\"100\" y=\"100\"/></a:lnTo>");
+        let f = cust_geom(&sppr, 100.0, 100.0, BOTH).expect("a path");
+        let [inside, line] = &f.paths[..] else { panic!("{:?}", f.paths) };
+        assert!(inside.closed && inside.no_stroke && !inside.no_fill);
+        assert!(!line.closed && !line.no_stroke && line.pts == inside.pts);
+    }
+
+    /// Every preset the library knows is built at any size, whatever adjust values the file gives.
+    #[test]
+    fn presets_are_built_whatever_their_size_and_adjust_values() {
+        for info in craft_drawingml::preset::CATALOG {
+            for (w, h) in [(120.0, 60.0), (0.0, 0.0), (0.0, 50.0), (1.0e6, 0.01)] {
+                for adj in [vec![], vec![None, Some(i64::MAX)], vec![Some(i64::MIN); 16], vec![Some(0); 8]] {
+                    let Some((f, area)) = preset_geom(info.name, &adj, w, h, BOTH) else { continue };
+                    assert!(f.paths.iter().flat_map(|p| &p.pts).all(|[x, y]| x.is_finite() && y.is_finite()), "{}", info.name);
+                    assert!(area[0] + area[2] < 100_000 && area[1] + area[3] < 100_000, "{} {area:?}", info.name);
+                }
+            }
+        }
+        assert!(preset_geom("noSuchShape", &[], 10.0, 10.0, BOTH).is_none());
+    }
+
+    /// The hole of a ring runs the other way around its outer edge, in the same figure.
+    #[test]
+    fn a_ring_keeps_its_hole() {
+        let (f, _) = preset_geom("donut", &[], 100.0, 100.0, BOTH).expect("a donut");
+        let turn = |p: &FreePath| p.pts.iter().zip(p.pts.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum::<f32>();
+        let [outer, hole] = &f.paths[..] else { panic!("{} paths", f.paths.len()) };
+        assert!(hole.joined && !outer.joined && turn(outer) * turn(hole) < 0.0);
     }
 }

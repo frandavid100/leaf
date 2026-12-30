@@ -229,6 +229,12 @@ pub struct ShapeExtra {
     /// for saving; the shape is drawn flat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look_3d: Option<std::sync::Arc<String>>,
+    /// The DrawingML preset (`a:prstGeom`, with its adjust values) a file drew the shape with,
+    /// when its kind alone doesn't say it: saved back as it was. A preset with no kind of its own
+    /// is a freeform, its paths worked out from this one. Dropped when the shape is made another
+    /// kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<std::sync::Arc<String>>,
 }
 
 /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:

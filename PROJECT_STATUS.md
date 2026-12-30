@@ -1,5 +1,17 @@
 # Current state of Leaf
 
+## 30/12/2026 — shapes and older drawings, for the release after alpha.49
+
+- Clouds, callouts, hexagons, brackets and the rest of Word's preset shapes are drawn and saved as
+  what they are, with their text inside. They were rectangles, or the nearest shape.
+- Older documents (DOC, and DOCX saved in compatibility mode) show their arrowheads and dashed lines,
+  and their diagrams and covers no longer pile up in a corner or fall over the text.
+- No blank page before some sections, and shading that a text takes off its style stays off.
+
+Seen page by page in [real documents](docs/REAL_DOCUMENTS.md). Five engine changes, listed in
+[UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), three corrections asked for by WordCraft's reviewers,
+and a patch to the document readers (`patches/README.md`).
+
 ## 30/12/2026 — pattern fills and bevels, for the release after alpha.49
 
 - Shapes filled with a pattern in Word, such as the hatched areas of a map, show it and keep it after

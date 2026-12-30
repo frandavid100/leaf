@@ -408,6 +408,9 @@ pub struct CellProps {
     /// [`Table::is_laid`]: crate::Table::is_laid
     #[serde(skip_serializing_if = "Option::is_none")]
     pub laid: Option<f32>,
+    /// No shading, even where the table style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_shading: Option<bool>,
 }
 
 /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the

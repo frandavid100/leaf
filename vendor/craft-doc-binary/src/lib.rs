@@ -407,9 +407,14 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
         }
     }
-    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories };
+    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, bodies: Default::default() };
     let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, &build, &mut pics);
     drawn.extend(drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_HDR), hdd_base, &art.header, &build, &mut pics));
+    for (id, body) in build.bodies.take() {
+        if let Some(part) = doc.parts.get_mut(&id) {
+            part.body = body;
+        }
+    }
     drawn.sort_by_key(|(cp, _)| *cp);
     let ctx = WalkCtx { drawn: &drawn, ..ctx };
 
@@ -1056,6 +1061,23 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                         let alt = if ctx.work.charge(p.alt.len() as u64, Cost::AltText) { p.alt.clone() } else { String::new() };
                         let props = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
                         pb.push('\u{FFFC}', props);
+                        if p.key.is_empty() {
+                            pb.objects.push(InlineObject::Shape {
+                                kind: craft_wordmodel::para::ShapeKind::Rectangle,
+                                w: p.w,
+                                h: p.h,
+                                fill: None,
+                                stroke: None,
+                                stroke_width: 0.0,
+                                float: Default::default(),
+                                story: None,
+                                freeform: None,
+                                effects: Default::default(),
+                                extra: Default::default(),
+                            });
+                            cp = cp.saturating_add(1);
+                            continue;
+                        }
                         pb.objects.push(InlineObject::Image {
                             media: p.key.clone(),
                             w: p.w,

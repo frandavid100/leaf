@@ -89,9 +89,11 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 - **Drawings.** Text boxes under a picture, half-drawn covers, canvases without their picture, text
   boxes sent to the next page and cut WordArt are fixed; of 658 documents with old or custom
   drawings, the first pages of 34 changed: 31 for the better, 3 only in stacking order, as the file
-  asks. Still wrong: about 35 kinds of preset shapes, in some 60 documents, are drawn as the nearest
-  one or a rectangle (a star burst in 4025), WordArt is not stretched to its frame (4755), and a
-  floating picture can wrap the text of the page before (1201).
+  asks. Every preset shape is drawn as itself since 30/12/2026: before, about 35 kinds in some 65 DOCX
+  and 103 DOC were the nearest one or a rectangle. In 30 DOCX whose older drawings count in very fine
+  units, the pictures and texts of a cover or a diagram piled up in a corner (4964). Still wrong:
+  WordArt is not stretched to its frame (4755), and a floating picture can wrap the text of the page
+  before (1201). With these shapes 1,457 of 1,542 DOCX have Word's number of pages.
 - **Ink.** Only 5 documents have drawings made by hand in Word, 15 in all. Each is kept on saving
   and drawn at the size of the picture Word keeps of it, pen included; before, dots vanished and a
   signature was slightly shrunk (3641). Ink without that picture would show an empty box; none of

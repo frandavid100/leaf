@@ -579,9 +579,9 @@ fn frame_freeform(corner: Option<u32>, w: f32, h: f32) -> craft_wordmodel::freef
     use craft_wordmodel::freeform::{FreePath, Freeform};
     let (w, h) = (craft_wordmodel::geom::finite(w).max(0.0), craft_wordmodel::geom::finite(h).max(0.0));
     let t = craft_wordmodel::connector::frame_width(corner, w, h);
-    let mut paths = vec![FreePath { pts: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], closed: true }];
+    let mut paths = vec![FreePath { pts: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], closed: true, ..FreePath::default() }];
     if w - 2.0 * t > 0.0 && h - 2.0 * t > 0.0 {
-        paths.push(FreePath { pts: vec![[t, t], [t, h - t], [w - t, h - t], [w - t, t]], closed: true });
+        paths.push(FreePath { pts: vec![[t, t], [t, h - t], [w - t, h - t], [w - t, t]], closed: true, ..FreePath::default() });
     }
     Freeform { w, h, paths, ..Default::default() }
 }
@@ -827,11 +827,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
         let mut buf = String::new();
         for c in text.chars() {
             // Leaf: a paragraph with text before a column break goes on in another one.
-            let turns = c == COLUMN_BREAK
-                && !hidden
-                && opts.paras
-                && doc.settings.odf.is_none()
-                && (!buf.is_empty() || !out.inlines.is_empty());
+            let turns = c == COLUMN_BREAK && !hidden && opts.paras && doc.settings.odf.is_none() && (!buf.is_empty() || !out.inlines.is_empty());
             if c == PAGE_BREAK || turns {
                 if !hidden {
                     out.push_text(&std::mem::take(&mut buf), &f);
@@ -1267,7 +1263,11 @@ fn flow_paras_at(doc: &Document, p: &Paragraph, opts: FlowOpts, at: &mut ItemTex
     let left = rp.indent_left;
     // Leaf: a level that gives no indent leaves the paragraph its style's, which the list's place
     // would hide: here it is the paragraph's own.
-    let unsaid = rp.numbering.filter(|n| n.num != 0).and_then(|n| doc.numbering.level(n.num, n.level)).map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
+    let unsaid = rp
+        .numbering
+        .filter(|n| n.num != 0)
+        .and_then(|n| doc.numbering.level(n.num, n.level))
+        .map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
     let mut own = std::borrow::Cow::Borrowed(p);
     if unsaid[0] && p.props.indent_left.is_none() && left != 0.0 {
         own.to_mut().props.indent_left = Some(left);

@@ -181,27 +181,10 @@ impl Writer<'_> {
         }
         w.open("wps:spPr", &[]);
         xfrm(w, member.off, *sw, *sh, float.spin());
-        let prst = match kind {
-            ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
-            ShapeKind::RoundedRectangle => "roundRect",
-            ShapeKind::Ellipse => "ellipse",
-            ShapeKind::FlowchartOr => "flowChartOr",
-            ShapeKind::Triangle => "triangle",
-            ShapeKind::RightTriangle => "rtTriangle",
-            ShapeKind::Diamond => "diamond",
-            ShapeKind::Line => "line",
-            ShapeKind::StraightConnector => "straightConnector1",
-            ShapeKind::ElbowConnector => "bentConnector3",
-            ShapeKind::CurvedConnector => "curvedConnector3",
-            ShapeKind::Arrow => "rightArrow",
-            ShapeKind::ArrowLeft => "leftArrow",
-            ShapeKind::ArrowUp => "upArrow",
-            ShapeKind::ArrowDown => "downArrow",
-            ShapeKind::Star => "star5",
-            ShapeKind::Heart => "heart",
-            ShapeKind::Frame => "frame",
-        };
+        let prst = preset_name(*kind);
+        let preset = kept_preset(extra.preset.as_deref());
         match geom {
+            _ if preset.is_some() => w.raw(&preset.unwrap_or_default()),
             Some(f) => cust_geom(w, f, *sw, *sh),
             None => {
                 w.open("a:prstGeom", &[("prst", prst)]);
@@ -538,13 +521,24 @@ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f3
         w.empty("a:pt", &[("x", &emu(x)), ("y", &emu(y))]);
         w.close(tag);
     };
+    let mut open = false;
     for p in f.paths.iter().take(craft_wordmodel::freeform::MAX_PATHS) {
-        let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
-        if !p.closed || f.is_ink() {
-            attrs.push(("fill", "none".to_string()));
+        // A path filled as one with the one before it goes in the same `a:path`.
+        if !(open && p.joined) {
+            if open {
+                w.close("a:path");
+            }
+            let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
+            if !p.closed || p.no_fill || f.is_ink() {
+                attrs.push(("fill", "none".to_string()));
+            }
+            if p.no_stroke {
+                attrs.push(("stroke", "0".to_string()));
+            }
+            let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            w.open("a:path", &attrs);
+            open = true;
         }
-        let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        w.open("a:path", &attrs);
         for (i, xy) in p.pts.iter().take(craft_wordmodel::freeform::MAX_POINTS).enumerate() {
             pt(w, if i == 0 { "a:moveTo" } else { "a:lnTo" }, *xy);
         }
@@ -555,6 +549,8 @@ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f3
         if p.closed {
             w.empty("a:close", &[]);
         }
+    }
+    if open {
         w.close("a:path");
     }
     w.close("a:pathLst");
@@ -658,6 +654,38 @@ fn effect_list(w: &mut W, effects: &ShapeEffects) {
         w.empty("a:softEdge", &[("rad", &emu(r))]);
     }
     w.close("a:effectLst");
+}
+
+/// The DrawingML preset geometry (`a:prstGeom`) a shape of kind `kind` is saved as.
+pub(crate) fn preset_name(kind: ShapeKind) -> &'static str {
+    match kind {
+        ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
+        ShapeKind::RoundedRectangle => "roundRect",
+        ShapeKind::Ellipse => "ellipse",
+        ShapeKind::FlowchartOr => "flowChartOr",
+        ShapeKind::Triangle => "triangle",
+        ShapeKind::RightTriangle => "rtTriangle",
+        ShapeKind::Diamond => "diamond",
+        ShapeKind::Line => "line",
+        ShapeKind::StraightConnector => "straightConnector1",
+        ShapeKind::ElbowConnector => "bentConnector3",
+        ShapeKind::CurvedConnector => "curvedConnector3",
+        ShapeKind::Arrow => "rightArrow",
+        ShapeKind::ArrowLeft => "leftArrow",
+        ShapeKind::ArrowUp => "upArrow",
+        ShapeKind::ArrowDown => "downArrow",
+        ShapeKind::Star => "star5",
+        ShapeKind::Heart => "heart",
+        ShapeKind::Frame => "frame",
+    }
+}
+
+/// The preset geometry a file drew a shape with (`ShapeExtra::preset`), when it still reads as one.
+fn kept_preset(preset: Option<&String>) -> Option<String> {
+    let preset = preset.filter(|p| p.len() <= crate::units::MAX_PRESET)?;
+    let xml = format!(r#"<shape xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{preset}</shape>"#);
+    let shape = crate::xml::parse(xml.as_bytes()).ok()?;
+    shape.child("a:prstGeom").map(crate::xml::El::to_xml)
 }
 
 /// A kept 3D look (`a:scene3d`, `a:sp3d`), when it still reads as one.

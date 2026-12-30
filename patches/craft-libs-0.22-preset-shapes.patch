@@ -1,0 +1,1837 @@
+--- a/craft-doc-binary/Cargo.toml
++++ b/craft-doc-binary/Cargo.toml
+@@ -11,6 +11,7 @@
+ [dependencies]
+ craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+ craft-codepage = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
++craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+ craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+ craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+ chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -4,12 +4,15 @@
+ 
+ use std::collections::HashMap;
+ 
++use craft_wordmodel::connector::{ArrowKind, ArrowSize, ArrowStyle, ShapeExtra};
+ use craft_wordmodel::fill::Fill;
++use craft_wordmodel::line_dash::LineDash;
+ use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
+-use craft_wordmodel::props::Rgb;
++use craft_wordmodel::props::{Rgb, TextVert, VAlign};
++use craft_wordmodel::{MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody};
+ 
+ use crate::media::Pictures;
+-use crate::officeart::{Node, Sp};
++use crate::officeart::{Node, Props, Sp};
+ 
+ /// Most anchors (and text box stories) read per PLC.
+ const MAX_ANCHORS: usize = 10_000;
+@@ -66,6 +69,8 @@
+     pub(crate) delay: &'a [u8],
+     /// Text box part ids by shape spid.
+     pub(crate) stories: &'a HashMap<u32, u32>,
++    /// How the text box parts show their text, as the shapes around them say.
++    pub(crate) bodies: std::cell::RefCell<Vec<(u32, TextBody)>>,
+ }
+ 
+ /// The floating objects anchored by `PlcfSpa` (at `pair`), as (absolute anchor CP, object),
+@@ -215,20 +220,29 @@
+         202 => ShapeKind::TextBox,
+         // A freeform's path is not read: better left out than drawn as a box.
+         0 => return None,
+-        _ => ShapeKind::Rectangle,
++        spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
+     };
+     if story.is_some() && kind == ShapeKind::Rectangle {
+         kind = ShapeKind::TextBox;
+     }
+-    let line = kind == ShapeKind::Line;
++    let line = kind.is_open();
+     // Brackets and braces (85 to 88, bracket and brace pairs 185, 186) are unfilled unless
+-    // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`). They are
+-    // drawn as their box here, which a default fill would make an opaque block over the text.
++    // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`).
+     let unfilled = p.filled == Some(false) || (matches!(sp.spt, 85..=88 | 185 | 186) && p.filled != Some(true));
+     let fill = if line || unfilled { None } else { Some(Fill::solid(p.fill_color.unwrap_or(Rgb::WHITE))) };
+     let stroke = if p.line == Some(false) { None } else { Some(p.line_color.unwrap_or(Rgb::BLACK)) };
+     // Line widths are EMUs; Word's default is 0.75 pt.
+     let stroke_width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
++    // A preset with no kind of its own is drawn from its geometry.
++    let painted = craft_docx::Painted { outline: stroke.is_some(), fill: fill.is_some() };
++    let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
++    if let Some(id) = story {
++        b.bodies.borrow_mut().push((id, text_body(p, shape.area)));
++    }
++    let (freeform, preset) = shape.own.unzip();
++    if freeform.is_some() {
++        kind = ShapeKind::Freeform;
++    }
+     Some(InlineObject::Shape {
+         kind,
+         w,
+@@ -238,12 +252,85 @@
+         stroke_width,
+         float,
+         story,
+-        freeform: None,
++        freeform,
+         effects: Default::default(),
+-        extra: Default::default(),
++        extra: line_look(p, preset),
+     })
+ }
+ 
++/// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top
++/// and bottom, which way it runs and whether the shape grows with it; `area` is the part of the
++/// frame its geometry gives the text.
++fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
++    let mut inset = TEXT_BOX_INSET;
++    for (slot, v) in inset.iter_mut().zip(p.text_inset) {
++        if let Some(v) = v {
++            *slot = v.min(MAX_TEXT_BOX_INSET);
++        }
++    }
++    TextBody {
++        vert: match p.text_flow {
++            1 | 3 => TextVert::Vert,
++            2 => TextVert::Vert270,
++            _ => TextVert::default(),
++        },
++        anchor: match p.text_anchor {
++            1 | 4 => VAlign::Center,
++            2 | 5 => VAlign::Bottom,
++            _ => VAlign::Top,
++        },
++        inset: (inset != TEXT_BOX_INSET).then_some(inset),
++        auto_fit: p.fit_text,
++        area,
++        ..TextBody::default()
++    }
++}
++
++/// How a shape's lines look: their dashes and arrowheads ([MS-ODRAW] §2.4.12 to §2.4.16), with the
++/// `preset` it is saved as.
++fn line_look(p: &Props, preset: Option<std::sync::Arc<String>>) -> ShapeExtra {
++    let dash = match p.dash {
++        1 => LineDash::SystemDash,
++        2 => LineDash::SystemDot,
++        3 => LineDash::SystemDashDot,
++        4 => LineDash::SystemDashDotDot,
++        5 => LineDash::Dot,
++        6 => LineDash::Dash,
++        7 => LineDash::LongDash,
++        8 => LineDash::DashDot,
++        9 => LineDash::LongDashDot,
++        10 => LineDash::LongDashDotDot,
++        _ => LineDash::Solid,
++    };
++    let size = |v: Option<u32>| match v {
++        Some(0) => ArrowSize::Small,
++        Some(2) => ArrowSize::Large,
++        _ => ArrowSize::Medium,
++    };
++    let arrow = |end: usize| {
++        let kind = match p.arrowheads.get(end).copied().unwrap_or(0) {
++            1 => ArrowKind::Triangle,
++            2 => ArrowKind::Stealth,
++            3 => ArrowKind::Diamond,
++            4 => ArrowKind::Oval,
++            5 => ArrowKind::Arrow,
++            _ => return None,
++        };
++        let [width, length] = p.arrow_sizes.get(end).copied().unwrap_or_default().map(size);
++        Some(ArrowStyle { kind, width, length })
++    };
++    let (start, end) = (arrow(0), arrow(1));
++    ShapeExtra {
++        preset,
++        dash,
++        arrow_start: start.is_some(),
++        arrow_end: end.is_some(),
++        start_style: start.unwrap_or_default(),
++        end_style: end.unwrap_or_default(),
++        ..Default::default()
++    }
++}
++
+ /// A group: its members flattened into the group's own coordinate space (nested groups mapped
+ /// through their child anchors).
+ fn group(sp: &Sp, members: &[Node], w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -> Option<InlineObject> {
+@@ -291,3 +378,25 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_shape_says_where_its_text_goes() {
++        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, ..Default::default() };
++        let body = text_body(&p, Some([1, 2, 3, 4]));
++        let inset = body.inset.expect("margins of its own");
++        assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
++        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.area == Some([1, 2, 3, 4]));
++        assert_eq!(text_body(&Props::default(), None), TextBody::default());
++    }
++
++    #[test]
++    fn a_connector_has_the_arrowheads_and_dashes_its_line_says() {
++        let p = Props { arrowheads: [0, 1], dash: 6, ..Default::default() };
++        let look = line_look(&p, None);
++        assert!(!look.arrow_start && look.arrow_end && look.dash != Default::default());
++    }
++}
+--- a/craft-doc-binary/src/fmt.rs
++++ b/craft-doc-binary/src/fmt.rs
+@@ -374,8 +374,8 @@
+         C_LID0_80 | C_LID0 => p.lang = language(prl).or(p.lang.take()),
+         C_LID1_80 | C_LID1 => p.lang_ea = language(prl).or(p.lang_ea.take()),
+         C_LID_BI => p.lang_bidi = language(prl).or(p.lang_bidi.take()),
+-        C_SHD_80 => p.shading = shd80_rgb(prl.operand),
+-        C_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
++        C_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
++        C_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
+         C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
+         C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
+         C_ISTD => {} // resolved separately through the style table
+@@ -554,6 +554,11 @@
+     Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
+ }
+ 
++/// A shading and whether it says there is none, which takes away the style's.
++fn said(fill: Option<Rgb>) -> (Option<Rgb>, Option<bool>) {
++    (fill, fill.is_none().then_some(true))
++}
++
+ /// The fill a 10-byte `Shd` draws: cvFore, cvBack (COLORREFs), ipat. Nil (0xFFFF) and automatic
+ /// colours are no fill.
+ pub(crate) fn shd_rgb(b: &[u8]) -> Option<Rgb> {
+@@ -661,8 +666,8 @@
+         P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
+         P_BIDI => p.bidi = flag(prl).or(p.bidi),
+         P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
+-        P_SHD_80 => p.shading = shd80_rgb(prl.operand),
+-        P_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
++        P_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
++        P_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
+         P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
+         P_OUTLVL => {
+             if let Some(&l) = prl.operand.first() {
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -407,9 +407,14 @@
+             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
+         }
+     }
+-    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories };
++    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, bodies: Default::default() };
+     let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, &build, &mut pics);
+     drawn.extend(drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_HDR), hdd_base, &art.header, &build, &mut pics));
++    for (id, body) in build.bodies.take() {
++        if let Some(part) = doc.parts.get_mut(&id) {
++            part.body = body;
++        }
++    }
+     drawn.sort_by_key(|(cp, _)| *cp);
+     let ctx = WalkCtx { drawn: &drawn, ..ctx };
+ 
+@@ -1056,6 +1061,23 @@
+                         let alt = if ctx.work.charge(p.alt.len() as u64, Cost::AltText) { p.alt.clone() } else { String::new() };
+                         let props = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
+                         pb.push('\u{FFFC}', props);
++                        if p.key.is_empty() {
++                            pb.objects.push(InlineObject::Shape {
++                                kind: craft_wordmodel::para::ShapeKind::Rectangle,
++                                w: p.w,
++                                h: p.h,
++                                fill: None,
++                                stroke: None,
++                                stroke_width: 0.0,
++                                float: Default::default(),
++                                story: None,
++                                freeform: None,
++                                effects: Default::default(),
++                                extra: Default::default(),
++                            });
++                            cp = cp.saturating_add(1);
++                            continue;
++                        }
+                         pb.objects.push(InlineObject::Image {
+                             media: p.key.clone(),
+                             w: p.w,
+--- a/craft-doc-binary/src/media.rs
++++ b/craft-doc-binary/src/media.rs
+@@ -124,6 +124,7 @@
+                 Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], alt: String::new() })
+             }
+             Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, alt: props.alt }),
++            Found::Room { w, h } => Some(Inline { key: String::new(), w, h, crop: [0.0; 4], alt: String::new() }),
+         }
+     }
+ 
+@@ -193,7 +194,18 @@
+ /// `OfficeArtInlineSpContainer` (Word 97 and later) whose BLIP is decoded.
+ enum Found {
+     Range(Located),
+-    Shape { w: f32, h: f32, key: Option<String>, props: officeart::Props },
++    Shape {
++        w: f32,
++        h: f32,
++        key: Option<String>,
++        props: officeart::Props,
++    },
++    /// A shape with no picture: the room in the line of a drawing in line with text, itself a
++    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`).
++    Room {
++        w: f32,
++        h: f32,
++    },
+ }
+ 
+ /// `PICF.mfpf.mm` values of pictures stored as a shape (`MM_SHAPE`) or a shape with a file
+@@ -222,12 +234,16 @@
+         if mm == MM_SHAPEFILE {
+             at = at.checked_add(1 + *pic.get(at)? as usize)?;
+         }
+-        let (key, props) = inline_shape(pic.get(at..end)?, data, pics)?;
++        let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
+         // The goal size is before cropping; the crop fractions take their share off it.
+-        let [cl, ct, cr, cb] = props.crop;
++        // The room of a canvas is written as a picture cropped to nothing, at its whole size.
++        let [cl, ct, cr, cb] = if picture.is_some() { props.crop } else { [0.0; 4] };
+         let w = (dxa_goal / 20.0 * (1.0 - cl - cr).max(0.01) * scale(mx)).clamp(1.0, 1584.0);
+         let h = (dya_goal / 20.0 * (1.0 - ct - cb).max(0.01) * scale(my)).clamp(1.0, 1584.0);
+-        return Some(Found::Shape { w, h, key, props });
++        return Some(match picture {
++            Some(key) => Found::Shape { w, h, key, props },
++            None => Found::Room { w, h },
++        });
+     }
+     let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
+     let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
+@@ -240,14 +256,20 @@
+ 
+ /// An `OfficeArtInlineSpContainer`: the picture shape, then the `OfficeArtFBSE` records its
+ /// `pib` indexes (BLIPs embedded, or at `foDelay` in the Data stream). The BLIP is decoded
+-/// once per record, however many pictures (and FBSE sizes) name it.
+-fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<String>, officeart::Props)> {
++/// once per record, however many pictures (and FBSE sizes) name it. The outer `None` is no shape;
++/// the next, one without a picture; the last, a picture that can't be read.
++#[allow(clippy::option_option)]
++fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Props)> {
+     let mut budget = 10_000usize;
+     let recs = officeart::children(buf, &mut budget);
+     let sp = recs.iter().find(|r| r.typ == officeart::rt::SP_CONTAINER).map(|r| officeart::shape(r.body, &mut budget))?;
+     let fbses: Vec<&[u8]> = recs.iter().filter(|r| r.typ == officeart::rt::FBSE).map(|r| r.body).collect();
+-    let fbse = sp.props.pib.and_then(|p| fbses.get((p as usize).checked_sub(1)?)).or(fbses.first())?;
+-    let key = pics.decode_bse(fbse, data);
++    let fbse = sp.props.pib.and_then(|p| fbses.get((p as usize).checked_sub(1)?)).or(fbses.first());
++    let key = match fbse {
++        Some(fbse) => Some(pics.decode_bse(fbse, data)),
++        None if sp.props.pib.is_none() => None,
++        None => Some(None),
++    };
+     Some((key, sp.props))
+ }
+ 
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -324,14 +324,27 @@
+     pub(crate) rot: f32,
+     /// Crop fractions (left, top, right, bottom).
+     pub(crate) crop: [f32; 4],
++    /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
++    pub(crate) adjust: [Option<i64>; 2],
+     pub(crate) fill_color: Option<Rgb>,
+     pub(crate) filled: Option<bool>,
+     pub(crate) line_color: Option<Rgb>,
+     /// Line width in EMUs.
+     pub(crate) line_width: Option<u32>,
+     pub(crate) line: Option<bool>,
+-    /// An arrowhead at either end of a line.
+-    pub(crate) arrowhead: bool,
++    /// The margins of its text (left, top, right, bottom), EMUs.
++    pub(crate) text_inset: [Option<u32>; 4],
++    /// `anchorText` (MSOANCHOR) and `txflTextFlow` (MSOTXFL).
++    pub(crate) text_anchor: u32,
++    pub(crate) text_flow: u32,
++    /// `fFitShapeToText`: the shape is as tall as its text.
++    pub(crate) fit_text: bool,
++    /// `lineDashing` (MSOLINEDASHING).
++    pub(crate) dash: u32,
++    /// The arrowhead at a line's start and end (MSOLINEEND), and their widths and lengths
++    /// (MSOLINEENDWIDTH, MSOLINEENDLENGTH; medium when not given).
++    pub(crate) arrowheads: [u32; 2],
++    pub(crate) arrow_sizes: [[Option<u32>; 2]; 2],
+     /// `posh`/`posrelh`/`posv`/`posrelv`: alignment and reference frame (Word 2000 and later).
+     pub(crate) posh: Option<u32>,
+     pub(crate) posrelh: Option<u32>,
+@@ -372,6 +385,12 @@
+             let fixed = |v: u32| (v as i32) as f32 / 65_536.0;
+             match pid {
+                 0x0004 => self.rot = fixed(op),
++                0x0081..=0x0084 => self.text_inset[(pid - 0x0081) as usize] = Some(op),
++                0x0087 => self.text_anchor = op,
++                0x0088 => self.text_flow = op,
++                // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
++                0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
++                0x00BF => {}
+                 0x0100..=0x0103 => {
+                     // cropFromTop, cropFromBottom, cropFromLeft, cropFromRight.
+                     let slot = [1, 3, 0, 2][(pid - 0x0100) as usize];
+@@ -379,13 +398,17 @@
+                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
+                 }
+                 0x0104 => self.pib = Some(op),
++                0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
++                0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
+                 0x0181 => self.fill_color = color(op),
+                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
+                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
+                 0x01BF => {}
+                 0x01C0 => self.line_color = color(op),
+                 0x01CB => self.line_width = Some(op),
+-                0x01D0 | 0x01D1 => self.arrowhead |= op != 0,
++                0x01CE => self.dash = op,
++                0x01D0 | 0x01D1 => self.arrowheads[(pid - 0x01D0) as usize] = op,
++                0x01D2..=0x01D5 => self.arrow_sizes[usize::from((pid - 0x01D2) / 2)][usize::from((pid - 0x01D2) % 2)] = Some(op),
+                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
+                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
+                 0x01FF => {}
+--- a/craft-docx/src/lib.rs
++++ b/craft-docx/src/lib.rs
+@@ -53,6 +53,7 @@
+ pub use flat::{XmlKind, sniff_xml, write as write_flat, write_with_options as write_flat_with_options};
+ pub use fonts::{EmbeddedFont, embedded_fonts};
+ pub use read::{AltChunk, ChunkImporter, ReadOptions, lang_script, read};
++pub use read::{MsoShape, Painted, mso_kind, mso_shape};
+ pub use smart_art::smart_art_items;
+ pub use wordml2003_write::write as write_wordml2003;
+ pub use write::{WriteOptions, write, write_as, write_as_with_options};
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -51,6 +51,7 @@
+ use chunk::ChunkState;
+ pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
+ pub use props::lang_script;
++pub use shape_style::{MsoShape, Painted, mso_kind, mso_shape};
+ 
+ /// Most fonts read from a font table, and the longest name (hostile files).
+ const MAX_TABLE_FONTS: usize = 2000;
+--- a/craft-docx/src/read/freeform.rs
++++ b/craft-docx/src/read/freeform.rs
+@@ -11,13 +11,18 @@
+ /// Largest path coordinate kept, in EMUs.
+ const MAX_EMU: f64 = 1.0e12;
+ 
++/// How a shape's geometry is painted, as far as its paths need to know.
++#[derive(Clone, Copy)]
++pub struct Painted {
++    pub outline: bool,
++    pub fill: bool,
++}
++
+ /// The paths of the custom geometry in `sppr` (`wps:spPr`), read by `craft-drawingml` (guides,
+ /// arcs as Bézier curves), mapped onto a `w` × `h` shape (points): each path in its own
+ /// coordinate space (EMUs of the shape's size when it gives none). Curves are flattened. `None`
+-/// when there is no `a:custGeom` or it has no points. A filled path is filled whether it is closed
+-/// or not, but a [`FreePath`] only when it is closed: with no outline (`outlined`) to draw the
+-/// closing side of, the paths left open are closed.
+-pub fn cust_geom(sppr: &El, w: f32, h: f32, outlined: bool) -> Option<Freeform> {
++/// when there is no `a:custGeom` or it has no points.
++pub fn cust_geom(sppr: &El, w: f32, h: f32, painted: Painted) -> Option<Freeform> {
+     let cg = sppr.child("a:custGeom")?;
+     let (w_emu, h_emu) = (w as f64 * 12_700.0, h as f64 * 12_700.0);
+     let mut paths = Vec::new();
+@@ -29,54 +34,138 @@
+         let (pw, ph) = (if p.w > 0.0 { p.w } else { w_emu }, if p.h > 0.0 { p.h } else { h_emu });
+         let sx = if pw > 0.0 { w as f64 / pw } else { 1.0 / 12_700.0 };
+         let sy = if ph > 0.0 { h as f64 / ph } else { 1.0 / 12_700.0 };
+-        let scale = |[x, y]: [f64; 2]| -> [f32; 2] { [(x * sx) as f32, (y * sy) as f32] };
+-        let at =
+-            |a: &[f64], i: usize| -> Option<[f64; 2]> { Some([a.get(2 * i)?.clamp(-MAX_EMU, MAX_EMU), a.get(2 * i + 1)?.clamp(-MAX_EMU, MAX_EMU)]) };
+-        // Each subpath (from a move) becomes a path of its own.
+-        let mut cur: Vec<[f64; 2]> = Vec::new();
+-        let mut done: Vec<(Vec<[f64; 2]>, bool)> = Vec::new();
+-        for (op, args) in craft_drawingml::custgeom::parse_path(&p.d) {
+-            if cur.len() >= MAX_POINTS || done.len() >= MAX_PATHS {
+-                break;
+-            }
+-            match op {
+-                'M' => {
+-                    if !cur.is_empty() {
+-                        done.push((std::mem::take(&mut cur), false));
+-                    }
+-                    cur.extend(at(&args, 0));
++        let fill = p.fill != craft_drawingml::preset::FillMode::None;
++        add_path(&mut paths, &p.d, (sx, sy), Painted { outline: p.stroke, fill }, painted);
++    }
++    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
++    (!f.paths.is_empty()).then_some(f)
++}
++
++/// The geometry of the DrawingML preset `prst` (ECMA-376 Part 1 §20.1.10.56) on a `w` × `h`
++/// shape (points), with the adjust values `adj` its file gives (the preset's own for the rest),
++/// and how far in from each side it keeps its text (see `TextBody::area`). `None` for a name that
++/// isn't a preset's.
++pub fn preset_geom(prst: &str, adj: &[Option<i64>], w: f32, h: f32, painted: Painted) -> Option<(Freeform, [u32; 4])> {
++    let defaults = craft_drawingml::preset::adjust_defaults(prst);
++    let adj: Vec<f64> = (0..defaults.len().max(adj.len()))
++        .map(|i| adj.get(i).copied().flatten().map(|v| v as f64).or_else(|| defaults.get(i).copied()).unwrap_or(0.0))
++        .collect();
++    let (dw, dh) = (w as f64, h as f64);
++    let g = craft_drawingml::preset::build(prst, dw, dh, &adj)?;
++    let mut paths = Vec::new();
++    for p in g.paths.iter().take(MAX_PATHS) {
++        let d = craft_drawingml::custgeom::CustomPath::from_bez(&p.path, dw, dh, true).d;
++        let fill = p.fill != craft_drawingml::preset::FillMode::None;
++        add_path(&mut paths, &d, (1.0, 1.0), Painted { outline: p.stroke, fill }, painted);
++    }
++    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
++    let part = |v: f64, of: f64| if of > 0.0 { (v / of * 100_000.0).round().clamp(0.0, 100_000.0) as u32 } else { 0 };
++    let r = g.text_rect;
++    let area = [part(r.x0, dw), part(r.y0, dh), part(dw - r.x1, dw), part(dh - r.y1, dh)];
++    // Too narrow to hold text (a thin shape, wild adjust values): the text keeps the whole frame.
++    let area = if area[0] + area[2] < 95_000 && area[1] + area[3] < 95_000 { area } else { [0; 4] };
++    (!f.paths.is_empty()).then_some((f, area))
++}
++
++/// Add the subpaths of path `d` (as `craft_drawingml::custgeom::parse_path` reads it), scaled by
++/// `sx`, `sy`, to a shape painted as `shape` says; `own` is what the path itself allows. They are
++/// filled as one figure, in which a subpath inside another is a hole. A subpath left open is
++/// filled too, as if closed, but its closing side has no outline.
++fn add_path(paths: &mut Vec<FreePath>, d: &str, (sx, sy): (f64, f64), own: Painted, shape: Painted) {
++    let scale = |[x, y]: [f64; 2]| -> [f32; 2] { [(x * sx) as f32, (y * sy) as f32] };
++    let at = |a: &[f64], i: usize| -> Option<[f64; 2]> { Some([a.get(2 * i)?.clamp(-MAX_EMU, MAX_EMU), a.get(2 * i + 1)?.clamp(-MAX_EMU, MAX_EMU)]) };
++    // Each subpath (from a move) becomes a path of its own.
++    let mut cur: Vec<[f64; 2]> = Vec::new();
++    let mut done: Vec<(Vec<[f64; 2]>, bool)> = Vec::new();
++    for (op, args) in craft_drawingml::custgeom::parse_path(d) {
++        if cur.len() >= MAX_POINTS || done.len() >= MAX_PATHS {
++            break;
++        }
++        match op {
++            'M' => {
++                if !cur.is_empty() {
++                    done.push((std::mem::take(&mut cur), false));
+                 }
+-                'L' => cur.extend(at(&args, 0)),
+-                'C' | 'Q' => {
+-                    let n = if op == 'C' { 3 } else { 2 };
+-                    let pts: Vec<[f64; 2]> = (0..n).filter_map(|i| at(&args, i)).collect();
+-                    let Some(&start) = cur.last() else {
+-                        cur.extend(pts.last());
+-                        continue;
+-                    };
+-                    let ctrl: Vec<[f64; 2]> = std::iter::once(start).chain(pts).collect();
+-                    for i in 1..=CURVE_STEPS {
+-                        cur.push(bezier(&ctrl, i as f64 / CURVE_STEPS as f64));
+-                    }
++                cur.extend(at(&args, 0));
++            }
++            'L' => cur.extend(at(&args, 0)),
++            'C' | 'Q' => {
++                let n = if op == 'C' { 3 } else { 2 };
++                let pts: Vec<[f64; 2]> = (0..n).filter_map(|i| at(&args, i)).collect();
++                let Some(&start) = cur.last() else {
++                    cur.extend(pts.last());
++                    continue;
++                };
++                let ctrl: Vec<[f64; 2]> = std::iter::once(start).chain(pts).collect();
++                for i in 1..=CURVE_STEPS {
++                    cur.push(bezier(&ctrl, i as f64 / CURVE_STEPS as f64));
+                 }
+-                'Z' if !cur.is_empty() => done.push((std::mem::take(&mut cur), true)),
+-                _ => {}
+             }
++            'Z' if !cur.is_empty() => done.push((std::mem::take(&mut cur), true)),
++            _ => {}
+         }
+-        if !cur.is_empty() {
+-            // A path drawn back to where it started is closed, though it has no `a:close` (#743:
+-            // Word's cover pages), so it's filled.
+-            let back = cur.len() > 2 && cur.first() == cur.last();
+-            done.push((cur, back));
+-        }
+-        let fill_none = p.fill == craft_drawingml::preset::FillMode::None;
+-        for (pts, closed) in done.into_iter().take(MAX_PATHS.saturating_sub(paths.len())) {
+-            let closed = closed || (!outlined && pts.len() > 2);
+-            paths.push(FreePath { pts: pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed: closed && !fill_none });
++    }
++    if !cur.is_empty() {
++        // A path drawn back to where it started is closed, though it has no `a:close` (#743:
++        // Word's cover pages), so it's filled.
++        let back = cur.len() > 2 && cur.first() == cur.last();
++        done.push((cur, back));
++    }
++    let mut subs: Vec<(Vec<[f32; 2]>, bool)> =
++        done.into_iter().map(|(pts, closed)| (pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed)).collect();
++    let (fill, outline) = (own.fill && shape.fill, own.outline && shape.outline);
++    // What is filled, as one figure: apart from the outline when a side of it has none.
++    if fill && subs.iter().any(|(pts, _)| pts.len() > 2) {
++        wind(&mut subs);
++        let apart = outline && subs.iter().any(|(_, closed)| !closed);
++        let mut joined = false;
++        for (pts, _) in subs.iter().filter(|(pts, _)| pts.len() > 2) {
++            if paths.len() >= MAX_PATHS {
++                return;
++            }
++            paths.push(FreePath { pts: pts.clone(), closed: true, no_stroke: apart || !own.outline, joined, ..FreePath::default() });
++            joined = true;
++        }
++        if !apart {
++            return;
++        }
++    }
++    if own.outline {
++        for (pts, closed) in subs.into_iter().take(MAX_PATHS.saturating_sub(paths.len())) {
++            // With an outline only: one that may be filled later still is.
++            paths.push(FreePath { pts, closed, no_fill: closed && (fill || !own.fill), ..FreePath::default() });
++        }
++    }
++}
++
++/// Most subpaths of one path whose holes are worked out: each is compared with all the others.
++const MAX_WOUND: usize = 64;
++
++/// Turn the subpaths of a figure so that a hole in it (one inside an odd number of others) runs
++/// the other way around: filled together, it stays empty.
++fn wind(subs: &mut [(Vec<[f32; 2]>, bool)]) {
++    if subs.len() < 2 || subs.len() > MAX_WOUND {
++        return;
++    }
++    let area = |p: &[[f32; 2]]| -> f64 {
++        let next = p.iter().cycle().skip(1);
++        p.iter().zip(next).map(|(a, b)| a[0] as f64 * b[1] as f64 - b[0] as f64 * a[1] as f64).sum()
++    };
++    let inside = |poly: &[[f32; 2]], [x, y]: [f32; 2]| -> bool {
++        let next = poly.iter().cycle().skip(1);
++        poly.iter().zip(next).filter(|(a, b)| (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]).count() % 2 == 1
++    };
++    let odd: Vec<bool> = (0..subs.len())
++        .map(|i| {
++            let Some(at) = subs.get(i).and_then(|(p, _)| p.first()).copied() else { return false };
++            subs.iter().enumerate().filter(|(j, (p, _))| *j != i && inside(p, at)).count() % 2 == 1
++        })
++        .collect();
++    for ((pts, _), odd) in subs.iter_mut().zip(odd) {
++        if (area(pts) < 0.0) != odd {
++            pts.reverse();
+         }
+     }
+-    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
+-    (!f.paths.is_empty()).then_some(f)
+ }
+ 
+ /// Largest VML path coordinate kept (coordinate-space units).
+@@ -178,7 +267,8 @@
+         }
+     }
+     d.end(false);
+-    let paths = d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed }).collect();
++    let paths =
++        d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed, ..FreePath::default() }).collect();
+     let freeform = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
+     (!freeform.paths.is_empty()).then_some(VmlPath { freeform, no_fill, no_stroke })
+ }
+@@ -374,14 +464,14 @@
+         // control polygon is capped, so flattening stays a handful of points and returns at once.
+         let pts = "<a:pt x=\"1\" y=\"1\"/>".repeat(50_000);
+         let sppr = sppr(&format!("<a:cubicBezTo>{pts}</a:cubicBezTo>"));
+-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
++        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
+         assert!(f.paths.iter().all(|p| p.pts.len() <= 1 + CURVE_STEPS), "{:?}", f.paths.iter().map(|p| p.pts.len()).collect::<Vec<_>>());
+     }
+ 
+     #[test]
+     fn a_conformant_cubic_still_flattens_to_a_curve() {
+         let sppr = sppr("<a:cubicBezTo><a:pt x=\"0\" y=\"100\"/><a:pt x=\"100\" y=\"100\"/><a:pt x=\"100\" y=\"0\"/></a:cubicBezTo>");
+-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
++        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: false }).expect("a path");
+         assert_eq!(f.paths.len(), 1);
+         assert!(f.paths[0].pts.len() >= 2 && f.paths[0].pts.len() <= 1 + CURVE_STEPS);
+     }
+@@ -391,7 +481,7 @@
+     #[test]
+     fn arcs_and_guides_are_read() {
+         let sppr = sppr("<a:arcTo wR=\"50\" hR=\"50\" stAng=\"10800000\" swAng=\"10800000\"/><a:close/>");
+-        let f = cust_geom(&sppr, 100.0, 100.0, true).expect("a path");
++        let f = cust_geom(&sppr, 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
+         assert!(f.paths[0].pts.len() > 3, "the arc is curved: {:?}", f.paths[0].pts);
+         assert!(f.paths[0].closed);
+         // From (0,0), half a circle of radius 50 starting at 180 degrees ends at (100,0) and
+@@ -401,7 +491,43 @@
+         let xml = "<wps:spPr xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">\
+             <a:custGeom><a:gdLst><a:gd name=\"mid\" fmla=\"val 50\"/></a:gdLst><a:pathLst><a:path w=\"100\" h=\"100\">\
+             <a:moveTo><a:pt x=\"0\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"mid\" y=\"100\"/></a:lnTo></a:path></a:pathLst></a:custGeom></wps:spPr>";
+-        let f = cust_geom(&crate::xml::parse(xml.as_bytes()).unwrap(), 100.0, 100.0, true).expect("a path");
++        let f = cust_geom(&crate::xml::parse(xml.as_bytes()).unwrap(), 100.0, 100.0, Painted { outline: true, fill: true }).expect("a path");
+         assert_eq!(f.paths[0].pts, vec![[0.0, 0.0], [50.0, 100.0]]);
+     }
++
++    const BOTH: Painted = Painted { outline: true, fill: true };
++
++    /// A path left open is filled as if closed, and only the sides it draws have an outline.
++    #[test]
++    fn an_open_path_is_filled_and_its_missing_side_has_no_outline() {
++        let sppr = sppr("<a:lnTo><a:pt x=\"100\" y=\"0\"/></a:lnTo><a:lnTo><a:pt x=\"100\" y=\"100\"/></a:lnTo>");
++        let f = cust_geom(&sppr, 100.0, 100.0, BOTH).expect("a path");
++        let [inside, line] = &f.paths[..] else { panic!("{:?}", f.paths) };
++        assert!(inside.closed && inside.no_stroke && !inside.no_fill);
++        assert!(!line.closed && !line.no_stroke && line.pts == inside.pts);
++    }
++
++    /// Every preset the library knows is built at any size, whatever adjust values the file gives.
++    #[test]
++    fn presets_are_built_whatever_their_size_and_adjust_values() {
++        for info in craft_drawingml::preset::CATALOG {
++            for (w, h) in [(120.0, 60.0), (0.0, 0.0), (0.0, 50.0), (1.0e6, 0.01)] {
++                for adj in [vec![], vec![None, Some(i64::MAX)], vec![Some(i64::MIN); 16], vec![Some(0); 8]] {
++                    let Some((f, area)) = preset_geom(info.name, &adj, w, h, BOTH) else { continue };
++                    assert!(f.paths.iter().flat_map(|p| &p.pts).all(|[x, y]| x.is_finite() && y.is_finite()), "{}", info.name);
++                    assert!(area[0] + area[2] < 100_000 && area[1] + area[3] < 100_000, "{} {area:?}", info.name);
++                }
++            }
++        }
++        assert!(preset_geom("noSuchShape", &[], 10.0, 10.0, BOTH).is_none());
++    }
++
++    /// The hole of a ring runs the other way around its outer edge, in the same figure.
++    #[test]
++    fn a_ring_keeps_its_hole() {
++        let (f, _) = preset_geom("donut", &[], 100.0, 100.0, BOTH).expect("a donut");
++        let turn = |p: &FreePath| p.pts.iter().zip(p.pts.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum::<f32>();
++        let [outer, hole] = &f.paths[..] else { panic!("{} paths", f.paths.len()) };
++        assert!(hole.joined && !outer.joined && turn(outer) * turn(hole) < 0.0);
++    }
+ }
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -266,6 +266,13 @@
+         Some(blend(ink, fill.unwrap_or(Rgb::WHITE), cover))
+     }
+ 
++    /// `w:shd` of text or a cell: the colour it paints, or `Some(true)` when it says there is none,
++    /// which takes away a style's.
++    fn shd(&self, e: &El) -> (Option<Rgb>, Option<bool>) {
++        let fill = self.shd_fill(e);
++        (fill, fill.is_none().then_some(true))
++    }
++
+     /// The character properties `e` (a `w:rPr`) sets: direct formatting, plus the fonts, size,
+     /// weight and posture of the complex-script and East Asian text beside them.
+     pub fn rpr(&self, e: &El) -> CharProps {
+@@ -352,7 +359,7 @@
+                         self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
+                 }
+                 "w:bdr" => c.border = Some(self.border(k)),
+-                "w:shd" => c.shading = self.shd_fill(k),
++                "w:shd" => (c.shading, c.no_shading) = self.shd(k),
+                 "w:vertAlign" => {
+                     c.vert_align = k.attr("w:val").map(|v| match v {
+                         "superscript" => VertAlign::Superscript,
+@@ -448,7 +455,7 @@
+                     }
+                 }
+                 "w:pBdr" => p.borders = Some(self.borders(k)),
+-                "w:shd" => p.shading = self.shd_fill(k),
++                "w:shd" => (p.shading, p.no_shading) = self.shd(k),
+                 "w:tabs" => {
+                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
+                     p.tabs = Some(tabs);
+@@ -810,7 +817,7 @@
+             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
+             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
+             "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
+-            "w:shd" => c.shading = pc.shd_fill(k),
++            "w:shd" => (c.shading, c.no_shading) = pc.shd(k),
+             "w:noWrap" => c.no_wrap = on_off(k),
+             "w:tcFitText" => c.fit_text = Some(on_off(k)),
+             "w:hideMark" => c.hide_mark = on_off(k),
+--- a/craft-docx/src/read/shape_style.rs
++++ b/craft-docx/src/read/shape_style.rs
+@@ -8,6 +8,10 @@
+ use craft_wordmodel::props::Rgb;
+ use craft_wordmodel::wordart::{GradStop, MAX_STOPS};
+ 
++pub use super::freeform::Painted;
++use super::freeform::preset_geom;
++use craft_wordmodel::freeform::Freeform;
++
+ use super::drawing_color::{color, color_alpha, fill as read_fill, fill_colour};
+ use crate::units::{int, measure};
+ use crate::xml::El;
+@@ -17,8 +21,8 @@
+ const THEME_LINE_WIDTHS: [f32; 3] = [0.5, 1.0, 1.5];
+ 
+ /// The shape kind drawn for DrawingML preset geometry `prst` (ECMA-376 Part 1 §20.1.10.56).
+-/// Presets WordCraft has no shape for are drawn as the nearest one it has: callouts as the box,
+-/// round or cloud they point from, flowchart boxes as rectangles.
++/// One with no kind of its own has the nearest, for what goes by kind (connection sites, wrapping);
++/// it is drawn from its own geometry (`preset_geom`).
+ pub(crate) fn preset_kind(prst: &str) -> ShapeKind {
+     match prst {
+         "roundRect"
+@@ -52,14 +56,11 @@
+     }
+ }
+ 
+-/// The shape kind drawn for a legacy VML preset shape type `spt` (`o:spt`, the MSOSPT numbers of
+-/// [MS-ODRAW] §2.4.24): that of the DrawingML preset of the same shape, through [`preset_kind`],
+-/// so a preset WordCraft has no shape for is drawn as the nearest one; None for shapes with no
+-/// preset geometry (freeforms, WordArt text, picture frames) and numbers MSOSPT doesn't define.
+-pub(crate) fn vml_preset_kind(spt: u32) -> Option<ShapeKind> {
+-    let prst = match spt {
+-        // A text box's shapetype: a text box even without text, as DrawingML's `txBox`.
+-        202 => return Some(ShapeKind::TextBox),
++/// The DrawingML preset of a legacy shape type `spt` (VML's `o:spt`, a binary document's MSOSPT,
++/// [MS-ODRAW] §2.4.24). None for shapes with no preset geometry (freeforms, WordArt text, picture
++/// frames) and numbers MSOSPT doesn't define; `rect` for the few DrawingML has no equal of.
++fn mso_preset(spt: u32) -> Option<&'static str> {
++    Some(match spt {
+         // Not primitive (freeform), WordArt text shapes, picture frame, host control.
+         0 | 24..=31 | 75 | 136..=175 | 201 => return None,
+         // Line and straight connector: corner to corner of the shape's box.
+@@ -69,9 +70,16 @@
+         4 => "diamond",
+         5 => "triangle",
+         6 => "rtTriangle",
++        7 => "parallelogram",
++        9 => "hexagon",
++        10 => "octagon",
++        11 => "plus",
+         12 => "star5",
+         13 => "rightArrow",
++        15 => "homePlate",
++        16 => "cube",
+         21 => "plaque",
++        22 => "can",
+         23 => "donut",
+         33 => "bentConnector2",
+         34 => "bentConnector3",
+@@ -81,34 +89,134 @@
+         38 => "curvedConnector3",
+         39 => "curvedConnector4",
+         40 => "curvedConnector5",
++        53 => "ribbon",
++        54 => "ribbon2",
++        55 => "chevron",
++        56 => "pentagon",
++        57 => "noSmoking",
+         58 => "star8",
+         59 => "star16",
+         60 => "star32",
++        61 => "wedgeRectCallout",
+         62 => "wedgeRoundRectCallout",
+         63 => "wedgeEllipseCallout",
++        64 => "wave",
++        65 => "foldedCorner",
+         66 => "leftArrow",
+         67 => "downArrow",
+         68 => "upArrow",
+         69 => "leftRightArrow",
+         70 => "upDownArrow",
++        71 => "irregularSeal1",
++        72 => "irregularSeal2",
++        73 => "lightningBolt",
+         74 => "heart",
++        76 => "quadArrow",
++        77 => "leftArrowCallout",
++        78 => "rightArrowCallout",
++        79 => "upArrowCallout",
++        80 => "downArrowCallout",
++        81 => "leftRightArrowCallout",
++        82 => "upDownArrowCallout",
++        83 => "quadArrowCallout",
++        84 => "bevel",
++        85 => "leftBracket",
++        86 => "rightBracket",
++        87 => "leftBrace",
++        88 => "rightBrace",
++        89 => "leftUpArrow",
++        90 => "bentUpArrow",
++        91 => "bentArrow",
+         92 => "star24",
+         93 => "stripedRightArrow",
+         94 => "notchedRightArrow",
++        95 => "blockArc",
++        96 => "smileyFace",
++        97 => "verticalScroll",
++        98 => "horizontalScroll",
++        99 => "circularArrow",
++        101 => "uturnArrow",
++        102 => "curvedRightArrow",
++        103 => "curvedLeftArrow",
++        104 => "curvedUpArrow",
++        105 => "curvedDownArrow",
+         106 => "cloudCallout",
++        107 => "ellipseRibbon",
++        108 => "ellipseRibbon2",
++        109 => "flowChartProcess",
+         110 => "flowChartDecision",
++        111 => "flowChartInputOutput",
++        112 => "flowChartPredefinedProcess",
++        113 => "flowChartInternalStorage",
++        114 => "flowChartDocument",
++        115 => "flowChartMultidocument",
+         116 => "flowChartTerminator",
++        117 => "flowChartPreparation",
++        118 => "flowChartManualInput",
++        119 => "flowChartManualOperation",
+         120 => "flowChartConnector",
++        121 => "flowChartPunchedCard",
++        122 => "flowChartPunchedTape",
++        123 => "flowChartSummingJunction",
++        124 => "flowChartOr",
++        125 => "flowChartCollate",
++        126 => "flowChartSort",
+         127 => "flowChartExtract",
+         128 => "flowChartMerge",
++        129 => "flowChartOfflineStorage",
+         130 => "flowChartOnlineStorage",
++        131 => "flowChartMagneticTape",
++        132 => "flowChartMagneticDisk",
++        133 => "flowChartMagneticDrum",
++        134 => "flowChartDisplay",
++        135 => "flowChartDelay",
+         176 => "flowChartAlternateProcess",
++        177 => "flowChartOffpageConnector",
++        183 => "sun",
++        184 => "moon",
++        185 => "bracketPair",
++        186 => "bracePair",
+         187 => "star4",
+-        // Every other preset is drawn as its box, as `preset_kind` does.
+-        1..=201 => "rect",
++        188 => "doubleWave",
++        1..=202 => "rect",
+         _ => return None,
++    })
++}
++
++/// The shape kind drawn for a legacy preset shape type `spt` (see [`mso_preset`]): that of the
++/// DrawingML preset of the same shape, through [`preset_kind`].
++pub fn mso_kind(spt: u32) -> Option<ShapeKind> {
++    // A text box's shapetype: a text box even without text, as DrawingML's `txBox`.
++    if spt == 202 { Some(ShapeKind::TextBox) } else { mso_preset(spt).map(preset_kind) }
++}
++
++/// What a legacy shape type is drawn from beyond its kind.
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct MsoShape {
++    /// Its geometry and the preset it is saved as, when no kind draws it.
++    pub own: Option<(Arc<Freeform>, Arc<String>)>,
++    /// How far in from each side it keeps its text (`TextBody::area`).
++    pub area: Option<[u32; 4]>,
++}
++
++/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first two adjust
++/// values, used where they mean the same as the DrawingML preset's: the tip of a callout, in
++/// 21600ths of the frame. The others take the preset's own.
++pub fn mso_shape(spt: u32, adj: [Option<i64>; 2], w: f32, h: f32, painted: Painted) -> MsoShape {
++    let Some(name) = mso_preset(spt).filter(|_| spt != 202) else { return MsoShape::default() };
++    let kind = preset_kind(name);
++    let adj: Vec<Option<i64>> = if matches!(spt, 61..=63 | 106) {
++        adj.iter().map(|v| v.map(|v| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600)).collect()
++    } else {
++        Vec::new()
++    };
++    let Some((f, area)) = preset_geom(name, &adj, w, h, painted).filter(|_| !kind.is_open() && name != "rect") else { return MsoShape::default() };
++    let own = !crate::write::preset_name(kind).eq(name) && name != "flowChartProcess";
++    let markup = || {
++        let gd = |(i, v): (usize, &Option<i64>)| v.map(|v| format!(r#"<a:gd name="adj{}" fmla="val {v}"/>"#, i + 1));
++        format!(r#"<a:prstGeom prst="{name}"><a:avLst>{}</a:avLst></a:prstGeom>"#, adj.iter().enumerate().filter_map(gd).collect::<String>())
+     };
+-    Some(preset_kind(prst))
++    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area) }
+ }
+ 
+ /// A shape's fill and outline.
+@@ -482,21 +590,21 @@
+ 
+     #[test]
+     fn vml_presets_map_like_drawingml_presets() {
+-        assert_eq!(vml_preset_kind(13), Some(ShapeKind::Arrow));
+-        assert_eq!(vml_preset_kind(12), Some(ShapeKind::Star));
+-        assert_eq!(vml_preset_kind(32), Some(ShapeKind::Line));
+-        assert_eq!(vml_preset_kind(202), Some(ShapeKind::TextBox));
++        assert_eq!(mso_kind(13), Some(ShapeKind::Arrow));
++        assert_eq!(mso_kind(12), Some(ShapeKind::Star));
++        assert_eq!(mso_kind(32), Some(ShapeKind::Line));
++        assert_eq!(mso_kind(202), Some(ShapeKind::TextBox));
+         // The nearest shape, as `preset_kind` gives it: left arrow, right triangle, four-point
+         // star, rounded callout, elbow connector, a bevel (its box).
+-        assert_eq!(vml_preset_kind(66), Some(ShapeKind::ArrowLeft));
+-        assert_eq!(vml_preset_kind(6), Some(ShapeKind::RightTriangle));
+-        assert_eq!(vml_preset_kind(187), Some(ShapeKind::Star));
+-        assert_eq!(vml_preset_kind(62), Some(ShapeKind::RoundedRectangle));
+-        assert_eq!(vml_preset_kind(34), Some(ShapeKind::ElbowConnector));
+-        assert_eq!(vml_preset_kind(84), Some(ShapeKind::Rectangle));
++        assert_eq!(mso_kind(66), Some(ShapeKind::ArrowLeft));
++        assert_eq!(mso_kind(6), Some(ShapeKind::RightTriangle));
++        assert_eq!(mso_kind(187), Some(ShapeKind::Star));
++        assert_eq!(mso_kind(62), Some(ShapeKind::RoundedRectangle));
++        assert_eq!(mso_kind(34), Some(ShapeKind::ElbowConnector));
++        assert_eq!(mso_kind(84), Some(ShapeKind::Rectangle));
+         // No preset geometry: freeform, WordArt text, picture frame, host control, out of range.
+         for spt in [0, 24, 31, 136, 175, 75, 201, 203, u32::MAX] {
+-            assert_eq!(vml_preset_kind(spt), None, "{spt}");
++            assert_eq!(mso_kind(spt), None, "{spt}");
+         }
+     }
+ 
+--- a/craft-docx/src/read/story.rs
++++ b/craft-docx/src/read/story.rs
+@@ -6,6 +6,7 @@
+ use craft_wordmodel::control::{ContentControl, ControlWrap};
+ use craft_wordmodel::effects::{Glow, Shadow, ShapeEffects};
+ use craft_wordmodel::graphic::{Embedded, Graphic, GraphicItem, GraphicKind};
++use craft_wordmodel::line_dash::LineDash;
+ use craft_wordmodel::para::{AltText, Anchor, Float, FloatAlign, NoteKind, PTabAlign, PTabBase, ShapeKind, Wrap, WrapText, cap_alt};
+ use craft_wordmodel::props::{CharProps, NumChange, PropChange, Rgb, TextColor};
+ use craft_wordmodel::table::{Cell, MAX_COLS, MAX_ROWS, Row, Table};
+@@ -13,7 +14,7 @@
+ 
+ use super::Reader;
+ use super::props::{sectpr, tcpr, trpr};
+-use super::shape_style::{own_fill, preset_kind, shape_paint, vml_color, vml_fill, vml_fraction, vml_preset_kind};
++use super::shape_style::{MsoShape, Painted, mso_kind, mso_shape, own_fill, preset_kind, shape_paint, vml_color, vml_fill, vml_fraction};
+ use crate::package::{ContentTypes, Rels, rt};
+ use crate::units::{int, measure, u32_of};
+ use crate::xml::{El, Node};
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -577,7 +577,8 @@
+         let txbx = wsp.child("wps:txbx").and_then(|t| t.child("w:txbxContent"));
+         let mut kind = preset_kind(prst);
+         let is_tb = wsp.child("wps:cNvSpPr").and_then(|c| c.attr("txBox")).is_some_and(|v| v == "1" || v == "true");
+-        if is_tb || (txbx.is_some() && kind == ShapeKind::Rectangle) {
++        // A text box given another shape keeps that shape.
++        if kind == ShapeKind::Rectangle && (is_tb || txbx.is_some()) {
+             kind = ShapeKind::TextBox;
+         }
+         // Explicit paint, else the theme's through the style references (#611).
+@@ -585,6 +586,7 @@
+         let (stroke, stroke_width) = (paint.stroke, paint.stroke_width);
+         let fill = if kind.is_open() { None } else { paint.fill };
+         let ln = sppr.and_then(|s| s.child("a:ln"));
++        let paint_fill = fill.is_some();
+         let effects = sppr.and_then(|s| s.child("a:effectLst")).map(|l| effect_list(l, &self.doc.settings.theme_colors)).unwrap_or_default();
+         let story = match txbx {
+             Some(t) if sc.story_depth < MAX_STORY_DEPTH => Some(self.read_textbox(sc, t, rels)),
+@@ -695,8 +697,28 @@
+             self.glued.extend(extra.start.iter().chain(extra.end.iter()).map(|e| e.id));
+         }
+         extra.warp = wsp.child("wps:bodyPr").and_then(|b| b.child("a:prstTxWarp")).and_then(text_warp);
+-        // A freeform: its custom geometry (#743: in a group too).
+-        let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, stroke.is_some())).map(|mut f| {
++        // A freeform: its custom geometry (#743: in a group too), or that of a preset with no kind
++        // of its own, or with adjust values its kind has no place for.
++        let painted = crate::read::freeform::Painted { outline: stroke.is_some(), fill: paint_fill };
++        let mut freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, painted));
++        if let Some(geom) = sppr.and_then(|s| s.child("a:prstGeom")).filter(|_| freeform.is_none())
++            && let Some((name, adj)) = preset_values(geom)
++        {
++            let shown = crate::read::freeform::preset_geom(name, &adj, w, h, painted);
++            // Where the text goes in a shape that isn't a rectangle.
++            if let (Some(id), Some((_, area))) = (story, &shown)
++                && let Some(part) = self.doc.parts.get_mut(&id)
++            {
++                part.body.area = (*area != [0; 4]).then_some(*area);
++            }
++            if !kind_says(kind, name, &adj) {
++                extra.preset = kept_preset(geom);
++                // Connectors are drawn along their own route, and a plain box is one already.
++                let own = !kind.is_open() && !matches!(name, "rect" | "flowChartProcess");
++                freeform = shown.map(|(f, _)| f).filter(|_| own && extra.preset.is_some());
++            }
++        }
++        let freeform = freeform.map(|mut f| {
+             f.alpha = crate::read::freeform::line_alpha(ln);
+             kind = ShapeKind::Freeform;
+             Arc::new(f)
+@@ -933,6 +955,47 @@
+ }
+ 
+ /// A preset geometry's adjust value `name` (`a:avLst/a:gd` with `fmla="val N"`).
++/// Most adjust values read of one preset (the most any has is 8).
++const MAX_ADJUST: usize = 16;
++
++/// A preset geometry's name and adjust values, in the order the standard numbers them (`adj` or
++/// `adj1` first): `None` for those the file leaves out.
++fn preset_values(geom: &El) -> Option<(&str, Vec<Option<i64>>)> {
++    let name = geom.attr("prst")?;
++    let mut out = Vec::new();
++    for gd in geom.child("a:avLst").into_iter().flat_map(|l| l.children("a:gd")).take(MAX_ADJUST) {
++        let Some(n) = gd.attr("name").and_then(|n| n.strip_prefix("adj")) else { continue };
++        let i = if n.is_empty() { 0 } else { n.parse::<usize>().unwrap_or(0).saturating_sub(1) };
++        if i < MAX_ADJUST
++            && let Some(v) = gd.attr("fmla").and_then(|f| f.trim().strip_prefix("val")).and_then(|v| v.trim().parse::<i64>().ok())
++        {
++            if out.len() <= i {
++                out.resize(i + 1, None);
++            }
++            if let Some(slot) = out.get_mut(i) {
++                *slot = Some(v);
++            }
++        }
++    }
++    Some((name, out))
++}
++
++/// Whether shape kind `kind` alone draws and saves preset `name` with adjust values `adj`.
++fn kind_says(kind: ShapeKind, name: &str, adj: &[Option<i64>]) -> bool {
++    let same = crate::write::preset_name(kind) == name;
++    // A rounded rectangle and a frame keep their one adjust value (`ShapeExtra::corner`).
++    let kept = matches!(kind, ShapeKind::RoundedRectangle | ShapeKind::Frame) && adj.len() <= 1;
++    let defaults = craft_drawingml::preset::adjust_defaults(name);
++    let usual = adj.iter().enumerate().all(|(i, v)| v.is_none_or(|v| defaults.get(i).is_some_and(|d| *d == v as f64)));
++    same && (kept || usual)
++}
++
++/// A preset geometry's markup for saving: `None` when it is longer than a real one.
++fn kept_preset(geom: &El) -> Option<Arc<String>> {
++    let xml = geom.to_xml();
++    (xml.len() <= crate::units::MAX_PRESET).then(|| Arc::new(xml))
++}
++
+ fn preset_adj(geom: &El, name: &str) -> Option<i64> {
+     let gd = geom.child("a:avLst")?.children("a:gd").find(|g| g.attr("name") == Some(name))?;
+     gd.attr("fmla")?.trim().strip_prefix("val")?.trim().parse::<i64>().ok()
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -1,8 +1,9 @@
+ use super::{
+-    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, Paragraph, PartKind, Reader, Rels, Rgb,
+-    Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction,
+-    vml_preset_kind,
++    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Paragraph,
++    PartKind, Reader, Rels, Rgb, Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, mso_kind, mso_shape,
++    para_block, vml_color, vml_fill, vml_fraction,
+ };
++use crate::units::measure_to;
+ 
+ #[derive(Clone, Copy)]
+ struct VmlGroupSpace {
+@@ -125,6 +126,10 @@
+         // The members' space; without a usable `coordsize` it is the group's own box.
+         let (ch_w, ch_h) = vml_coordpair(grp, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((w.max(1.0), h.max(1.0)));
+         let (cx, cy) = vml_coordpair(grp, "coordorigin").unwrap_or((0.0, 0.0));
++        // A space finer than a member's place can say (a canvas of Word 2010 counts in 1/127 pt)
++        // is brought to the group's own box.
++        let (kx, ky) = if ch_w.max(ch_h) > crate::units::MAX_LEN_PT && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
++        let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
+         let mut children = Vec::new();
+         let mut remaining = craft_wordmodel::para::MAX_GROUP_CHILDREN;
+         self.vml_group_members(
+@@ -132,7 +137,7 @@
+             links,
+             grp,
+             rels,
+-            VmlGroupSpace { origin: (-cx, -cy), scale: (1.0, 1.0), depth: 0 },
++            VmlGroupSpace { origin: (-cx * kx, -cy * ky), scale: (kx, ky), depth: 0 },
+             (&mut children, &mut remaining),
+         );
+         if children.is_empty() {
+@@ -170,7 +175,7 @@
+                 continue;
+             }
+             let style = e.attr("style").unwrap_or("");
+-            let num = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).map_or(0.0, craft_wordmodel::geom::finite);
++            let num = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, MAX_GROUP_UNIT)).map_or(0.0, craft_wordmodel::geom::finite);
+             let (ox, oy) = (num("left"), num("top"));
+             let link = links.keep(self, e);
+             let Some(mut obj) = self.read_vml_shape(sc, links.pict, e, rels, Some((sx, sy))) else { continue };
+@@ -206,7 +211,7 @@
+         let (x0, y0) = space.origin;
+         let (sx, sy) = space.scale;
+         let style = e.attr("style").unwrap_or("");
+-        let num = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).map_or(0.0, craft_wordmodel::geom::finite);
++        let num = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, MAX_GROUP_UNIT)).map_or(0.0, craft_wordmodel::geom::finite);
+         let ((ox, oy), (ew, eh)) = ((num("left"), num("top")), (num("width"), num("height")));
+         let (cw, ch) = vml_coordpair(e, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((ew.max(1.0), eh.max(1.0)));
+         let (cox, coy) = vml_coordpair(e, "coordorigin").unwrap_or((0.0, 0.0));
+@@ -254,7 +259,9 @@
+     /// it. `grp` scales a member from its group's space, and leaves placing it to the caller.
+     fn read_vml_shape(&mut self, sc: &mut StoryCtx, pict: &El, shape: &El, rels: &Rels, grp: Option<(f32, f32)>) -> Option<InlineObject> {
+         let style = shape.attr("style").unwrap_or("");
+-        let len = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).unwrap_or(0.0).clamp(0.0, crate::units::MAX_LEN_PT);
++        // A member's own lengths are in its group's units, however fine, until they are scaled.
++        let longest = if grp.is_some() { MAX_GROUP_UNIT } else { crate::units::MAX_LEN_PT };
++        let len = |k: &str| vml_style(style, k).and_then(|v| measure_to(v, 1.0, longest)).unwrap_or(0.0).max(0.0);
+         let (sx, sy) = grp.unwrap_or((1.0, 1.0));
+         let (mut w, mut h) = ((len("width") * sx).min(crate::units::MAX_LEN_PT), (len("height") * sy).min(crate::units::MAX_LEN_PT));
+         // A member of a group never floats: the group does, and places it.
+@@ -266,7 +273,26 @@
+             }
+             None => vml_float(shape, style, sc.in_hf),
+         };
++        // A drawing in line with text is, in older files, a floating canvas and in the line a shape
++        // that shows nothing but keeps its room: a rectangle, or a picture without a file.
++        let room = move |float: Float| InlineObject::Shape {
++            kind: ShapeKind::Rectangle,
++            w,
++            h,
++            fill: None,
++            stroke: None,
++            stroke_width: 0.0,
++            float,
++            story: None,
++            freeform: None,
++            effects: ShapeEffects::default(),
++            extra: ShapeExtra::default(),
++        };
++        let keeps_room = grp.is_none() && float.wrap == Wrap::Inline && w > 0.0 && h > 0.0;
+         if let Some(img) = shape.find("v:imagedata") {
++            if keeps_room && !["r:id", "r:pict", "r:href", "src"].iter().any(|k| img.attr(k).is_some()) {
++                return Some(room(float));
++            }
+             // `r:href` names a file outside the package: kept, but never fetched.
+             let id = img.attr("r:id").or_else(|| img.attr("r:pict")).or_else(|| img.attr("r:href"))?;
+             let media = self.picture_for(rels, id)?;
+@@ -310,6 +336,7 @@
+             Some("round") => craft_wordmodel::connector::LineCap::Round,
+             _ => craft_wordmodel::connector::LineCap::Flat,
+         };
++        let dash = stroke_prop("dashstyle", None).map(vml_dash).unwrap_or_default();
+         let kind = match shape.local() {
+             "line" => Some(ShapeKind::Line),
+             "rect" => Some(ShapeKind::Rectangle),
+@@ -317,10 +344,21 @@
+             "oval" => Some(ShapeKind::Ellipse),
+             // A preset, unless the shape's own path replaces its shapetype's geometry.
+             "shape" if shape.attr("path").is_none() && shape.child("v:path").and_then(|p| p.attr("v")).is_none() => {
+-                vml_spt(shape, shapetype, type_id).and_then(vml_preset_kind)
++                vml_spt(shape, shapetype, type_id).and_then(mso_kind)
+             }
+             _ => None,
+         };
++        // What that preset is drawn from, when no kind draws it.
++        let mso = if kind.is_some() && shape.local() == "shape" {
++            let mut adj = shape.attr("adj").unwrap_or("").split(',').map(|v| v.trim().parse::<i64>().ok());
++            let adj = [adj.next().flatten(), adj.next().flatten()];
++            let painted = Painted { outline: stroke.is_some(), fill: fill.is_some() };
++            vml_spt(shape, shapetype, type_id).map(|spt| mso_shape(spt, adj, w, h, painted)).unwrap_or_default()
++        } else {
++            MsoShape::default()
++        };
++        let area = mso.area;
++        let (geometry, preset) = mso.own.unzip();
+         // Word 2007 WordArt: a `v:shape` whose `v:textpath` draws its `string` (the header watermark
+         // is taken before this). Shown as a text box holding that text, in the textpath's font and the
+         // shape's `fillcolor`; the box itself has neither fill nor outline, as the letters are the art.
+@@ -412,8 +450,13 @@
+                 }
+             }
+             let story = Some(id);
++            if let Some(part) = self.doc.parts.get_mut(&id) {
++                part.body.area = area;
++            }
+             // Text in a preset shape keeps the shape around it; otherwise it is a text box.
+-            let kind = kind.filter(|k| *k != ShapeKind::Rectangle && !k.is_open()).unwrap_or(ShapeKind::TextBox);
++            let kind = if geometry.is_some() { Some(ShapeKind::Freeform) } else { kind }
++                .filter(|k| *k != ShapeKind::Rectangle && !k.is_open())
++                .unwrap_or(ShapeKind::TextBox);
+             return Some(InlineObject::Shape {
+                 kind,
+                 w,
+@@ -423,9 +466,9 @@
+                 stroke_width,
+                 float,
+                 story,
+-                freeform: None,
++                freeform: geometry,
+                 effects,
+-                extra: ShapeExtra { cap, ..Default::default() },
++                extra: ShapeExtra { cap, preset, dash, ..Default::default() },
+             });
+         }
+         // A freeform: its `path`, in its `coordsize` space; a `v:fill` with no opacity
+@@ -454,11 +497,11 @@
+                 story: None,
+                 freeform: Some(Arc::new(f)),
+                 effects,
+-                extra: ShapeExtra { cap, ..Default::default() },
++                extra: ShapeExtra { cap, dash, ..Default::default() },
+             });
+         }
+-        let kind = kind?;
+-        let mut extra = ShapeExtra { cap, ..Default::default() };
++        let kind = if geometry.is_some() { ShapeKind::Freeform } else { kind? };
++        let mut extra = ShapeExtra { cap, preset, dash, ..Default::default() };
+         // A horizontal rule (`o:hr`, a pasted `<hr>`): across `o:hrpct` tenths of a percent of its
+         // line, or its own width (`o:hrpct="0"`); a width of 0 with no percentage is the whole
+         // line. `o:hralign` places a shorter one (Word, measured: 50 % centred, left, right).
+@@ -501,21 +544,20 @@
+             let pt = |name: &str| -> (f32, f32) {
+                 let v = shape.attr(name).unwrap_or("0,0");
+                 let (x, y) = v.split_once(',').unwrap_or((v, "0"));
+-                let m =
+-                    |s: &str| measure(s, 1.0).map_or(0.0, craft_wordmodel::geom::finite).clamp(-crate::units::MAX_LEN_PT, crate::units::MAX_LEN_PT);
++                let m = |s: &str| measure_to(s, 1.0, longest).map_or(0.0, craft_wordmodel::geom::finite);
+                 (m(x), m(y))
+             };
+             let ((x0, y0), (x1, y1)) = (pt("from"), pt("to"));
+             let max = crate::units::MAX_LEN_PT;
+             (w, h) = (((x1 - x0).abs() * sx).min(max), ((y1 - y0).abs() * sy).min(max));
+-            float.x = (float.x + x0.min(x1)).clamp(-max, max);
+-            float.y = (float.y + y0.min(y1)).clamp(-max, max);
++            float.x = (float.x + x0.min(x1)).clamp(-longest, longest);
++            float.y = (float.y + y0.min(y1)).clamp(-longest, longest);
+             // Drawn top-left to bottom-right; flipped for the other directions.
+             float.flip_h ^= x1 < x0;
+             float.flip_v ^= y1 < y0;
+         }
+         if stroke.is_none() && !transparent && (fill.is_none() || kind == ShapeKind::Line) {
+-            return None;
++            return (keeps_room && kind == ShapeKind::Rectangle).then(|| room(float));
+         }
+         Some(InlineObject::Shape {
+             kind,
+@@ -526,7 +568,7 @@
+             stroke_width,
+             float,
+             story: None,
+-            freeform: None,
++            freeform: geometry,
+             effects,
+             extra,
+         })
+@@ -618,6 +660,27 @@
+     "textCanDown",
+ ];
+ 
++/// The largest number read in a group's own units, before its scale turns them into points.
++const MAX_GROUP_UNIT: f32 = 1e9;
++
++/// A VML outline's dashes (`dashstyle`, ECMA-376 Part 4 §19.1.2.21): a name, or dash and space
++/// lengths in line widths, of which the ones Word writes are read.
++fn vml_dash(v: &str) -> LineDash {
++    match v.trim().to_ascii_lowercase().as_str() {
++        "shortdash" | "3 1" => LineDash::SystemDash,
++        "shortdot" | "1 1" => LineDash::SystemDot,
++        "shortdashdot" | "3 1 1 1" => LineDash::SystemDashDot,
++        "shortdashdotdot" | "3 1 1 1 1 1" => LineDash::SystemDashDotDot,
++        "dot" => LineDash::Dot,
++        "dash" => LineDash::Dash,
++        "longdash" => LineDash::LongDash,
++        "dashdot" => LineDash::DashDot,
++        "longdashdot" => LineDash::LongDashDot,
++        "longdashdotdot" => LineDash::LongDashDotDot,
++        _ => LineDash::Solid,
++    }
++}
++
+ /// A VML shape's preset type (`o:spt`): its own, its shapetype's, or the number in Word's
+ /// shapetype id `_x0000_tNN` (`type_id`), Word writing each shapetype only at its first use.
+ fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<u32> {
+@@ -637,7 +700,7 @@
+ fn vml_coordpair(e: &El, name: &str) -> Option<(f32, f32)> {
+     let v = e.attr(name)?;
+     let (x, y) = v.split_once(',')?;
+-    let n = |s: &str| measure(s.trim(), 1.0).map(craft_wordmodel::geom::finite);
++    let n = |s: &str| measure_to(s.trim(), 1.0, MAX_GROUP_UNIT).map(craft_wordmodel::geom::finite);
+     Some((n(x)?, n(y)?))
+ }
+ 
+--- a/craft-docx/src/units.rs
++++ b/craft-docx/src/units.rs
+@@ -9,6 +9,12 @@
+ /// `3mm`, `1pc`, `1pi`). `per_pt` is how many file units make a point when there's no unit
+ /// suffix (20 for twips, 2 for half-points, 8 for eighths, 12700 for EMU). Returns points.
+ pub fn measure(s: &str, per_pt: f32) -> Option<f32> {
++    measure_to(s, per_pt, MAX_LEN_PT)
++}
++
++/// [`measure`] with another bound than [`MAX_LEN_PT`]: the units of a group's own space, which a
++/// scale then turns into points, may be far finer.
++pub fn measure_to(s: &str, per_pt: f32, max: f32) -> Option<f32> {
+     let t = s.trim();
+     if t.is_empty() || t.len() > 40 {
+         return None;
+@@ -61,7 +67,7 @@
+     if pt.is_nan() {
+         return None;
+     }
+-    Some(pt.clamp(-f64::from(MAX_LEN_PT), f64::from(MAX_LEN_PT)) as f32)
++    Some(pt.clamp(-f64::from(max), f64::from(max)) as f32)
+ }
+ 
+ /// `w:line` under `lineRule="auto"`: the multiple of single line spacing, in 240ths (240 =
+@@ -193,6 +199,9 @@
+ 
+ /// Longest 3D look (`a:scene3d` and `a:sp3d`) kept from a file, in bytes; real ones are under 1 kB.
+ pub(crate) const MAX_LOOK_3D: usize = 4096;
++/// Longest preset geometry (`a:prstGeom` with its adjust values) kept from a file, in bytes; real
++/// ones are under 1 kB.
++pub(crate) const MAX_PRESET: usize = 4096;
+ 
+ #[cfg(test)]
+ mod tests {
+--- a/craft-docx/src/write.rs
++++ b/craft-docx/src/write.rs
+@@ -14,6 +14,7 @@
+ mod save_cost;
+ mod sdt;
+ mod story;
++pub(crate) use story::preset_name;
+ pub(crate) use story::written_toc_span;
+ mod watermark;
+ mod wordart;
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -51,6 +51,16 @@
+     }
+ }
+ 
++/// `w:shd` of text or a cell: its colour, or none where that takes a style's away.
++fn shd(w: &mut W, shading: Option<craft_wordmodel::Rgb>, none: Option<bool>) {
++    let fill = match shading {
++        Some(c) => c.hex(),
++        None if none == Some(true) => "auto".into(),
++        None => return,
++    };
++    w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &fill)]);
++}
++
+ fn round(v: f32) -> i64 {
+     let v = craft_wordmodel::geom::finite(v);
+     v.round().clamp(-1e9, 1e9) as i64
+@@ -174,9 +184,7 @@
+     if let Some(b) = &c.border {
+         border_el(w, "w:bdr", b);
+     }
+-    if let Some(s) = c.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, c.shading, c.no_shading);
+     if let Some(v) = c.vert_align {
+         w.val(
+             "w:vertAlign",
+@@ -369,9 +377,7 @@
+     if let Some(b) = &p.borders {
+         borders(w, "w:pBdr", b, Some("w:between"), &[]);
+     }
+-    if let Some(s) = p.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, p.shading, p.no_shading);
+     write_tabs(w, p);
+     write_text_flow(w, p);
+     write_spacing(w, p);
+@@ -791,9 +797,7 @@
+     if let Some(b) = &c.borders {
+         borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
+     }
+-    if let Some(s) = c.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, c.shading, c.no_shading);
+     if c.no_wrap {
+         w.empty("w:noWrap", &[]);
+     }
+--- a/craft-docx/src/write/story.rs
++++ b/craft-docx/src/write/story.rs
+@@ -16,6 +16,7 @@
+ 
+ mod blocks;
+ mod drawing;
++pub(crate) use drawing::preset_name;
+ mod field;
+ mod object;
+ mod para;
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -181,27 +181,10 @@
+         }
+         w.open("wps:spPr", &[]);
+         xfrm(w, member.off, *sw, *sh, float.spin());
+-        let prst = match kind {
+-            ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
+-            ShapeKind::RoundedRectangle => "roundRect",
+-            ShapeKind::Ellipse => "ellipse",
+-            ShapeKind::FlowchartOr => "flowChartOr",
+-            ShapeKind::Triangle => "triangle",
+-            ShapeKind::RightTriangle => "rtTriangle",
+-            ShapeKind::Diamond => "diamond",
+-            ShapeKind::Line => "line",
+-            ShapeKind::StraightConnector => "straightConnector1",
+-            ShapeKind::ElbowConnector => "bentConnector3",
+-            ShapeKind::CurvedConnector => "curvedConnector3",
+-            ShapeKind::Arrow => "rightArrow",
+-            ShapeKind::ArrowLeft => "leftArrow",
+-            ShapeKind::ArrowUp => "upArrow",
+-            ShapeKind::ArrowDown => "downArrow",
+-            ShapeKind::Star => "star5",
+-            ShapeKind::Heart => "heart",
+-            ShapeKind::Frame => "frame",
+-        };
++        let prst = preset_name(*kind);
++        let preset = kept_preset(extra.preset.as_deref());
+         match geom {
++            _ if preset.is_some() => w.raw(&preset.unwrap_or_default()),
+             Some(f) => cust_geom(w, f, *sw, *sh),
+             None => {
+                 w.open("a:prstGeom", &[("prst", prst)]);
+@@ -538,13 +521,24 @@
+         w.empty("a:pt", &[("x", &emu(x)), ("y", &emu(y))]);
+         w.close(tag);
+     };
++    let mut open = false;
+     for p in f.paths.iter().take(craft_wordmodel::freeform::MAX_PATHS) {
+-        let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
+-        if !p.closed || f.is_ink() {
+-            attrs.push(("fill", "none".to_string()));
++        // A path filled as one with the one before it goes in the same `a:path`.
++        if !(open && p.joined) {
++            if open {
++                w.close("a:path");
++            }
++            let mut attrs = vec![("w", emu(pw)), ("h", emu(ph))];
++            if !p.closed || p.no_fill || f.is_ink() {
++                attrs.push(("fill", "none".to_string()));
++            }
++            if p.no_stroke {
++                attrs.push(("stroke", "0".to_string()));
++            }
++            let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
++            w.open("a:path", &attrs);
++            open = true;
+         }
+-        let attrs: Vec<(&str, &str)> = attrs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+-        w.open("a:path", &attrs);
+         for (i, xy) in p.pts.iter().take(craft_wordmodel::freeform::MAX_POINTS).enumerate() {
+             pt(w, if i == 0 { "a:moveTo" } else { "a:lnTo" }, *xy);
+         }
+@@ -555,6 +549,8 @@
+         if p.closed {
+             w.empty("a:close", &[]);
+         }
++    }
++    if open {
+         w.close("a:path");
+     }
+     w.close("a:pathLst");
+@@ -660,6 +656,38 @@
+     w.close("a:effectLst");
+ }
+ 
++/// The DrawingML preset geometry (`a:prstGeom`) a shape of kind `kind` is saved as.
++pub(crate) fn preset_name(kind: ShapeKind) -> &'static str {
++    match kind {
++        ShapeKind::Rectangle | ShapeKind::TextBox | ShapeKind::Freeform => "rect",
++        ShapeKind::RoundedRectangle => "roundRect",
++        ShapeKind::Ellipse => "ellipse",
++        ShapeKind::FlowchartOr => "flowChartOr",
++        ShapeKind::Triangle => "triangle",
++        ShapeKind::RightTriangle => "rtTriangle",
++        ShapeKind::Diamond => "diamond",
++        ShapeKind::Line => "line",
++        ShapeKind::StraightConnector => "straightConnector1",
++        ShapeKind::ElbowConnector => "bentConnector3",
++        ShapeKind::CurvedConnector => "curvedConnector3",
++        ShapeKind::Arrow => "rightArrow",
++        ShapeKind::ArrowLeft => "leftArrow",
++        ShapeKind::ArrowUp => "upArrow",
++        ShapeKind::ArrowDown => "downArrow",
++        ShapeKind::Star => "star5",
++        ShapeKind::Heart => "heart",
++        ShapeKind::Frame => "frame",
++    }
++}
++
++/// The preset geometry a file drew a shape with (`ShapeExtra::preset`), when it still reads as one.
++fn kept_preset(preset: Option<&String>) -> Option<String> {
++    let preset = preset.filter(|p| p.len() <= crate::units::MAX_PRESET)?;
++    let xml = format!(r#"<shape xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{preset}</shape>"#);
++    let shape = crate::xml::parse(xml.as_bytes()).ok()?;
++    shape.child("a:prstGeom").map(crate::xml::El::to_xml)
++}
++
+ /// A kept 3D look (`a:scene3d`, `a:sp3d`), when it still reads as one.
+ fn look_3d(w: &mut W, look: Option<&String>) {
+     let Some(look) = look.filter(|l| l.len() <= crate::units::MAX_LOOK_3D) else { return };
+--- a/craft-flow/src/from_doc.rs
++++ b/craft-flow/src/from_doc.rs
+@@ -579,9 +579,9 @@
+     use craft_wordmodel::freeform::{FreePath, Freeform};
+     let (w, h) = (craft_wordmodel::geom::finite(w).max(0.0), craft_wordmodel::geom::finite(h).max(0.0));
+     let t = craft_wordmodel::connector::frame_width(corner, w, h);
+-    let mut paths = vec![FreePath { pts: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], closed: true }];
++    let mut paths = vec![FreePath { pts: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], closed: true, ..FreePath::default() }];
+     if w - 2.0 * t > 0.0 && h - 2.0 * t > 0.0 {
+-        paths.push(FreePath { pts: vec![[t, t], [t, h - t], [w - t, h - t], [w - t, t]], closed: true });
++        paths.push(FreePath { pts: vec![[t, t], [t, h - t], [w - t, h - t], [w - t, t]], closed: true, ..FreePath::default() });
+     }
+     Freeform { w, h, paths, ..Default::default() }
+ }
+@@ -827,11 +827,7 @@
+         let mut buf = String::new();
+         for c in text.chars() {
+             // Leaf: a paragraph with text before a column break goes on in another one.
+-            let turns = c == COLUMN_BREAK
+-                && !hidden
+-                && opts.paras
+-                && doc.settings.odf.is_none()
+-                && (!buf.is_empty() || !out.inlines.is_empty());
++            let turns = c == COLUMN_BREAK && !hidden && opts.paras && doc.settings.odf.is_none() && (!buf.is_empty() || !out.inlines.is_empty());
+             if c == PAGE_BREAK || turns {
+                 if !hidden {
+                     out.push_text(&std::mem::take(&mut buf), &f);
+@@ -1267,7 +1263,11 @@
+     let left = rp.indent_left;
+     // Leaf: a level that gives no indent leaves the paragraph its style's, which the list's place
+     // would hide: here it is the paragraph's own.
+-    let unsaid = rp.numbering.filter(|n| n.num != 0).and_then(|n| doc.numbering.level(n.num, n.level)).map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
++    let unsaid = rp
++        .numbering
++        .filter(|n| n.num != 0)
++        .and_then(|n| doc.numbering.level(n.num, n.level))
++        .map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
+     let mut own = std::borrow::Cow::Borrowed(p);
+     if unsaid[0] && p.props.indent_left.is_none() && left != 0.0 {
+         own.to_mut().props.indent_left = Some(left);
+--- a/craft-odf/src/text/path.rs
++++ b/craft-odf/src/text/path.rs
+@@ -43,7 +43,11 @@
+     let paths: Vec<FreePath> = paths
+         .into_iter()
+         .take(MAX_PATHS)
+-        .map(|p| FreePath { pts: p.pts.into_iter().take(MAX_POINTS).map(|[x, y]| [x - x0, y - y0]).collect(), closed: p.closed })
++        .map(|p| FreePath {
++            pts: p.pts.into_iter().take(MAX_POINTS).map(|[x, y]| [x - x0, y - y0]).collect(),
++            closed: p.closed,
++            ..FreePath::default()
++        })
+         .filter(|p| !p.pts.is_empty())
+         .collect();
+     (!paths.is_empty()).then(|| Freeform { w: w.max(0.0), h: h.max(0.0), paths, ..Default::default() }.sanitized())
+@@ -53,7 +57,7 @@
+ pub(super) fn points(v: &str, closed: bool, vb: Option<[f32; 4]>) -> Option<Freeform> {
+     let n: Vec<f32> = numbers(v).collect();
+     let pts = n.as_chunks::<2>().0.iter().map(|c| [c[0], c[1]]).take(MAX_POINTS).collect();
+-    freeform(vec![FreePath { pts, closed }], vb)
++    freeform(vec![FreePath { pts, closed, ..FreePath::default() }], vb)
+ }
+ 
+ /// A regular polygon (§10.3.6) of `corners` corners in a `w` × `h` box, its first corner at the
+@@ -72,7 +76,7 @@
+             pts.push([(rx + rx * inner * b.cos()) as f32, (ry + ry * inner * b.sin()) as f32]);
+         }
+     }
+-    freeform(vec![FreePath { pts, closed: true }], Some([0.0, 0.0, w, h]))
++    freeform(vec![FreePath { pts, closed: true, ..FreePath::default() }], Some([0.0, 0.0, w, h]))
+ }
+ 
+ /// A path's SVG path data (`svg:d`, §19.523: moves, lines, cubic and quadratic curves and
+@@ -214,7 +218,7 @@
+     fn end(&mut self, closed: bool) {
+         let pts = std::mem::take(&mut self.cur);
+         if !pts.is_empty() && self.paths.len() < MAX_PATHS {
+-            self.paths.push(FreePath { pts, closed });
++            self.paths.push(FreePath { pts, closed, ..FreePath::default() });
+         }
+     }
+ 
+--- a/craft-wordmodel/src/connector.rs
++++ b/craft-wordmodel/src/connector.rs
+@@ -229,6 +229,12 @@
+     /// for saving; the shape is drawn flat.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub look_3d: Option<std::sync::Arc<String>>,
++    /// The DrawingML preset (`a:prstGeom`, with its adjust values) a file drew the shape with,
++    /// when its kind alone doesn't say it: saved back as it was. A preset with no kind of its own
++    /// is a freeform, its paths worked out from this one. Dropped when the shape is made another
++    /// kind.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub preset: Option<std::sync::Arc<String>>,
+ }
+ 
+ /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:
+--- a/craft-wordmodel/src/freeform.rs
++++ b/craft-wordmodel/src/freeform.rs
+@@ -71,6 +71,16 @@
+ pub struct FreePath {
+     pub pts: Vec<[f32; 2]>,
+     pub closed: bool,
++    /// Closed, but only its outline is drawn (`a:path fill="none"`).
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub no_fill: bool,
++    /// Only its inside is drawn (`a:path stroke="0"`).
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub no_stroke: bool,
++    /// Part of the figure the path before it starts, so filled as one with it: a hole in it when
++    /// it runs the other way around.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub joined: bool,
+ }
+ 
+ /// A freeform shape's geometry: paths in a `w` × `h` coordinate space that is stretched over the
+@@ -103,7 +113,7 @@
+ impl Freeform {
+     /// An ink stroke through `pts` (shape-local points, already in the `w` × `h` frame).
+     pub fn ink(tool: InkTool, w: f32, h: f32, pts: Vec<[f32; 2]>) -> Freeform {
+-        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
++        Freeform { w, h, paths: vec![FreePath { pts, ..FreePath::default() }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
+     }
+ 
+     /// The same geometry with non-finite points dropped, coordinates clamped, the counts capped
+@@ -187,7 +197,8 @@
+     fn hostile_geometry_is_sanitized() {
+         let mut pts = vec![[f32::NAN, 1.0], [2.0, f32::INFINITY], [1.0, 2.0], [1e30, -1e30]];
+         pts.extend(std::iter::repeat_n([3.0, 3.0], MAX_POINTS * 2));
+-        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None }.sanitized();
++        let f =
++            Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, ..FreePath::default() }], alpha: 7.0, ink: None, order: None }.sanitized();
+         assert_eq!((f.w, f.h, f.alpha), (0.0, 0.0, 1.0));
+         let p = &f.paths[0].pts;
+         assert_eq!(p.len(), MAX_POINTS);
+--- a/craft-wordmodel/src/parts.rs
++++ b/craft-wordmodel/src/parts.rs
+@@ -91,6 +91,11 @@
+     /// styles or the document defaults keeps it (Word, observed with synthetic documents).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub auto_color: Option<props::Rgb>,
++    /// How far in from the frame's sides (left, top, right, bottom) the shape keeps its text, in
++    /// 100000ths of the frame's width and height: a shape that isn't a rectangle has its text in
++    /// the rectangle its geometry gives (`a:rect`). `None` is the whole frame.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub area: Option<[u32; 4]>,
+ }
+ 
+ /// Word's default text box margins (left, top, right, bottom), EMU: 0.1" and 0.05".
+@@ -104,6 +109,14 @@
+         *self == TextBody::default()
+     }
+ 
++    /// How far in from the sides of a `w` × `h` frame (left, top, right, bottom) the text goes,
++    /// in points: its [`TextBody::area`] and the internal margins.
++    pub fn insets_in(&self, w: f32, h: f32) -> [f32; 4] {
++        let [l, t, r, b] = self.insets_pt();
++        let [al, at, ar, ab] = self.area.unwrap_or_default().map(|v| v.min(100_000) as f32 / 100_000.0);
++        [l + al * w, t + at * h, r + ar * w, b + ab * h]
++    }
++
+     /// The internal margins (left, top, right, bottom) in points.
+     pub fn insets_pt(&self) -> [f32; 4] {
+         self.inset.unwrap_or(TEXT_BOX_INSET).map(|v| v.min(MAX_TEXT_BOX_INSET) as f32 / 12_700.0)
+--- a/craft-wordmodel/src/picfx.rs
++++ b/craft-wordmodel/src/picfx.rs
+@@ -415,7 +415,7 @@
+         let shadow = Shadow { color: Rgb(1, 2, 3), distance: 11.0, blur: 23.0, ..Default::default() };
+         let effects = ShapeEffects { shadow: Some(shadow), glow: Some(Glow::default()), soft_edge: Some(9.0) };
+         let fx = PicFx::default().with_effects(effects);
+-        assert_eq!((fx.effects(), fx.clamped()), (effects, fx));
++        assert_eq!((fx.effects(), fx.clamped()), (effects, fx.clone()));
+         assert!(!fx.is_identity() && !fx.changes_pixels());
+         let wild = PicFx { soft_edge_emu: Some(u32::MAX), shadow: fx.shadow.map(|s| PicShadow { blur: u32::MAX, angle: i32::MIN, ..s }), ..fx };
+         assert_eq!(wild.effects(), wild.effects().sanitized());
+@@ -472,26 +472,26 @@
+     #[test]
+     fn recolor_changes_the_pixels_before_brightness_and_contrast() {
+         let with = |recolor: Recolor| PicFx { recolor, ..Default::default() };
+-        let run = |fx: PicFx, px: [u8; 4]| {
++        let run = |fx: &PicFx, px: [u8; 4]| {
+             let mut px = px;
+             fx.apply_rgba(&mut px);
+             px
+         };
+         let (navy, white) = (Rgb(0, 0, 128), Rgb(255, 255, 255));
+         let clear = with(Recolor { clear: Some(white), ..Default::default() });
+-        assert_eq!((run(clear, [255, 255, 255, 255])[3], run(clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
+-        let gray = run(with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
++        assert_eq!((run(&clear, [255, 255, 255, 255])[3], run(&clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
++        let gray = run(&with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
+         assert!(gray[0] == gray[1] && gray[1] == gray[2] && gray[3] == 9);
+         let duo = with(Recolor { duotone: Some((navy, white)), ..Default::default() });
+-        assert_eq!((run(duo, [0, 0, 0, 255]), run(duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
++        assert_eq!((run(&duo, [0, 0, 0, 255]), run(&duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
+         let two = Recolor { black_white: Some(75_000), ..Default::default() };
+-        assert_eq!((run(with(two), [180, 180, 180, 255]), run(with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
++        assert_eq!((run(&with(two), [180, 180, 180, 255]), run(&with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
+         // Half the brightness off: the white it made, not the picture's own grey, is darkened.
+         let dark = PicFx { recolor: two, ..PicFx::new(-50_000, 0, 0) };
+-        assert_eq!(run(dark, [200, 200, 200, 255]), run(PicFx::new(-50_000, 0, 0), [255; 4]));
++        assert_eq!(run(&dark, [200, 200, 200, 255]), run(&PicFx::new(-50_000, 0, 0), [255; 4]));
+         assert!(gray != [255, 0, 0, 9] && dark.changes_pixels() && dark.clamped() == dark);
+         for from in [i32::MIN, i32::MAX] {
+-            let _ = run(with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
++            let _ = run(&with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
+         }
+         assert!(!serde_json::to_string(&PicFx::default()).unwrap().contains("recolor"));
+     }
+--- a/craft-wordmodel/src/props/char_props.rs
++++ b/craft-wordmodel/src/props/char_props.rs
+@@ -508,6 +508,9 @@
+     /// [`Underline::Words`] skips them. Last, so that positional arguments keep their places.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub underline_words: Option<bool>,
++    /// No shading, even where the style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub no_shading: Option<bool>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -678,7 +681,7 @@
+ 
+     fn minus_text_style(&mut self, base: &CharProps) {
+         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
+-            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++            highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl, no_shading);
+     }
+ 
+     fn minus_run_visibility(&mut self, base: &CharProps) {
+@@ -747,6 +750,12 @@
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, underline_words, strike, double_strike, color,
+             highlight, shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        // A shading replaces a stated lack of one, and the other way round.
++        if patch.shading.is_some() {
++            self.no_shading = None;
++        } else if patch.no_shading == Some(true) {
++            (self.shading, self.no_shading) = (None, Some(true));
++        }
+     }
+ 
+     fn overlay_run_visibility(&mut self, patch: &CharProps) {
+--- a/craft-wordmodel/src/props/para_props.rs
++++ b/craft-wordmodel/src/props/para_props.rs
+@@ -589,6 +589,9 @@
+     /// item. Set only directly, never by a style.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub list_item: Option<u8>,
++    /// No shading, even where the style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub no_shading: Option<bool>,
+ }
+ 
+ impl ParaProps {
+@@ -601,6 +604,12 @@
+     fn overlay_layout(&mut self, patch: &ParaProps) {
+         overlay_fields!(self, patch; style, align, kashida, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
+             space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, shading, borders);
++        // A shading replaces a stated lack of one, and the other way round.
++        if patch.shading.is_some() {
++            self.no_shading = None;
++        } else if patch.no_shading == Some(true) {
++            (self.shading, self.no_shading) = (None, Some(true));
++        }
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+--- a/craft-wordmodel/src/props/table_props.rs
++++ b/craft-wordmodel/src/props/table_props.rs
+@@ -408,6 +408,9 @@
+     /// [`Table::is_laid`]: crate::Table::is_laid
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub laid: Option<f32>,
++    /// No shading, even where the table style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub no_shading: Option<bool>,
+ }
+ 
+ /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the

@@ -9,6 +9,12 @@ pub const MAX_LEN_PT: f32 = 14_400.0;
 /// `3mm`, `1pc`, `1pi`). `per_pt` is how many file units make a point when there's no unit
 /// suffix (20 for twips, 2 for half-points, 8 for eighths, 12700 for EMU). Returns points.
 pub fn measure(s: &str, per_pt: f32) -> Option<f32> {
+    measure_to(s, per_pt, MAX_LEN_PT)
+}
+
+/// [`measure`] with another bound than [`MAX_LEN_PT`]: the units of a group's own space, which a
+/// scale then turns into points, may be far finer.
+pub fn measure_to(s: &str, per_pt: f32, max: f32) -> Option<f32> {
     let t = s.trim();
     if t.is_empty() || t.len() > 40 {
         return None;
@@ -61,7 +67,7 @@ pub fn measure(s: &str, per_pt: f32) -> Option<f32> {
     if pt.is_nan() {
         return None;
     }
-    Some(pt.clamp(-f64::from(MAX_LEN_PT), f64::from(MAX_LEN_PT)) as f32)
+    Some(pt.clamp(-f64::from(max), f64::from(max)) as f32)
 }
 
 /// `w:line` under `lineRule="auto"`: the multiple of single line spacing, in 240ths (240 =
@@ -193,6 +199,9 @@ pub fn emu(pt: f32) -> String {
 
 /// Longest 3D look (`a:scene3d` and `a:sp3d`) kept from a file, in bytes; real ones are under 1 kB.
 pub(crate) const MAX_LOOK_3D: usize = 4096;
+/// Longest preset geometry (`a:prstGeom` with its adjust values) kept from a file, in bytes; real
+/// ones are under 1 kB.
+pub(crate) const MAX_PRESET: usize = 4096;
 
 #[cfg(test)]
 mod tests {

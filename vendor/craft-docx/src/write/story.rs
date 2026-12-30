@@ -16,6 +16,7 @@ use crate::xml::W;
 
 mod blocks;
 mod drawing;
+pub(crate) use drawing::preset_name;
 mod field;
 mod object;
 mod para;

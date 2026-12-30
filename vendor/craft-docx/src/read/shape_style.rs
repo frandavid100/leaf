@@ -8,6 +8,10 @@ use craft_wordmodel::para::ShapeKind;
 use craft_wordmodel::props::Rgb;
 use craft_wordmodel::wordart::{GradStop, MAX_STOPS};
 
+pub use super::freeform::Painted;
+use super::freeform::preset_geom;
+use craft_wordmodel::freeform::Freeform;
+
 use super::drawing_color::{color, color_alpha, fill as read_fill, fill_colour};
 use crate::units::{int, measure};
 use crate::xml::El;
@@ -17,8 +21,8 @@ use crate::xml::El;
 const THEME_LINE_WIDTHS: [f32; 3] = [0.5, 1.0, 1.5];
 
 /// The shape kind drawn for DrawingML preset geometry `prst` (ECMA-376 Part 1 §20.1.10.56).
-/// Presets WordCraft has no shape for are drawn as the nearest one it has: callouts as the box,
-/// round or cloud they point from, flowchart boxes as rectangles.
+/// One with no kind of its own has the nearest, for what goes by kind (connection sites, wrapping);
+/// it is drawn from its own geometry (`preset_geom`).
 pub(crate) fn preset_kind(prst: &str) -> ShapeKind {
     match prst {
         "roundRect"
@@ -52,14 +56,11 @@ pub(crate) fn preset_kind(prst: &str) -> ShapeKind {
     }
 }
 
-/// The shape kind drawn for a legacy VML preset shape type `spt` (`o:spt`, the MSOSPT numbers of
-/// [MS-ODRAW] §2.4.24): that of the DrawingML preset of the same shape, through [`preset_kind`],
-/// so a preset WordCraft has no shape for is drawn as the nearest one; None for shapes with no
-/// preset geometry (freeforms, WordArt text, picture frames) and numbers MSOSPT doesn't define.
-pub(crate) fn vml_preset_kind(spt: u32) -> Option<ShapeKind> {
-    let prst = match spt {
-        // A text box's shapetype: a text box even without text, as DrawingML's `txBox`.
-        202 => return Some(ShapeKind::TextBox),
+/// The DrawingML preset of a legacy shape type `spt` (VML's `o:spt`, a binary document's MSOSPT,
+/// [MS-ODRAW] §2.4.24). None for shapes with no preset geometry (freeforms, WordArt text, picture
+/// frames) and numbers MSOSPT doesn't define; `rect` for the few DrawingML has no equal of.
+fn mso_preset(spt: u32) -> Option<&'static str> {
+    Some(match spt {
         // Not primitive (freeform), WordArt text shapes, picture frame, host control.
         0 | 24..=31 | 75 | 136..=175 | 201 => return None,
         // Line and straight connector: corner to corner of the shape's box.
@@ -69,9 +70,16 @@ pub(crate) fn vml_preset_kind(spt: u32) -> Option<ShapeKind> {
         4 => "diamond",
         5 => "triangle",
         6 => "rtTriangle",
+        7 => "parallelogram",
+        9 => "hexagon",
+        10 => "octagon",
+        11 => "plus",
         12 => "star5",
         13 => "rightArrow",
+        15 => "homePlate",
+        16 => "cube",
         21 => "plaque",
+        22 => "can",
         23 => "donut",
         33 => "bentConnector2",
         34 => "bentConnector3",
@@ -81,34 +89,134 @@ pub(crate) fn vml_preset_kind(spt: u32) -> Option<ShapeKind> {
         38 => "curvedConnector3",
         39 => "curvedConnector4",
         40 => "curvedConnector5",
+        53 => "ribbon",
+        54 => "ribbon2",
+        55 => "chevron",
+        56 => "pentagon",
+        57 => "noSmoking",
         58 => "star8",
         59 => "star16",
         60 => "star32",
+        61 => "wedgeRectCallout",
         62 => "wedgeRoundRectCallout",
         63 => "wedgeEllipseCallout",
+        64 => "wave",
+        65 => "foldedCorner",
         66 => "leftArrow",
         67 => "downArrow",
         68 => "upArrow",
         69 => "leftRightArrow",
         70 => "upDownArrow",
+        71 => "irregularSeal1",
+        72 => "irregularSeal2",
+        73 => "lightningBolt",
         74 => "heart",
+        76 => "quadArrow",
+        77 => "leftArrowCallout",
+        78 => "rightArrowCallout",
+        79 => "upArrowCallout",
+        80 => "downArrowCallout",
+        81 => "leftRightArrowCallout",
+        82 => "upDownArrowCallout",
+        83 => "quadArrowCallout",
+        84 => "bevel",
+        85 => "leftBracket",
+        86 => "rightBracket",
+        87 => "leftBrace",
+        88 => "rightBrace",
+        89 => "leftUpArrow",
+        90 => "bentUpArrow",
+        91 => "bentArrow",
         92 => "star24",
         93 => "stripedRightArrow",
         94 => "notchedRightArrow",
+        95 => "blockArc",
+        96 => "smileyFace",
+        97 => "verticalScroll",
+        98 => "horizontalScroll",
+        99 => "circularArrow",
+        101 => "uturnArrow",
+        102 => "curvedRightArrow",
+        103 => "curvedLeftArrow",
+        104 => "curvedUpArrow",
+        105 => "curvedDownArrow",
         106 => "cloudCallout",
+        107 => "ellipseRibbon",
+        108 => "ellipseRibbon2",
+        109 => "flowChartProcess",
         110 => "flowChartDecision",
+        111 => "flowChartInputOutput",
+        112 => "flowChartPredefinedProcess",
+        113 => "flowChartInternalStorage",
+        114 => "flowChartDocument",
+        115 => "flowChartMultidocument",
         116 => "flowChartTerminator",
+        117 => "flowChartPreparation",
+        118 => "flowChartManualInput",
+        119 => "flowChartManualOperation",
         120 => "flowChartConnector",
+        121 => "flowChartPunchedCard",
+        122 => "flowChartPunchedTape",
+        123 => "flowChartSummingJunction",
+        124 => "flowChartOr",
+        125 => "flowChartCollate",
+        126 => "flowChartSort",
         127 => "flowChartExtract",
         128 => "flowChartMerge",
+        129 => "flowChartOfflineStorage",
         130 => "flowChartOnlineStorage",
+        131 => "flowChartMagneticTape",
+        132 => "flowChartMagneticDisk",
+        133 => "flowChartMagneticDrum",
+        134 => "flowChartDisplay",
+        135 => "flowChartDelay",
         176 => "flowChartAlternateProcess",
+        177 => "flowChartOffpageConnector",
+        183 => "sun",
+        184 => "moon",
+        185 => "bracketPair",
+        186 => "bracePair",
         187 => "star4",
-        // Every other preset is drawn as its box, as `preset_kind` does.
-        1..=201 => "rect",
+        188 => "doubleWave",
+        1..=202 => "rect",
         _ => return None,
+    })
+}
+
+/// The shape kind drawn for a legacy preset shape type `spt` (see [`mso_preset`]): that of the
+/// DrawingML preset of the same shape, through [`preset_kind`].
+pub fn mso_kind(spt: u32) -> Option<ShapeKind> {
+    // A text box's shapetype: a text box even without text, as DrawingML's `txBox`.
+    if spt == 202 { Some(ShapeKind::TextBox) } else { mso_preset(spt).map(preset_kind) }
+}
+
+/// What a legacy shape type is drawn from beyond its kind.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MsoShape {
+    /// Its geometry and the preset it is saved as, when no kind draws it.
+    pub own: Option<(Arc<Freeform>, Arc<String>)>,
+    /// How far in from each side it keeps its text (`TextBody::area`).
+    pub area: Option<[u32; 4]>,
+}
+
+/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first two adjust
+/// values, used where they mean the same as the DrawingML preset's: the tip of a callout, in
+/// 21600ths of the frame. The others take the preset's own.
+pub fn mso_shape(spt: u32, adj: [Option<i64>; 2], w: f32, h: f32, painted: Painted) -> MsoShape {
+    let Some(name) = mso_preset(spt).filter(|_| spt != 202) else { return MsoShape::default() };
+    let kind = preset_kind(name);
+    let adj: Vec<Option<i64>> = if matches!(spt, 61..=63 | 106) {
+        adj.iter().map(|v| v.map(|v| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600)).collect()
+    } else {
+        Vec::new()
     };
-    Some(preset_kind(prst))
+    let Some((f, area)) = preset_geom(name, &adj, w, h, painted).filter(|_| !kind.is_open() && name != "rect") else { return MsoShape::default() };
+    let own = !crate::write::preset_name(kind).eq(name) && name != "flowChartProcess";
+    let markup = || {
+        let gd = |(i, v): (usize, &Option<i64>)| v.map(|v| format!(r#"<a:gd name="adj{}" fmla="val {v}"/>"#, i + 1));
+        format!(r#"<a:prstGeom prst="{name}"><a:avLst>{}</a:avLst></a:prstGeom>"#, adj.iter().enumerate().filter_map(gd).collect::<String>())
+    };
+    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area) }
 }
 
 /// A shape's fill and outline.
@@ -482,21 +590,21 @@ mod tests {
 
     #[test]
     fn vml_presets_map_like_drawingml_presets() {
-        assert_eq!(vml_preset_kind(13), Some(ShapeKind::Arrow));
-        assert_eq!(vml_preset_kind(12), Some(ShapeKind::Star));
-        assert_eq!(vml_preset_kind(32), Some(ShapeKind::Line));
-        assert_eq!(vml_preset_kind(202), Some(ShapeKind::TextBox));
+        assert_eq!(mso_kind(13), Some(ShapeKind::Arrow));
+        assert_eq!(mso_kind(12), Some(ShapeKind::Star));
+        assert_eq!(mso_kind(32), Some(ShapeKind::Line));
+        assert_eq!(mso_kind(202), Some(ShapeKind::TextBox));
         // The nearest shape, as `preset_kind` gives it: left arrow, right triangle, four-point
         // star, rounded callout, elbow connector, a bevel (its box).
-        assert_eq!(vml_preset_kind(66), Some(ShapeKind::ArrowLeft));
-        assert_eq!(vml_preset_kind(6), Some(ShapeKind::RightTriangle));
-        assert_eq!(vml_preset_kind(187), Some(ShapeKind::Star));
-        assert_eq!(vml_preset_kind(62), Some(ShapeKind::RoundedRectangle));
-        assert_eq!(vml_preset_kind(34), Some(ShapeKind::ElbowConnector));
-        assert_eq!(vml_preset_kind(84), Some(ShapeKind::Rectangle));
+        assert_eq!(mso_kind(66), Some(ShapeKind::ArrowLeft));
+        assert_eq!(mso_kind(6), Some(ShapeKind::RightTriangle));
+        assert_eq!(mso_kind(187), Some(ShapeKind::Star));
+        assert_eq!(mso_kind(62), Some(ShapeKind::RoundedRectangle));
+        assert_eq!(mso_kind(34), Some(ShapeKind::ElbowConnector));
+        assert_eq!(mso_kind(84), Some(ShapeKind::Rectangle));
         // No preset geometry: freeform, WordArt text, picture frame, host control, out of range.
         for spt in [0, 24, 31, 136, 175, 75, 201, 203, u32::MAX] {
-            assert_eq!(vml_preset_kind(spt), None, "{spt}");
+            assert_eq!(mso_kind(spt), None, "{spt}");
         }
     }
 

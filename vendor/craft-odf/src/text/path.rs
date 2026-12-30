@@ -43,7 +43,11 @@ fn freeform(paths: Vec<FreePath>, vb: Option<[f32; 4]>) -> Option<Freeform> {
     let paths: Vec<FreePath> = paths
         .into_iter()
         .take(MAX_PATHS)
-        .map(|p| FreePath { pts: p.pts.into_iter().take(MAX_POINTS).map(|[x, y]| [x - x0, y - y0]).collect(), closed: p.closed })
+        .map(|p| FreePath {
+            pts: p.pts.into_iter().take(MAX_POINTS).map(|[x, y]| [x - x0, y - y0]).collect(),
+            closed: p.closed,
+            ..FreePath::default()
+        })
         .filter(|p| !p.pts.is_empty())
         .collect();
     (!paths.is_empty()).then(|| Freeform { w: w.max(0.0), h: h.max(0.0), paths, ..Default::default() }.sanitized())
@@ -53,7 +57,7 @@ fn freeform(paths: Vec<FreePath>, vb: Option<[f32; 4]>) -> Option<Freeform> {
 pub(super) fn points(v: &str, closed: bool, vb: Option<[f32; 4]>) -> Option<Freeform> {
     let n: Vec<f32> = numbers(v).collect();
     let pts = n.as_chunks::<2>().0.iter().map(|c| [c[0], c[1]]).take(MAX_POINTS).collect();
-    freeform(vec![FreePath { pts, closed }], vb)
+    freeform(vec![FreePath { pts, closed, ..FreePath::default() }], vb)
 }
 
 /// A regular polygon (§10.3.6) of `corners` corners in a `w` × `h` box, its first corner at the
@@ -72,7 +76,7 @@ pub(super) fn regular(corners: u32, concave: bool, sharpness: f32, w: f32, h: f3
             pts.push([(rx + rx * inner * b.cos()) as f32, (ry + ry * inner * b.sin()) as f32]);
         }
     }
-    freeform(vec![FreePath { pts, closed: true }], Some([0.0, 0.0, w, h]))
+    freeform(vec![FreePath { pts, closed: true, ..FreePath::default() }], Some([0.0, 0.0, w, h]))
 }
 
 /// A path's SVG path data (`svg:d`, §19.523: moves, lines, cubic and quadratic curves and
@@ -214,7 +218,7 @@ impl PathReader {
     fn end(&mut self, closed: bool) {
         let pts = std::mem::take(&mut self.cur);
         if !pts.is_empty() && self.paths.len() < MAX_PATHS {
-            self.paths.push(FreePath { pts, closed });
+            self.paths.push(FreePath { pts, closed, ..FreePath::default() });
         }
     }
 
