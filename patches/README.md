@@ -179,6 +179,13 @@ craft-odf, on top of the ones above. A second table of contents under its own ti
 engine's table, whose entries only the first gets back inside its field on saving; it now stays a
 field around its entries. An index that starts right after another isn't taken as its entries.
 
+### The empty line below an index
+
+[craft-libs-0.22-index-end.patch](craft-libs-0.22-index-end.patch) changes craft-docx, on top of the
+one above. Word ends an automatic index with a paragraph that only holds the end of the field, and
+shows it as an empty line. Opening joined it to the last entry, so everything below went up a line.
+It stays now as an empty paragraph; the field still ends with the last entry.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the
@@ -259,7 +266,7 @@ reader skipped much of what a file says, so it was lost on opening. Now it reads
 every DOC. The engine has the same field in its `doc` crate and lays it out: change both together.
 Its tests are in craft-doc-binary's `tests/formatting.rs`. Not proposed upstream yet.
 
-With all fifteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
+With all sixteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 ## Historical: WordCraft 0.17.0
