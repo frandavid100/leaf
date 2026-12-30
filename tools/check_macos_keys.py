@@ -24,7 +24,8 @@ PARTS = {
     "word/document.xml": f"<w:document {W}><w:body><w:p><w:r><w:t>one two three</w:t></w:r></w:p>"
     "</w:body></w:document>",
 }
-LEFT, RIGHT, DOWN, BACKSPACE, ESCAPE, ONE, TWO = 123, 124, 125, 51, 53, 18, 19
+LEFT, RIGHT, DOWN, BACKSPACE, ESCAPE = 123, 124, 125, 51, 53
+ONE, TWO, SLASH = 18, 19, 44
 failed = []
 
 
@@ -89,7 +90,12 @@ def system_menu(app):
     print("MENU", script(MENU + f"get {{name, enabled}} of {items}"), flush=True)
     for name, place in [("about", 1), ("preferences", 3), ("quit", -1)]:
         item = f"menu item {place} of menu 1 of menu bar item 2 of menu bar 1"
-        enabled = script(MENU + f"get enabled of {item}")
+        # System Events may not find the menu for a while after a dialog closes.
+        for _ in range(10):
+            enabled = script(MENU + f"get enabled of {item}")
+            if enabled:
+                break
+            time.sleep(3)
         good = enabled == "true"
         print("ok   " if good else "WRONG", f"the {name} entry works in the system menu", flush=True)
         if not good:
@@ -166,7 +172,7 @@ def main():
         time.sleep(4)
         picture("replace")
         press(ESCAPE)
-        press("/", "command")
+        press(SLASH, "command")
         time.sleep(15)
         picture("shortcuts")
         press(ESCAPE)
