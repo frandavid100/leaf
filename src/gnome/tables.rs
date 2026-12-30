@@ -1093,14 +1093,14 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
     if let Some(w) = find_widget(&root, "table-merge") {
         let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
         w.set_sensitive(merge);
-        w.set_tooltip_text((!merge).then_some(wordcraft_gnome::t!(
+        w.follow_tooltip((!merge).then_some(wordcraft_gnome::t!(
             "Select a rectangle of two or more whole cells."
         )));
     }
     if let Some(w) = find_widget(&root, "table-action-table.deleteCells") {
         let delete = doc.is_some_and(|d| wordcraft_gnome::tables::can_delete_cell(&d.session));
         w.set_sensitive(delete);
-        w.set_tooltip_text((!delete).then_some(wordcraft_gnome::t!(
+        w.follow_tooltip((!delete).then_some(wordcraft_gnome::t!(
             "Only one unmerged cell can be deleted, and its row must have others."
         )));
     }
@@ -1110,7 +1110,7 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
     {
         let reason = doc.and_then(|d| wordcraft_gnome::tables::join_unavailable(&d.session));
         w.set_sensitive(reason.is_none());
-        w.set_tooltip_text(reason);
+        w.follow_tooltip(reason);
     }
     if let Some(button) =
         find_widget(&root, "table-show-caption").and_then(|w| w.downcast::<gtk::CheckButton>().ok())
@@ -1126,7 +1126,7 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
         button.set_sensitive(
             body && doc.is_some_and(|d| !wordcraft_engine::cmd::protect::enforced(&d.session.doc)),
         );
-        button.set_tooltip_text((!body).then_some(wordcraft_gnome::t!(
+        button.follow_tooltip((!body).then_some(wordcraft_gnome::t!(
             "Captions are available in the document body."
         )));
         button.set_active(shown);

@@ -682,13 +682,13 @@ impl QuickTools {
             .map(|s| s.name.as_str())
             .unwrap_or(wordcraft_gnome::t!("Mixed"));
         self.style_name.set_text(name);
-        self.style_name.set_tooltip_text(Some(name));
+        self.style_name.follow_tooltip(Some(name));
         if let Some(menu) = self
             .style_name
             .ancestor(gtk::MenuButton::static_type())
             .and_downcast::<gtk::MenuButton>()
         {
-            menu.set_tooltip_text(Some(name));
+            menu.follow_tooltip(Some(name));
             accessible_name(&menu, name);
         }
         drop(current);
@@ -709,7 +709,7 @@ impl QuickTools {
                         _ => None,
                     };
                     if let Some(source) = source {
-                        widget.set_tooltip_text(source.tooltip_text().as_deref());
+                        widget.follow_tooltip(source.tooltip_text().as_deref());
                     }
                 }
             }
@@ -770,7 +770,7 @@ impl QuickTools {
                         || id.starts_with("cell-"))
                 {
                     if !widget.is_sensitive() {
-                        widget.set_tooltip_text(Some(if id.starts_with("image-") {
+                        widget.follow_tooltip(Some(if id.starts_with("image-") {
                             wordcraft_gnome::t!("Select an image in the document to edit it.")
                         } else {
                             wordcraft_gnome::t!("Place the cursor in a table.")
@@ -854,10 +854,12 @@ impl QuickTools {
             .and_then(|w| w.child())
             .and_downcast::<gtk::Image>()
         {
-            image.set_icon_name(Some(icon));
+            if image.icon_name().as_deref() != Some(icon) {
+                image.set_icon_name(Some(icon));
+            }
         }
         self.alignment
-            .set_tooltip_text(Some(&wordcraft_gnome::i18n::interpolate(
+            .follow_tooltip(Some(&wordcraft_gnome::i18n::interpolate(
                 wordcraft_gnome::t!("Alignment: {value}"),
                 &[("value", label.into())],
             )));

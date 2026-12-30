@@ -8,6 +8,20 @@ pub(super) fn clear_box(parent: &gtk::Box) {
 }
 
 /// Find a named native widget in a contained panel or diagnostic fixture.
+/// GTK looks for the pointer again whenever a tooltip is set, even to the same text, and
+/// waits for the display to answer. Controls that follow the cursor are refreshed on every
+/// key, so they only set a tooltip that changes.
+pub(super) trait FollowingTooltip {
+    fn follow_tooltip(&self, text: Option<&str>);
+}
+impl<W: IsA<gtk::Widget>> FollowingTooltip for W {
+    fn follow_tooltip(&self, text: Option<&str>) {
+        if self.tooltip_text().as_deref() != text {
+            self.set_tooltip_text(text);
+        }
+    }
+}
+
 pub(super) fn find_widget(root: &impl IsA<gtk::Widget>, name: &str) -> Option<gtk::Widget> {
     let root = root.as_ref();
     if root.widget_name() == name {

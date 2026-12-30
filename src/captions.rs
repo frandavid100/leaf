@@ -44,6 +44,11 @@ fn tables(doc: &Document) -> Vec<Path> {
     out
 }
 
+fn marks_caption(object: &InlineObject) -> bool {
+    matches!(object, InlineObject::BookmarkStart { name }
+        if identifier(name, CAPTION).or_else(|| identifier(name, OBJECT)).is_some())
+}
+
 /// Ambiguous, copied or deleted anchors never acquire a nearby object by guess.
 pub fn all(doc: &Document) -> Vec<Caption> {
     let mut owners: HashMap<String, Vec<Target>> = HashMap::new();
@@ -52,6 +57,10 @@ pub fn all(doc: &Document) -> Vec<Caption> {
         let Some(p) = doc.para(StoryRef::Body, &path) else {
             continue;
         };
+        // Finding where the objects are walks all the text; most paragraphs have no mark of ours.
+        if !p.objects.iter().any(marks_caption) {
+            continue;
+        }
         let objects: Vec<_> = p.objects_with_offsets().collect();
         for (off, object) in &objects {
             let InlineObject::BookmarkStart { name } = object else {
@@ -95,6 +104,9 @@ pub fn all(doc: &Document) -> Vec<Caption> {
                 }
             }
         }
+    }
+    if captions.is_empty() {
+        return Vec::new();
     }
     for path in tables(doc) {
         if let Some(t) = doc.table(StoryRef::Body, &path) {

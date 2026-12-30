@@ -75,6 +75,8 @@ pub(super) struct SpellReview {
     pub(super) queued: Cell<bool>,
     worker_cancel: RefCell<Option<Arc<AtomicBool>>>,
     snapshot: RefCell<Option<wordcraft_doc::Document>>,
+    // What the listed findings were found with, besides the document.
+    rules: Cell<Option<proofing::Rules>>,
     cards: RefCell<Vec<(ProofIssue, Vec<String>, gtk::Widget)>>,
 }
 impl SpellReview {
@@ -107,8 +109,28 @@ impl SpellReview {
                 let mut retained = Vec::new();
                 let mut choices = Vec::new();
                 let mut paragraphs: Vec<(Pos, Vec<ProofIssue>)> = Vec::new();
+                let rules = Some(proofing::Rules::of(&d.session));
+                let same_rules = self.rules.replace(rules) == rules
+                    && old
+                        .as_ref()
+                        .is_some_and(|old| Arc::ptr_eq(&old.styles, &d.session.doc.styles));
                 if let Some(old) = old.as_ref().filter(|_| same_doc) {
                     for (index, issue) in self.issues.borrow().iter().enumerate() {
+                        let paragraph = old.para_at(&issue.start);
+                        let changed = paragraph != d.session.doc.para_at(&issue.start);
+                        // The same paragraph under the same rules has the same findings.
+                        // Checking each one again on every key slows typing down.
+                        if !changed && same_rules && paragraph.is_some() {
+                            choices.push(
+                                self.choices
+                                    .borrow()
+                                    .get(index)
+                                    .cloned()
+                                    .unwrap_or_default(),
+                            );
+                            retained.push(issue.clone());
+                            continue;
+                        }
                         let Some(next) = proofing::remap_issue(old, &d.session.doc, issue) else {
                             continue;
                         };
@@ -127,8 +149,6 @@ impl SpellReview {
                             .1
                             .contains(&next)
                         {
-                            let changed =
-                                old.para_at(&issue.start) != d.session.doc.para_at(&next.start);
                             choices.push(if changed {
                                 proofing::suggestions(&mut d.session, &next)
                             } else {
@@ -195,11 +215,17 @@ impl SpellReview {
             return;
         }
         self.queued.set(false);
-        let Some((doc, prefs)) = ui
+        let Some((doc, prefs, rules)) = ui
             .current
             .borrow()
             .as_ref()
-            .map(|d| (d.session.doc.clone(), d.session.prefs.clone()))
+            .map(|d| {
+                (
+                    d.session.doc.clone(),
+                    d.session.prefs.clone(),
+                    proofing::Rules::of(&d.session),
+                )
+            })
         else {
             return;
         };
@@ -251,6 +277,7 @@ impl SpellReview {
                     if document_identity(&ui) == identity && s.generation.get() == generation {
                         s.identity.set(identity);
                         s.checked.set(identity);
+                        s.rules.set(Some(rules));
                         s.snapshot
                             .replace(ui.current.borrow().as_ref().map(|d| d.session.doc.clone()));
                         let (issues, choices): (Vec<_>, Vec<_>) = issues
@@ -607,6 +634,7 @@ pub(super) fn install_spelling(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Sp
         queued: Cell::new(false),
         worker_cancel: RefCell::new(None),
         snapshot: RefCell::new(None),
+        rules: Cell::new(None),
         cards: RefCell::new(Vec::new()),
     });
     let weak = Rc::downgrade(&s);

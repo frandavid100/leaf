@@ -142,7 +142,7 @@ impl PicturePopover {
         });
         self.caption.set_sensitive(body && writable);
         self.caption
-            .set_tooltip_text((target.is_some() && !body).then_some(wordcraft_gnome::t!(
+            .follow_tooltip((target.is_some() && !body).then_some(wordcraft_gnome::t!(
                 "Captions are available in the document body."
             )));
         if let Some((_, w, h)) = &target {
@@ -203,7 +203,7 @@ impl PicturePopover {
                     .set_active(wordcraft_engine::cmd::objects::moves_with_text(&float));
                 self.move_with_text
                     .set_sensitive(float.wrap != wordcraft_doc::para::Wrap::Inline);
-                self.move_with_text.set_tooltip_text(
+                self.move_with_text.follow_tooltip(
                     (float.wrap == wordcraft_doc::para::Wrap::Inline).then_some(
                         wordcraft_gnome::t!("Inline images move with the text automatically."),
                     ),

@@ -175,7 +175,7 @@ impl HistoryControls {
                 wordcraft_gnome::t!("Redo History")
             },
         );
-        self.redo.set_tooltip_text(Some(if repeat {
+        self.redo.follow_tooltip(Some(if repeat {
             wordcraft_gnome::t!("Repeat History")
         } else {
             wordcraft_gnome::t!("Redo History")
@@ -210,7 +210,7 @@ impl HistoryControls {
                 wordcraft_gnome::t!("Redo")
             },
         );
-        ui.redo_button.set_tooltip_text(Some(&keys::text(if repeat {
+        ui.redo_button.follow_tooltip(Some(&keys::text(if repeat {
             wordcraft_gnome::t!("Repeat Last Action")
         } else {
             wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")
