@@ -108,7 +108,16 @@ impl TextIndex {
             }
             let start = count;
             let mut images = Vec::new();
-            for (at, (off, ch)) in p.text.char_indices().enumerate() {
+            // Most paragraphs are read as they are. The whole document is read again on
+            // every key, so they are taken in one piece.
+            let special = |c: char| matches!(c, OBJ | '\0' | '\u{000b}' | '\u{000c}' | '\u{000e}');
+            let plain = !p.text.contains(special);
+            if plain {
+                out.text.push_str(&p.text);
+                count += p.text.chars().count() as u32;
+            }
+            let walked = if plain { "" } else { p.text.as_str() };
+            for (at, (off, ch)) in walked.char_indices().enumerate() {
                 if ch == OBJ
                     && let Some(text) = p.object_at(off).and_then(image_text)
                 {
@@ -136,12 +145,9 @@ impl TextIndex {
                 images,
             });
         }
-        out.bytes = out
-            .text
-            .char_indices()
-            .map(|(i, _)| i)
-            .chain(std::iter::once(out.text.len()))
-            .collect();
+        out.bytes = Vec::with_capacity(count as usize + 1);
+        out.bytes.extend(out.text.char_indices().map(|(i, _)| i));
+        out.bytes.push(out.text.len());
         out
     }
     pub fn text(&self) -> &str {
@@ -292,24 +298,99 @@ impl TextIndex {
         if self.text == next.text {
             return None;
         }
-        let prefix = self
-            .text
-            .chars()
-            .zip(next.text.chars())
-            .take_while(|(a, b)| a == b)
-            .count() as u32;
-        let suffix = self
-            .text
-            .chars()
+        let (old, new) = (self.text.as_bytes(), next.text.as_bytes());
+        let same = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+        // A character that only begins the same is a different one.
+        let prefix = self.bytes.partition_point(|b| *b <= same) - 1;
+        let start = self.bytes[prefix];
+        let same = old[start..]
+            .iter()
             .rev()
-            .take((self.len() - prefix) as usize)
-            .zip(next.text.chars().rev().take((next.len() - prefix) as usize))
+            .zip(new[start..].iter().rev())
             .take_while(|(a, b)| a == b)
-            .count() as u32;
+            .count();
+        let first = self.bytes.partition_point(|b| *b < old.len() - same);
+        let suffix = self.len() - first as u32;
+        let prefix = prefix as u32;
         Some(Change {
             start: prefix,
             old_end: self.len() - suffix,
             new_end: next.len() - suffix,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn index(text: &str) -> TextIndex {
+        TextIndex::new(&Document::from_text(text), StoryRef::Body)
+    }
+    /// The change as the characters say it, one by one.
+    fn slow_change(a: &str, b: &str) -> Option<Change> {
+        let (a, b): (Vec<_>, Vec<_>) = (a.chars().collect(), b.chars().collect());
+        if a == b {
+            return None;
+        }
+        let prefix = a.iter().zip(&b).take_while(|(a, b)| a == b).count();
+        let suffix = a[prefix..]
+            .iter()
+            .rev()
+            .zip(b[prefix..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        Some(Change {
+            start: prefix as u32,
+            old_end: (a.len() - suffix) as u32,
+            new_end: (b.len() - suffix) as u32,
+        })
+    }
+    #[test]
+    fn changes_are_counted_in_whole_characters() {
+        let texts = [
+            "",
+            "a",
+            "aa",
+            "é",
+            "è",
+            "aé",
+            "éa",
+            "aéa",
+            "aèa",
+            "ñé\nñè",
+            "ñè\nñé",
+            "🙂",
+            "🙃",
+            "a🙂b",
+            "a🙃b",
+            "ab",
+            "línea\notra línea",
+            "línea\n\notra línea",
+        ];
+        for a in texts {
+            for b in texts {
+                let (a, b) = (index(a), index(b));
+                assert_eq!(a.change(&b), slow_change(a.text(), b.text()));
+            }
+        }
+    }
+    #[test]
+    fn plain_and_special_paragraphs_have_the_same_positions() {
+        let mut doc = Document::from_text("Año\nuno dos\nfin");
+        let p = Path::top(1);
+        doc.para_mut(StoryRef::Body, &p)
+            .unwrap()
+            .insert_text(3, "\u{000b}", &Default::default())
+            .unwrap();
+        let read = TextIndex::new(&doc, StoryRef::Body);
+        assert_eq!(read.text(), "Año\nuno\n dos\nfin");
+        assert_eq!(read.len(), read.text().chars().count() as u32);
+        let end = Pos {
+            story: StoryRef::Body,
+            path: Path::top(2),
+            off: 0,
+        };
+        assert_eq!(read.contents(read.offset(&end).unwrap(), 99), Some("fin"));
     }
 }

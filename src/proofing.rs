@@ -48,6 +48,20 @@ pub fn description(issue: &Issue) -> String {
     }
 }
 
+/// What decides a paragraph's findings besides the paragraph and the styles: the
+/// spelling preferences and the installed dictionaries.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Rules(wordcraft_engine::proof::Options, u64);
+
+impl Rules {
+    pub fn of(s: &Session) -> Self {
+        Self(
+            s.prefs.spelling(),
+            wordcraft_engine::proof::dictionary_generation(),
+        )
+    }
+}
+
 /// Findings for one canonical paragraph, also used to revalidate retained UI entries.
 pub fn paragraph_issues(s: &Session, pos: &Pos) -> Vec<Issue> {
     let Some(p) = s.doc.para_at(pos) else {

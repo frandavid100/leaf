@@ -30,7 +30,10 @@ pub(super) struct HistoryControls {
     redo_model: gio::Menu,
     pub(super) document_model: gio::Menu,
     pub(super) actions: gio::SimpleActionGroup,
+    listed: RefCell<Option<Listed>>,
 }
+/// What the closed menus list: the document, the steps to undo and redo, and those to repeat.
+type Listed = (u64, Vec<String>, Vec<String>, Option<Vec<String>>);
 pub(super) fn remember_repeat(ui: &Rc<Ui>) {
     if let Some(d) = ui.current.borrow().as_ref() {
         ui.repeat_action.borrow_mut().record(&d.session);
@@ -118,7 +121,10 @@ impl HistoryControls {
             }
         }
     }
-    pub(super) fn refresh(&self, ui: &Rc<Ui>) {
+    /// `opening` when a list is about to be shown: its entries name the document's revision,
+    /// so they are always written again then. While closed they only follow the steps, because
+    /// writing menus again on every key slows typing down.
+    pub(super) fn refresh(&self, ui: &Rc<Ui>, opening: bool) {
         let (undo, redo, identity) = ui
             .current
             .borrow()
@@ -144,6 +150,21 @@ impl HistoryControls {
         self.undo.set_sensitive(!undo.is_empty());
         let repeat = redo.is_empty() && repeat_available(ui);
         self.redo.set_sensitive(!redo.is_empty() || repeat);
+        let open = opening
+            || ui.document_menu_open.get()
+            || [&self.undo, &self.redo]
+                .iter()
+                .any(|b| b.popover().is_some_and(|p| p.is_visible()));
+        let listed = (
+            identity.0,
+            undo.clone(),
+            redo.clone(),
+            repeat.then(|| ui.repeat_action.borrow().descriptions().to_vec()),
+        );
+        if !open && self.listed.borrow().as_ref() == Some(&listed) {
+            return;
+        }
+        self.listed.replace(Some(listed));
         populate(&self.undo_model, &undo, identity, false);
         if repeat {
             self.redo_model.remove_all();
@@ -175,7 +196,7 @@ impl HistoryControls {
                 wordcraft_gnome::t!("Redo History")
             },
         );
-        self.redo.set_tooltip_text(Some(if repeat {
+        self.redo.follow_tooltip(Some(if repeat {
             wordcraft_gnome::t!("Repeat History")
         } else {
             wordcraft_gnome::t!("Redo History")
@@ -210,7 +231,7 @@ impl HistoryControls {
                 wordcraft_gnome::t!("Redo")
             },
         );
-        ui.redo_button.set_tooltip_text(Some(&keys::text(if repeat {
+        ui.redo_button.follow_tooltip(Some(&keys::text(if repeat {
             wordcraft_gnome::t!("Repeat Last Action")
         } else {
             wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")
@@ -338,8 +359,10 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         pop.insert_action_group("history", Some(&actions));
         let weak = Rc::downgrade(ui);
         pop.connect_show(move |_| {
-            if let Some(ui) = weak.upgrade() {
-                refresh_history_controls(&ui);
+            if let Some(ui) = weak.upgrade()
+                && let Some(h) = ui.history_controls.borrow().as_ref()
+            {
+                h.refresh(&ui, true);
             }
         });
         split.set_popover(Some(&pop));
@@ -352,10 +375,11 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         redo_model,
         document_model: gio::Menu::new(),
         actions,
+        listed: RefCell::new(None),
     })
 }
 pub(super) fn refresh_history_controls(ui: &Rc<Ui>) {
     if let Some(h) = ui.history_controls.borrow().as_ref() {
-        h.refresh(ui);
+        h.refresh(ui, false);
     }
 }

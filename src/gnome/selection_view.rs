@@ -405,7 +405,48 @@ pub(super) fn restart_caret(ui: &Rc<Ui>) {
     ui.caret_motion.borrow_mut().restart_blink(now);
     start_caret_animation(ui);
 }
+/// The canvas draws the caret itself, above the pages. Inside a page's drawing area, each
+/// frame of its fade or its glide painted that whole page again.
+pub(super) fn snapshot_caret(ui: &Rc<Ui>, canvas: &gtk::Widget, snapshot: &gtk::Snapshot) {
+    if !caret_is_shown(ui) {
+        return;
+    }
+    let motion = ui.caret_motion.borrow();
+    let Some(r) = motion.position() else { return };
+    let Ok(current) = ui.current.try_borrow() else {
+        return;
+    };
+    let Some((frame, z)) = current
+        .as_ref()
+        .and_then(|d| Some((d.page_frames.get(r.page)?, f64::from(d.page_zoom(r.page)))))
+    else {
+        return;
+    };
+    let Some(sheet) = frame.compute_bounds(canvas) else {
+        return;
+    };
+    let now = canvas.frame_clock().map_or(0, |c| c.frame_time());
+    let ink = if adw::StyleManager::default().is_dark() {
+        1.0
+    } else {
+        0.0
+    };
+    let color = gdk::RGBA::new(ink, ink, ink, caret_opacity(ui, now) as f32);
+    let density = f64::from(canvas.scale_factor().max(1));
+    let place = |v: f64| ((v * z * density).round() / density) as f32;
+    let length = |v: f64, least: f64| ((v * z * density).round().max(least) / density) as f32;
+    let caret = gtk::graphene::Rect::new(
+        sheet.x() + place(r.x),
+        sheet.y() + place(r.y),
+        length(r.width, 1.0),
+        length(r.height, 2.0),
+    );
+    if let Some(shown) = caret.intersection(&sheet) {
+        snapshot.append_color(&color, &shown);
+    }
+}
 fn start_caret_animation(ui: &Rc<Ui>) {
+    ui.document_box.queue_draw();
     let now = ui
         .document_box
         .frame_clock()
@@ -441,16 +482,7 @@ fn start_caret_animation(ui: &Rc<Ui>) {
         };
         let alpha = caret_opacity(&ui, now);
         if moving || (last_alpha.replace(alpha) - alpha).abs() > 0.001 {
-            if let Some(page) = ui.caret_motion.borrow().position().map(|r| r.page) {
-                if let Some(area) = ui
-                    .current
-                    .borrow()
-                    .as_ref()
-                    .and_then(|d| d.selection_areas.get(page))
-                {
-                    area.queue_draw();
-                }
-            }
+            ui.document_box.queue_draw();
         }
         if moving || ui.caret_motion.borrow().blinking(now, enabled, timeout) {
             glib::ControlFlow::Continue

@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use wordcraft_doc::{
-    CharProps, Document, Path, Pos, StoryRef, control::ContentControl, para::InlineObject,
+    Block, CharProps, Document, Path, Pos, StoryRef, control::ContentControl, para::InlineObject,
 };
 use wordcraft_engine::{CmdError, CmdResult, CommandSpec, Registry, Selection, Session};
 
@@ -44,14 +44,39 @@ fn tables(doc: &Document) -> Vec<Path> {
     out
 }
 
+fn marks_caption(object: &InlineObject) -> bool {
+    matches!(object, InlineObject::BookmarkStart { name }
+        if identifier(name, CAPTION).or_else(|| identifier(name, OBJECT)).is_some())
+}
+
+/// Whether any paragraph has a mark of ours. Asked several times per key, so it neither
+/// reads the text nor lists the paragraphs.
+fn any_marked(blocks: &wordcraft_doc::Blocks) -> bool {
+    blocks.iter().any(|block| match &**block {
+        Block::Para(p) => p.objects.iter().any(marks_caption),
+        Block::Table(t) => t
+            .rows
+            .iter()
+            .flat_map(|row| &row.cells)
+            .any(|cell| any_marked(&cell.blocks)),
+    })
+}
+
 /// Ambiguous, copied or deleted anchors never acquire a nearby object by guess.
 pub fn all(doc: &Document) -> Vec<Caption> {
+    if !any_marked(&doc.body) {
+        return Vec::new();
+    }
     let mut owners: HashMap<String, Vec<Target>> = HashMap::new();
     let mut captions: HashMap<String, Vec<Pos>> = HashMap::new();
     for path in doc.para_paths(StoryRef::Body) {
         let Some(p) = doc.para(StoryRef::Body, &path) else {
             continue;
         };
+        // Finding where the objects are walks all the text; most paragraphs have no mark of ours.
+        if !p.objects.iter().any(marks_caption) {
+            continue;
+        }
         let objects: Vec<_> = p.objects_with_offsets().collect();
         for (off, object) in &objects {
             let InlineObject::BookmarkStart { name } = object else {
@@ -95,6 +120,9 @@ pub fn all(doc: &Document) -> Vec<Caption> {
                 }
             }
         }
+    }
+    if captions.is_empty() {
+        return Vec::new();
     }
     for path in tables(doc) {
         if let Some(t) = doc.table(StoryRef::Body, &path) {

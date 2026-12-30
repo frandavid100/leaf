@@ -17,7 +17,7 @@ msgstr ""
 msgid "A bookmark with this name already exists."
 msgstr ""
 
-#: src/proofing.rs:300
+#: src/proofing.rs:314
 msgid "A dictionary with this name is already installed."
 msgstr ""
 
@@ -105,7 +105,7 @@ msgstr ""
 msgid "Alignment"
 msgstr ""
 
-#: src/gnome/format_bar.rs:861 src/gnome/paragraph.rs:516
+#: src/gnome/format_bar.rs:863 src/gnome/paragraph.rs:516
 msgid "Alignment: {value}"
 msgstr ""
 
@@ -185,7 +185,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:400
+#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:422
 msgid "Apply"
 msgstr ""
 
@@ -605,7 +605,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:281 src/gnome/spellcheck.rs:166 src/gnome/spellcheck.rs:213
+#: src/gnome/review.rs:281 src/gnome/spellcheck.rs:186 src/gnome/spellcheck.rs:234
 msgid "Checking…"
 msgstr ""
 
@@ -921,7 +921,7 @@ msgstr ""
 msgid "Correction"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:455
+#: src/gnome/spellcheck.rs:477
 msgid "Correction Options"
 msgstr ""
 
@@ -1569,7 +1569,7 @@ msgstr ""
 msgid "Elements"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1271
+#: src/gnome/format_bar.rs:1276
 msgid "Elements and More Formatting"
 msgstr ""
 
@@ -1941,7 +1941,7 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1279 src/gnome/menus.rs:884 src/gnome/review.rs:343
+#: src/gnome/format_bar.rs:1284 src/gnome/menus.rs:884 src/gnome/review.rs:343
 msgid "Formatting"
 msgstr ""
 
@@ -2005,7 +2005,7 @@ msgstr ""
 msgid "Go to Page…"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:359
+#: src/gnome/spellcheck.rs:381
 msgid "Grammar Correction"
 msgstr ""
 
@@ -2141,7 +2141,7 @@ msgstr ""
 msgid "If you continue without saving, your changes will be lost."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:420
+#: src/gnome/spellcheck.rs:442
 msgid "Ignore"
 msgstr ""
 
@@ -2149,7 +2149,7 @@ msgstr ""
 msgid "Ignore All"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:423
+#: src/gnome/spellcheck.rs:445
 msgid "Ignore This Occurrence"
 msgstr ""
 
@@ -2545,7 +2545,7 @@ msgstr ""
 msgid "Language, font and templates"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:307
+#: src/gnome/spellcheck.rs:329
 msgid "Languages without installed dictionaries are skipped."
 msgstr ""
 
@@ -2577,7 +2577,7 @@ msgstr ""
 msgid "Leaf can't check this kind of password."
 msgstr ""
 
-#: src/proofing.rs:317
+#: src/proofing.rs:331
 msgid "Leaf cannot use a dictionary with this language or file name."
 msgstr ""
 
@@ -3021,7 +3021,7 @@ msgstr ""
 msgid "No application could open the PDF"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:304
+#: src/gnome/spellcheck.rs:326
 msgid "No corrections found in text with available proofing tools."
 msgstr ""
 
@@ -3201,7 +3201,7 @@ msgstr ""
 msgid "Open…"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1061 src/gnome/format_bar.rs:1137 src/gnome/text_palette.rs:108
+#: src/gnome/format_bar.rs:1066 src/gnome/format_bar.rs:1142 src/gnome/text_palette.rs:108
 msgid "Options for {label}"
 msgstr ""
 
@@ -3281,11 +3281,11 @@ msgstr ""
 msgid "Page setup of some sections"
 msgstr ""
 
-#: src/gnome/tab.rs:24 src/gnome/tab.rs:181 src/gnome/tab.rs:182 src/gnome/tab.rs:184 src/gnome/tab.rs:213 src/gnome/view.rs:41 src/gnome/word_count.rs:69
+#: src/gnome/tab.rs:24 src/gnome/tab.rs:181 src/gnome/tab.rs:182 src/gnome/tab.rs:184 src/gnome/tab.rs:213 src/gnome/view.rs:52 src/gnome/word_count.rs:69
 msgid "Pages"
 msgstr ""
 
-#: src/gnome/diagnostics/sweep20.rs:620 src/gnome/view.rs:34
+#: src/gnome/diagnostics/sweep20.rs:620 src/gnome/view.rs:45
 msgid "Pages: {current} of {total}"
 msgstr ""
 
@@ -3525,7 +3525,7 @@ msgstr ""
 msgid "Recovery did not finish in time."
 msgstr ""
 
-#: src/gnome/view.rs:605
+#: src/gnome/view.rs:616
 msgid "Recovery: {e}"
 msgstr ""
 
@@ -3533,15 +3533,15 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: src/gnome/history.rs:200 src/gnome/history.rs:210 src/gnome/menus.rs:853 src/gnome/tab.rs:289
+#: src/gnome/history.rs:221 src/gnome/history.rs:231 src/gnome/menus.rs:853 src/gnome/tab.rs:289
 msgid "Redo"
 msgstr ""
 
-#: src/gnome/history.rs:216 src/gnome/tab.rs:293
+#: src/gnome/history.rs:237 src/gnome/tab.rs:293
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:175 src/gnome/history.rs:181 src/gnome/history.rs:331
+#: src/gnome/history.rs:196 src/gnome/history.rs:202 src/gnome/history.rs:352
 msgid "Redo History"
 msgstr ""
 
@@ -3577,7 +3577,7 @@ msgstr ""
 msgid "Reject Changes"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:385
+#: src/gnome/spellcheck.rs:407
 msgid "Remove"
 msgstr ""
 
@@ -3645,11 +3645,11 @@ msgstr ""
 msgid "Repeat Header Rows"
 msgstr ""
 
-#: src/gnome/history.rs:173 src/gnome/history.rs:179
+#: src/gnome/history.rs:194 src/gnome/history.rs:200
 msgid "Repeat History"
 msgstr ""
 
-#: src/gnome/history.rs:198 src/gnome/history.rs:208 src/gnome/history.rs:214 src/history.rs:314
+#: src/gnome/history.rs:219 src/gnome/history.rs:229 src/gnome/history.rs:235 src/history.rs:314
 msgid "Repeat Last Action"
 msgstr ""
 
@@ -4145,7 +4145,7 @@ msgstr ""
 msgid "Select an image in the document to edit it."
 msgstr ""
 
-#: src/captions.rs:673
+#: src/captions.rs:701
 msgid "Select an image or place the cursor in a table to insert a caption."
 msgstr ""
 
@@ -4165,7 +4165,7 @@ msgstr ""
 msgid "Select the documents to save. Changes in unchecked documents will be discarded."
 msgstr ""
 
-#: src/proofing.rs:268
+#: src/proofing.rs:282
 msgid "Select the matching .aff and .dic files for one Hunspell dictionary."
 msgstr ""
 
@@ -4417,7 +4417,7 @@ msgstr ""
 msgid "Special"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:357
+#: src/gnome/spellcheck.rs:379
 msgid "Spelling Correction"
 msgstr ""
 
@@ -4425,7 +4425,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:569 src/gnome/workspace.rs:427
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:591 src/gnome/workspace.rs:427
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -4545,7 +4545,7 @@ msgstr ""
 msgid "Suggesting"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:390
+#: src/gnome/spellcheck.rs:412
 msgid "Suggestion: {text}"
 msgstr ""
 
@@ -4737,7 +4737,7 @@ msgstr ""
 msgid "Text Highlight Color"
 msgstr ""
 
-#: src/proofing.rs:222
+#: src/proofing.rs:236
 msgid "Text Language"
 msgstr ""
 
@@ -4809,7 +4809,7 @@ msgstr ""
 msgid "The document changed. Reopen the font list."
 msgstr ""
 
-#: src/gnome/view.rs:617
+#: src/gnome/view.rs:628
 msgid "The document contains no pages"
 msgstr ""
 
@@ -5025,7 +5025,7 @@ msgstr ""
 msgid "The selection has its own margins."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:280
+#: src/gnome/spellcheck.rs:302
 msgid "The spelling check could not finish."
 msgstr ""
 
@@ -5045,7 +5045,7 @@ msgstr ""
 msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
 msgstr ""
 
-#: src/gnome/context.rs:812 src/proofing.rs:163 src/proofing.rs:173 src/proofing.rs:181
+#: src/gnome/context.rs:812 src/proofing.rs:177 src/proofing.rs:187 src/proofing.rs:195
 msgid "The text has changed. Check it again."
 msgstr ""
 
@@ -5285,7 +5285,7 @@ msgstr ""
 msgid "Underline Color"
 msgstr ""
 
-#: src/gnome/history.rs:195 src/gnome/menus.rs:852 src/gnome/tab.rs:286 src/gnome/widgets.rs:51
+#: src/gnome/history.rs:216 src/gnome/menus.rs:852 src/gnome/tab.rs:286 src/gnome/widgets.rs:87
 msgid "Undo"
 msgstr ""
 
@@ -5293,7 +5293,7 @@ msgstr ""
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:333
+#: src/gnome/history.rs:354
 msgid "Undo History"
 msgstr ""
 
@@ -5373,7 +5373,7 @@ msgstr ""
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
-#: src/preferences.rs:104 src/proofing.rs:208
+#: src/preferences.rs:104 src/proofing.rs:222
 msgid "Use a language tag such as es-ES or en-GB."
 msgstr ""
 
@@ -5513,7 +5513,7 @@ msgstr ""
 msgid "Words: {total}"
 msgstr ""
 
-#: src/proofing.rs:197
+#: src/proofing.rs:211
 msgid "Write a single word"
 msgstr ""
 
@@ -5585,7 +5585,7 @@ msgstr ""
 msgid "lowercase"
 msgstr ""
 
-#: src/gnome/history.rs:86 src/history.rs:297
+#: src/gnome/history.rs:89 src/history.rs:297
 msgid "{action} ({count} steps)"
 msgstr ""
 
@@ -5613,7 +5613,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:759
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:749
 msgid "{current} of {total}"
 msgstr ""
 
