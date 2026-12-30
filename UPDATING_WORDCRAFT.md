@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `4ddfd73e7ebfbcb69d9687c674754a7b3f1fb404` of
+- Engine/doc/render: `6ec99b0214c8abd0255182fc28fb6c56a88e388d` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -96,6 +96,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Tables kept together | Own; storytold/wordcraft#7737 is open for a part of it | A heading goes with all the rows its table moves with, a last row can keep with what follows the table, and kept rows taller than a page start on a new one. | The engine's layout tests |
 | Text frames | Own; storytold/wordcraft#11698, #12382, #5630 and #2523 are open for parts of it | Paragraphs that share a frame go below each other in it, and body frames anchored to the text stand where they say with the text around them. The frame of a whole table leaves its text in the cells. | The engine's layout tests |
 | Looks of pictures and picture bullets | Own; it goes with the kept pictures patch in `vendor/`: change both together. storytold/craft-libs#10335 and storytold/wordcraft#2645 are open for shadows and soft edges, and storytold/craft-libs#11067 for the bullets | Color changes, shadow, glow and soft edges that Word gives a picture are drawn, in PDF files too, and so are the pictures lists use as bullets, as tall as the bullet's font. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render tests |
+| Pattern fills and 3D looks | Own; it goes with the pattern fills patch in `vendor/`: change both together | Shapes are filled with Word's preset patterns, in PDF files too. The bevels of pictures and shapes are kept for saving and not drawn. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render and PDF tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

@@ -135,6 +135,7 @@ impl Writer<'_> {
         if !effects.is_empty() {
             effect_list(w, &effects);
         }
+        look_3d(w, fx.look_3d.as_deref());
         w.close("pic:spPr");
         w.close("pic:pic");
     }
@@ -262,6 +263,7 @@ impl Writer<'_> {
             }
         }
         effect_list(w, effects);
+        look_3d(w, extra.look_3d.as_deref());
         w.close("wps:spPr");
         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
         // from another (Create Link) shows the rest of that box's text: it names the chain and
@@ -658,6 +660,16 @@ fn effect_list(w: &mut W, effects: &ShapeEffects) {
     w.close("a:effectLst");
 }
 
+/// A kept 3D look (`a:scene3d`, `a:sp3d`), when it still reads as one.
+fn look_3d(w: &mut W, look: Option<&String>) {
+    let Some(look) = look.filter(|l| l.len() <= crate::units::MAX_LOOK_3D) else { return };
+    let xml = format!(r#"<look xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">{look}</look>"#);
+    let Ok(look) = crate::xml::parse(xml.as_bytes()) else { return };
+    for part in ["a:scene3d", "a:sp3d"].iter().filter_map(|name| look.child(name)) {
+        w.raw(&part.to_xml());
+    }
+}
+
 fn xfrm(w: &mut W, (x, y): (f32, f32), cw: f32, ch: f32, spin: craft_wordmodel::geom::Spin) {
     w.open("a:xfrm", &spin_attrs(spin).iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
     w.empty("a:off", &[("x", &emu(x)), ("y", &emu(y))]);
@@ -722,7 +734,7 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
 }
 
 /// A shape's fill: `a:solidFill` (with `a:alpha` when transparent), `a:gradFill` with everything
-/// read from the file, or `a:noFill`.
+/// read from the file, `a:pattFill`, or `a:noFill`.
 pub(super) fn write_fill(w: &mut W, f: Option<&Fill>) {
     let pct = |v: f32| n((v * 1000.0).round() as i64);
     let color = |w: &mut W, c: Rgb, transparency: f32| {
@@ -782,6 +794,16 @@ pub(super) fn write_fill(w: &mut W, f: Option<&Fill>) {
                 w.empty("a:tileRect", &r.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
             }
             w.close("a:gradFill");
+        }
+        Some(Fill::Pattern(p)) => {
+            w.open("a:pattFill", &[("prst", &p.preset)]);
+            w.open("a:fgClr", &[]);
+            color(w, p.fg, p.fg_transparency);
+            w.close("a:fgClr");
+            w.open("a:bgClr", &[]);
+            color(w, p.bg, p.bg_transparency);
+            w.close("a:bgClr");
+            w.close("a:pattFill");
         }
     }
 }

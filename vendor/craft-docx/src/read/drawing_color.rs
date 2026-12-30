@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use craft_wordmodel::THEME_COLORS;
-use craft_wordmodel::fill::{Fill, Gradient, GradientFlip, GradientKind, PathShape};
+use craft_wordmodel::fill::{Fill, Gradient, GradientFlip, GradientKind, PathShape, Pattern};
 use craft_wordmodel::props::Rgb;
 use craft_wordmodel::wordart::{GradStop, MAX_STOPS};
 
@@ -99,13 +99,20 @@ pub(crate) fn color_alpha(e: &El, theme: &[Rgb], ph: Option<(Rgb, f32)>) -> Opti
     Some((Rgb(c.r, c.g, c.b), (100.0 - opacity).clamp(0.0, 100.0)))
 }
 
-/// Fill element `e` (`a:solidFill`, `a:gradFill`; a pattern as its foreground colour) as a
+/// Fill element `e` (`a:solidFill`, `a:gradFill`, `a:pattFill`) as a
 /// shape's fill; `None` for no fill, picture and group fills. `ph` as in [`color_alpha`].
 pub(crate) fn fill(e: &El, theme: &[Rgb], ph: Option<(Rgb, f32)>) -> Option<Fill> {
     let solid = |c: Option<&El>| c.and_then(|c| color_alpha(c, theme, ph)).map(|(color, transparency)| Fill::Solid { color, transparency });
     match e.name.as_str() {
         "a:solidFill" => solid(Some(e)),
-        "a:pattFill" => solid(e.child("a:fgClr")),
+        "a:pattFill" => {
+            let colour = |name: &str| e.child(name).and_then(|c| color_alpha(c, theme, ph));
+            let ((fg, fg_transparency), Some((bg, bg_transparency))) = (colour("a:fgClr")?, colour("a:bgClr")) else {
+                return solid(e.child("a:fgClr"));
+            };
+            let preset = e.attr("prst").unwrap_or_default().to_string();
+            Fill::Pattern(Arc::new(Pattern { preset, fg, fg_transparency, bg, bg_transparency })).sanitized()
+        }
         "a:gradFill" => {
             let pct = |v: Option<&str>| v.and_then(int).map_or(0.0, |v| v.clamp(-100_000_000, 100_000_000) as f32 / 1000.0);
             let rect = |r: Option<&El>| r.map_or([0.0; 4], |r| ["l", "t", "r", "b"].map(|k| pct(r.attr(k))));

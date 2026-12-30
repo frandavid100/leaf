@@ -36,7 +36,7 @@ pub const FX_MAX: i32 = 100_000;
 const MAX_SOFT_EDGE_EMU: i64 = crate::effects::MAX_SOFT_EDGE as i64 * 12_700;
 
 /// Per-picture effects (see the module docs).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PicFx {
     /// −100 000 (black) ..= 100 000 (white).
@@ -60,6 +60,10 @@ pub struct PicFx {
     /// A glow (`a:glow`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub glow: Option<PicGlow>,
+    /// The 3D look (`a:scene3d` and `a:sp3d`: bevels, light, camera) as the file writes it, kept
+    /// for saving; the picture is drawn flat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look_3d: Option<std::sync::Arc<String>>,
 }
 
 /// A picture's outer shadow: a [`Shadow`] in whole EMUs, thousandths of a percent and 60000ths of
@@ -271,13 +275,19 @@ impl PicFx {
             recolor: Recolor::default(),
             shadow: None,
             glow: None,
+            look_3d: None,
         }
     }
 
     /// The same corrections, each clamped to its range (for values that came from anywhere).
-    pub fn clamped(self) -> PicFx {
-        PicFx { outline: self.outline, recolor: self.recolor, ..PicFx::new(self.bright, self.contrast, self.transparency) }
-            .with_effects(self.effects())
+    pub fn clamped(&self) -> PicFx {
+        PicFx {
+            outline: self.outline,
+            recolor: self.recolor,
+            look_3d: self.look_3d.clone(),
+            ..PicFx::new(self.bright, self.contrast, self.transparency)
+        }
+        .with_effects(self.effects())
     }
 
     /// Sets and bounds the picture's soft-edge radius without changing its other effects.

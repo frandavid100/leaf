@@ -347,6 +347,7 @@ impl Reader<'_> {
             let compound = ln.and_then(|l| l.attr("cmpd")).map(CompoundLine::from_ooxml).unwrap_or_default();
             PicOutline::new(color, paint.stroke_width, dash, compound)
         });
+        fx.look_3d = look_3d(props);
         Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
     }
 
@@ -645,6 +646,7 @@ impl Reader<'_> {
             dash: crate::read::shape_style::line_dash(ln),
             cap: craft_wordmodel::connector::LineCap::from_ooxml(ln.and_then(|e| e.attr("cap")).unwrap_or("flat")),
             outline_fill: paint.outline_fill,
+            look_3d: look_3d(sppr),
             ..ShapeExtra::default()
         };
         // A rounded rectangle's own corner (`adj`, ECMA-376 §20.1.10.56), a frame's own border
@@ -905,6 +907,14 @@ fn wrap_polygon(e: &El) -> Option<craft_wordmodel::wrap::WrapPolygon> {
 /// What a graphic's items cost to keep and draw: one per item, plus one per path segment.
 fn graphic_work(items: &[GraphicItem]) -> usize {
     items.iter().map(|it| if let GraphicItem::Path { segs, .. } = it { segs.len() + 1 } else { 1 }).sum()
+}
+
+/// The 3D look of a picture or shape with properties `props`, as markup for saving: its
+/// `a:scene3d` and `a:sp3d` (ECMA-376 Part 1 §20.1.4.1.26 and §20.1.5.12). `None` without any, or
+/// with more than a real one holds.
+fn look_3d(props: Option<&El>) -> Option<Arc<String>> {
+    let look: String = ["a:scene3d", "a:sp3d"].iter().filter_map(|name| props?.child(name)).map(El::to_xml).collect();
+    (!look.is_empty() && look.len() <= crate::units::MAX_LOOK_3D).then(|| Arc::new(look))
 }
 
 /// A shape's `a:effectLst` (ECMA-376 Part 1 §20.1.8.26): its outer shadow, glow and soft edges.

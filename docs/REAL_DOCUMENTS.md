@@ -106,8 +106,8 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 - **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
   5,000 at first: space between cells (48) and text fitted to its cell (22), both saved since
   29/12/2026, color changes in pictures (41, all saved since 30/12/2026), shadows and other effects
-  (40, now 23), embedded files whose picture stays (21, now 2), picture bullets that a paragraph shows
-  (16, all saved) and pattern fills (10). Earlier counts here were higher because they
+  (40, now 6), embedded files whose picture stays (21, now 2), picture bullets that a paragraph shows
+  (16, all saved) and pattern fills (10, all saved). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
 - **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
   rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
