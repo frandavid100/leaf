@@ -73,7 +73,7 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Where most of the text is in a font other than Arial, Calibri, Cambria, Times New Roman or
   Courier New (10.7% of all), substitutes now take the missing font's room: 107 of 159 became
   141. In total 44 documents came closer to Word and 8 moved a page away.
-  The extreme cases are 2172 (3 pages, Leaf 1,235), 4136 (24, 341) and 0012 (40, 53).
+  The extreme cases are 4136 (24 pages, Leaf 340), 2172 (3, 58) and 0012 (40, 53).
 - **Several indexes.** 17 documents have more than one. Saving rewrote their lists of figures and
   tables without links, and a bibliography; now it leaves them alone. Update Indexes rebuilds each
   one: in those whose text hasn't changed since, the entries are the ones Word wrote, also for a
@@ -198,3 +198,28 @@ used were embedded (13 of the 5,000 DOCX), another document in that font mixes t
 
 Build `examples/real_documents` with the language data (`CRAFT_I18N_DIR`): without it, documents
 with automatic hyphenation come out with other pages.
+
+## Where pages end, 30/12/2026
+
+The 3,833 DOCX where Word recorded its page starts were compared again, one break at a time. Word
+also marks the row after one split between pages, halfway down the page: about 1,000 marks that say
+nothing and no longer count. Of the 25,824 starts left with text to find them by, Leaf has 20,435 in the same
+place, 179 more than before. 2,600 documents have all of them.
+
+| Cause | Nearer to Word | Further |
+| --- | ---: | ---: |
+| Lines in MS Gothic, SimSun and similar fonts, usually a check box | 52 | 13 |
+| Room above footnotes, only in documents made for Word 2013 or later | 16 | 5 |
+| Segoe UI Symbol, and blank fields wider than their cell | 14 | 1 |
+| Line breaks that clear a picture | 10 | 0 |
+| Rows where only some cells have borders | 8 | 0 |
+| A note's mark alone on the next line | 5 | 1 |
+| Continuous sections on other paper | 4 | 1 |
+| Floating tables raised a little | 2 | 0 |
+
+2817, with a picture as tall as the page in its header, has Word's 2 pages instead of 68; 3705 went
+from 31 to 13 (Word 7) and 2172 from 1,240 to 58 (Word 3).
+
+All 10,000 were opened, saved and reopened without a failure, and nothing new is lost. Page counts
+hardly tell: 1,441 of 1,542 DOCX have Word's (1,440 before) and 2,862 of 3,354 DOC (2,861). A page
+that ends right does not always change the count, and one line can.
