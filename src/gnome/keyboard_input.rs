@@ -16,12 +16,8 @@ pub(super) fn latin_key(
     if cfg!(target_os = "macos") && modifiers.contains(gdk::ModifierType::ALT_MASK) {
         // Option types another character, as if it were another layout.
         let level = i32::from(modifiers.contains(gdk::ModifierType::SHIFT_MASK));
-        let keys = display.map_keycode(keycode);
-        eprintln!(
-            "MACKEY {keycode} {modifiers:?} group {} {keys:?}",
-            controller.group()
-        );
-        return keys?
+        return display
+            .map_keycode(keycode)?
             .iter()
             .find(|(key, _)| key.group() == 0 && key.level() == level)
             .map(|(_, value)| *value);
@@ -79,6 +75,36 @@ fn activate_accelerator(
                     true
                 })
         })
+}
+
+/// The input method of GTK in a Mac keeps the shortcuts that the system doesn't know, such as
+/// Command+Option+1, and nobody else sees them. So it only gets what may be text.
+fn commands_before_input_method(
+    ui: &Rc<Ui>,
+    window: &ApplicationWindow,
+    controller: &gtk::EventControllerKey,
+) {
+    let first = gtk::EventControllerKey::new();
+    first.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let ui = Rc::downgrade(ui);
+    let controller = controller.downgrade();
+    first.connect_key_pressed(move |_, key, code, modifiers| {
+        if let (Some(ui), Some(controller)) = (ui.upgrade(), controller.upgrade()) {
+            eprintln!("MACKEY {key:?} {code} {modifiers:?}");
+            if ui.document_box.has_focus() {
+                // While a word is being composed, Control belongs to the input method.
+                let composing = !ui.input_context.preedit_string().0.is_empty();
+                let command = modifiers.contains(gdk::ModifierType::META_MASK)
+                    || (modifiers.contains(gdk::ModifierType::CONTROL_MASK) && !composing);
+                let input = (!command).then_some(&ui.input_context);
+                if controller.im_context().is_some() == command {
+                    controller.set_im_context(input);
+                }
+            }
+        }
+        glib::Propagation::Proceed
+    });
+    window.add_controller(first);
 }
 
 pub(super) fn install_keyboard_input(
@@ -166,6 +192,9 @@ pub(super) fn install_keyboard_input(
             );
         }
         let key_target = ui.sidebar.clone();
+        if cfg!(target_os = "macos") {
+            commands_before_input_method(&ui, window, &controller);
+        }
         controller.connect_key_pressed(glib::clone!(
             #[weak]
             ui,

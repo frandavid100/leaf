@@ -95,12 +95,14 @@ pub(super) fn window_action(
 ) {
     let action = gio::SimpleAction::new(name, None);
     let weak = Rc::downgrade(host);
-    action.connect_activate(move |_, _| {
+    action.connect_activate(move |action, _| {
         if let Some(h) = weak
             .upgrade()
             .filter(|h| h.window.visible_dialog().is_none())
         {
+            let start = std::time::Instant::now();
             callback(&h);
+            eprintln!("MACKEY action {} {:?}", action.name(), start.elapsed());
         }
     });
     host.window.add_action(&action);

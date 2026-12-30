@@ -96,7 +96,7 @@ def system_menu(app):
             failed.append(name)
         elif name != "quit":
             script(MENU + f"click {item}")
-            time.sleep(4)
+            time.sleep(15)
             picture(f"menu-{name}")
             press(ESCAPE)
             time.sleep(2)
@@ -170,7 +170,7 @@ def main():
         picture("replace")
         press(ESCAPE)
         press("/", "command")
-        time.sleep(4)
+        time.sleep(15)
         picture("shortcuts")
         press(ESCAPE)
         system_menu(app)
