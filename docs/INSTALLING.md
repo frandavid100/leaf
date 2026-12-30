@@ -10,23 +10,23 @@ testing Leaf. For the experimental Windows installer and portable ZIP, see
 
 ## Experimental Ubuntu deb
 
-For Ubuntu 26.10 amd64, an optional native deb package is available with alpha.49.
+For Ubuntu 26.10 amd64, an optional native deb package is available with beta.1.
 See [Ubuntu installation and validation](UBUNTU.md).
 
 ## Experimental AppImage
 
-An [AppImage of alpha.49](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-appimage.1) is available for x86_64. It includes GTK and libadwaita
+An [AppImage of beta.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.1-appimage.1) is available for x86_64. It includes GTK and libadwaita
 and needs glibc 2.39 or newer (Ubuntu 24.04, Fedora 40, Debian 13 or newer) and FUSE.
 Make the file executable and open it:
 
 ```sh
-chmod +x Leaf-0.1.0-alpha.49-x86_64.AppImage
-./Leaf-0.1.0-alpha.49-x86_64.AppImage
+chmod +x Leaf-0.1.0-beta.1-x86_64.AppImage
+./Leaf-0.1.0-beta.1-x86_64.AppImage
 ```
 
 If it reports a FUSE problem, install your distribution's FUSE package or add
 `--appimage-extract-and-run`. The AppImage runs without a sandbox, does not add itself
-to your launcher and has no automatic updates. AppImages are not built for every alpha.
+to your launcher and has no automatic updates. AppImages are not built for every version.
 
 ## Install from FlatPark
 
