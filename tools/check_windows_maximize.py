@@ -11,7 +11,11 @@ import tempfile
 import time
 from ctypes import wintypes
 
-user = ctypes.windll.user32
+user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
+user.GetDC.restype = wintypes.HDC
+user.GetDC.argtypes = [wintypes.HWND]
+user.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+gdi.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 user.SetProcessDPIAware()
 SYSCOMMAND, MAXIMIZE, RESTORE = 0x112, 0xF030, 0xF120
 SHOW_MAXIMIZED, SHOW_MINIMIZED, SHOW_RESTORED = 3, 6, 9
@@ -39,15 +43,59 @@ def find(pid):
     return found[0] if found else None
 
 
+class DeviceMode(ctypes.Structure):
+    _fields_ = [
+        ("name", wintypes.WCHAR * 32),
+        ("versions", wintypes.WORD * 2),
+        ("size", wintypes.WORD),
+        ("extra", wintypes.WORD),
+        ("fields", wintypes.DWORD),
+        ("printer", ctypes.c_byte * 16),
+        ("color", ctypes.c_short * 5),
+        ("form", wintypes.WCHAR * 32),
+        ("pixels", wintypes.WORD),
+        ("bits", wintypes.DWORD),
+        ("width", wintypes.DWORD),
+        ("height", wintypes.DWORD),
+        ("rest", wintypes.DWORD * 10),
+    ]
+
+
+def enlarge_screen():
+    """The screen of a GitHub runner is smaller than Leaf's window."""
+    mode = DeviceMode(size=ctypes.sizeof(DeviceMode))
+    mode.width, mode.height, mode.fields = 1920, 1080, 0x80000 | 0x100000
+    result = user.ChangeDisplaySettingsW(ctypes.byref(mode), 0)
+    print(f"screen: {user.GetSystemMetrics(0)} x {user.GetSystemMetrics(1)}, result {result}")
+
+
+def picture(window):
+    """Some points of what the window shows, enough to tell that its contents changed."""
+    x, y, width, height = rect(window)
+    screen = user.GetDC(None)
+    points = [
+        gdi.GetPixel(screen, x + width * i // 40, y + height * j // 20)
+        for i in range(1, 20)
+        for j in range(3, 18)
+    ]
+    user.ReleaseDC(None, screen)
+    return points
+
+
 def keeps(window, size):
     """Show and hide the sidebar, twice."""
     good = True
     for _ in range(4):
+        shown = picture(window)
         user.keybd_event(F9, 0, 0, 0)
         user.keybd_event(F9, 0, 2, 0)
         time.sleep(1.5)
-        good &= rect(window) == size
-        print(f"  F9: {rect(window)}, maximized {user.IsZoomed(window)}")
+        changed = sum(a != b for a, b in zip(shown, picture(window)))
+        good &= rect(window) == size and changed > 0
+        print(
+            f"  F9: {rect(window)}, maximized {user.IsZoomed(window)}, "
+            f"{changed} points changed"
+        )
     return good
 
 
@@ -109,6 +157,7 @@ def check(executable, name, maximize, restore):
 
 
 if __name__ == "__main__":
+    enlarge_screen()
     results = [check(sys.argv[1], name, *ways) for name, ways in WAYS.items()]
     if not all(results):
         sys.exit(1)
