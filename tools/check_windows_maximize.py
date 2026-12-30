@@ -82,18 +82,32 @@ def picture(window):
     return points
 
 
+CONTROL, ESCAPE = 0x11, 0x1B
+CHANGES = {
+    "sidebar": [F9],
+    "sidebar again": [F9],
+    "find": [CONTROL, ord("F")],
+    "close find": [ESCAPE],
+    "replace": [CONTROL, ord("H")],
+    "close replace": [ESCAPE],
+    "new document": [CONTROL, ord("N")],
+}
+
+
 def keeps(window, size):
-    """Show and hide the sidebar, twice."""
+    """Change what the window shows in several ways."""
     good = True
-    for _ in range(4):
+    for name, keys in CHANGES.items():
         shown = picture(window)
-        user.keybd_event(F9, 0, 0, 0)
-        user.keybd_event(F9, 0, 2, 0)
+        for key in keys:
+            user.keybd_event(key, 0, 0, 0)
+        for key in reversed(keys):
+            user.keybd_event(key, 0, 2, 0)
         time.sleep(1.5)
         changed = sum(a != b for a, b in zip(shown, picture(window)))
         good &= rect(window) == size and changed > 0
         print(
-            f"  F9: {rect(window)}, maximized {user.IsZoomed(window)}, "
+            f"  {name}: {rect(window)}, maximized {user.IsZoomed(window)}, "
             f"{changed} points changed"
         )
     return good
