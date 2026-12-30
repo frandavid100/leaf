@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `0e10fa59b94f024edcf96d1c981583561ef11511` of
+- Engine/doc/render: `35e449bba1db425697917e85748b3ff72db50016` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -49,7 +49,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Leaf #267 | Geometry from [storytold/wordcraft#5564](https://github.com/storytold/wordcraft/pull/5564) | Picture outlines as a property. It goes with the outline patch in `vendor/craft-docx` and `vendor/craft-wordmodel`: change both together. | `tests/image_properties.rs` |
 | Leaf #252 | Own | `underlineWords`: an underline of any line that skips the spaces. It goes with the words underline patch in the four vendored crates: change both together. | `tests/words_underline.rs` |
 | Section break | [storytold/wordcraft#12425](https://github.com/storytold/wordcraft/pull/12425) | Updating a table of contents keeps the section break that one of its paragraphs carried, and the text after its end. | `tests/real_documents.rs` |
-| Missing fonts | [storytold/wordcraft#12427](https://github.com/storytold/wordcraft/pull/12427), with more fonts | A substitute takes the average width and line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
+| Missing fonts | [storytold/wordcraft#12427](https://github.com/storytold/wordcraft/pull/12427), with more fonts and each letter's width | A substitute takes the width of each letter, where it was measured, or the average one, and the line height of the Word font it stands in for, and is chosen nearer to it. | `tests/word_fonts.rs` |
 | Anchor after a wide picture | [storytold/wordcraft#12426](https://github.com/storytold/wordcraft/pull/12426) | The anchor of a floating object takes no room, so it never starts a line; it sent its object to the next page. | `crates/layout/src/tests/picture_glue.rs`, `tools/real_documents.py` |
 | Older form fields | storytold/wordcraft#3778 (engine half, at 6251ce421) | Check boxes, lists and text entries of older Word forms can be read and filled in under forms protection. | `tests/forms.rs` |
 | Open sections of a form | Own, not proposed upstream yet | Sections that a protected form leaves unprotected (`w:formProt` off) can be edited. | `tests/forms.rs` |
@@ -88,6 +88,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Rows with Page break before | Own, not proposed upstream yet | A row whose first paragraph has Page break before starts a page, not only a table's first row. | The engine's layout tests |
 | Banners in Word 2010 headers | Own, not proposed upstream yet | In a header before Word 2013 mode, an object as wide as the text pushes the body below it, whatever its wrapping. | The engine's layout tests |
 | Spacing where a row splits | Own; storytold/wordcraft#11794 is open for it and does more | Where a page ends inside a row, a paragraph's last line stays only with room for the space after it, and a cell that would be left empty takes the whole row to the next page. | The engine's layout tests |
+| Border below a split row | Own; storytold/wordcraft#6640 is open for it and does more | Where a page ends inside a row, the table's bottom border is drawn there and needs its room below the lines that stay. | The engine's layout tests |
+| Objects wrapped in headers and footers | Own, not proposed upstream yet | Body text goes on beside a floating object of the page's header or footer that reaches it, and tables with no room start below, on every page. Before mode 15, only Tight and Through ones in a header. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

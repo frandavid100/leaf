@@ -239,10 +239,28 @@ and 7 further.
 | The empty line below an index | 5 | 1 |
 | Banners as wide as the page in Word 2010 headers | 2 | 0 |
 
-All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,446 of 1,542
+All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,442 of 1,542
 DOCX have Word's number of pages: 8 reach it, 3 leave it (1156, 1785 and 2913, all with as many
 breaks in place as before or more). Of the DOC, 4 reach it and 2 leave it.
 
 Tried and left as they were, because Word's marks say so: page break characters inside a table cell
 do nothing (honouring them, 14 nearer and 43 further), and the space after a cell's last paragraph
 goes with contextual spacing (keeping it, 1 and 11).
+
+### Fonts the computer lacks
+
+The next round: 351 more starts in Word's place, 110 documents nearer and 20 further.
+
+| Cause | Nearer to Word | Further |
+| --- | ---: | ---: |
+| Each letter as wide as in the missing font, not only the average | 70 | 4 |
+| Room for the border that closes a split row | 32 | 11 |
+| Objects in the header or footer that the text goes around | 17 | 3 |
+
+Of the documents mostly in Verdana, 43% had some page start out of place, and 51% of those in Foundry
+Form Sans; now 26% and 31%, like those in Arial (27%). The widths come from what 3,796 public PDF
+files of NapierOne record for each font's characters, one vote for each file. No font file was read.
+
+All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,450 of 1,542
+DOCX have Word's number of pages; counting those with fewer recorded breaks too, 33 reach it and 3
+leave it (0040, 3991 and 4802, the last two with more breaks in place than before).

@@ -1,5 +1,20 @@
 # Current state of Leaf
 
+## 30/12/2026 — fonts the computer lacks, for the release after alpha.49
+
+Against the page breaks Word recorded, 110 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
+Word and 20 further away, the largest step so far.
+
+- Text in Verdana, Tahoma, Trebuchet MS, Foundry Form Sans and ten more fonts that aren't installed
+  is still drawn in another one, but each letter now takes the room it has in the original, so
+  lines and pages end where Word's do.
+- Text and tables no longer run over a picture or box in the header or footer that they should go
+  around.
+- The border that closes a table's part at the foot of a page has room for it.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Four engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), with their tests.
+
 ## 30/12/2026 — rows and objects at the foot of the page, for the release after alpha.49
 
 The same comparison with the page breaks Word recorded: 100 [real documents](docs/REAL_DOCUMENTS.md)
