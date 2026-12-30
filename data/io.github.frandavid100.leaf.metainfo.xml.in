@@ -5,7 +5,7 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Leaf</name>
   <developer id="io.github.frandavid100">
-    <name>Leaf contributors</name>
+    <name>David Prieto</name>
   </developer>
   <summary>Create and edit documents in GNOME</summary>
   <description>

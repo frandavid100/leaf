@@ -79,7 +79,7 @@ pub(super) fn show(parent: &ApplicationWindow) {
     w.set_application_name("Leaf");
     w.set_application_icon(APP_ID);
     w.set_version(APP_VERSION);
-    w.set_developer_name(wordcraft_gnome::t!("Leaf Project"));
+    w.set_developer_name("David Prieto");
     w.set_license_type(gtk::License::Gpl30);
     let language_licenses = wordcraft_engine::proof::packs::licence_texts()
         .into_iter()

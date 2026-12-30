@@ -640,7 +640,6 @@ pub const MESSAGES: &[&str] = &[
     "Layout",
     "Leading indent",
     "Leaf Help",
-    "Leaf Project",
     "Leaf always keeps a copy to recover your work after a problem",
     "Leaf brings advanced word processing to a simple, native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them.",
     "Leaf can't check this kind of password.",
