@@ -6,7 +6,7 @@
 
 Leaf brings advanced word processing to a native GNOME interface. Create richly formatted reports, navigate long documents and review changes, with everyday tools close at hand and detailed options when you need them. Keep your attention on your work.
 
-![Leaf editing a fourteen-page conservation plan, with a coloured cover, lighthouse photograph and page thumbnails](docs/screenshots/leaf-2026-11-main.png)
+![A guide open in Leaf, with a heron and two dragonflies on its cover and a preview of each page beside it](docs/screenshots/leaf-2026-12-main-en.png)
 
 ## More than a blank page
 
@@ -21,23 +21,23 @@ Leaf brings advanced word processing to a native GNOME interface. Create richly 
 
 ### Find your way through complex layouts
 
-Heading navigation alongside columns and an image with text wrapping.
+Heading navigation alongside columns and drawings with text wrapping.
 
-![Leaf’s structure sidebar beside a two-column document with a wrapped lighthouse photograph](docs/screenshots/leaf-2026-11-layout.png)
+![The outline of the guide beside a two-column page, with drawings the text flows around](docs/screenshots/leaf-2026-12-layout-en.png)
 
 ### Review without losing context
 
-Comments and language suggestions beside the document, with a formatted table and a footnote on the page.
+Comments and language suggestions beside the document.
 
-![Leaf’s Review sidebar showing a comment and language suggestions next to selected text, a table and a footnote](docs/screenshots/leaf-2026-11-review.png)
+![A comment and two writing suggestions beside the text of the guide](docs/screenshots/leaf-2026-12-review-en.png)
 
 ### Go deeper when you need to
 
-Detailed formatting in a native menu, here showing underline styles alongside a multilevel list and table.
+Detailed formatting in a native menu, here showing underline styles over a numbered list and a table.
 
-![Leaf’s underline menu showing line styles, with a multilevel list, table and page thumbnails behind it](docs/screenshots/leaf-2026-11-format.png)
+![Leaf’s underline menu with every line style in view](docs/screenshots/leaf-2026-12-format-en.png)
 
-*[Real application captures supplied and approved by the maintainer. Capture details and photograph credits](docs/screenshots/README.md).*
+*[Real application captures, approved by the maintainer. Capture details](docs/screenshots/README.md).*
 
 ## The power behind the interface
 

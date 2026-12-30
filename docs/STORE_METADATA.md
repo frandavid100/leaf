@@ -35,13 +35,14 @@ hand-written release summary in the packaging directory.
 
 ## Screenshots and store clients
 
-The active gallery now uses David's four approved 11 November 2026 captures:
-cover, document structure/layout, Review and the native underline menu. The
-1074 × 890 PNGs retain alpha transparency, native rounded corners and compositor
-shadows. They are referenced at immutable commit
-`233d5b9c1e0201c55c79c62ec8b6a56c12970b2c`, without retouching or substituting CI
-captures. English and Spanish captions describe the actual scenes.
-[Provenance](screenshots/README.md) and [FlatPark change](FLATPARK_GALLERY_2026_11.md).
+The active gallery uses the four captures David approved on 29 December 2026:
+cover, document structure/layout, Review and the native underline menu, each in
+English and Spanish. The 2148 × 1780 PNGs keep alpha transparency, native rounded
+corners and compositor shadows, without retouching. They are referenced at
+immutable commit `ebd7ab7786ce4b973845f46fd6ba19ca0d8bd9b9`, which must stay in
+the history of `main`. English and Spanish captions describe the actual scenes.
+[Provenance](screenshots/README.md). FlatPark keeps its own copy of the listing:
+[how its gallery was changed in November](FLATPARK_GALLERY_2026_11.md).
 
 Branding follows the AppStream specification. The placement and exact use of
 these colours depend on the client. Metadata validation does not establish

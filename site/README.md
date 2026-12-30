@@ -12,8 +12,8 @@ lossless WebP of 2148 × 1780, shown at half that size. `share.png` is the main 
 links shared elsewhere. David approved them on 29 December 2026. They show alpha.49 with a guide
 to a park pond made for this purpose: its drawings are our own, with no third-party pictures, so
 they need no credits. To replace one, keep its name and size, and update its description in
-the page. The README of the project and the application listing use other captures, from
-`docs/screenshots/`.
+the page. The README of the project and the application listing show the same captures,
+as PNG, from `docs/screenshots/`.
 
 **Text:** short sentences that appeal to how writing with Leaf feels, not to reasons.
 They say the four things that decide whether someone tries it: clean, simple, compatible
