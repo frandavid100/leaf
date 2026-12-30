@@ -141,6 +141,35 @@ fn saving_leaves_the_entries_of_an_index_written_elsewhere() {
     std::fs::remove_file(path).unwrap();
 }
 
+/// Word closes an automatic index in a paragraph of its own, which shows as an empty line.
+#[test]
+fn the_empty_line_below_an_automatic_index_stays() {
+    let mark = |kind: &str| format!(r#"<w:r><w:fldChar w:fldCharType="{kind}"/></w:r>"#);
+    let (begin, separate, end) = (mark("begin"), mark("separate"), mark("end"));
+    let body = format!(
+        r#"<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>{begin}<w:r><w:instrText xml:space="preserve"> TOC \o "1-1" </w:instrText></w:r>{separate}<w:r><w:t>First chapter</w:t></w:r></w:p><w:p>{end}</w:p></w:sdtContent></w:sdt><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>First chapter</w:t></w:r></w:p>"#
+    );
+    let heading = r#"<w:style w:type="paragraph" w:styleId="TOCHeading"><w:name w:val="TOC Heading"/><w:basedOn w:val="Normal"/></w:style>"#;
+    let path = docx("index-end.docx", &body, heading, "");
+    let empty_lines = |s: &Session| {
+        let (text, chapter) = (text(s), "First chapter");
+        let from = text.find(chapter).unwrap() + chapter.len();
+        let between = &text[from..text.rfind(chapter).unwrap()];
+        between.matches('\n').count() - 1
+    };
+    let mut s = open_document(&path).unwrap();
+    assert_eq!(empty_lines(&s), 1, "{:?}", text(&s));
+    // Saving neither loses it nor adds another.
+    for _ in 0..2 {
+        saving::save(&mut s, &path).unwrap();
+        s = open_document(&path).unwrap();
+        assert_eq!(empty_lines(&s), 1, "{:?}", text(&s));
+    }
+    references::update(&mut s).unwrap();
+    assert_eq!(empty_lines(&s), 1, "{:?}", text(&s));
+    std::fs::remove_file(path).unwrap();
+}
+
 #[test]
 fn updating_an_index_keeps_the_section_it_ends() {
     let path = with_index("update.docx");

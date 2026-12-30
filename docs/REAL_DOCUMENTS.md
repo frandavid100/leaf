@@ -223,3 +223,26 @@ from 31 to 13 (Word 7) and 2172 from 1,240 to 58 (Word 3).
 All 10,000 were opened, saved and reopened without a failure, and nothing new is lost. Page counts
 hardly tell: 1,441 of 1,542 DOCX have Word's (1,440 before) and 2,862 of 3,354 DOC (2,861). A page
 that ends right does not always change the count, and one line can.
+
+### Rows and objects at the foot of the page
+
+The next round, against the one above: 20,708 starts in Word's place, 273 more; 100 documents nearer
+and 7 further.
+
+| Cause | Nearer to Word | Further |
+| --- | ---: | ---: |
+| Where a row splits, the space after a paragraph counts | 42 | 5 |
+| A row that would leave a cell empty goes on whole | 23 | 0 |
+| Objects that ran off the foot of the paper | 12 | 1 |
+| Rows whose first paragraph has *Page break before* | 9 | 0 |
+| Automatic space between two lists | 8 | 0 |
+| The empty line below an index | 5 | 1 |
+| Banners as wide as the page in Word 2010 headers | 2 | 0 |
+
+All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,446 of 1,542
+DOCX have Word's number of pages: 8 reach it, 3 leave it (1156, 1785 and 2913, all with as many
+breaks in place as before or more). Of the DOC, 4 reach it and 2 leave it.
+
+Tried and left as they were, because Word's marks say so: page break characters inside a table cell
+do nothing (honouring them, 14 nearer and 43 further), and the space after a cell's last paragraph
+goes with contextual spacing (keeping it, 1 and 11).
