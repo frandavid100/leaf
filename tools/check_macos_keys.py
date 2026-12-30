@@ -87,15 +87,15 @@ def system_menu(app):
     """The menu that macOS shows with the name of the application, and quitting from outside."""
     items = "every menu item of menu 1 of menu bar item 2 of menu bar 1"
     print("MENU", script(MENU + f"get {{name, enabled}} of {items}"), flush=True)
-    for name, place in [("about", "first"), ("preferences", "second"), ("quit", "last")]:
-        found = "menu 1 of menu bar item 2 of menu bar 1 whose name is not \"\""
-        enabled = script(MENU + f"get enabled of {place} menu item of {found}")
+    for name, place in [("about", 1), ("preferences", 3), ("quit", -1)]:
+        item = f"menu item {place} of menu 1 of menu bar item 2 of menu bar 1"
+        enabled = script(MENU + f"get enabled of {item}")
         good = enabled == "true"
         print("ok   " if good else "WRONG", f"the {name} entry works in the system menu", flush=True)
         if not good:
             failed.append(name)
         elif name != "quit":
-            script(MENU + f"click {place} menu item of {found}")
+            script(MENU + f"click {item}")
             time.sleep(4)
             picture(f"menu-{name}")
             press(ESCAPE)
