@@ -146,7 +146,7 @@ def finalize(dist, close=False, docs=False):
             if issue['state'] == 'closed':
                 continue
             comment = (f"Published in [{version}]({proof['release_url']}). Complete native validation "
-                       f"and installed GNOME 49/51 checks passed; the final executable comparison, "
+                       f"and installed GNOME 51 checks passed; the final executable comparison, "
                        f"source/tag and all thirteen public asset SHA-256 digests were verified "
                        f"against candidate run {proof['candidate_run']}. See the release notes for "
                        "the resulting behavior. Closing as completed after publication verification.")

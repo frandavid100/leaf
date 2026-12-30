@@ -35,7 +35,7 @@ will be supplied by David; do not replace them with internal CI captures.
 
 ## Distribution details
 
-Application ID `io.github.frandavid100.leaf`, GNOME 49 runtime, x86_64 standalone
+Application ID `io.github.frandavid100.leaf`, GNOME 51 runtime, x86_64 standalone
 bundle. The existing build uses Flatpak build-init/export/bundle on a proven
 native release executable. It is not a Flathub source manifest or submission.
 The bundle has no automatic Leaf update feed. Keep the portal/minimal-permission

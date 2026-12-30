@@ -142,7 +142,7 @@ undo step. `tests/workflows_alpha35.rs` covers the GTK-independent behavior;
 popup lifetime and selected-text insertion. `tools/workflows35-pointer-test.sh`
 drives real clipboard/file transfers and heading gestures. The installed driver
 uses a private mount namespace before starting the desktop services as the normal
-user, then checks GNOME 49 and the relocated GNOME 51 prefix. Existing mandatory
+user, then checks GNOME 51 at the normal and the relocated prefix. Existing mandatory
 regression drivers remain enabled. These are automated checks, not human testing.
 
 ## Alpha37 scrolling, dialogs and save suggestions

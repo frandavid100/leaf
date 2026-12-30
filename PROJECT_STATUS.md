@@ -1,5 +1,11 @@
 # Current state of Leaf
 
+## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
+
+The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses
+GNOME 51, as FlatPark's already did. Suggested in #334 by the person who tried alpha.49 on an ARM
+computer.
+
 ## 30/12/2026 — long references, lists and tables kept together, for the release after alpha.49
 
 Against the page breaks Word recorded, 37 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
