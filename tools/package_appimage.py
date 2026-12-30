@@ -113,7 +113,7 @@ if sys.platform != "linux" or platform.machine() != "x86_64":
     sys.exit("Linux x86_64 is required")
 binary = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "target/release/wordcraft-gnome"
 version = subprocess.check_output([str(binary), "--version"], text=True).strip().removeprefix("Leaf ")
-assert version.startswith("0.1.0-alpha."), version
+assert version.startswith(("0.1.0-alpha.", "0.1.0-beta.")), version
 run(sys.executable, ROOT / "tools/release_metadata.py", "--check")
 run(sys.executable, ROOT / "tools/update_translations.py", "--check", "--compile")
 

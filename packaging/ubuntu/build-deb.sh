@@ -7,7 +7,7 @@ input=$(realpath "$input")
 mkdir -p "$out"
 out=$(realpath "$out")
 version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$input/candidate.json")
-[[ $version =~ ^0\.1\.0-alpha\.[0-9]+$ ]]
+[[ $version =~ ^0\.1\.0-(alpha|beta)\.[0-9]+$ ]]
 archive="Leaf-$version-flatpark-x86_64.tar.xz"
 (cd "$input"; sha256sum -c SHA256SUMS --ignore-missing)
 test -s "$input/$archive"
@@ -54,7 +54,7 @@ Description: Native GTK document editor
 EOF
 depends=$(cd "$stage"; dpkg-shlibdeps -O -e"$binary" | sed -n 's/^shlibs:Depends=//p')
 test -n "$depends"
-deb_version="${version/-alpha./\~alpha.}-1ubuntu26.10.1"
+deb_version="${version/-/\~}-1ubuntu26.10.1"
 cat > "$stage/root/DEBIAN/control" <<EOF
 Package: leaf
 Version: $deb_version
@@ -69,7 +69,7 @@ Homepage: https://github.com/frandavid100/leaf
 Description: Native GTK word processor (experimental Ubuntu package)
  Create and edit DOCX and ODT documents, and export to PDF.
  This package targets Ubuntu 26.10 amd64 and uses system GTK/libadwaita.
- Leaf is in alpha. Test with copies of important documents.
+ Leaf is in beta. Test with copies of important documents.
 EOF
 asset_version=${deb_version//\~/.}
 name="leaf_${asset_version}_amd64.deb"

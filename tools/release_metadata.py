@@ -16,12 +16,18 @@ LANG = '{http://www.w3.org/XML/1998/namespace}lang'
 META = 'data/io.github.frandavid100.leaf.metainfo.xml.in'
 
 
+def version_order(version):
+    """Every beta comes after every alpha, whatever their numbers."""
+    stage, number = re.fullmatch(r'0\.1\.0-(alpha|beta)\.([1-9][0-9]*)', version).groups()
+    return stage, int(number)
+
+
 def load_news(path=None):
     entries = json.loads((path or ROOT / 'data/releases/news.json').read_text())['releases']
     seen = set()
     for entry in entries:
         version = entry['version']
-        if not re.fullmatch(r'0\.1\.0-alpha\.[1-9][0-9]*', version) or version in seen:
+        if not re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', version) or version in seen:
             raise ValueError(f'Invalid or duplicate release version: {version}')
         seen.add(version)
         datetime.date.fromisoformat(entry['date'])
@@ -37,7 +43,7 @@ def load_news(path=None):
                 raise ValueError(f'{version}/{language}: empty release prose')
     if not entries:
         raise ValueError('No reviewed release news')
-    if entries != sorted(entries, key=lambda e: int(e['version'].rsplit('.', 1)[1]), reverse=True):
+    if entries != sorted(entries, key=lambda e: version_order(e['version']), reverse=True):
         raise ValueError('Release news must be newest first')
     return entries
 
@@ -81,7 +87,7 @@ def generate(entries, template):
     managed = {entry['version'] for entry in entries}
     older = [entry for entry in releases if entry.get('version') not in managed]
     releases[:] = [release_element(entry) for entry in entries] + older
-    releases[:] = sorted(releases, key=lambda e: int(e.get('version').rsplit('.', 1)[1]), reverse=True)
+    releases[:] = sorted(releases, key=lambda e: version_order(e.get('version')), reverse=True)
     ET.indent(root, space='  ')
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode') + '\n'
 

@@ -6,7 +6,7 @@ name: Leaf — experimental Ubuntu deb
   workflow_dispatch:
     inputs:
       source_tag:
-        description: Published Linux alpha to repackage without recompiling
+        description: Published Linux version to repackage without recompiling
         required: true
         default: v0.1.0-alpha.49
       publish:
@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-alpha.49' }}
         run: |
-          [[ "$SOURCE_TAG" =~ ^v0\.1\.0-alpha\.[0-9]+$ ]]
+          [[ "$SOURCE_TAG" =~ ^v0\.1\.0-(alpha|beta)\.[0-9]+$ ]]
           mkdir -p deb-input
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SOURCE_TAG" > deb-input/release.json
           gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --dir deb-input \
@@ -93,6 +93,6 @@ jobs:
           cd tested/dist/ubuntu
           name="$(cat ubuntu-package-name.txt)"
           version="${SOURCE_TAG#v}"
-          [[ "$name" == "leaf_${version/-alpha./.alpha.}-"*_amd64.deb ]]
+          [[ "$name" == "leaf_${version/-/.}-"*_amd64.deb ]]
           sha256sum --check "$name.sha256"
           gh release upload "$SOURCE_TAG" "$name" "$name.sha256"

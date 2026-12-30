@@ -4,7 +4,7 @@ Leaf is available for Linux as an experimental x86_64 Flatpak through
 [FlatPark](https://flatpark.org/apps/io.github.frandavid100.leaf/) or as a standalone
 bundle on [GitHub Releases](https://github.com/frandavid100/leaf/releases).
 It is not currently published on Flathub. Use copies of important documents while
-testing the alpha. For the experimental Windows installer and portable ZIP, see
+testing Leaf. For the experimental Windows installer and portable ZIP, see
 [Windows installation and limitations](WINDOWS.md). For the experimental Mac package, see
 [Mac installation and limitations](MACOS.md).
 

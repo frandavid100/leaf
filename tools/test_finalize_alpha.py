@@ -9,13 +9,16 @@ from finalize_alpha import document_changes, verify
 
 
 class PublishedAlphaVerification(unittest.TestCase):
+    version = '0.1.0-alpha.39'
+
     def setUp(self):
-        self.candidate = dict(version='0.1.0-alpha.39', source='a' * 40, run_id=12,
+        version = self.version
+        self.candidate = dict(version=version, source='a' * 40, run_id=12,
                               native_source='b' * 40, native_run_id=11,
                               closed_issues=[212, 213, 214], publication='authorized')
         self.notes = 'Release notes\n'
-        names = ['Leaf-0.1.0-alpha.39-x86_64.flatpak', 'Leaf-0.1.0-alpha.39-flatpark-x86_64.tar.xz',
-                 'Leaf-0.1.0-alpha.39-dictionary-test.zip', 'INSTALL.md', 'source-commit.txt',
+        names = [f'Leaf-{version}-x86_64.flatpak', f'Leaf-{version}-flatpark-x86_64.tar.xz',
+                 f'Leaf-{version}-dictionary-test.zip', 'INSTALL.md', 'source-commit.txt',
                  'runtime.txt', 'runtime-commit.txt', 'flatpak-metadata.txt',
                  'flatpak-smoke.log', 'flatpark-smoke.log', 'candidate.json', 'RELEASE_NOTES.md']
         hashes = {name: hashlib.sha256(name.encode()).hexdigest() for name in names}
@@ -25,8 +28,8 @@ class PublishedAlphaVerification(unittest.TestCase):
             hashes[name] = hashlib.sha256(text.encode()).hexdigest()
         self.manifest = ''.join(digest + '  ' + name + '\n' for name, digest in hashes.items())
         hashes['SHA256SUMS'] = hashlib.sha256(self.manifest.encode()).hexdigest()
-        self.release = dict(tag_name='v0.1.0-alpha.39', prerelease=True, draft=False,
-                            html_url='https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.39',
+        self.release = dict(tag_name='v' + version, prerelease=True, draft=False,
+                            html_url='https://github.com/frandavid100/leaf/releases/tag/v' + version,
                             published_at='2026-11-08T00:00:00Z', body=self.notes,
                             assets=[dict(name=name, state='uploaded', size=10, digest='sha256:' + digest)
                                     for name, digest in hashes.items()])
@@ -98,3 +101,19 @@ class PublishedAlphaVerification(unittest.TestCase):
             self.assertIn('claims no issue closures', report)
             self.assertNotIn(' are completed', report)
             self.assertIn('## Scope\nKeep this.', report)
+
+
+class PublishedBetaVerification(PublishedAlphaVerification):
+    version = '0.1.0-beta.1'
+
+    def test_report_of_a_beta_is_accepted(self):
+        candidate = dict(self.candidate, release_report='docs/BETA1_REVIEW.md')
+        release = copy.deepcopy(self.release)
+        assets = {asset['name']: asset for asset in release['assets']}
+        old = assets['candidate.json']['digest'].removeprefix('sha256:')
+        new = hashlib.sha256((json.dumps(candidate, indent=2) + '\n').encode()).hexdigest()
+        manifest = self.manifest.replace(old, new)
+        assets['candidate.json']['digest'] = 'sha256:' + new
+        assets['SHA256SUMS']['digest'] = 'sha256:' + hashlib.sha256(manifest.encode()).hexdigest()
+        proof = self.check(candidate=candidate, release=release, manifest=manifest)
+        self.assertEqual(proof['release_report'], 'docs/BETA1_REVIEW.md')

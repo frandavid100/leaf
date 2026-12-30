@@ -2594,7 +2594,7 @@ msgid "Leaf does not show these parts completely, and changing the text around t
 msgstr ""
 
 #: data/*.in
-msgid "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve."
+msgid "Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens."
 msgstr ""
 
 #: src/gnome/losses.rs:112
