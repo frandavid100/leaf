@@ -610,9 +610,6 @@ msgstr "Distribución"
 msgid "Leaf Help"
 msgstr "Ayuda de Leaf"
 
-msgid "Leaf Project"
-msgstr "Proyecto Leaf"
-
 msgid "Left"
 msgstr "Izquierda"
 

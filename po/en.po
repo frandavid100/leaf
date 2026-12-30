@@ -610,9 +610,6 @@ msgstr "Layout"
 msgid "Leaf Help"
 msgstr "Leaf Help"
 
-msgid "Leaf Project"
-msgstr "Leaf Project"
-
 msgid "Left"
 msgstr "Left"
 

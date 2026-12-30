@@ -2565,10 +2565,6 @@ msgstr ""
 msgid "Leaf Help"
 msgstr ""
 
-#: src/gnome/about.rs:82
-msgid "Leaf Project"
-msgstr ""
-
 #: src/gnome/workspace.rs:394
 msgid "Leaf always keeps a copy to recover your work after a problem"
 msgstr ""
