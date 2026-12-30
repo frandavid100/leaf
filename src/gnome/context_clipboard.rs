@@ -35,7 +35,7 @@ pub(super) fn append(
     title.set_xalign(0.);
     title.set_hexpand(true);
     content.append(&title);
-    let accel = gtk::Label::new(Some(shortcut));
+    let accel = gtk::Label::new(Some(&keys::text(shortcut)));
     accel.add_css_class("dim-label");
     content.append(&accel);
     split.set_child(Some(&content));

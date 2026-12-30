@@ -171,7 +171,7 @@ pub(super) fn table_pointer_press(
         reach,
         anchor_row,
         shift: mods.contains(gdk::ModifierType::SHIFT_MASK),
-        ctrl: mods.contains(gdk::ModifierType::CONTROL_MASK),
+        ctrl: mods.contains(keys::COMMAND),
         moved: false,
         inserted: false,
     };
@@ -233,7 +233,7 @@ pub(super) fn table_pointer_update(ui: &Rc<Ui>, x: f64, y: f64, mods: gdk::Modif
     drag.end = (px, py);
     drag.moved |= (px - drag.start.0).abs() > 3.0 || (py - drag.start.1).abs() > 3.0;
     drag.shift = mods.contains(gdk::ModifierType::SHIFT_MASK);
-    drag.ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
+    drag.ctrl = mods.contains(keys::COMMAND);
     if drag.moved
         && !drag.inserted
         && matches!(&drag.hit,Hit::Mouse(t) if !matches!(t.spot,mouse::Spot::Handle))

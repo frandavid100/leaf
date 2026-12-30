@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 30/12/2026 — the keys of a Mac, for the release after alpha.49
+
+In a Mac, shortcuts, clicks, menus and help texts use Command, and Option moves and deletes by words
+in the page. Linux and Windows keep theirs. The rules are in `src/mac_keys.rs`, written for the
+shortcut of Linux, which is the one the code always sees (`src/gnome/keys.rs`). Some keys are others
+because the system has them: Replace is Shift+Cmd+H, full screen Ctrl+Cmd+F, an equation Ctrl+= and
+the date Ctrl+Shift+D. `tools/check_macos_keys.py` types them in the packaged application.
+
 ## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
 
 The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses

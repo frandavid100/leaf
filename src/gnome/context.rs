@@ -250,7 +250,7 @@ pub(super) fn context_item(
         _ => None,
     };
     if let Some(accel) = accel {
-        item.set_attribute_value("accel", Some(&accel.to_variant()));
+        item.set_attribute_value("accel", Some(&keys::accel(accel).to_variant()));
     }
     menu.append_item(&item);
 }
