@@ -22,6 +22,8 @@ pub(super) struct QuickTools {
     overflow_stack: gtk::Stack,
     origins: Vec<(&'static str, gtk::Popover)>,
     swatches: Vec<(&'static str, gtk::DrawingArea)>,
+    /// The colors in the swatches, in their order.
+    swatch_colors: RefCell<Vec<String>>,
 }
 
 /// Paragraph tools that repeat, for the toolbar, part of the pages of List and Indents.
@@ -714,7 +716,9 @@ impl QuickTools {
                 }
             }
         }
-        for (key, swatch) in &self.swatches {
+        let mut shown = self.swatch_colors.borrow_mut();
+        shown.resize(self.swatches.len(), "?".into());
+        for ((key, swatch), shown) in self.swatches.iter().zip(shown.iter_mut()) {
             let saved = ui
                 .text_tools
                 .borrow()
@@ -728,6 +732,10 @@ impl QuickTools {
                     }
                 })
                 .unwrap_or_default();
+            if *shown == saved {
+                continue;
+            }
+            shown.clone_from(&saved);
             let color = if saved.len() == 6 && saved.bytes().all(|b| b.is_ascii_hexdigit()) {
                 format!("#{saved}")
             } else {
@@ -1376,6 +1384,7 @@ pub(super) fn install_quick_tools(
         groups,
         toggles,
         swatches,
+        swatch_colors: RefCell::default(),
         overflow,
         overflow_pop: pop,
         overflow_main: main,

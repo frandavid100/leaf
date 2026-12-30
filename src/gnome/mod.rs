@@ -20,7 +20,9 @@ use wordcraft_gnome::formatting::{self, Format};
 use wordcraft_gnome::save_name::in_document_portal;
 use wordcraft_gnome::selection::{self, SelectionGeometry};
 use wordcraft_gnome::viewer_layout;
-use wordcraft_gnome::{open_document, render_page_screen as render_page, sample_session};
+use wordcraft_gnome::{
+    PageUpdate, open_document, render_page_screen as render_page, sample_session,
+};
 
 use wordcraft_gnome::document_properties::ColumnScope;
 use wordcraft_gnome::header_footer::{self, Region};

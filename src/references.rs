@@ -491,6 +491,10 @@ pub fn edit_toc(s: &mut Session, at: &Pos, code: &str, title: Option<&str>) -> R
 /// Canonical TOC span: generated entries belong to their TOC field; imported
 /// range fields retain their own explicit boundaries. Styles alone are not a TOC.
 pub fn toc_spans(s: &Session) -> Vec<(Pos, Pos)> {
+    // Asked again on every key: most documents have no field to look into.
+    if !any_field(&s.doc.body) {
+        return Vec::new();
+    }
     let mut spans = Vec::new();
     for range in s.doc.field_ranges(StoryRef::Body) {
         let field = wordcraft_engine::cmd::references::FieldCode::parse(&range.instr);
@@ -508,6 +512,22 @@ pub fn toc_spans(s: &Session) -> Vec<(Pos, Pos)> {
         spans.push((a, z));
     }
     spans
+}
+
+fn any_field(blocks: &wordcraft_doc::Blocks) -> bool {
+    blocks.iter().any(|block| match &**block {
+        wordcraft_doc::Block::Para(p) => p.objects.iter().any(|object| {
+            matches!(
+                object,
+                InlineObject::Field { .. } | InlineObject::FieldStart { .. }
+            )
+        }),
+        wordcraft_doc::Block::Table(t) => t
+            .rows
+            .iter()
+            .flat_map(|row| &row.cells)
+            .any(|cell| any_field(&cell.blocks)),
+    })
 }
 
 /// Whether the paragraph holds a table of contents as the engine makes it: a field, with the

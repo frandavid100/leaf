@@ -330,6 +330,17 @@ impl SpellReview {
             "Languages without installed dictionaries are skipped."
         )));
         let old_cards = self.cards.take();
+        // A document can have thousands of findings, and their cards are only seen in the
+        // Review panel, which asks for them again when it opens.
+        let closed = self.ui.upgrade().is_some_and(|ui| {
+            ui.review
+                .borrow()
+                .as_ref()
+                .is_some_and(|review| !review.is_open())
+        });
+        if closed {
+            return;
+        }
         let mut cards = Vec::new();
         for (n, issue) in issues.iter().enumerate() {
             let options = self.choices.borrow().get(n).cloned().unwrap_or_default();

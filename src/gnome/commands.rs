@@ -92,9 +92,8 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
             .eq(doc.sections.iter().copied());
         let needs_rebuild = sizes != doc.sizes || sections_changed;
         if !needs_rebuild {
-            for index in doc.painted_pages.drain() {
-                doc.pages[index].set_paintable(None::<&gdk::Paintable>);
-            }
+            // They stay on screen until they are drawn again, whole or in part.
+            doc.edited_pages = doc.painted_pages.clone();
         }
         (
             needs_rebuild,

@@ -29,6 +29,12 @@ pub(super) struct TablePointer {
     hover: Option<(usize, resize::ResizeTarget, Option<mouse::Target>)>,
     cancelled: bool,
 }
+impl TablePointer {
+    /// Neither dragging nor over a table's borders.
+    pub(super) fn idle(&self) -> bool {
+        self.drag.is_none() && self.hover.is_none()
+    }
+}
 pub(super) fn page_point(
     ui: &Ui,
     x: f64,

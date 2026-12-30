@@ -82,6 +82,10 @@ impl ReviewPanel {
         }
         self.refresh();
     }
+    /// Whether the panel is open.
+    pub(super) fn is_open(&self) -> bool {
+        self.toggle.is_active()
+    }
     pub(super) fn schedule(self: &Rc<Self>) {
         if self.rebuilding.get() || !self.toggle.is_active() {
             return;
