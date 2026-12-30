@@ -1,6 +1,33 @@
 # Screenshot provenance
 
-## Current README gallery: 11 November 2026
+## Current gallery: 29 December 2026
+
+The README, the application listing and the website show the same four windows,
+in English and Spanish. David approved them for the website on 29 December 2026,
+and later that day for the README and the listing. They are real captures of
+Leaf's alpha.49 interface, 2148 × 1780, without cropping or retouching.
+
+The document is a four-page guide to a park pond, made for this purpose. Its
+drawings are our own, with no third-party pictures, so they need no credits.
+Lucy and her comment are invented.
+
+| Repository image | SHA-256 |
+| --- | --- |
+| leaf-2026-12-main-en.png | 9fc19b345b173c03f8bacf2a2e44aad3fdef3cf6f1ecd588c8423be24414453e |
+| leaf-2026-12-layout-en.png | 7dd3e677c0aa37dd27216171a7890934ddab6a5ba2f7d76e6e5b552f8f2e5aac |
+| leaf-2026-12-review-en.png | 667b75c2c9951d1de192fef4cd3c237d9835e7b1aa3926ba2d36a98a1536cad0 |
+| leaf-2026-12-format-en.png | e68fd99eb4236091ba42763b69417cb61d4e7bccb820a45204f57942e984592c |
+| leaf-2026-12-main-es.png | a863decca54c38a3d22c77bc3f5e5f5f42ce7418a9cf6fa6d6ee0450369bd933 |
+| leaf-2026-12-layout-es.png | 26659ca96ef45419bfb7a9fd7383af51dd6a626fd3a3edab11b77e39ea6c9d80 |
+| leaf-2026-12-review-es.png | 50c0cb88d9a4e76f688eff5deed71263cb5863d28b40e021a42b8e30f9da81b8 |
+| leaf-2026-12-format-es.png | ca7a3305bf31eb0d923299b18c661588d86566309d712f198266a3fa1301a90a |
+
+Scenes: cover and thumbnails; structure navigation and columns with wrapped
+drawings; Review with a comment and two language suggestions; and the native
+underline menu over a numbered list and table. The website keeps its own
+lossless WebP copies in `site/images/`.
+
+## Earlier README gallery: 11 November 2026
 
 David supplied and individually approved these four screenshots for the public
 README, including the underline menu in preference to a styles gallery. They are
@@ -33,8 +60,8 @@ The photographs are scaled and partly cropped by the document layout/viewport;
 the screenshot files themselves are unchanged. Their photographic content
 retains that license; no endorsement by the photographer is implied.
 
-The same approved gallery is now referenced in upstream AppStream and prepared
-for FlatPark. FlatPark publication and verification in an installed software
+This gallery was referenced in upstream AppStream until the December one
+replaced it, and prepared for FlatPark. FlatPark publication and verification in an installed software
 client remain pending under
 [issue #185](https://github.com/frandavid100/leaf/issues/185).
 
