@@ -647,7 +647,7 @@ pub const MESSAGES: &[&str] = &[
     "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:",
     "Leaf does not show these parts as Word does, and saving the document leaves them out:",
     "Leaf does not show these parts completely, and changing the text around them can remove them:",
-    "Leaf is in alpha. Test with copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Leaf blocks ODT saves when it detects structures it cannot yet preserve.",
+    "Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens.",
     "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:",
     "Leaf only has access to this file, not to its folder. Use Save As to give it another name.",
     "Leaf only opens files on this computer or in a folder that Files keeps available",

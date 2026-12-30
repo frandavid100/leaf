@@ -94,7 +94,7 @@ jobs:
           cd release
           sha256sum --check SHA256SUMS
           test "$(python3 -c 'import json;print(json.load(open("BUILD.json"))["source"])')" = "$GITHUB_SHA"
-          [[ "$(cat VERSION)" =~ ^0\.1\.0-alpha\.[0-9]+-macos\.[0-9]+$ ]]
+          [[ "$(cat VERSION)" =~ ^0\.1\.0-(alpha|beta)\.[0-9]+-macos\.[0-9]+$ ]]
       - name: Publish experimental macOS release
         run: |
           version=$(cat release/VERSION)

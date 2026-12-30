@@ -176,7 +176,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           version=$(cat release/version.txt)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+-windows\.[0-9]+$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+-windows\.[0-9]+$ ]]
           printf 'Experimental Windows x86_64 package of Leaf, based on %s.\n\n' "${version%-windows.*}" > notes.md
           cat >> notes.md <<'NOTES'
 
@@ -184,6 +184,6 @@ jobs:
 
           English and Spanish; Windows settings/recovery folders, DOCX/ODT editing and PDF export. Automated checks cover the relocated package, both translations, saving/reopening Unicode paths, preferences, multiple windows, silent installation and removal, plus Linux regressions.
 
-          This unsigned alpha may trigger Windows reputation warnings. Physical printing, screen readers and hardware-specific graphics behavior have not been verified on Windows. Use copies of important documents. Windows releases are occasional and need not accompany every Linux alpha.
+          This unsigned package may trigger Windows reputation warnings. Physical printing, screen readers and hardware-specific graphics behavior have not been verified on Windows. Use copies of important documents. Windows releases are occasional and need not accompany every Linux version.
           NOTES
           gh release create "v$version" release/*.zip release/*.exe release/SHA256SUMS release/BUILD.txt --target "$GITHUB_SHA" --title "Leaf $version — Windows preview" --notes-file notes.md --prerelease --latest=false

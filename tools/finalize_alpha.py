@@ -20,7 +20,7 @@ def api(path, payload=None, method=None):
 
 def verify(release, tag, candidate, manifest, notes, native, run):
     version = candidate['version']
-    assert re.fullmatch(r'0\.1\.0-alpha\.[1-9][0-9]*', version)
+    assert re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', version)
     source = candidate['source']
     assert re.fullmatch(r'[a-f0-9]{40}', source)
     assert tag == source
@@ -53,7 +53,7 @@ def verify(release, tag, candidate, manifest, notes, native, run):
     issues = candidate.get('closed_issues', [])
     assert len(issues) == len(set(issues)) and all(type(n) is int and n > 0 for n in issues)
     report = candidate.get('release_report')
-    assert report is None or re.fullmatch(r'docs/ALPHA[0-9]+_[A-Z_]+\.md', report)
+    assert report is None or re.fullmatch(r'docs/(?:ALPHA|BETA)[0-9]+_[A-Z_]+\.md', report)
     return dict(release_report=report, verified=True, version=version, source=source, native_source=candidate['native_source'],
                 native_run=candidate['native_run_id'], candidate_run=candidate['run_id'],
                 release_url=release['html_url'], published_at=release['published_at'],
@@ -107,7 +107,7 @@ Still open: {open_issues}.
             text = text[:at] + '\n\n' + block + text[at:]
         files[name] = text
     readme = (root / 'README.md').read_text()
-    files['README.md'] = re.sub(r'(\*\*\[Try the Flatpak alpha\]\()https://github.com/frandavid100/leaf/releases/tag/[^)]+',
+    files['README.md'] = re.sub(r'(\*\*\[Try the Flatpak (?:alpha|beta)\]\()https://github.com/frandavid100/leaf/releases/tag/[^)]+',
                                 r'\g<1>' + proof['release_url'], readme)
     decisions = (root / 'docs/DECISIONS.md').read_text()
     entry = f'''## Published and verified automatically: {version}

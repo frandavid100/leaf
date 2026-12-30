@@ -9,7 +9,7 @@ import urllib.error
 import xml.etree.ElementTree as ET
 
 from metainfo_translations import LANG, text_nodes, translate
-from release_metadata import check_screenshots, generate, load_news, notes_markdown, open_url, release_element
+from release_metadata import check_screenshots, generate, load_news, notes_markdown, open_url, release_element, version_order
 
 
 class StoreMetadataTests(unittest.TestCase):
@@ -43,6 +43,15 @@ class StoreMetadataTests(unittest.TestCase):
         self.assertEqual(release.find('url').text, entry['url'])
         self.assertTrue(release.findall('.//li[@' + LANG + '="es"]'))
         self.assertFalse(release.findall('.//ul[@' + LANG + ']'))
+
+    def test_a_beta_comes_after_every_alpha(self):
+        versions = ['0.1.0-alpha.49', '0.1.0-beta.1', '0.1.0-alpha.5', '0.1.0-beta.10', '0.1.0-beta.2']
+        self.assertEqual(sorted(versions, key=version_order), [
+            '0.1.0-alpha.5', '0.1.0-alpha.49', '0.1.0-beta.1', '0.1.0-beta.2', '0.1.0-beta.10'])
+        older = '<component><releases><release version="0.1.0-alpha.5"/></releases></component>'
+        found = ET.fromstring(generate(load_news(), older)).findall('releases/release')
+        self.assertEqual(found[0].get('version'), load_news()[0]['version'])
+        self.assertEqual(found[-1].get('version'), '0.1.0-alpha.5')
 
     def test_empty_translation_and_wrong_release_url_are_rejected(self):
         for mutate in (lambda x: x['es'].update(highlights=['']), lambda x: x.update(url='https://example.org/wrong')):

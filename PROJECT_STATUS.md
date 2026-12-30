@@ -1,6 +1,6 @@
 # Current state of Leaf
 
-## 30/12/2026 — the keys of a Mac, for the release after alpha.49
+## 30/12/2026 — the keys of a Mac, in beta.1
 
 In a Mac, shortcuts, clicks, menus and help texts use Command, and Option moves and deletes by words
 in the page. Linux and Windows keep theirs. The rules are in `src/mac_keys.rs`, written for the
@@ -12,7 +12,7 @@ About, Preferences and Quit work in the menu that macOS shows with the name of t
 quitting from the Dock asks about unsaved changes. GTK looks for those actions in the application;
 Leaf only had them in its window.
 
-## 30/12/2026 — charts, for the release after alpha.49
+## 30/12/2026 — charts, in beta.1
 
 - Charts look as their document asks: size and color of the letters, titles, data labels, legend, axes
   and data table. Columns with a line over them show both, and 3D charts are drawn flat; they were an
@@ -23,7 +23,7 @@ Leaf only had them in its window.
 Seen beside LibreOffice in 74 [real documents](docs/REAL_DOCUMENTS.md). Four engine changes, listed in
 [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the chart reader (`patches/README.md`).
 
-## 30/12/2026 — shapes and older drawings, for the release after alpha.49
+## 30/12/2026 — shapes and older drawings, in beta.1
 
 - Clouds, callouts, hexagons, brackets and the rest of Word's preset shapes are drawn and saved as
   what they are, with their text inside. They were rectangles, or the nearest shape.
@@ -35,7 +35,7 @@ Seen page by page in [real documents](docs/REAL_DOCUMENTS.md). Five engine chang
 [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), three corrections asked for by WordCraft's reviewers,
 and a patch to the document readers (`patches/README.md`).
 
-## 30/12/2026 — pattern fills and bevels, for the release after alpha.49
+## 30/12/2026 — pattern fills and bevels, in beta.1
 
 - Shapes filled with a pattern in Word, such as the hatched areas of a map, show it and keep it after
   saving as DOCX. They were filled with one color (10 of 5,000 [real documents](docs/REAL_DOCUMENTS.md)).
@@ -45,13 +45,13 @@ Of the 5,000 DOCX, 8 still lose some effect or embedded file on saving. One engi
 in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the DOCX reader and writer
 (`patches/README.md`).
 
-## 30/12/2026 — GNOME 51 for the GitHub Flatpak, for the release after alpha.49
+## 30/12/2026 — GNOME 51 for the GitHub Flatpak, in beta.1
 
 The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026. It now uses
 GNOME 51, as FlatPark's already did. Suggested in #334 by the person who tried alpha.49 on an ARM
 computer.
 
-## 30/12/2026 — how pictures look, and frames of text, for the release after alpha.49
+## 30/12/2026 — how pictures look, and frames of text, in beta.1
 
 What a DOCX lost on opening and saving, from the list in [real documents](docs/REAL_DOCUMENTS.md):
 
@@ -70,7 +70,7 @@ lost. Three engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT
 the DOCX reader and writer (`patches/README.md`). Tests: the engine's, `tests/image_properties.rs` and
 `tests/real_documents.rs`.
 
-## 30/12/2026 — long references, lists and tables kept together, for the release after alpha.49
+## 30/12/2026 — long references, lists and tables kept together, in beta.1
 
 Against the page breaks Word recorded, 37 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
 Word and 1 further away.
@@ -85,7 +85,7 @@ Ten thousand documents were opened, saved and reopened again without a failure a
 lost. Six engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the
 document readers and writers (`patches/README.md`). Tests: the engine's and `tests/real_documents.rs`.
 
-## 30/12/2026 — fonts the computer lacks, for the release after alpha.49
+## 30/12/2026 — fonts the computer lacks, in beta.1
 
 Against the page breaks Word recorded, 110 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
 Word and 20 further away, the largest step so far.
@@ -100,7 +100,7 @@ Word and 20 further away, the largest step so far.
 Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
 lost. Four engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), with their tests.
 
-## 30/12/2026 — rows and objects at the foot of the page, for the release after alpha.49
+## 30/12/2026 — rows and objects at the foot of the page, in beta.1
 
 The same comparison with the page breaks Word recorded: 100 [real documents](docs/REAL_DOCUMENTS.md)
 break nearer to Word and 7 further away.
@@ -117,7 +117,7 @@ Ten thousand documents were opened, saved and reopened again without a failure a
 lost. Seven engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the
 DOCX reader (`patches/README.md`). Tests: the engine's and `tests/real_documents.rs`.
 
-## 30/12/2026 — more pages end where Word's do, for the release after alpha.49
+## 30/12/2026 — more pages end where Word's do, in beta.1
 
 Found with the page breaks that Word recorded in 3,833 of the
 [real documents](docs/REAL_DOCUMENTS.md); 111 of them now break nearer to Word and 27 further away.
@@ -137,7 +137,7 @@ Ten thousand documents were opened, saved and reopened again without a failure a
 lost. Twelve engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md). Tests: the
 engine's and `tests/engine_changes.rs`.
 
-## 29/12/2026 — a full disk no longer costs the file an export replaces, for the release after alpha.49
+## 29/12/2026 — a full disk no longer costs the file an export replaces, in beta.1
 
 Saving a document was already safe: the old file is replaced only when the new one is whole. It was
 checked with a disk that really was full, in DOCX, ODT, Markdown and RTF, through a link, and
@@ -148,7 +148,7 @@ an image, saving a font file, and a copy in another format under a name without 
 place without a path, such as a server, still goes through GIO. Test: `tests/saving.rs`, which stops
 the writes with a limit on the size of files.
 
-## 29/12/2026 — British spelling and breaks in headings, for the release after alpha.49
+## 29/12/2026 — British spelling and breaks in headings, in beta.1
 
 - *Among*, *inquiry*, *yogurt* and some 50 words more were marked as mistakes in British and
   Australian English: their dictionaries only have the other spelling. Test: `tests/proofing.rs`.
@@ -156,7 +156,7 @@ the writes with a limit on the size of files.
   of contents, lists of figures, references and PDF bookmarks. It is a space there now. Test:
   `src/navigation.rs`.
 
-## 29/12/2026 — page breaks nearer to Word's, for the release after alpha.49
+## 29/12/2026 — page breaks nearer to Word's, in beta.1
 
 Every page break that Word recorded in 1,542 of the [real documents](docs/REAL_DOCUMENTS.md) was
 compared with where Leaf breaks. Fixed, for tables:
@@ -176,7 +176,7 @@ columns, 12 more gained some and 1 lost some. Of 3,354 DOC where Word saved a co
 more, 2,489 have it, 46 more than before. Four engine changes, `patches/craft-libs-0.22-cell-spacing.patch` and
 `patches/craft-libs-0.22-laid-columns.patch`. Tests: `tests/engine_changes.rs`.
 
-## 29/12/2026 — the formatting of older Word files, after alpha.49
+## 29/12/2026 — the formatting of older Word files, in beta.1
 
 Opening a DOC skipped much of its formatting, and saving it as DOCX lost it. Leaf now reads tables
 inside cells, floating tables, cell margins, shading, text frames, languages, columns of their own

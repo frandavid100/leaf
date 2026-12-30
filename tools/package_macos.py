@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = subprocess.check_output(
     [str(ROOT / "target/release/wordcraft-gnome"), "--version"], text=True
 ).strip().removeprefix("Leaf ")
-assert VERSION.startswith("0.1.0-alpha."), VERSION
+assert VERSION.startswith(("0.1.0-alpha.", "0.1.0-beta.")), VERSION
 PREVIEW = VERSION + "-macos.1"
 DIST = ROOT / "dist/macos"
 APP = DIST / "Leaf.app"
@@ -178,7 +178,7 @@ run("codesign", "--verify", "--deep", "--strict", APP)
     macOS may block launch: use System Settings → Privacy & Security → Open Anyway.
     Only CLI-level checks have run. The main window, documents, printing, clipboard
     and fonts still require testing on a real personal Mac.
-    Use COPIES of important documents; the editor is alpha software.
+    Use COPIES of important documents; the editor is beta software.
     Report problems: https://github.com/frandavid100/leaf/issues
     License: GPL-3.0-or-later. GTK/libadwaita: LGPL, WordCraft: see sources.
 """))

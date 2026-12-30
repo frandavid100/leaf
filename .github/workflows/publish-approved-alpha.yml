@@ -77,7 +77,7 @@ jobs:
           r = json.load(open('run.json'))
           assert c['run_id'] == int(os.environ['CANDIDATE_RUN'])
           assert c['source'] == r['head_sha'] == pathlib.Path('dist/source-commit.txt').read_text().strip()
-          assert re.fullmatch(r'0\.1\.0-alpha\.[1-9][0-9]*', c['version'])
+          assert re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', c['version'])
           assert re.fullmatch(r'[0-9a-f]{40}', c['source'])
           assert re.fullmatch(r'[0-9a-f]{40}', c['native_source'])
           assert isinstance(c['native_run_id'], int) and c['native_run_id'] > 0

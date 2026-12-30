@@ -111,7 +111,7 @@ jobs:
         run: |
           version="$(cat release/VERSION)-appimage.1"
           cat > notes.md <<'NOTES'
-          **Experimental AppImage** of Leaf for Linux x86_64, built from the same source as the alpha it is named after.
+          **Experimental AppImage** of Leaf for Linux x86_64, built from the same source as the Linux version it is named after.
 
           Download the `.AppImage`, make it executable (`chmod +x`, or "Allow executing file as program" in your file manager) and open it. GTK and libadwaita are included; it needs glibc 2.39 or newer (Ubuntu 24.04, Fedora 40, Debian 13 or newer) and FUSE.
 
