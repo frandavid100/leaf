@@ -137,7 +137,8 @@ move. Median of 14 keys, the same computer for every build.
 | Build | 142 pages, Cairo | 142 pages, OpenGL in software | 2 pages, Cairo |
 | --- | --- | --- | --- |
 | beta.1 | 134 ms | 126 ms | 31–39 ms |
-| this change | 44 ms | 55 ms | 18 ms |
+| changes in Leaf | 44 ms | 55 ms | 18 ms |
+| and in the engine | 35 ms | 55 ms | 19 ms |
 
 What took the time, found with `perf`:
 
@@ -152,4 +153,9 @@ What took the time, found with `perf`:
 - Tooltips, the Undo and Redo lists and the rows of the format bar are only written when they
   change. The lists are written again when they open.
 
-What is left is mostly the engine's layout, about 14 ms per key in this document.
+The engine's layout took 13 ms per key in this document and takes 6. For each paragraph it worked
+out the border group with its neighbours three times and looked for objects in every character.
+The pages of the 10,000 documents of [REAL_DOCUMENTS](REAL_DOCUMENTS.md), before and after typing,
+are the same with both versions.
+
+Without a graphics card, OpenGL needs about 20 ms more than Cairo to draw a page.
