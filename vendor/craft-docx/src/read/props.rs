@@ -266,6 +266,13 @@ impl PropCtx {
         Some(blend(ink, fill.unwrap_or(Rgb::WHITE), cover))
     }
 
+    /// `w:shd` of text or a cell: the colour it paints, or `Some(true)` when it says there is none,
+    /// which takes away a style's.
+    fn shd(&self, e: &El) -> (Option<Rgb>, Option<bool>) {
+        let fill = self.shd_fill(e);
+        (fill, fill.is_none().then_some(true))
+    }
+
     /// The character properties `e` (a `w:rPr`) sets: direct formatting, plus the fonts, size,
     /// weight and posture of the complex-script and East Asian text beside them.
     pub fn rpr(&self, e: &El) -> CharProps {
@@ -352,7 +359,7 @@ impl PropCtx {
                         self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
                 }
                 "w:bdr" => c.border = Some(self.border(k)),
-                "w:shd" => c.shading = self.shd_fill(k),
+                "w:shd" => (c.shading, c.no_shading) = self.shd(k),
                 "w:vertAlign" => {
                     c.vert_align = k.attr("w:val").map(|v| match v {
                         "superscript" => VertAlign::Superscript,
@@ -448,7 +455,7 @@ impl PropCtx {
                     }
                 }
                 "w:pBdr" => p.borders = Some(self.borders(k)),
-                "w:shd" => p.shading = self.shd_fill(k),
+                "w:shd" => (p.shading, p.no_shading) = self.shd(k),
                 "w:tabs" => {
                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
                     p.tabs = Some(tabs);
@@ -810,7 +817,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
             "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
-            "w:shd" => c.shading = pc.shd_fill(k),
+            "w:shd" => (c.shading, c.no_shading) = pc.shd(k),
             "w:noWrap" => c.no_wrap = on_off(k),
             "w:tcFitText" => c.fit_text = Some(on_off(k)),
             "w:hideMark" => c.hide_mark = on_off(k),

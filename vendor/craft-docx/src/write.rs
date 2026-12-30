@@ -14,6 +14,7 @@ mod props;
 mod save_cost;
 mod sdt;
 mod story;
+pub(crate) use story::preset_name;
 pub(crate) use story::written_toc_span;
 mod watermark;
 mod wordart;

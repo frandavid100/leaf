@@ -124,6 +124,7 @@ impl Pictures {
                 Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], alt: String::new() })
             }
             Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, alt: props.alt }),
+            Found::Room { w, h } => Some(Inline { key: String::new(), w, h, crop: [0.0; 4], alt: String::new() }),
         }
     }
 
@@ -193,7 +194,18 @@ struct Located {
 /// `OfficeArtInlineSpContainer` (Word 97 and later) whose BLIP is decoded.
 enum Found {
     Range(Located),
-    Shape { w: f32, h: f32, key: Option<String>, props: officeart::Props },
+    Shape {
+        w: f32,
+        h: f32,
+        key: Option<String>,
+        props: officeart::Props,
+    },
+    /// A shape with no picture: the room in the line of a drawing in line with text, itself a
+    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`).
+    Room {
+        w: f32,
+        h: f32,
+    },
 }
 
 /// `PICF.mfpf.mm` values of pictures stored as a shape (`MM_SHAPE`) or a shape with a file
@@ -222,12 +234,16 @@ fn locate(data: &[u8], fc_pic: u32, pics: &mut Pictures) -> Option<Found> {
         if mm == MM_SHAPEFILE {
             at = at.checked_add(1 + *pic.get(at)? as usize)?;
         }
-        let (key, props) = inline_shape(pic.get(at..end)?, data, pics)?;
+        let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
         // The goal size is before cropping; the crop fractions take their share off it.
-        let [cl, ct, cr, cb] = props.crop;
+        // The room of a canvas is written as a picture cropped to nothing, at its whole size.
+        let [cl, ct, cr, cb] = if picture.is_some() { props.crop } else { [0.0; 4] };
         let w = (dxa_goal / 20.0 * (1.0 - cl - cr).max(0.01) * scale(mx)).clamp(1.0, 1584.0);
         let h = (dya_goal / 20.0 * (1.0 - ct - cb).max(0.01) * scale(my)).clamp(1.0, 1584.0);
-        return Some(Found::Shape { w, h, key, props });
+        return Some(match picture {
+            Some(key) => Found::Shape { w, h, key, props },
+            None => Found::Room { w, h },
+        });
     }
     let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
     let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
@@ -240,14 +256,20 @@ fn locate(data: &[u8], fc_pic: u32, pics: &mut Pictures) -> Option<Found> {
 
 /// An `OfficeArtInlineSpContainer`: the picture shape, then the `OfficeArtFBSE` records its
 /// `pib` indexes (BLIPs embedded, or at `foDelay` in the Data stream). The BLIP is decoded
-/// once per record, however many pictures (and FBSE sizes) name it.
-fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<String>, officeart::Props)> {
+/// once per record, however many pictures (and FBSE sizes) name it. The outer `None` is no shape;
+/// the next, one without a picture; the last, a picture that can't be read.
+#[allow(clippy::option_option)]
+fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Props)> {
     let mut budget = 10_000usize;
     let recs = officeart::children(buf, &mut budget);
     let sp = recs.iter().find(|r| r.typ == officeart::rt::SP_CONTAINER).map(|r| officeart::shape(r.body, &mut budget))?;
     let fbses: Vec<&[u8]> = recs.iter().filter(|r| r.typ == officeart::rt::FBSE).map(|r| r.body).collect();
-    let fbse = sp.props.pib.and_then(|p| fbses.get((p as usize).checked_sub(1)?)).or(fbses.first())?;
-    let key = pics.decode_bse(fbse, data);
+    let fbse = sp.props.pib.and_then(|p| fbses.get((p as usize).checked_sub(1)?)).or(fbses.first());
+    let key = match fbse {
+        Some(fbse) => Some(pics.decode_bse(fbse, data)),
+        None if sp.props.pib.is_none() => None,
+        None => Some(None),
+    };
     Some((key, sp.props))
 }
 

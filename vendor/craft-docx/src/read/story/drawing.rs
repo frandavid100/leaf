@@ -577,7 +577,8 @@ impl Reader<'_> {
         let txbx = wsp.child("wps:txbx").and_then(|t| t.child("w:txbxContent"));
         let mut kind = preset_kind(prst);
         let is_tb = wsp.child("wps:cNvSpPr").and_then(|c| c.attr("txBox")).is_some_and(|v| v == "1" || v == "true");
-        if is_tb || (txbx.is_some() && kind == ShapeKind::Rectangle) {
+        // A text box given another shape keeps that shape.
+        if kind == ShapeKind::Rectangle && (is_tb || txbx.is_some()) {
             kind = ShapeKind::TextBox;
         }
         // Explicit paint, else the theme's through the style references (#611).
@@ -585,6 +586,7 @@ impl Reader<'_> {
         let (stroke, stroke_width) = (paint.stroke, paint.stroke_width);
         let fill = if kind.is_open() { None } else { paint.fill };
         let ln = sppr.and_then(|s| s.child("a:ln"));
+        let paint_fill = fill.is_some();
         let effects = sppr.and_then(|s| s.child("a:effectLst")).map(|l| effect_list(l, &self.doc.settings.theme_colors)).unwrap_or_default();
         let story = match txbx {
             Some(t) if sc.story_depth < MAX_STORY_DEPTH => Some(self.read_textbox(sc, t, rels)),
@@ -695,8 +697,28 @@ impl Reader<'_> {
             self.glued.extend(extra.start.iter().chain(extra.end.iter()).map(|e| e.id));
         }
         extra.warp = wsp.child("wps:bodyPr").and_then(|b| b.child("a:prstTxWarp")).and_then(text_warp);
-        // A freeform: its custom geometry (#743: in a group too).
-        let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, stroke.is_some())).map(|mut f| {
+        // A freeform: its custom geometry (#743: in a group too), or that of a preset with no kind
+        // of its own, or with adjust values its kind has no place for.
+        let painted = crate::read::freeform::Painted { outline: stroke.is_some(), fill: paint_fill };
+        let mut freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h, painted));
+        if let Some(geom) = sppr.and_then(|s| s.child("a:prstGeom")).filter(|_| freeform.is_none())
+            && let Some((name, adj)) = preset_values(geom)
+        {
+            let shown = crate::read::freeform::preset_geom(name, &adj, w, h, painted);
+            // Where the text goes in a shape that isn't a rectangle.
+            if let (Some(id), Some((_, area))) = (story, &shown)
+                && let Some(part) = self.doc.parts.get_mut(&id)
+            {
+                part.body.area = (*area != [0; 4]).then_some(*area);
+            }
+            if !kind_says(kind, name, &adj) {
+                extra.preset = kept_preset(geom);
+                // Connectors are drawn along their own route, and a plain box is one already.
+                let own = !kind.is_open() && !matches!(name, "rect" | "flowChartProcess");
+                freeform = shown.map(|(f, _)| f).filter(|_| own && extra.preset.is_some());
+            }
+        }
+        let freeform = freeform.map(|mut f| {
             f.alpha = crate::read::freeform::line_alpha(ln);
             kind = ShapeKind::Freeform;
             Arc::new(f)
@@ -933,6 +955,47 @@ fn text_warp(e: &El) -> Option<TextWarp> {
 }
 
 /// A preset geometry's adjust value `name` (`a:avLst/a:gd` with `fmla="val N"`).
+/// Most adjust values read of one preset (the most any has is 8).
+const MAX_ADJUST: usize = 16;
+
+/// A preset geometry's name and adjust values, in the order the standard numbers them (`adj` or
+/// `adj1` first): `None` for those the file leaves out.
+fn preset_values(geom: &El) -> Option<(&str, Vec<Option<i64>>)> {
+    let name = geom.attr("prst")?;
+    let mut out = Vec::new();
+    for gd in geom.child("a:avLst").into_iter().flat_map(|l| l.children("a:gd")).take(MAX_ADJUST) {
+        let Some(n) = gd.attr("name").and_then(|n| n.strip_prefix("adj")) else { continue };
+        let i = if n.is_empty() { 0 } else { n.parse::<usize>().unwrap_or(0).saturating_sub(1) };
+        if i < MAX_ADJUST
+            && let Some(v) = gd.attr("fmla").and_then(|f| f.trim().strip_prefix("val")).and_then(|v| v.trim().parse::<i64>().ok())
+        {
+            if out.len() <= i {
+                out.resize(i + 1, None);
+            }
+            if let Some(slot) = out.get_mut(i) {
+                *slot = Some(v);
+            }
+        }
+    }
+    Some((name, out))
+}
+
+/// Whether shape kind `kind` alone draws and saves preset `name` with adjust values `adj`.
+fn kind_says(kind: ShapeKind, name: &str, adj: &[Option<i64>]) -> bool {
+    let same = crate::write::preset_name(kind) == name;
+    // A rounded rectangle and a frame keep their one adjust value (`ShapeExtra::corner`).
+    let kept = matches!(kind, ShapeKind::RoundedRectangle | ShapeKind::Frame) && adj.len() <= 1;
+    let defaults = craft_drawingml::preset::adjust_defaults(name);
+    let usual = adj.iter().enumerate().all(|(i, v)| v.is_none_or(|v| defaults.get(i).is_some_and(|d| *d == v as f64)));
+    same && (kept || usual)
+}
+
+/// A preset geometry's markup for saving: `None` when it is longer than a real one.
+fn kept_preset(geom: &El) -> Option<Arc<String>> {
+    let xml = geom.to_xml();
+    (xml.len() <= crate::units::MAX_PRESET).then(|| Arc::new(xml))
+}
+
 fn preset_adj(geom: &El, name: &str) -> Option<i64> {
     let gd = geom.child("a:avLst")?.children("a:gd").find(|g| g.attr("name") == Some(name))?;
     gd.attr("fmla")?.trim().strip_prefix("val")?.trim().parse::<i64>().ok()

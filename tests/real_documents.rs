@@ -468,13 +468,15 @@ fn a_shape_whose_paths_are_left_open_is_filled() {
         else {
             panic!("{read:?}")
         };
-        f.paths[0].closed
+        let paths = f.paths.iter();
+        paths.map(|p| (p.closed, p.no_stroke)).collect::<Vec<_>>()
     };
-    assert!(shape("<a:ln><a:noFill/></a:ln>"));
-    // An outline would show the side that closes it.
-    assert!(!shape(
-        r#"<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>"#
-    ));
+    assert_eq!(shape("<a:ln><a:noFill/></a:ln>"), [(true, false)]);
+    // The side that closes it is filled up to and has no outline.
+    assert_eq!(
+        shape(r#"<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>"#),
+        [(true, true), (false, false)]
+    );
 }
 
 #[test]
@@ -724,5 +726,145 @@ fn a_pattern_fill_and_a_bevel_stay_after_saving() {
     assert_eq!(only_for_leaf(&s.doc), [Part::Effects, Part::Patterns]);
     saving::save(&mut s, &path).unwrap();
     assert_eq!(fill(&open_document(&path).unwrap()), expected);
+    std::fs::remove_file(path).unwrap();
+}
+
+/// Shapes other than the few Leaf can insert are drawn as they are, with their text inside, and are
+/// still themselves after saving. An older file names them by number.
+#[test]
+fn shapes_keep_their_own_geometry_after_saving() {
+    let new = r#"<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:prstGeom prst="hexagon"><a:avLst><a:gd name="adj" fmla="val 30000"/><a:gd name="vf" fmla="val 115470"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>Six</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>"#;
+    let old = r##"<w:r><w:pict><v:shape type="#_x0000_t61" adj="0,32400" style="position:absolute;margin-left:0;margin-top:0;width:100pt;height:50pt"><v:stroke dashstyle="dash"/></v:shape></w:pict></w:r>"##;
+    let runs = anchor("wordprocessingShape", 1, new) + old;
+    let check = |s: &Session| {
+        let p = s
+            .doc
+            .para(StoryRef::Body, &wordcraft_doc::Path(vec![0]))
+            .unwrap();
+        let mut seen = Vec::new();
+        for o in p.objects.iter() {
+            let InlineObject::Shape {
+                freeform: Some(f),
+                extra,
+                story,
+                ..
+            } = o
+            else {
+                panic!("{o:?}")
+            };
+            let area = story.and_then(|id| s.doc.parts[&id].body.area);
+            let low = f.paths[0].pts.iter().map(|p| p[1]).fold(0.0, f32::max);
+            seen.push((
+                extra.preset.as_deref().cloned().unwrap(),
+                f.paths[0].pts.len(),
+                area.is_some(),
+                low.round(),
+            ));
+        }
+        assert!(
+            seen[0].0.contains(r#""hexagon""#) && seen[0].0.contains("30000"),
+            "{seen:?}"
+        );
+        assert!(seen[0].1 >= 6 && seen[0].2, "{seen:?}");
+        // The tip of the callout, below its box.
+        assert!(
+            seen[1].0.contains(r#""wedgeRectCallout""#) && seen[1].3 == 75.0,
+            "{seen:?}"
+        );
+    };
+    let names = r#" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape""#;
+    let path = docx("shapes.docx", &format!("<w:p{names}>{runs}</w:p>"), "", "");
+    let mut s = open_document(&path).unwrap();
+    check(&s);
+    saving::save(&mut s, &path).unwrap();
+    check(&open_document(&path).unwrap());
+    std::fs::remove_file(path).unwrap();
+}
+
+/// A drawing in line with text of an older file is a floating canvas and, in the line, a shape that
+/// shows nothing: that one keeps its room, and the canvas' members are where its fine units say.
+#[test]
+fn an_older_canvas_keeps_its_place_and_its_room() {
+    let canvas = r##"<w:r><w:pict><v:group editas="canvas" style="position:absolute;margin-left:0;margin-top:0;width:200pt;height:100pt;mso-position-horizontal-relative:char;mso-position-vertical-relative:line" coordsize="25400,12700"><v:rect style="position:absolute;left:2540;top:1270;width:20320;height:10160" fillcolor="#ff0000"/></v:group></w:pict></w:r><w:r><w:pict><v:shape type="#_x0000_t75" style="width:200pt;height:100pt"><v:imagedata croptop="-65520f" cropbottom="65520f"/></v:shape></w:pict></w:r>"##;
+    let check = |s: &Session| {
+        let p = s
+            .doc
+            .para(StoryRef::Body, &wordcraft_doc::Path(vec![0]))
+            .unwrap();
+        let [
+            InlineObject::Group {
+                ch_w,
+                ch_h,
+                children,
+                ..
+            },
+            InlineObject::Shape {
+                w,
+                h,
+                float,
+                fill: None,
+                stroke: None,
+                ..
+            },
+        ] = &p.objects[..]
+        else {
+            panic!("{:?}", p.objects)
+        };
+        assert!(float.wrap == wordcraft_doc::para::Wrap::Inline && *w == 200.0 && *h == 100.0);
+        let (wide, high) = match &children[0].obj {
+            InlineObject::Shape { w, h, .. } => (*w, *h),
+            o => panic!("{o:?}"),
+        };
+        for (at, share) in [
+            (children[0].x / ch_w, 0.1),
+            (children[0].y / ch_h, 0.1),
+            (wide / ch_w, 0.8),
+            (high / ch_h, 0.8),
+        ] {
+            assert!((at - share).abs() < 0.001, "{children:?}");
+        }
+    };
+    let body = format!(r#"<w:p xmlns:v="urn:schemas-microsoft-com:vml">{canvas}</w:p>"#);
+    let path = docx("canvas.docx", &body, "", "");
+    let mut s = open_document(&path).unwrap();
+    check(&s);
+    saving::save(&mut s, &path).unwrap();
+    check(&open_document(&path).unwrap());
+    std::fs::remove_file(path).unwrap();
+}
+
+/// Shading taken off a text, a paragraph or a cell stays off over a style that has it, also after
+/// saving.
+#[test]
+fn shading_taken_off_stays_off_after_saving() {
+    let style = r#"<w:style w:type="paragraph" w:styleId="Dark"><w:name w:val="Dark"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="333333"/></w:pPr><w:rPr><w:shd w:val="clear" w:color="auto" w:fill="444444"/></w:rPr></w:style>"#;
+    let none = r#"<w:shd w:val="clear" w:color="auto" w:fill="auto"/>"#;
+    let body = format!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Dark"/>{none}</w:pPr><w:r><w:rPr>{none}</w:rPr><w:t>Plain</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Dark"/></w:pPr><w:r><w:t>Dark</w:t></w:r></w:p>"#
+    );
+    let path = docx("no-shading.docx", &body, style, "");
+    let shades = |s: &Session| {
+        [0, 1].map(|i| {
+            let p = s
+                .doc
+                .para(StoryRef::Body, &wordcraft_doc::Path(vec![i]))
+                .unwrap();
+            let run = s
+                .doc
+                .styles
+                .resolve_char(p.props.style.as_deref(), &p.runs[0].props);
+            (
+                s.doc.styles.resolve_para(&p.props).shading.is_some(),
+                run.shading.is_some(),
+            )
+        })
+    };
+    let mut s = open_document(&path).unwrap();
+    assert_eq!(shades(&s), [(false, false), (true, true)]);
+    saving::save(&mut s, &path).unwrap();
+    assert_eq!(
+        shades(&open_document(&path).unwrap()),
+        [(false, false), (true, true)]
+    );
     std::fs::remove_file(path).unwrap();
 }

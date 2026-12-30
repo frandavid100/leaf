@@ -91,6 +91,11 @@ pub struct TextBody {
     /// styles or the document defaults keeps it (Word, observed with synthetic documents).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_color: Option<props::Rgb>,
+    /// How far in from the frame's sides (left, top, right, bottom) the shape keeps its text, in
+    /// 100000ths of the frame's width and height: a shape that isn't a rectangle has its text in
+    /// the rectangle its geometry gives (`a:rect`). `None` is the whole frame.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<[u32; 4]>,
 }
 
 /// Word's default text box margins (left, top, right, bottom), EMU: 0.1" and 0.05".
@@ -102,6 +107,14 @@ pub const MAX_TEXT_BOX_INSET: u32 = 20_116_800;
 impl TextBody {
     pub fn is_default(&self) -> bool {
         *self == TextBody::default()
+    }
+
+    /// How far in from the sides of a `w` × `h` frame (left, top, right, bottom) the text goes,
+    /// in points: its [`TextBody::area`] and the internal margins.
+    pub fn insets_in(&self, w: f32, h: f32) -> [f32; 4] {
+        let [l, t, r, b] = self.insets_pt();
+        let [al, at, ar, ab] = self.area.unwrap_or_default().map(|v| v.min(100_000) as f32 / 100_000.0);
+        [l + al * w, t + at * h, r + ar * w, b + ab * h]
     }
 
     /// The internal margins (left, top, right, bottom) in points.

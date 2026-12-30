@@ -4,12 +4,15 @@
 
 use std::collections::HashMap;
 
+use craft_wordmodel::connector::{ArrowKind, ArrowSize, ArrowStyle, ShapeExtra};
 use craft_wordmodel::fill::Fill;
+use craft_wordmodel::line_dash::LineDash;
 use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
-use craft_wordmodel::props::Rgb;
+use craft_wordmodel::props::{Rgb, TextVert, VAlign};
+use craft_wordmodel::{MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody};
 
 use crate::media::Pictures;
-use crate::officeart::{Node, Sp};
+use crate::officeart::{Node, Props, Sp};
 
 /// Most anchors (and text box stories) read per PLC.
 const MAX_ANCHORS: usize = 10_000;
@@ -66,6 +69,8 @@ pub(crate) struct Build<'a> {
     pub(crate) delay: &'a [u8],
     /// Text box part ids by shape spid.
     pub(crate) stories: &'a HashMap<u32, u32>,
+    /// How the text box parts show their text, as the shapes around them say.
+    pub(crate) bodies: std::cell::RefCell<Vec<(u32, TextBody)>>,
 }
 
 /// The floating objects anchored by `PlcfSpa` (at `pair`), as (absolute anchor CP, object),
@@ -215,20 +220,29 @@ fn leaf(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         202 => ShapeKind::TextBox,
         // A freeform's path is not read: better left out than drawn as a box.
         0 => return None,
-        _ => ShapeKind::Rectangle,
+        spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
     };
     if story.is_some() && kind == ShapeKind::Rectangle {
         kind = ShapeKind::TextBox;
     }
-    let line = kind == ShapeKind::Line;
+    let line = kind.is_open();
     // Brackets and braces (85 to 88, bracket and brace pairs 185, 186) are unfilled unless
-    // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`). They are
-    // drawn as their box here, which a default fill would make an opaque block over the text.
+    // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`).
     let unfilled = p.filled == Some(false) || (matches!(sp.spt, 85..=88 | 185 | 186) && p.filled != Some(true));
     let fill = if line || unfilled { None } else { Some(Fill::solid(p.fill_color.unwrap_or(Rgb::WHITE))) };
     let stroke = if p.line == Some(false) { None } else { Some(p.line_color.unwrap_or(Rgb::BLACK)) };
     // Line widths are EMUs; Word's default is 0.75 pt.
     let stroke_width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
+    // A preset with no kind of its own is drawn from its geometry.
+    let painted = craft_docx::Painted { outline: stroke.is_some(), fill: fill.is_some() };
+    let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
+    if let Some(id) = story {
+        b.bodies.borrow_mut().push((id, text_body(p, shape.area)));
+    }
+    let (freeform, preset) = shape.own.unzip();
+    if freeform.is_some() {
+        kind = ShapeKind::Freeform;
+    }
     Some(InlineObject::Shape {
         kind,
         w,
@@ -238,10 +252,83 @@ fn leaf(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         stroke_width,
         float,
         story,
-        freeform: None,
+        freeform,
         effects: Default::default(),
-        extra: Default::default(),
+        extra: line_look(p, preset),
     })
+}
+
+/// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top
+/// and bottom, which way it runs and whether the shape grows with it; `area` is the part of the
+/// frame its geometry gives the text.
+fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
+    let mut inset = TEXT_BOX_INSET;
+    for (slot, v) in inset.iter_mut().zip(p.text_inset) {
+        if let Some(v) = v {
+            *slot = v.min(MAX_TEXT_BOX_INSET);
+        }
+    }
+    TextBody {
+        vert: match p.text_flow {
+            1 | 3 => TextVert::Vert,
+            2 => TextVert::Vert270,
+            _ => TextVert::default(),
+        },
+        anchor: match p.text_anchor {
+            1 | 4 => VAlign::Center,
+            2 | 5 => VAlign::Bottom,
+            _ => VAlign::Top,
+        },
+        inset: (inset != TEXT_BOX_INSET).then_some(inset),
+        auto_fit: p.fit_text,
+        area,
+        ..TextBody::default()
+    }
+}
+
+/// How a shape's lines look: their dashes and arrowheads ([MS-ODRAW] §2.4.12 to §2.4.16), with the
+/// `preset` it is saved as.
+fn line_look(p: &Props, preset: Option<std::sync::Arc<String>>) -> ShapeExtra {
+    let dash = match p.dash {
+        1 => LineDash::SystemDash,
+        2 => LineDash::SystemDot,
+        3 => LineDash::SystemDashDot,
+        4 => LineDash::SystemDashDotDot,
+        5 => LineDash::Dot,
+        6 => LineDash::Dash,
+        7 => LineDash::LongDash,
+        8 => LineDash::DashDot,
+        9 => LineDash::LongDashDot,
+        10 => LineDash::LongDashDotDot,
+        _ => LineDash::Solid,
+    };
+    let size = |v: Option<u32>| match v {
+        Some(0) => ArrowSize::Small,
+        Some(2) => ArrowSize::Large,
+        _ => ArrowSize::Medium,
+    };
+    let arrow = |end: usize| {
+        let kind = match p.arrowheads.get(end).copied().unwrap_or(0) {
+            1 => ArrowKind::Triangle,
+            2 => ArrowKind::Stealth,
+            3 => ArrowKind::Diamond,
+            4 => ArrowKind::Oval,
+            5 => ArrowKind::Arrow,
+            _ => return None,
+        };
+        let [width, length] = p.arrow_sizes.get(end).copied().unwrap_or_default().map(size);
+        Some(ArrowStyle { kind, width, length })
+    };
+    let (start, end) = (arrow(0), arrow(1));
+    ShapeExtra {
+        preset,
+        dash,
+        arrow_start: start.is_some(),
+        arrow_end: end.is_some(),
+        start_style: start.unwrap_or_default(),
+        end_style: end.unwrap_or_default(),
+        ..Default::default()
+    }
 }
 
 /// A group: its members flattened into the group's own coordinate space (nested groups mapped
@@ -289,5 +376,27 @@ fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_says_where_its_text_goes() {
+        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, ..Default::default() };
+        let body = text_body(&p, Some([1, 2, 3, 4]));
+        let inset = body.inset.expect("margins of its own");
+        assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
+        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.area == Some([1, 2, 3, 4]));
+        assert_eq!(text_body(&Props::default(), None), TextBody::default());
+    }
+
+    #[test]
+    fn a_connector_has_the_arrowheads_and_dashes_its_line_says() {
+        let p = Props { arrowheads: [0, 1], dash: 6, ..Default::default() };
+        let look = line_look(&p, None);
+        assert!(!look.arrow_start && look.arrow_end && look.dash != Default::default());
     }
 }

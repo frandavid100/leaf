@@ -324,14 +324,27 @@ pub(crate) struct Props {
     pub(crate) rot: f32,
     /// Crop fractions (left, top, right, bottom).
     pub(crate) crop: [f32; 4],
+    /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
+    pub(crate) adjust: [Option<i64>; 2],
     pub(crate) fill_color: Option<Rgb>,
     pub(crate) filled: Option<bool>,
     pub(crate) line_color: Option<Rgb>,
     /// Line width in EMUs.
     pub(crate) line_width: Option<u32>,
     pub(crate) line: Option<bool>,
-    /// An arrowhead at either end of a line.
-    pub(crate) arrowhead: bool,
+    /// The margins of its text (left, top, right, bottom), EMUs.
+    pub(crate) text_inset: [Option<u32>; 4],
+    /// `anchorText` (MSOANCHOR) and `txflTextFlow` (MSOTXFL).
+    pub(crate) text_anchor: u32,
+    pub(crate) text_flow: u32,
+    /// `fFitShapeToText`: the shape is as tall as its text.
+    pub(crate) fit_text: bool,
+    /// `lineDashing` (MSOLINEDASHING).
+    pub(crate) dash: u32,
+    /// The arrowhead at a line's start and end (MSOLINEEND), and their widths and lengths
+    /// (MSOLINEENDWIDTH, MSOLINEENDLENGTH; medium when not given).
+    pub(crate) arrowheads: [u32; 2],
+    pub(crate) arrow_sizes: [[Option<u32>; 2]; 2],
     /// `posh`/`posrelh`/`posv`/`posrelv`: alignment and reference frame (Word 2000 and later).
     pub(crate) posh: Option<u32>,
     pub(crate) posrelh: Option<u32>,
@@ -372,6 +385,12 @@ impl Props {
             let fixed = |v: u32| (v as i32) as f32 / 65_536.0;
             match pid {
                 0x0004 => self.rot = fixed(op),
+                0x0081..=0x0084 => self.text_inset[(pid - 0x0081) as usize] = Some(op),
+                0x0087 => self.text_anchor = op,
+                0x0088 => self.text_flow = op,
+                // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
+                0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
+                0x00BF => {}
                 0x0100..=0x0103 => {
                     // cropFromTop, cropFromBottom, cropFromLeft, cropFromRight.
                     let slot = [1, 3, 0, 2][(pid - 0x0100) as usize];
@@ -379,13 +398,17 @@ impl Props {
                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
                 }
                 0x0104 => self.pib = Some(op),
+                0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
+                0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
                 0x0181 => self.fill_color = color(op),
                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
                 0x01BF => {}
                 0x01C0 => self.line_color = color(op),
                 0x01CB => self.line_width = Some(op),
-                0x01D0 | 0x01D1 => self.arrowhead |= op != 0,
+                0x01CE => self.dash = op,
+                0x01D0 | 0x01D1 => self.arrowheads[(pid - 0x01D0) as usize] = op,
+                0x01D2..=0x01D5 => self.arrow_sizes[usize::from((pid - 0x01D2) / 2)][usize::from((pid - 0x01D2) % 2)] = Some(op),
                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
                 0x01FF => {}

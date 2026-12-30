@@ -589,6 +589,9 @@ pub struct ParaProps {
     /// item. Set only directly, never by a style.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_item: Option<u8>,
+    /// No shading, even where the style has one (`w:shd` with an automatic fill). A `shading` beside it wins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_shading: Option<bool>,
 }
 
 impl ParaProps {
@@ -601,6 +604,12 @@ impl ParaProps {
     fn overlay_layout(&mut self, patch: &ParaProps) {
         overlay_fields!(self, patch; style, align, kashida, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
             space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, shading, borders);
+        // A shading replaces a stated lack of one, and the other way round.
+        if patch.shading.is_some() {
+            self.no_shading = None;
+        } else if patch.no_shading == Some(true) {
+            (self.shading, self.no_shading) = (None, Some(true));
+        }
     }
 
     fn overlay_pagination(&mut self, patch: &ParaProps) {

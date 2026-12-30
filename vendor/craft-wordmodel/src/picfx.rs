@@ -415,7 +415,7 @@ mod tests {
         let shadow = Shadow { color: Rgb(1, 2, 3), distance: 11.0, blur: 23.0, ..Default::default() };
         let effects = ShapeEffects { shadow: Some(shadow), glow: Some(Glow::default()), soft_edge: Some(9.0) };
         let fx = PicFx::default().with_effects(effects);
-        assert_eq!((fx.effects(), fx.clamped()), (effects, fx));
+        assert_eq!((fx.effects(), fx.clamped()), (effects, fx.clone()));
         assert!(!fx.is_identity() && !fx.changes_pixels());
         let wild = PicFx { soft_edge_emu: Some(u32::MAX), shadow: fx.shadow.map(|s| PicShadow { blur: u32::MAX, angle: i32::MIN, ..s }), ..fx };
         assert_eq!(wild.effects(), wild.effects().sanitized());
@@ -472,26 +472,26 @@ mod tests {
     #[test]
     fn recolor_changes_the_pixels_before_brightness_and_contrast() {
         let with = |recolor: Recolor| PicFx { recolor, ..Default::default() };
-        let run = |fx: PicFx, px: [u8; 4]| {
+        let run = |fx: &PicFx, px: [u8; 4]| {
             let mut px = px;
             fx.apply_rgba(&mut px);
             px
         };
         let (navy, white) = (Rgb(0, 0, 128), Rgb(255, 255, 255));
         let clear = with(Recolor { clear: Some(white), ..Default::default() });
-        assert_eq!((run(clear, [255, 255, 255, 255])[3], run(clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
-        let gray = run(with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
+        assert_eq!((run(&clear, [255, 255, 255, 255])[3], run(&clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
+        let gray = run(&with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
         assert!(gray[0] == gray[1] && gray[1] == gray[2] && gray[3] == 9);
         let duo = with(Recolor { duotone: Some((navy, white)), ..Default::default() });
-        assert_eq!((run(duo, [0, 0, 0, 255]), run(duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
+        assert_eq!((run(&duo, [0, 0, 0, 255]), run(&duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
         let two = Recolor { black_white: Some(75_000), ..Default::default() };
-        assert_eq!((run(with(two), [180, 180, 180, 255]), run(with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
+        assert_eq!((run(&with(two), [180, 180, 180, 255]), run(&with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
         // Half the brightness off: the white it made, not the picture's own grey, is darkened.
         let dark = PicFx { recolor: two, ..PicFx::new(-50_000, 0, 0) };
-        assert_eq!(run(dark, [200, 200, 200, 255]), run(PicFx::new(-50_000, 0, 0), [255; 4]));
+        assert_eq!(run(&dark, [200, 200, 200, 255]), run(&PicFx::new(-50_000, 0, 0), [255; 4]));
         assert!(gray != [255, 0, 0, 9] && dark.changes_pixels() && dark.clamped() == dark);
         for from in [i32::MIN, i32::MAX] {
-            let _ = run(with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
+            let _ = run(&with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
         }
         assert!(!serde_json::to_string(&PicFx::default()).unwrap().contains("recolor"));
     }

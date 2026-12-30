@@ -71,6 +71,16 @@ impl InkTool {
 pub struct FreePath {
     pub pts: Vec<[f32; 2]>,
     pub closed: bool,
+    /// Closed, but only its outline is drawn (`a:path fill="none"`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_fill: bool,
+    /// Only its inside is drawn (`a:path stroke="0"`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_stroke: bool,
+    /// Part of the figure the path before it starts, so filled as one with it: a hole in it when
+    /// it runs the other way around.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joined: bool,
 }
 
 /// A freeform shape's geometry: paths in a `w` × `h` coordinate space that is stretched over the
@@ -103,7 +113,7 @@ impl Default for Freeform {
 impl Freeform {
     /// An ink stroke through `pts` (shape-local points, already in the `w` × `h` frame).
     pub fn ink(tool: InkTool, w: f32, h: f32, pts: Vec<[f32; 2]>) -> Freeform {
-        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
+        Freeform { w, h, paths: vec![FreePath { pts, ..FreePath::default() }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
     }
 
     /// The same geometry with non-finite points dropped, coordinates clamped, the counts capped
@@ -187,7 +197,8 @@ mod tests {
     fn hostile_geometry_is_sanitized() {
         let mut pts = vec![[f32::NAN, 1.0], [2.0, f32::INFINITY], [1.0, 2.0], [1e30, -1e30]];
         pts.extend(std::iter::repeat_n([3.0, 3.0], MAX_POINTS * 2));
-        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None }.sanitized();
+        let f =
+            Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, ..FreePath::default() }], alpha: 7.0, ink: None, order: None }.sanitized();
         assert_eq!((f.w, f.h, f.alpha), (0.0, 0.0, 1.0));
         let p = &f.paths[0].pts;
         assert_eq!(p.len(), MAX_POINTS);

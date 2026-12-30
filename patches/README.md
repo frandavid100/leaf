@@ -234,6 +234,25 @@ look of a picture or shape (`a:scene3d` and `a:sp3d`: bevels, light and camera) 
 as markup, up to 4 kB, and written back. The engine's `doc` crate has the same fields and draws the
 patterns, but not the 3D looks: change both together.
 
+### Preset shapes, older drawings and shading taken off
+
+[craft-libs-0.22-preset-shapes.patch](craft-libs-0.22-preset-shapes.patch) changes craft-docx,
+craft-wordmodel and craft-doc-binary, on top of the ones above:
+
+- A shape that the model has no kind for (a cloud, a callout, a hexagon) was read as a rectangle and
+  saved so. Its outline is now built by craft-drawingml from the preset and its adjustments, in DOCX,
+  VML and DOC; its text goes in the area the preset gives it, and the preset is written back.
+- Each path of a freeform keeps whether it is filled and outlined, and holes stay holes.
+- The lines of DOC files have their arrowheads and dashes, and their text boxes their margins and
+  alignment. The dashes of VML outlines are read too.
+- Groups of VML that count in units finer than 1/14,400 of their size had their members cut to that
+  number, and piled up in a corner. The empty shape that keeps the room of a drawing in line with text
+  was dropped, in VML and DOC, so the text went under the drawing.
+- Shading said to be none was the same as not said, so the one of the style came back.
+
+craft-doc-binary depends on craft-docx since this patch, for the table of shape numbers. The engine's
+`doc` crate has the same fields and draws them: change both together.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the
