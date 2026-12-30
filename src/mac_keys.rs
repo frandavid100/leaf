@@ -14,10 +14,11 @@ pub struct Held {
     pub command: bool,
 }
 
-/// Shortcuts that are others in a Mac. The system keeps Cmd+H and F11, Option types characters,
-/// and it is the key to move or delete by words and paragraphs.
-const OTHERS: [(&str, &str); 8] = [
+/// Shortcuts that are others in a Mac. The system keeps Cmd+H, Cmd+? and F11, Option types
+/// characters, and it is the key to move or delete by words and paragraphs.
+const OTHERS: [(&str, &str); 9] = [
     ("<Control>h", "<Shift><Meta>h"),
+    ("<Control>question", "<Meta>slash"),
     ("F11", "<Control><Meta>f"),
     ("<Alt>equal", "<Control>equal"),
     ("<Alt><Shift>d", "<Control><Shift>d"),

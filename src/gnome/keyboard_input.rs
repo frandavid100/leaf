@@ -13,6 +13,19 @@ pub(super) fn latin_key(
         return None;
     }
     let display = controller.widget()?.display();
+    if cfg!(target_os = "macos") && modifiers.contains(gdk::ModifierType::ALT_MASK) {
+        // Option types another character, as if it were another layout.
+        let level = i32::from(modifiers.contains(gdk::ModifierType::SHIFT_MASK));
+        let keys = display.map_keycode(keycode);
+        eprintln!(
+            "MACKEY {keycode} {modifiers:?} group {} {keys:?}",
+            controller.group()
+        );
+        return keys?
+            .iter()
+            .find(|(key, _)| key.group() == 0 && key.level() == level)
+            .map(|(_, value)| *value);
+    }
     let latin_layouts: Vec<_> = display
         .map_keyval(gdk::Key::s)
         .unwrap_or_default()

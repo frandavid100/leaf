@@ -46,18 +46,29 @@ def press(key, *held):
     time.sleep(0.4)
 
 
+def write(text):
+    for character in text:
+        press(character)
+
+
 def saved(document):
     press("s", "command")
-    time.sleep(2)
+    time.sleep(1.5)
     with zipfile.ZipFile(document) as package:
         xml = package.read("word/document.xml").decode()
     return "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", xml)), xml
 
 
-def check(name, good, seen):
-    print("ok   " if good else "WRONG", name, "" if good else repr(seen), flush=True)
-    if not good:
-        failed.append(name)
+def check(name, document, good):
+    """The machine may be slow: save and look again for a while."""
+    for _ in range(6):
+        seen = saved(document)
+        if good(*seen):
+            print("ok   ", name, flush=True)
+            return
+        time.sleep(2)
+    print("WRONG", name, repr(seen[0]), seen[1][seen[1].find("<w:body>") :][:600], flush=True)
+    failed.append(name)
 
 
 def picture(name):
@@ -76,65 +87,62 @@ def main():
             package.writestr(name, text)
     app = subprocess.Popen([sys.argv[1], document])
     try:
-        time.sleep(15)
+        time.sleep(30)
         script(
             'tell application "System Events" to set frontmost of '
             '(first process whose name contains "leaf") to true'
         )
         time.sleep(2)
         picture("open")
+
+        def same(expected):
+            return lambda text, _: text == expected
+
         press(DOWN, "command")
-        press(" four")
-        text, xml = saved(document)
-        check("Cmd+Down goes to the end and Cmd+S saves", text == "one two three four", text)
+        write(" four")
+        check("Cmd+Down goes to the end and Cmd+S saves", document, same("one two three four"))
         press(LEFT, "option")
-        press("X")
-        text, xml = saved(document)
-        check("Option+Left moves by words", text == "one two three Xfour", text)
+        write("X")
+        check("Option+Left moves by words", document, same("one two three Xfour"))
         press(LEFT, "command")
-        press("A")
-        text, xml = saved(document)
-        check("Cmd+Left goes to the start of the line", text == "Aone two three Xfour", text)
+        write("A")
+        check("Cmd+Left goes to the start of the line", document, same("Aone two three Xfour"))
         press("z", "command")
-        text, xml = saved(document)
-        check("Cmd+Z undoes", text == "one two three Xfour", text)
+        check("Cmd+Z undoes", document, same("one two three Xfour"))
         press(RIGHT, "command")
         press(BACKSPACE, "option")
-        text, xml = saved(document)
-        check("Option+Backspace deletes a word", text.strip() == "one two three", text)
+        check("Option+Backspace deletes a word", document, same("one two three "))
         press(TWO, "option")
-        text, xml = saved(document)
-        check("Option types characters", len(text.strip()) == len("one two three") + 2, text)
+        check("Option types characters", document, lambda text, _: len(text) == 15)
         press("z", "command")
         press(TWO, "command")
-        text, xml = saved(document)
-        check("Cmd+2 sets the line spacing", 'w:line="480"' in xml, xml)
+        check("Cmd+2 sets the line spacing", document, lambda _, xml: 'w:line="480"' in xml)
         press("m", "control")
-        text, xml = saved(document)
-        check("Control+M indents", "<w:ind " in xml, xml)
+        check("Control+M indents", document, lambda _, xml: "<w:ind " in xml)
         press(ONE, "command", "option")
-        text, xml = saved(document)
-        check("Cmd+Option+1 makes a heading", "Heading1" in xml, xml)
+        check("Cmd+Option+1 makes a heading", document, lambda _, xml: "Heading1" in xml)
         press("a", "command")
         press("i", "command")
-        text, xml = saved(document)
-        check("Cmd+A and Cmd+I make it italic", "<w:i/>" in xml, xml)
+        check("Cmd+A and Cmd+I make it italic", document, lambda _, xml: "<w:i/>" in xml)
         press("c", "command")
         press(DOWN, "command")
         press("v", "command")
-        text, xml = saved(document)
-        check("Cmd+C and Cmd+V copy", text.count("one") == 2, text)
+        check("Cmd+C and Cmd+V copy", document, lambda text, _: text.count("one") == 2)
         press("h", "command", "shift")
-        time.sleep(1)
+        time.sleep(4)
         picture("replace")
         press(ESCAPE)
-        press("?", "command")
-        time.sleep(2)
+        press("/", "command")
+        time.sleep(4)
         picture("shortcuts")
         press(ESCAPE)
         press("q", "command")
-        time.sleep(4)
-        check("Cmd+Q quits", app.poll() is not None, app.poll())
+        for _ in range(20):
+            if app.poll() is None:
+                time.sleep(1)
+        if app.poll() is None:
+            print("WRONG Cmd+Q doesn't quit", flush=True)
+            failed.append("Cmd+Q")
     finally:
         if app.poll() is None:
             picture("end")
