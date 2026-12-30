@@ -84,7 +84,7 @@ work.
 
 The remote `EditableText` operations, cursor/selection placement through the
 GTK 4.22 APIs and per-character geometry from the APIs after GTK 4.14 are not
-announced as implemented. The GTK 4.14 minimum and the GNOME 49 runtime are
+announced as implemented. The GTK 4.14 minimum and the GNOME 51 runtime are
 kept. The limitations of those methods must be distinguished from moving the
 cursor, selecting and typing with the normal keys, which still use the real
 editor. Full access through touchscreen/braille and newer readers requires

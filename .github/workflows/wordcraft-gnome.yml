@@ -1286,7 +1286,7 @@ jobs:
           debug-native/wordcraft-gnome
         retention-days: 3
         if-no-files-found: error
-    - name: Verify alpha35 native controls and real portal image transfer on GNOME 49
+    - name: Verify alpha35 native controls and real portal image transfer on GNOME 51
       run: bash tools/workflows35-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/workflows35-installed
     - name: Verify actual system font installation and live Flatpak refresh
       run: bash tools/font279-installed-test.sh io.github.frandavid100.leaf /app/bin/leaf dist/font279-installed

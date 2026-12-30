@@ -41,12 +41,12 @@ jobs:
           cargo build --locked --features gui --bin wordcraft-gnome
           cp target/debug/wordcraft-gnome /tmp/leaf-portal-debug
           strip --strip-unneeded /tmp/leaf-portal-debug
-      - name: Install the same sandbox permissions on GNOME 49
+      - name: Install the same sandbox permissions on GNOME 51
         run: |
           bash packaging/build-bundle.sh /tmp/leaf-portal-debug
           mkdir -p "$HOME/.config/xdg-desktop-portal"
           printf '[preferred]\ndefault=gtk\n' > "$HOME/.config/xdg-desktop-portal/portals.conf"
-      - name: Check long formatting pages in the installed GNOME 49 build first
+      - name: Check long formatting pages in the installed GNOME 51 build first
         run: |
           root=$PWD
           mkdir -p dist/portal-format49 "$HOME/.var/app/io.github.frandavid100.leaf/cache"

@@ -2,7 +2,7 @@
 # GitHub alpha bundle from the tested native build. Not a Flathub manifest.
 set -euo pipefail
 app_id=io.github.frandavid100.leaf
-runtime_version=49
+runtime_version=51
 version=0.1.0-alpha.49
 # The Rust binary, the runtime and the package all follow the machine that builds.
 arch=$(uname -m)
