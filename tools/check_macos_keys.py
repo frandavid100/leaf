@@ -4,6 +4,7 @@
 Usage: check_macos_keys.py LEAF (the program inside Leaf.app)
 """
 import base64
+import os
 import re
 import subprocess
 import sys
@@ -125,7 +126,8 @@ def main():
     with zipfile.ZipFile(document, "w") as package:
         for name, text in PARTS.items():
             package.writestr(name, text)
-    app = subprocess.Popen([sys.argv[1], document])
+    # GitHub's Macs have no graphics card: with OpenGL each new kind of drawing takes seconds.
+    app = subprocess.Popen([sys.argv[1], document], env={**os.environ, "GSK_RENDERER": "cairo"})
     try:
         time.sleep(30)
         script(
