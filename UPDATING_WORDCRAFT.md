@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `179a915df682bd8579cfcbb26506aa6b3ee45e39` of
+- Engine/doc/render: `0e10fa59b94f024edcf96d1c981583561ef11511` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -82,6 +82,12 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Continuous sections on other paper | Own, not proposed upstream yet | A continuous section whose paper has another size or lies the other way starts a page, so wide tables aren't cut. | The engine's layout tests |
 | Blank content controls | Own, not proposed upstream yet | When the spaces in a content control run past the edge, its end goes to the next line, so a form's blank cells are as tall as in Word. | The engine's layout tests |
 | Headers as tall as the page | Own, not proposed upstream yet | A header that takes more than half of every page no longer pushes the text down; ODT keeps its own rule. | The engine's layout tests |
+| Last line of a text box | Own, not proposed upstream yet | The last line of a text box is drawn when its letters fit, even if its line spacing doesn't. | The engine's layout tests |
+| Space between two lists | Own, not proposed upstream yet | Automatic spacing is dropped between items of the same list only, also when it is started over; between two lists it stays. | The engine's layout tests |
+| Objects at the foot of the paper | Own, not proposed upstream yet | An object that text wraps around and that is placed from its paragraph moves up instead of running off the paper, and when it takes its own line both go to the next page. | The engine's layout tests |
+| Rows with Page break before | Own, not proposed upstream yet | A row whose first paragraph has Page break before starts a page, not only a table's first row. | The engine's layout tests |
+| Banners in Word 2010 headers | Own, not proposed upstream yet | In a header before Word 2013 mode, an object as wide as the text pushes the body below it, whatever its wrapping. | The engine's layout tests |
+| Spacing where a row splits | Own; storytold/wordcraft#11794 is open for it and does more | Where a page ends inside a row, a paragraph's last line stays only with room for the space after it, and a cell that would be left empty takes the whole row to the next page. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

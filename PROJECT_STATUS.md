@@ -1,5 +1,22 @@
 # Current state of Leaf
 
+## 30/12/2026 — rows and objects at the foot of the page, for the release after alpha.49
+
+The same comparison with the page breaks Word recorded: 100 [real documents](docs/REAL_DOCUMENTS.md)
+break nearer to Word and 7 further away.
+
+- Text and pictures no longer go off the page or over each other: a picture near the foot of the
+  paper was cut there and now goes to the next page with its line, the text of a Word 2010 letter
+  was written over a banner in the header, and the last line of a tight text box was missing.
+- Where a page ends inside a table row, no cell is left empty beside the others, and the space
+  between paragraphs counts, as in Word. A row marked to start a page does.
+- The automatic space between two lists, and the empty line Word leaves below an index, stay; the
+  line also after saving and updating the index.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Seven engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the
+DOCX reader (`patches/README.md`). Tests: the engine's and `tests/real_documents.rs`.
+
 ## 30/12/2026 — more pages end where Word's do, for the release after alpha.49
 
 Found with the page breaks that Word recorded in 3,833 of the
