@@ -464,3 +464,232 @@ fn the_alignment_buttons_move_a_floating_picture() {
     s.undo();
     assert_eq!(position(&s), Some("center"), "each change is one step");
 }
+
+/// `picture` in place of a saved document's picture; `{id}` stands for its relationship.
+fn with_picture(picture: impl Fn(&str, &str) -> String) -> Vec<u8> {
+    use std::io::{Cursor, Read, Write};
+    let mut s = Session::new(Document::new());
+    pictures::insert_data(&mut s, &fixture_data(include_str!("fixtures/picture.b64"))).unwrap();
+    let bytes = wordcraft_engine::io::save_bytes("image.docx", &s.doc).unwrap();
+    let mut package = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for i in 0..package.len() {
+        let mut part = package.by_index(i).unwrap();
+        let name = part.name().unwrap().into_owned();
+        let mut content = Vec::new();
+        part.read_to_end(&mut content).unwrap();
+        if name == "word/document.xml" {
+            let xml = String::from_utf8(content).unwrap();
+            let start = xml.find("<w:drawing").unwrap();
+            let end = xml.find("</w:drawing>").unwrap() + "</w:drawing>".len();
+            let id = xml.split("r:embed=\"").nth(1).unwrap();
+            let id = id.split('"').next().unwrap();
+            let new = picture(&xml[start..end], id);
+            content = [&xml[..start], &new, &xml[end..]].concat().into_bytes();
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        out.write_all(&content).unwrap();
+    }
+    out.finish().unwrap().into_inner()
+}
+
+/// The saved picture with `change` in its `a:blip` and `effects` after its frame's shape.
+fn drawing(change: &str, effects: &str) -> Vec<u8> {
+    with_picture(|old, _| {
+        let blip = old.find("<a:blip ").unwrap();
+        let end = blip + old[blip..].find('>').unwrap() + 1;
+        let open = old[blip..end].trim_end_matches("/>").trim_end_matches('>');
+        let rest = old[end..].trim_start_matches("</a:blip>");
+        assert!(rest.starts_with("<a:stretch"), "{rest}");
+        let rest = rest.replace("</pic:spPr>", &format!("{effects}</pic:spPr>"));
+        format!("{}{open}>{change}</a:blip>{rest}", &old[..blip])
+    })
+}
+
+#[test]
+fn color_changes_made_in_word_are_shown_and_stay_after_saving() {
+    use wordcraft_gnome::losses::{self, Part};
+    let vml = |change: &str| {
+        with_picture(|_, id| {
+            format!(
+                r#"<w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape style="width:60pt;height:30pt"><v:imagedata r:id="{id}" {change}/></v:shape></w:pict>"#
+            )
+        })
+    };
+    let clear = |value: &str, to: &str| {
+        format!(
+            r#"<a:clrChange><a:clrFrom><a:srgbClr val="{value}"/></a:clrFrom><a:clrTo><a:srgbClr val="{to}"><a:alpha val="0"/></a:srgbClr></a:clrTo></a:clrChange>"#
+        )
+    };
+    let path = std::env::temp_dir().join(format!("leaf-recolor-{}.docx", std::process::id()));
+    // A pixel of each picture, and what is seen of it.
+    for (bytes, pixel, seen) in [
+        (
+            drawing(&clear("FEFEFE", "FEFEFE"), ""),
+            [254, 254, 254, 255],
+            [254, 254, 254, 0],
+        ),
+        (
+            drawing(&clear("0000FF", "FFFFFF"), ""),
+            [1, 0, 255, 255],
+            [1, 0, 255, 255],
+        ),
+        (
+            drawing("<a:grayscl/>", ""),
+            [0, 0, 255, 255],
+            [29, 29, 29, 255],
+        ),
+        (
+            drawing(
+                r#"<a:duotone><a:prstClr val="black"/><a:srgbClr val="FF8000"/></a:duotone>"#,
+                "",
+            ),
+            [255, 255, 255, 255],
+            [255, 128, 0, 255],
+        ),
+        (
+            drawing(r#"<a:biLevel thresh="75000"/>"#, ""),
+            [180, 180, 180, 255],
+            [0, 0, 0, 255],
+        ),
+        (
+            vml(r##"chromakey="#fefefe""##),
+            [254, 254, 254, 255],
+            [254, 254, 254, 0],
+        ),
+        (vml(r#"grayscale="t""#), [0, 0, 255, 255], [29, 29, 29, 255]),
+        (
+            vml(r#"grayscale="t" bilevel="t""#),
+            [180, 180, 180, 255],
+            [255, 255, 255, 255],
+        ),
+    ] {
+        std::fs::write(&path, bytes).unwrap();
+        let mut s = wordcraft_gnome::open_document(&path).unwrap();
+        let InlineObject::Image { fx, .. } = image(&s.doc) else {
+            panic!("image")
+        };
+        let mut shown = pixel;
+        fx.apply_rgba(&mut shown);
+        assert_eq!(shown, seen, "{fx:?}");
+        let lost = losses::lost(&losses::in_file(&path), &s.doc, false);
+        assert!(!lost.contains(&Part::PictureColors), "{fx:?}");
+        wordcraft_gnome::saving::save(&mut s, &path).unwrap();
+        let again = wordcraft_gnome::open_document(&path).unwrap();
+        let InlineObject::Image { fx: saved, .. } = image(&again.doc) else {
+            panic!("image")
+        };
+        assert_eq!(saved, fx);
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn shadow_glow_and_soft_edges_of_a_picture_are_shown_and_stay_after_saving() {
+    use wordcraft_doc::{Rgb, effects::ShapeEffects};
+    use wordcraft_gnome::losses::{self, Part};
+    let path = std::env::temp_dir().join(format!("leaf-effects-{}.docx", std::process::id()));
+    let open = |effects: &str| {
+        std::fs::write(&path, drawing("", effects)).unwrap();
+        let mut s = wordcraft_gnome::open_document(&path).unwrap();
+        let InlineObject::Image { fx, .. } = image(&s.doc) else {
+            panic!("image")
+        };
+        let lost = losses::lost(&losses::in_file(&path), &s.doc, false);
+        assert!(!lost.contains(&Part::Effects), "{effects}");
+        wordcraft_gnome::saving::save(&mut s, &path).unwrap();
+        let again = wordcraft_gnome::open_document(&path).unwrap();
+        let InlineObject::Image { fx: saved, .. } = image(&again.doc) else {
+            panic!("image")
+        };
+        assert_eq!(saved, fx, "{effects}");
+        fx.effects()
+    };
+    assert_eq!(open(""), ShapeEffects::default());
+    let e = open(
+        r#"<a:effectLst><a:outerShdw blurRad="292100" dist="139700" dir="2700000" algn="tl" rotWithShape="0"><a:srgbClr val="333333"><a:alpha val="65000"/></a:srgbClr></a:outerShdw></a:effectLst>"#,
+    );
+    let shadow = e.shadow.unwrap();
+    assert_eq!(
+        (shadow.color, shadow.blur, shadow.distance, shadow.angle),
+        (Rgb(0x33, 0x33, 0x33), 23.0, 11.0, 45.0)
+    );
+    assert!(shadow.transparency == 35.0 && !shadow.rot_with_shape);
+    // The colour of a glow is often one of the theme's.
+    let e = open(
+        r#"<a:effectLst><a:glow rad="127000"><a:schemeClr val="accent1"/></a:glow></a:effectLst>"#,
+    );
+    let glow = e.glow.unwrap();
+    assert!(glow.color != Rgb::BLACK && glow.size == 10.0);
+    let e = open(r#"<a:effectLst><a:softEdge rad="63500"/></a:effectLst>"#);
+    assert!(e.soft_edge == Some(5.0));
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn a_floating_embedded_file_stays_in_the_document_where_it_is_put() {
+    use wordcraft_gnome::losses::{self, Part};
+    let path = std::env::temp_dir().join(format!("leaf-embedded-{}.docx", std::process::id()));
+    let bytes = with_picture(|_, id| {
+        format!(
+            r##"<w:pict xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w10="urn:schemas-microsoft-com:office:word"><v:shape id="_x0000_s1026" type="#_x0000_t75" style="position:absolute;margin-left:27.5pt;margin-top:11pt;width:120pt;height:60pt;z-index:251658240"><v:imagedata r:id="{id}"/><w10:wrap type="tight"/></v:shape><o:OLEObject Type="Embed" ProgID="Excel.Sheet.12" ShapeID="_x0000_s1026" DrawAspect="Content" ObjectID="_1" r:id="{id}"/></w:pict>"##
+        )
+    });
+    std::fs::write(&path, bytes).unwrap();
+    let mut s = wordcraft_gnome::open_document(&path).unwrap();
+    let mut saved = |s: &mut Session| {
+        let before = losses::in_file(&path);
+        assert!(before.contains_key(&Part::EmbeddedFiles));
+        assert_eq!(losses::lost(&before, &s.doc, false), []);
+        wordcraft_gnome::saving::save(s, &path).unwrap();
+        *s = wordcraft_gnome::open_document(&path).unwrap();
+        image(&s.doc)
+    };
+    let first = image(&s.doc);
+    assert!(matches!(&first, InlineObject::Image { ole: Some(_), .. }));
+    let place = |o: &InlineObject| {
+        let InlineObject::Image { w, h, float, .. } = o else {
+            panic!("image")
+        };
+        (*w, *h, float.clone())
+    };
+    assert_eq!(place(&saved(&mut s)), place(&first));
+    let para = s.doc.para_paths(StoryRef::Body)[0].clone();
+    let text = &s.doc.para(StoryRef::Body, &para).unwrap().text;
+    let off = text.find(wordcraft_doc::para::OBJ).unwrap();
+    let story = StoryRef::Body;
+    let pos = wordcraft_doc::Pos {
+        story,
+        path: para,
+        off,
+    };
+    for change in [
+        json!({"wrap":"topAndBottom","distance":9.0}),
+        json!({"wrap":"square","align":"right"}),
+        json!({"wrap":"behindText"}),
+        json!({"wrap":"inline"}),
+        json!({"wrap":"square"}),
+    ] {
+        pictures::select(&mut s, &pos).unwrap();
+        pictures::arrange(&mut s, &change).unwrap();
+        let (w, h, float) = place(&image(&s.doc));
+        let again = place(&saved(&mut s));
+        assert_eq!((again.0, again.1), (w, h), "{change}");
+        assert_eq!(again.2.wrap, float.wrap, "{change}");
+        if float.wrap == wordcraft_doc::para::Wrap::Inline {
+            continue;
+        }
+        assert_eq!(
+            (again.2.x, again.2.y, again.2.h_align),
+            (float.x, float.y, float.h_align),
+            "{change}"
+        );
+        assert_eq!(
+            (again.2.h_rel, again.2.v_rel, again.2.dist),
+            (float.h_rel, float.v_rel, float.dist),
+            "{change}"
+        );
+    }
+    std::fs::remove_file(path).unwrap();
+}

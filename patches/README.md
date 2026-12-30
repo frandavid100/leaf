@@ -196,6 +196,35 @@ it doesn't say (`unsaid`, a field the engine's `doc` crate has too: change both 
 aren't written. An ODT list has a place of its own, so there the paragraph gets its style's indent.
 storytold/craft-libs#4850 is open for the reading and saving half.
 
+### Text frames that leave something to their style
+
+[craft-libs-0.22-style-frames.patch](craft-libs-0.22-style-frames.patch) changes craft-docx, on top of
+the ones above. Word writes in a paragraph's `w:framePr` only what differs from its style's, and in a
+style's only what differs from the one it is based on. The rest was read as the format's defaults,
+which are measured from the corner of the page: the entries of a framed table of contents were drawn
+there, over each other. An offset takes the place of the style's alignment along the same axis, and
+a height that of its height and rule. Saving writes the whole frame,
+with what is zero or automatic too: the style would fill it in.
+
+### Pictures, their looks and what goes with them
+
+[craft-libs-0.22-kept-pictures.patch](craft-libs-0.22-kept-pictures.patch) changes craft-docx and
+craft-wordmodel (and one line of craft-doc-binary), on top of the ones above. These things of a Word
+document were dropped on opening:
+
+- Its color changes (a color made see-through, gray, two colors, black and white), also those of older
+  VML pictures.
+- Its shadow and glow. The soft edge was read and written already, but the engine's model had no
+  place for it. The color of an effect can now be one of the theme's, in shapes too.
+- The file behind a floating picture, a `w:pict` with an `o:OLEObject`: only those in the line stayed.
+  Such a picture keeps its markup, with the place and wrapping it has when it is saved.
+- The pictures that lists use as bullets (`w:numPicBullet`). Changing the bullet drops its picture.
+- The shadow of older VML shapes and WordArt. Shapes are saved with it as DrawingML.
+
+The engine's `doc` crate has the same fields (`PicFx`, `Level::picture`) and draws them: change both
+together. storytold/craft-libs#10335 is open for the shadow and glow of pictures, and
+storytold/craft-libs#11067 for picture bullets.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the

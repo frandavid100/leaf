@@ -1,6 +1,7 @@
 use super::{
     Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, Paragraph, PartKind, Reader, Rels, Rgb,
-    ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction, vml_preset_kind,
+    Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction,
+    vml_preset_kind,
 };
 
 #[derive(Clone, Copy)]
@@ -272,7 +273,11 @@ impl Reader<'_> {
             let alt = shape.attr("alt").or_else(|| img.attr("o:title")).unwrap_or("").to_string();
             // Brightness and contrast (Word's picture watermark "Washout" sets them, #1711).
             let frac = |k: &str| img.attr(k).and_then(crate::units::vml_number);
-            let fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
+            let mut fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
+            let on = |k: &str| img.attr(k).is_some_and(|v| matches!(v.trim(), "t" | "true"));
+            fx.recolor.clear = img.attr("chromakey").and_then(vml_color);
+            fx.recolor.gray = on("grayscale");
+            fx.recolor.black_white = on("bilevel").then_some(50_000);
             let crop =
                 ["cropleft", "croptop", "cropright", "cropbottom"].map(|key| img.attr(key).and_then(vml_fraction).unwrap_or(0.0).clamp(0.0, 1.0));
             return Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None });
@@ -299,6 +304,7 @@ impl Reader<'_> {
         let stroke = freeform_stroke.filter(|_| !transparent);
         let stroke_width = attr("strokeweight").and_then(|v| measure(v, 1.0)).unwrap_or(0.75).clamp(0.0, 100.0);
         let fill = vml_fill(shape, shapetype);
+        let effects = ShapeEffects { shadow: vml_shadow(shape), ..Default::default() };
         let cap = match stroke_prop("endcap", None) {
             Some("square") => craft_wordmodel::connector::LineCap::Square,
             Some("round") => craft_wordmodel::connector::LineCap::Round,
@@ -342,6 +348,8 @@ impl Reader<'_> {
                 font,
                 size: Some(((h * 0.75).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
                 color: attr("fillcolor").and_then(vml_color).map(TextColor::Rgb),
+                // The letters cast the shadow, as the box has no fill.
+                text_effects: effects.shadow.map(|s| Box::new(craft_wordmodel::wordart::TextEffects { shadow: Some(s), ..Default::default() })),
                 ..CharProps::default()
             };
             let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
@@ -416,7 +424,7 @@ impl Reader<'_> {
                 float,
                 story,
                 freeform: None,
-                effects: Default::default(),
+                effects,
                 extra: ShapeExtra { cap, ..Default::default() },
             });
         }
@@ -445,7 +453,7 @@ impl Reader<'_> {
                 float,
                 story: None,
                 freeform: Some(Arc::new(f)),
-                effects: Default::default(),
+                effects,
                 extra: ShapeExtra { cap, ..Default::default() },
             });
         }
@@ -519,7 +527,7 @@ impl Reader<'_> {
             float,
             story: None,
             freeform: None,
-            effects: Default::default(),
+            effects,
             extra,
         })
     }
@@ -549,11 +557,12 @@ impl Reader<'_> {
     /// A Word signature line (Insert › Signature Line): a `w:pict` whose one VML picture carries
     /// an `o:signatureline` (the suggested signer, title, e-mail and instructions). Shown as its
     /// picture, and kept whole like an OLE object so saving writes the signature line back,
-    /// still signable in Word, not a plain picture. `None` for any other `w:pict`.
-    pub(super) fn read_signature_line(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
+    /// still signable in Word, not a plain picture. The same for a floating OLE object, which Word
+    /// writes as such a `w:pict` with its `o:OLEObject`. `None` for any other `w:pict`.
+    pub(super) fn read_kept_pict(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
         let mut drawings = pict.els().filter(|e| e.name.starts_with("v:") && e.local() != "shapetype");
         let shape = drawings.next().filter(|s| s.name == "v:shape")?;
-        if drawings.next().is_some() || shape.child("o:signatureline").is_none() {
+        if drawings.next().is_some() || shape.child("o:signatureline").or_else(|| pict.child("o:OLEObject")).is_none() {
             return None;
         }
         let mut o = self.read_vml_shape(sc, pict, shape, rels, None)?;
@@ -642,7 +651,7 @@ fn vml_textbox(e: &El, depth: usize) -> Option<(&El, &El)> {
     })
 }
 
-fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
     style.rsplit(';').filter_map(|d| d.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case(key)).map(|(_, v)| v.trim())
 }
 
@@ -695,7 +704,7 @@ fn css_string(v: &str) -> String {
 /// `mso-position-horizontal` / `mso-position-vertical`), wrapped as its `w10:wrap` says. Without
 /// wrapping (`none`, or no `w10:wrap`) it's in front of the text, or behind it at a negative
 /// `z-index`, which is also its stacking order. Anything else stays inline.
-fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
+pub(crate) fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
     let get = |k: &str| vml_style(style, k);
     let hidden = get("visibility").is_some_and(|v| v.eq_ignore_ascii_case("hidden"));
     if !get("position").is_some_and(|p| p.eq_ignore_ascii_case("absolute")) {
@@ -817,6 +826,27 @@ fn vml_watermark(shape: &El) -> Option<craft_wordmodel::Watermark> {
     let len = |k: &str| vml_style(style, k).and_then(|v| measure(v, 1.0)).filter(|v| v.is_finite() && *v > 0.0).map(|v| v.min(4000.0));
     let size = len("width").zip(len("height")).map(|(w, h)| [w, h]);
     Some(craft_wordmodel::Watermark { text, font, color, diagonal: vml_spin(style).deg != 0.0, semitransparent: opacity < 1.0, size })
+}
+
+/// A `v:shadow` that is on: Word draws it without a blur, `offset` away (2 pt each way when it
+/// doesn't say). The second shadow of an embossed or double one is left out.
+fn vml_shadow(shape: &El) -> Option<Shadow> {
+    let v = shape.child("v:shadow")?;
+    if !v.attr("on").is_some_and(|v| matches!(v.trim(), "t" | "true" | "1")) {
+        return None;
+    }
+    let mut offset = v.attr("offset").unwrap_or("").split(',').map(|v| measure(v.trim(), 1.0).unwrap_or(2.0));
+    let (dx, dy) = (offset.next().unwrap_or(2.0), offset.next().unwrap_or(2.0));
+    let opacity = v.attr("opacity").and_then(vml_opacity).unwrap_or(1.0);
+    let shadow = Shadow {
+        color: v.attr("color").and_then(vml_color).unwrap_or(Rgb(0x80, 0x80, 0x80)),
+        transparency: (1.0 - opacity) * 100.0,
+        blur: 0.0,
+        distance: dx.hypot(dy),
+        angle: dy.atan2(dx).to_degrees(),
+        rot_with_shape: false,
+    };
+    Some(shadow.sanitized())
 }
 
 /// A VML `opacity`, 0..=1.

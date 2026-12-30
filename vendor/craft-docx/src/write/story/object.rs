@@ -453,23 +453,7 @@ impl Writer<'_> {
         if float.wrap != Wrap::Inline {
             // The stacking order the choice was given, as a signed 32-bit `z-index`. Behind the text
             // is negative, shifted down rather than negated, so a higher `z` still stacks higher.
-            let z = i64::from(z.min(i32::MAX as u32));
-            let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
-            style.push(format!("z-index:{z}"));
-            // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
-            let d = pt(float.dist.clamp(0.0, 1584.0));
-            style.push(format!("mso-wrap-distance-left:{d}"));
-            style.push(format!("mso-wrap-distance-right:{d}"));
-            style.push(format!("mso-wrap-distance-top:{}", pt(float.dist_top.clamp(0.0, 1584.0))));
-            style.push(format!("mso-wrap-distance-bottom:{}", pt(float.dist_bottom.clamp(0.0, 1584.0))));
-            if let Some(a) = float.h_align {
-                style.push(format!("mso-position-horizontal:{}", a.ooxml(true)));
-            }
-            style.push(format!("mso-position-horizontal-relative:{}", vml_rel(float.h_rel, true)));
-            if let Some(a) = float.v_align {
-                style.push(format!("mso-position-vertical:{}", a.ooxml(false)));
-            }
-            style.push(format!("mso-position-vertical-relative:{}", vml_rel(float.v_rel, false)));
+            style.extend(vml_place(float, z));
         }
         let body = (*story).and_then(|id| self.doc.parts.get(&id)).map(|p| p.body).unwrap_or_default();
         style.push(
@@ -546,17 +530,9 @@ impl Writer<'_> {
             w.raw(content);
             w.close("v:textbox");
         }
-        let wrap = match float.wrap {
-            Wrap::Square => Some("square"),
-            Wrap::Tight => Some("tight"),
-            Wrap::Through => Some("through"),
-            Wrap::TopAndBottom => Some("topAndBottom"),
-            Wrap::Inline | Wrap::BehindText | Wrap::InFrontOfText => None,
-        };
-        if let Some(wrap) = wrap {
-            let side = float.wrap_text.ooxml();
-            let attrs: &[(&str, &str)] = if float.wrap_text.is_both() { &[("type", wrap)] } else { &[("type", wrap), ("side", side)] };
-            w.empty("w10:wrap", attrs);
+        let wrap = vml_wrap(float);
+        if !wrap.is_empty() {
+            w.empty("w10:wrap", &wrap);
         }
         w.close(tag);
         w.close("w:pict");
@@ -735,6 +711,47 @@ fn vml_tag(kind: ShapeKind) -> Option<&'static str> {
         ShapeKind::Ellipse => Some("v:oval"),
         _ => None,
     }
+}
+
+/// Where a floating object is placed besides its offset, and how far the text keeps from it, as
+/// entries of a VML `style`. `z` is its stacking order.
+pub(crate) fn vml_place(float: &Float, z: u32) -> Vec<String> {
+    let pt = |v: f32| format!("{:.2}pt", craft_wordmodel::geom::finite(v));
+    let mut style = Vec::new();
+    let z = i64::from(z.min(i32::MAX as u32));
+    let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
+    style.push(format!("z-index:{z}"));
+    // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
+    let d = pt(float.dist.clamp(0.0, 1584.0));
+    style.push(format!("mso-wrap-distance-left:{d}"));
+    style.push(format!("mso-wrap-distance-right:{d}"));
+    style.push(format!("mso-wrap-distance-top:{}", pt(float.dist_top.clamp(0.0, 1584.0))));
+    style.push(format!("mso-wrap-distance-bottom:{}", pt(float.dist_bottom.clamp(0.0, 1584.0))));
+    if let Some(a) = float.h_align {
+        style.push(format!("mso-position-horizontal:{}", a.ooxml(true)));
+    }
+    style.push(format!("mso-position-horizontal-relative:{}", vml_rel(float.h_rel, true)));
+    if let Some(a) = float.v_align {
+        style.push(format!("mso-position-vertical:{}", a.ooxml(false)));
+    }
+    style.push(format!("mso-position-vertical-relative:{}", vml_rel(float.v_rel, false)));
+    style
+}
+
+/// The attributes of a floating object's `w10:wrap`; none when the text doesn't go around it.
+pub(crate) fn vml_wrap(float: &Float) -> Vec<(&'static str, &'static str)> {
+    let wrap = match float.wrap {
+        Wrap::Square => "square",
+        Wrap::Tight => "tight",
+        Wrap::Through => "through",
+        Wrap::TopAndBottom => "topAndBottom",
+        Wrap::Inline | Wrap::BehindText | Wrap::InFrontOfText => return Vec::new(),
+    };
+    let mut attrs = vec![("type", wrap)];
+    if !float.wrap_text.is_both() {
+        attrs.push(("side", float.wrap_text.ooxml()));
+    }
+    attrs
 }
 
 /// A floating object's anchor as VML names it (`mso-position-horizontal-relative`, `-vertical-`).

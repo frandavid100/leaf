@@ -7,7 +7,9 @@ use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Cursor, Read, Seek};
 use std::path::Path;
-use wordcraft_doc::{Document, InlineObject, control::ControlKind, section::SectionStart};
+use wordcraft_doc::{
+    Document, InlineObject, control::ControlKind, effects::ShapeEffects, section::SectionStart,
+};
 use wordcraft_gnome::t;
 
 /// More than any part of a real document; a damaged or hostile file stops here.
@@ -155,6 +157,13 @@ pub(crate) fn contents(doc: &Document) -> BTreeMap<(Part, String), usize> {
                 continue;
             };
             p.objects.iter().for_each(|o| object(o, &mut add));
+            let level = p
+                .props
+                .numbering
+                .map(|n| doc.numbering.level(n.num, n.level));
+            if level.flatten().is_some_and(|l| l.picture.is_some()) {
+                add(Part::PictureBullets, "");
+            }
         }
     }
     let sections = doc.sections();
@@ -194,6 +203,17 @@ pub(crate) fn contents(doc: &Document) -> BTreeMap<(Part, String), usize> {
     found
 }
 
+fn effects(kept: ShapeEffects, add: &mut impl FnMut(Part, &str)) {
+    let kept = [
+        kept.shadow.is_some(),
+        kept.glow.is_some(),
+        kept.soft_edge.is_some(),
+    ];
+    for _ in kept.iter().filter(|kept| **kept) {
+        add(Part::Effects, "");
+    }
+}
+
 fn object(object: &InlineObject, add: &mut impl FnMut(Part, &str)) {
     match object {
         InlineObject::Image { media, fx, ole, .. } => {
@@ -203,16 +223,15 @@ fn object(object: &InlineObject, add: &mut impl FnMut(Part, &str)) {
             if ole.is_some() {
                 add(Part::EmbeddedFiles, "");
             }
-            if fx.bright != 0 || fx.contrast != 0 || fx.transparency != 0 {
+            if fx.changes_pixels() || fx.transparency != 0 {
                 add(Part::PictureColors, "");
             }
             if fx.outline.is_some() {
                 add(Part::Effects, "outline");
             }
+            effects(fx.effects(), add);
         }
-        InlineObject::Shape { effects, .. } if *effects != Default::default() => {
-            add(Part::Effects, "");
-        }
+        InlineObject::Shape { effects: own, .. } => effects(*own, add),
         InlineObject::Group { children, .. } => {
             children.iter().for_each(|c| self::object(&c.obj, add));
         }

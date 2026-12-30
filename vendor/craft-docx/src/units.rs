@@ -103,12 +103,29 @@ pub fn vml_number(s: &str) -> Option<f64> {
 }
 
 /// A picture's brightness, contrast and transparency: `a:lum` (ECMA-376 §20.1.8.42) and
-/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766).
-pub fn blip_fx(blip: &El) -> craft_wordmodel::picfx::PicFx {
+/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766), and its colour changes
+/// ([`Recolor`](craft_wordmodel::picfx::Recolor)).
+pub fn blip_fx(blip: &El, theme: &[craft_wordmodel::props::Rgb]) -> craft_wordmodel::picfx::PicFx {
     let val = |el: Option<&El>, k: &str| el.and_then(|e| e.attr(k)).and_then(int).map(|v| v.clamp(-1_000_000, 1_000_000) as i32);
     let lum = blip.child("a:lum");
     let amt = val(blip.child("a:alphaModFix"), "amt").unwrap_or(100_000).clamp(0, 100_000);
-    craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt)
+    let color = |e: &El| crate::read::drawing_color::color_alpha(e, theme, None);
+    let recolor = craft_wordmodel::picfx::Recolor {
+        // Only a colour made see-through: Word's interface makes no other change.
+        clear: blip.child("a:clrChange").and_then(|c| {
+            let (_, gone) = color(c.child("a:clrTo")?)?;
+            let (from, _) = color(c.child("a:clrFrom")?)?;
+            (gone >= 100.0).then_some(from)
+        }),
+        gray: blip.child("a:grayscl").is_some(),
+        duotone: blip.child("a:duotone").and_then(|d| {
+            let mut colors = d.els().filter_map(|c| color(c).map(|(c, _)| c));
+            Some((colors.next()?, colors.next()?))
+        }),
+        black_white: blip.child("a:biLevel").map(|b| val(Some(b), "thresh").unwrap_or(50_000).clamp(0, 100_000)),
+    };
+    let fx = craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt);
+    craft_wordmodel::picfx::PicFx { recolor, ..fx }
 }
 
 pub fn u32_of(s: &str) -> Option<u32> {

@@ -19,13 +19,14 @@ use crate::units::{int, line_multiple, measure, on_off, tw, tw_i16, tw_u16, u32_
 
 /// A text frame (`w:framePr` without a drop cap, ECMA-376 §17.3.1.11), sizes and offsets in
 /// points (clamped), names kept as OOXML writes them.
-fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
+pub(crate) fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
     let len = |name: &str| tw(k, name).filter(|v| v.is_finite()).map(|v| v.clamp(-1584.0, 1584.0));
     let word = |name: &str, allowed: &[&str], default: &str| k.attr(name).filter(|v| allowed.contains(v)).unwrap_or(default).to_string();
     let align = |name: &str, allowed: &[&str]| k.attr(name).filter(|v| allowed.contains(v)).map(str::to_string);
     craft_wordmodel::props::TextFrame {
-        w: len("w:w").filter(|v| *v >= 0.0),
-        h: len("w:h").map(f32::abs),
+        // Leaf: 0 is automatic, as Word has it.
+        w: len("w:w").filter(|v| *v > 0.0),
+        h: len("w:h").map(f32::abs).filter(|v| *v > 0.0),
         h_exact: k.attr("w:hRule") == Some("exact"),
         x: len("w:x").unwrap_or(0.0),
         y: len("w:y").unwrap_or(0.0),
@@ -65,6 +66,22 @@ pub struct PropCtx {
     pub alias: HashMap<String, String>,
     /// The theme's colours (for WordArt effects in theme colours).
     pub theme: Vec<Rgb>,
+    /// Leaf: the `w:framePr` of each paragraph style with a text frame, with what its base styles say.
+    pub frames: HashMap<String, El>,
+    /// The pictures that list levels show for a bullet, by their `w:numPicBulletId`.
+    pub bullets: HashMap<u32, craft_wordmodel::numbering::BulletPicture>,
+}
+
+/// Leaf: `own`, a paragraph's or style's `w:framePr`, with what it leaves to the style's (`base`):
+/// Word writes only the attributes that differ from it. An offset and an alignment along the same
+/// axis are one setting, as are a height and its rule.
+pub(crate) fn frame_over(base: &El, own: &El) -> El {
+    const TOGETHER: [[&str; 2]; 3] = [["w:x", "w:xAlign"], ["w:y", "w:yAlign"], ["w:h", "w:hRule"]];
+    let said =
+        |name: &str| own.attr(name).is_some() || TOGETHER.iter().any(|pair| pair.contains(&name) && pair.iter().any(|n| own.attr(n).is_some()));
+    let mut out = own.clone();
+    out.attrs.extend(base.attrs.iter().filter(|(name, _)| !said(name)).cloned());
+    out
 }
 
 /// A `w:numPr` that gives a level (`w:ilvl`) and no list (`w:numId`): the list is the one the
@@ -401,7 +418,9 @@ impl PropCtx {
                         p.drop_cap_distance =
                             tw(k, "w:hSpace").filter(|d| d.is_finite() && *d > 0.0).map(|d| d.min(craft_wordmodel::resolve::MAX_DROP_CAP_DISTANCE));
                     } else {
-                        p.frame = Some(text_frame(k));
+                        // Leaf: what it doesn't say is what its style says.
+                        let style = e.child_val("w:pStyle").filter(|v| !v.is_empty()).map_or_else(|| "Normal".into(), |v| self.style_id(v));
+                        p.frame = Some(self.frames.get(&style).map_or_else(|| text_frame(k), |base| text_frame(&frame_over(base, k))));
                     }
                 }
                 "w:numPr" => {

@@ -335,7 +335,7 @@ impl<'a> Conv<'a> {
         let mut shape = self.shape_frame(&shape_id, &style, &src, &alt);
         // Brightness and contrast as VML `gain` and `blacklevel` (16.16 fixed point, #1711).
         // `v:imagedata` has no opacity, so a picture's transparency (`a:alphaModFix`) is dropped.
-        let fx = crate::units::blip_fx(blip);
+        let fx = crate::units::blip_fx(blip, &[]);
         if fx.changes_pixels()
             && let Some(Node::El(data)) = shape.kids.iter_mut().find(|k| matches!(k, Node::El(e) if e.name == "v:imagedata"))
         {
@@ -343,6 +343,15 @@ impl<'a> Conv<'a> {
             let fixed = |v: f64| format!("{}f", (v * 65_536.0).round().clamp(-1.0e12, 1.0e12) as i64);
             data.attrs.push(("gain".into(), fixed(gain)));
             data.attrs.push(("blacklevel".into(), fixed(black)));
+            if let Some(c) = fx.recolor.clear {
+                data.attrs.push(("chromakey".into(), format!("#{}", c.hex())));
+            }
+            if fx.recolor.gray {
+                data.attrs.push(("grayscale".into(), "t".into()));
+            }
+            if fx.recolor.black_white.is_some() {
+                data.attrs.push(("bilevel".into(), "t".into()));
+            }
         }
         kids.push(Node::El(shape));
         vec![Node::El(plain("w:pict", kids))]
