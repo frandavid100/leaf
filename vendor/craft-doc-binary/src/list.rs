@@ -88,7 +88,7 @@ pub(crate) fn parse(table: &[u8], fib: &Fib, fonts: &[String]) -> Numbering {
         numbering.abstracts.push(AbstractNum {
             id: i as u32,
             name: None,
-            levels: def.levels.iter().enumerate().map(|(j, l)| level_of(l, j, fonts)).collect(),
+            levels: def.levels.iter().map(|l| level_of(l, fonts)).collect(),
             ..Default::default()
         });
     }
@@ -228,7 +228,7 @@ fn parse_plf_lfo(table: &[u8], fc: u32, defs: &[ListDef], numbering: &mut Number
             let mut levels = numbering.abstracts.get(def).map(|a| a.levels.clone()).unwrap_or_default();
             for (lvl, raw) in overrides {
                 if let Some(slot) = levels.get_mut(lvl) {
-                    *slot = level_of(&raw, lvl, fonts);
+                    *slot = level_of(&raw, fonts);
                 }
             }
             let id = numbering.abstracts.len() as u32;
@@ -253,7 +253,7 @@ fn skip_lfodatas(table: &[u8], mut off: usize, n: u8) -> usize {
 }
 
 /// Turn a stored LVL into a model level.
-fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
+fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
     // Number text: characters listed in rgbxchNums are level placeholders (their value is
     // the zero-based level); bullet chars carry 0xF000 flag bits to strip.
     let mut text = String::new();
@@ -275,8 +275,9 @@ fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
             fmt::apply_para(&mut props, &prl);
         }
     }
-    let indent = props.indent_left.unwrap_or(18.0 * (lvl_index as f32 + 1.0)).clamp(0.0, 1000.0);
-    let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(18.0);
+    let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
+    let indent = props.indent_left.unwrap_or(0.0).clamp(0.0, 1000.0);
+    let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(0.0);
     let mut chr = CharProps::default();
     let base = chr.clone();
     for prl in sprm::iter(&l.chpx) {
@@ -304,6 +305,7 @@ fn level_of(l: &RawLvl, lvl_index: usize, fonts: &[String]) -> Level {
         restart: l.flags & 0x08 == 0,
         legal: l.flags & 0x04 != 0,
         style: None,
+        unsaid,
         ..Level::default()
     }
 }

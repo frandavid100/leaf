@@ -264,3 +264,27 @@ files of NapierOne record for each font's characters, one vote for each file. No
 All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,450 of 1,542
 DOCX have Word's number of pages; counting those with fewer recorded breaks too, 33 reach it and 3
 leave it (0040, 3991 and 4802, the last two with more breaks in place than before).
+
+### Fields, lists and tables kept together
+
+The round after that: 100 more starts in Word's place, 37 documents nearer and 1 further.
+
+| Cause | Nearer to Word | Further |
+| --- | ---: | ---: |
+| A heading goes with the rows its table moves with | 13 | 0 |
+| Double and triple borders take the room of all their lines | 10 | 1 |
+| Long citations and references break into lines like typed text | 9 | 0 |
+| Rows kept together that no page can hold start on a page of their own | 9 | 0 |
+| The tab after an empty list number | 1 | 0 |
+
+These documents came from a second look at the ones that still fail: in 200 of them LibreOffice agrees
+with Word and not with Leaf. Lists that don't state their indents had another fault, which was not in
+the page breaks: they lost the indents of their style.
+
+Two things were tried and left alone. Breaking a word longer than the line where the line has room,
+instead of starting it on the next one, brings 7 documents nearer and takes 40 further away; and
+automatic hyphenation makes no difference.
+
+All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,449 of 1,542
+DOCX have Word's number of pages (one less: 3686, whose five page starts are now all in Word's place,
+and none was before).

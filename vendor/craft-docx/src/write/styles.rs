@@ -359,11 +359,11 @@ fn write_level(w: &mut W, i: usize, l: &Level) {
         w.empty("w:tab", &[("w:val", "num"), ("w:pos", &crate::units::twips(t.clamp(-1584.0, 1584.0)))]);
         w.close("w:tabs");
     }
-    let ind = crate::units::twips(l.indent);
-    if l.hanging >= 0.0 {
-        w.empty("w:ind", &[("w:left", &ind), ("w:hanging", &crate::units::twips(l.hanging))]);
-    } else {
-        w.empty("w:ind", &[("w:left", &ind), ("w:firstLine", &crate::units::twips(-l.hanging))]);
+    let left = l.left().map(|v| ("w:left", crate::units::twips(v)));
+    let first = l.hang().map(|h| (if h >= 0.0 { "w:hanging" } else { "w:firstLine" }, crate::units::twips(h.abs())));
+    let ind: Vec<(&str, &str)> = left.iter().chain(&first).map(|(k, v)| (*k, v.as_str())).collect();
+    if !ind.is_empty() {
+        w.empty("w:ind", &ind);
     }
     w.close("w:pPr");
     props::rpr(w, &l.chr);

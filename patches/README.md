@@ -186,6 +186,16 @@ one above. Word ends an automatic index with a paragraph that only holds the end
 shows it as an empty line. Opening joined it to the last entry, so everything below went up a line.
 It stays now as an empty paragraph; the field still ends with the last entry.
 
+### Lists that say nothing about their indents
+
+[craft-libs-0.22-list-indents.patch](craft-libs-0.22-list-indents.patch) changes craft-wordmodel,
+craft-docx, craft-doc-binary and craft-flow, on top of the ones above. A list level without `w:ind`
+leaves its paragraphs their style's indents. Opening took that for an indent of zero, and saving
+wrote the zero, so in Word the list moved to the margin too. The level now records which of the two
+it doesn't say (`unsaid`, a field the engine's `doc` crate has too: change both together), and they
+aren't written. An ODT list has a place of its own, so there the paragraph gets its style's indent.
+storytold/craft-libs#4850 is open for the reading and saving half.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the

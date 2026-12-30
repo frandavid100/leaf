@@ -137,7 +137,7 @@ fn lvl(level: &Level, ctx: &mut (impl CharCtx + ParaCtx)) -> Vec<u8> {
     xst.truncate(64);
     nums.retain(|&p| usize::from(p) <= xst.len());
 
-    let mut papx = grpprl::papx(&ParaProps { indent_left: Some(level.indent), indent_first: Some(-level.hanging), ..Default::default() }, ctx);
+    let mut papx = grpprl::papx(&ParaProps { indent_left: level.left(), indent_first: level.hang().map(|h| -h), ..Default::default() }, ctx);
     papx.truncate_to(255);
     let mut chpx = grpprl::chpx(&level.chr, ctx);
     chpx.truncate_to(255);

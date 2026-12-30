@@ -17,6 +17,11 @@ fn file(name: &str) -> PathBuf {
 
 /// A DOCX with this body, styles and settings.
 fn docx(name: &str, body: &str, styles: &str, settings: &str) -> PathBuf {
+    docx_with_lists(name, body, styles, settings, "")
+}
+
+/// The same, with these list definitions.
+fn docx_with_lists(name: &str, body: &str, styles: &str, settings: &str, lists: &str) -> PathBuf {
     let path = file(name);
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -25,7 +30,7 @@ fn docx(name: &str, body: &str, styles: &str, settings: &str) -> PathBuf {
         (
             "[Content_Types].xml",
             format!(
-                r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="{kind}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{kind}.styles+xml"/><Override PartName="/word/settings.xml" ContentType="{kind}.settings+xml"/><Override PartName="/word/header1.xml" ContentType="{kind}.header+xml"/></Types>"#
+                r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="{kind}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{kind}.styles+xml"/><Override PartName="/word/settings.xml" ContentType="{kind}.settings+xml"/><Override PartName="/word/header1.xml" ContentType="{kind}.header+xml"/><Override PartName="/word/numbering.xml" ContentType="{kind}.numbering+xml"/></Types>"#
             ),
         ),
         (
@@ -37,8 +42,12 @@ fn docx(name: &str, body: &str, styles: &str, settings: &str) -> PathBuf {
         (
             "word/_rels/document.xml.rels",
             format!(
-                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationships}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{relationships}/settings" Target="settings.xml"/><Relationship Id="rId3" Type="{relationships}/header" Target="header1.xml"/><Relationship Id="rId4" Type="{relationships}/image" Target="https://example.invalid/logo.png" TargetMode="External"/></Relationships>"#
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationships}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{relationships}/settings" Target="settings.xml"/><Relationship Id="rId3" Type="{relationships}/header" Target="header1.xml"/><Relationship Id="rId4" Type="{relationships}/image" Target="https://example.invalid/logo.png" TargetMode="External"/><Relationship Id="rId5" Type="{relationships}/numbering" Target="numbering.xml"/></Relationships>"#
             ),
+        ),
+        (
+            "word/numbering.xml",
+            format!(r#"<w:numbering xmlns:w="{W}">{lists}</w:numbering>"#),
         ),
         (
             "word/document.xml",
@@ -210,6 +219,63 @@ fn no_list_with_words_level_twelve_takes_the_paragraph_out_of_its_styles_list() 
         let p = s.doc.para_at(&Pos::body(0, 0)).unwrap();
         assert_eq!(p.props.numbering.map(|n| n.num), Some(0));
         saving::save(&mut s, &path).unwrap();
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+/// How far from the margin the text of each paragraph starts, points.
+fn text_starts(s: &mut Session) -> Vec<f32> {
+    let n = s.doc.body.len();
+    let layout = s.layout();
+    let mut out = Vec::new();
+    for i in 0..n {
+        out.push(layout.caret(&Pos::body(i, 0)).unwrap().x - 72.0);
+    }
+    out
+}
+
+#[test]
+fn a_list_that_gives_no_indent_leaves_the_styles_also_after_saving() {
+    let styles = r#"<w:style w:type="paragraph" w:styleId="Set"><w:name w:val="Set"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="1440"/></w:pPr></w:style>"#;
+    let level = |id: u32, ind: &str| {
+        format!(
+            r#"<w:abstractNum w:abstractNumId="{id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr>{ind}</w:pPr></w:lvl></w:abstractNum>"#
+        )
+    };
+    // Nothing said, only the hanging one, and a zero that is said.
+    let lists = [
+        "",
+        r#"<w:ind w:hanging="360"/>"#,
+        r#"<w:ind w:left="0" w:hanging="0"/>"#,
+    ];
+    let mut numbering = String::new();
+    for (i, ind) in lists.iter().enumerate() {
+        numbering += &level(i as u32, ind);
+    }
+    let mut body = String::new();
+    for i in 1..=lists.len() {
+        numbering += &format!(
+            r#"<w:num w:numId="{i}"><w:abstractNumId w:val="{}"/></w:num>"#,
+            i - 1
+        );
+        body += &format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Set"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{i}"/></w:numPr><w:ind w:hanging="360"/></w:pPr><w:r><w:t>Text</w:t></w:r></w:p>"#
+        );
+    }
+    let path = docx_with_lists("unsaid.docx", &body, styles, "", &numbering);
+    let mut s = open_document(&path).unwrap();
+    let starts = text_starts(&mut s);
+    assert!((starts[0] - 72.0).abs() < 0.5, "{starts:?}");
+    assert!((starts[1] - 72.0).abs() < 0.5, "{starts:?}");
+    assert!(starts[2] < 36.0, "{starts:?}");
+    for kind in ["docx", "odt"] {
+        let copy = file(&format!("unsaid-copy.{kind}"));
+        saving::save(&mut s, &copy).unwrap();
+        let mut saved = open_document(&copy).unwrap();
+        for (a, b) in starts.iter().zip(text_starts(&mut saved)) {
+            assert!((a - b).abs() < 0.5, "{kind}: {a} became {b}");
+        }
+        std::fs::remove_file(copy).unwrap();
     }
     std::fs::remove_file(path).unwrap();
 }

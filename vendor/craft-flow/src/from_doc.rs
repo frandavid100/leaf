@@ -1265,10 +1265,20 @@ fn flow_paras_at(doc: &Document, p: &Paragraph, opts: FlowOpts, at: &mut ItemTex
     let rp = doc.styles.resolve_para(&p.props);
     // (Its own indent, or its style's.)
     let left = rp.indent_left;
-    let mut paras = flow_paras_in(doc, p, opts, links);
+    // Leaf: a level that gives no indent leaves the paragraph its style's, which the list's place
+    // would hide: here it is the paragraph's own.
+    let unsaid = rp.numbering.filter(|n| n.num != 0).and_then(|n| doc.numbering.level(n.num, n.level)).map_or([false; 2], |l| [l.left().is_none(), l.hang().is_none()]);
+    let mut own = std::borrow::Cow::Borrowed(p);
+    if unsaid[0] && p.props.indent_left.is_none() && left != 0.0 {
+        own.to_mut().props.indent_left = Some(left);
+    }
+    if unsaid[1] && p.props.indent_first.is_none() && rp.indent_first != 0.0 {
+        own.to_mut().props.indent_first = Some(rp.indent_first);
+    }
+    let mut paras = flow_paras_in(doc, &own, opts, links);
     if let Some(n) = rp.numbering.filter(|n| n.num != 0) {
         // The paragraph's own indent, else its level's, else its style's (as Word places it).
-        let level = doc.numbering.level(n.num, n.level).map(|l| l.indent);
+        let level = doc.numbering.level(n.num, n.level).and_then(|l| l.left());
         // Nonzero character indents override point indents, including an explicit zero.
         let text = if rp.indent_chars[0] != 0.0 { left } else { p.props.indent_left.or(level).unwrap_or(left) };
         if let Some(t) = at.get_mut(usize::from(n.level)) {

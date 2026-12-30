@@ -1,5 +1,20 @@
 # Current state of Leaf
 
+## 30/12/2026 — long references, lists and tables kept together, for the release after alpha.49
+
+Against the page breaks Word recorded, 37 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
+Word and 1 further away.
+
+- A long citation or reference put in by a field no longer runs off the edge of the page: it goes on
+  in the next line.
+- Lists that don't state their indents keep those of their style, also after saving as DOCX or ODT.
+- A heading no longer stays alone at the foot of a page when the table below it goes to the next one.
+- Double and triple borders have room for all their lines.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Six engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and a patch to the
+document readers and writers (`patches/README.md`). Tests: the engine's and `tests/real_documents.rs`.
+
 ## 30/12/2026 — fonts the computer lacks, for the release after alpha.49
 
 Against the page breaks Word recorded, 110 [real documents](docs/REAL_DOCUMENTS.md) break nearer to
