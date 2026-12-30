@@ -90,6 +90,34 @@ fn move_to_window(host: &Rc<Workspace>, page: &adw::TabPage) {
     }
 }
 
+/// When Windows itself maximizes the window (its title bar menu or the taskbar), GTK does not
+/// take it as asked for, and goes back to the normal size as soon as the contents change. Asking
+/// for the same state again keeps it.
+#[cfg(windows)]
+pub(super) fn keep_maximized(window: &ApplicationWindow) {
+    window.connect_maximized_notify(|window| {
+        // GTK tells it while Windows is still changing the window.
+        glib::idle_add_local_once(glib::clone!(
+            #[weak]
+            window,
+            move || {
+                let Some(surface) = window.surface().and_downcast::<gdk::Toplevel>() else {
+                    return;
+                };
+                let other = gdk::ToplevelState::MINIMIZED | gdk::ToplevelState::FULLSCREEN;
+                if surface.state().intersects(other) {
+                    return;
+                }
+                if window.is_maximized() {
+                    window.maximize();
+                } else {
+                    window.unmaximize();
+                }
+            }
+        ));
+    });
+}
+
 pub(super) fn install(host: &Rc<Workspace>, app: &Application) {
     let weak = Rc::downgrade(host);
     host.tabs.connect_page_attached(move |_, page, _| {

@@ -160,6 +160,8 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
         window.set_default_size(size.width, size.height);
         window.set_maximized(size.maximized);
     }
+    #[cfg(windows)]
+    windows::keep_maximized(&window);
     let tabs = adw::TabView::new();
     // Preserve the editor's Ctrl+Home/End and Ctrl+PageUp/Down behavior.
     tabs.remove_shortcuts(adw::TabViewShortcuts::CONTROL_HOME | adw::TabViewShortcuts::CONTROL_END);
