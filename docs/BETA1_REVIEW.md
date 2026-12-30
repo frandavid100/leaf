@@ -1,6 +1,6 @@
 # Beta.1: only fixes, and documents closer to Word
 
-Not published. David has to test this candidate and approve it.
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
 ## Contents
 
