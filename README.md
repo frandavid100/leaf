@@ -55,7 +55,7 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 [Linux installation](docs/INSTALLING.md) · [Flatpak download](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49) · [Experimental Windows version](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-windows.1)
 
-**Linux:** install from [FlatPark](https://flatpark.org/apps/io.github.frandavid100.leaf/) to receive updates through your Flatpak software manager. You can also download the standalone `.flatpak` from [GitHub Releases](https://github.com/frandavid100/leaf/releases); those bundles are updated manually. [Installation instructions](docs/INSTALLING.md).
+**Linux:** [download the installation file](https://dl.flatpark.org/io.github.frandavid100.leaf.flatpakref) and open it with your software manager, or install from [FlatPark](https://flatpark.org/apps/io.github.frandavid100.leaf/), to receive updates through your Flatpak software manager. You can also download the standalone `.flatpak` from [GitHub Releases](https://github.com/frandavid100/leaf/releases); those bundles are updated manually. [Installation instructions](docs/INSTALLING.md).
 
 **Ubuntu 26.10 (amd64):** an [experimental native deb package](docs/UBUNTU.md) is also available. It uses Ubuntu’s libraries and does not require Flatpak or Snap. Updates are installed manually.
 

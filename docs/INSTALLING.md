@@ -30,7 +30,8 @@ to your launcher and has no automatic updates. AppImages are not built for every
 
 ## Install from FlatPark
 
-Add the remote and install Leaf:
+Download [Leaf's installation file](https://dl.flatpark.org/io.github.frandavid100.leaf.flatpakref) and open it with
+your software manager. It adds the FlatPark remote and installs Leaf. Or do it from a terminal:
 
 ```sh
 flatpak remote-add --user --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
