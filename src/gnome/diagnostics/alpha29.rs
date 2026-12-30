@@ -225,15 +225,20 @@ fn alpha29_controls(ui: &Rc<Ui>, window: &ApplicationWindow) {
     let old_raster = ui.current.borrow().as_ref().unwrap().pages[0]
         .paintable()
         .unwrap();
+    // Only the changed rows may be drawn, over the picture that is already there.
+    let drawn_over = Rc::new(Cell::new(false));
+    let flag = drawn_over.clone();
+    old_raster.connect_invalidate_contents(move |_| flag.set(true));
     let path = std::env::temp_dir().join("leaf29-filename-display.docx");
     assert!(save_to(ui, &path));
     assert!(!ui.dirty.get());
     assert!(!ui.current.borrow().as_ref().unwrap().session.dirty);
-    assert_ne!(
-        ui.current.borrow().as_ref().unwrap().pages[0]
-            .paintable()
-            .as_ref(),
-        Some(&old_raster),
+    assert!(
+        drawn_over.get()
+            || ui.current.borrow().as_ref().unwrap().pages[0]
+                .paintable()
+                .as_ref()
+                != Some(&old_raster),
         "Save As must repaint the changed filename field"
     );
     // Section Properties must target their section, independently of the caret.
