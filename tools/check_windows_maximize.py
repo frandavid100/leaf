@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Maximize Leaf from outside, change its contents, restore it, and check its size each time.
 
-Usage: test_windows_maximize.py LEAF.EXE (on Windows)
+Usage: check_windows_maximize.py LEAF.EXE (on Windows)
 """
 import ctypes
 import os

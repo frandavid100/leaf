@@ -61,7 +61,7 @@ jobs:
           Invoke-WebRequest "https://github.com/frandavid100/leaf/releases/download/v$v/Leaf-$v-x86_64-portable.zip" -OutFile old.zip
           Expand-Archive old.zip "$env:RUNNER_TEMP/old"
           Remove-Item old.zip
-          python tools/test_windows_maximize.py "$env:RUNNER_TEMP/old/Leaf-$v-x86_64/bin/leaf.exe"
+          python tools/check_windows_maximize.py "$env:RUNNER_TEMP/old/Leaf-$v-x86_64/bin/leaf.exe"
           exit $LASTEXITCODE
       - name: Configure native build
         run: |
@@ -92,7 +92,7 @@ jobs:
         run: |
           $version = (Get-Content dist/windows/version.txt).Trim()
           Expand-Archive "dist/windows/Leaf-$version-x86_64-portable.zip" "$env:RUNNER_TEMP/maximize"
-          python tools/test_windows_maximize.py "$env:RUNNER_TEMP/maximize/Leaf-$version-x86_64/bin/leaf.exe"
+          python tools/check_windows_maximize.py "$env:RUNNER_TEMP/maximize/Leaf-$version-x86_64/bin/leaf.exe"
           if ($LASTEXITCODE -ne 0) { throw 'The window did not keep its size' }
       - name: Build per-user installer
         shell: pwsh
