@@ -91,7 +91,7 @@ def system_menu(app):
     for name, place in [("about", 1), ("preferences", 3), ("quit", -1)]:
         item = f"menu item {place} of menu 1 of menu bar item 2 of menu bar 1"
         # System Events may not find the menu for a while after a dialog closes.
-        for _ in range(10):
+        for _ in range(40):
             enabled = script(MENU + f"get enabled of {item}")
             if enabled:
                 break
