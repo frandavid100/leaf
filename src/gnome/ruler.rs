@@ -1122,9 +1122,7 @@ pub(super) fn install_ruler(ui: &Rc<Ui>, overlay: &gtk::Overlay) -> Rc<Ruler> {
         let Some(v) = r.view() else {
             return glib::Propagation::Proceed;
         };
-        if mods.contains(gdk::ModifierType::CONTROL_MASK)
-            && matches!(key, gdk::Key::z | gdk::Key::Z)
-        {
+        if mods.contains(keys::COMMAND) && matches!(key, gdk::Key::z | gdk::Key::Z) {
             if let Some(ui) = r.ui.upgrade() {
                 apply_user_edit(
                     &ui,

@@ -345,7 +345,7 @@ pub(super) fn install_link_tooltip(ui: &Rc<Ui>) {
             let label = gtk::Label::new(Some(&format!(
                 "{}\n{}",
                 url,
-                wordcraft_gnome::t!("Ctrl+click to open a link")
+                keys::text(wordcraft_gnome::t!("Ctrl+click to open a link"))
             )));
             label.set_wrap(true);
             label.set_wrap_mode(gtk::pango::WrapMode::WordChar);

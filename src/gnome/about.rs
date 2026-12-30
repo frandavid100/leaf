@@ -133,7 +133,7 @@ pub(super) fn present_shortcuts(parent: &ApplicationWindow, groups: &[Group]) {
                 "<child><object class=\"{item}\"><property name=\"title\">{}</property>\
                  <property name=\"accelerator\">{}</property></object></child>",
                 escape(title),
-                escape(keys)
+                escape(&keys::accel(keys))
             );
         }
         body += "</object></child>";

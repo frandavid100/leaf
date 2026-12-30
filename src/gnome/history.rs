@@ -96,11 +96,11 @@ fn populate(model: &gio::Menu, labels: &[String], identity: (u64, u64), redo: bo
             item.set_attribute_value(
                 "accel",
                 Some(
-                    &if redo {
+                    &keys::accel(if redo {
                         "<Control><Shift>z"
                     } else {
                         "<Control>z"
-                    }
+                    })
                     .to_variant(),
                 ),
             );
@@ -210,11 +210,11 @@ impl HistoryControls {
                 wordcraft_gnome::t!("Redo")
             },
         );
-        ui.redo_button.set_tooltip_text(Some(if repeat {
+        ui.redo_button.set_tooltip_text(Some(&keys::text(if repeat {
             wordcraft_gnome::t!("Repeat Last Action")
         } else {
             wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")
-        }));
+        })));
     }
 }
 pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<HistoryControls> {

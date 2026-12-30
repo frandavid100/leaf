@@ -89,6 +89,7 @@ use headers::*;
 mod history;
 use history::*;
 mod keyboard_input;
+mod keys;
 use keyboard_input::*;
 mod links;
 use links::*;

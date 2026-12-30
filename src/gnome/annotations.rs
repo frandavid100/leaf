@@ -162,7 +162,9 @@ impl AnnotationPanel {
             set_empty(
                 &empty,
                 wordcraft_gnome::t!("No Comments"),
-                wordcraft_gnome::t!("Select some text and press Ctrl+Alt+M to add one"),
+                &keys::text(wordcraft_gnome::t!(
+                    "Select some text and press Ctrl+Alt+M to add one"
+                )),
             );
             self.content.append(&empty);
         }

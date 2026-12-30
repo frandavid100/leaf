@@ -216,6 +216,7 @@ pub mod printing;
 pub mod private_folder;
 pub mod text_properties;
 
+pub mod mac_keys;
 pub mod selection_ink;
 pub mod shortcut_keys;
 

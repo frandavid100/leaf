@@ -3,7 +3,7 @@ use super::*;
 
 /// The Latin key at the pressed position while a Hebrew, Cyrillic, Greek or
 /// similar layout is active. GTK does this for its own accelerators only.
-fn latin_key(
+pub(super) fn latin_key(
     controller: &gtk::EventControllerKey,
     keycode: u32,
     modifiers: gdk::ModifierType,
@@ -13,6 +13,15 @@ fn latin_key(
         return None;
     }
     let display = controller.widget()?.display();
+    if cfg!(target_os = "macos") && modifiers.contains(gdk::ModifierType::ALT_MASK) {
+        // Option types another character, as if it were another layout.
+        let level = i32::from(modifiers.contains(gdk::ModifierType::SHIFT_MASK));
+        return display
+            .map_keycode(keycode)?
+            .iter()
+            .find(|(key, _)| key.group() == 0 && key.level() == level)
+            .map(|(_, value)| *value);
+    }
     let latin_layouts: Vec<_> = display
         .map_keyval(gdk::Key::s)
         .unwrap_or_default()
@@ -55,15 +64,46 @@ fn activate_accelerator(
         modifiers.remove(gdk::ModifierType::SHIFT_MASK);
     }
     let accel = gtk::accelerator_name(key.to_lower(), modifiers);
-    app.actions_for_accel(&accel).iter().any(|action| {
-        action
-            .strip_prefix("win.")
-            .and_then(|name| window.lookup_action(name))
-            .is_some_and(|action| {
-                action.activate(None);
-                true
-            })
-    })
+    app.actions_for_accel(&keys::accel(&accel))
+        .iter()
+        .any(|action| {
+            action
+                .strip_prefix("win.")
+                .and_then(|name| window.lookup_action(name))
+                .is_some_and(|action| {
+                    action.activate(None);
+                    true
+                })
+        })
+}
+
+/// The input method of GTK in a Mac keeps the shortcuts that the system doesn't know, such as
+/// Command+Option+1, and nobody else sees them. So it only gets what may be text.
+fn commands_before_input_method(
+    ui: &Rc<Ui>,
+    window: &ApplicationWindow,
+    controller: &gtk::EventControllerKey,
+) {
+    let first = gtk::EventControllerKey::new();
+    first.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let ui = Rc::downgrade(ui);
+    let controller = controller.downgrade();
+    first.connect_key_pressed(move |_, _, _, modifiers| {
+        if let (Some(ui), Some(controller)) = (ui.upgrade(), controller.upgrade()) {
+            if ui.document_box.has_focus() {
+                // While a word is being composed, Control belongs to the input method.
+                let composing = !ui.input_context.preedit_string().0.is_empty();
+                let command = modifiers.contains(gdk::ModifierType::META_MASK)
+                    || (modifiers.contains(gdk::ModifierType::CONTROL_MASK) && !composing);
+                let input = (!command).then_some(&ui.input_context);
+                if controller.im_context().is_some() == command {
+                    controller.set_im_context(input);
+                }
+            }
+        }
+        glib::Propagation::Proceed
+    });
+    window.add_controller(first);
 }
 
 pub(super) fn install_keyboard_input(
@@ -151,6 +191,9 @@ pub(super) fn install_keyboard_input(
             );
         }
         let key_target = ui.sidebar.clone();
+        if cfg!(target_os = "macos") {
+            commands_before_input_method(&ui, window, &controller);
+        }
         controller.connect_key_pressed(glib::clone!(
             #[weak]
             ui,
@@ -170,8 +213,10 @@ pub(super) fn install_keyboard_input(
                 if save_parent.visible_dialog().is_some() {
                     return glib::Propagation::Proceed;
                 }
-                let translated = latin_key(controller, keycode, modifiers);
+                let translated = latin_key(controller, keycode, keys::state(key, modifiers));
                 let key = translated.unwrap_or(key);
+                let pressed = (key, modifiers);
+                let (key, modifiers) = keys::editing(key, modifiers);
                 if key == gdk::Key::Escape
                     && ui.document_box.has_focus()
                     && format_painter::cancel(&ui)
@@ -200,7 +245,7 @@ pub(super) fn install_keyboard_input(
                 }
                 if ui.document_box.has_focus() {
                     restart_caret(&ui);
-                    if forms::key(&ui, key, modifiers) {
+                    if forms::key(&ui, pressed.0, pressed.1) {
                         return glib::Propagation::Stop;
                     }
                     if modifiers.contains(gdk::ModifierType::ALT_MASK) && key == gdk::Key::equal {
@@ -531,10 +576,7 @@ pub(super) fn install_keyboard_input(
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |ctrl, _, dy| {
-                if ctrl
-                    .current_event_state()
-                    .contains(gdk::ModifierType::CONTROL_MASK)
-                {
+                if ctrl.current_event_state().contains(keys::COMMAND) {
                     zoom_step(&ui, dy < 0.0);
                     glib::Propagation::Stop
                 } else {

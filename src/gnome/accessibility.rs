@@ -113,7 +113,14 @@ pub(super) fn install_accessibility(
     let weak = Rc::downgrade(ui);
     let main = main.downgrade();
     let compact = compact.downgrade();
-    keys.connect_key_pressed(move |_, key, _, mods| {
+    keys.connect_key_pressed(move |controller, key, code, mods| {
+        let mods = keys::state(key, mods);
+        // Option changes the letter in a Mac.
+        let key = if cfg!(target_os = "macos") {
+            latin_key(controller, code, mods).unwrap_or(key)
+        } else {
+            key
+        };
         if matches!(key, gdk::Key::r | gdk::Key::R)
             && mods.contains(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK)
         {

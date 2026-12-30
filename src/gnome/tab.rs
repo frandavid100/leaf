@@ -30,7 +30,9 @@ pub(super) fn build_tab(
     let search_toggle = gtk::ToggleButton::new();
     accessible_name(&search_toggle, wordcraft_gnome::t!("Search Document"));
     search_toggle.set_icon_name("edit-find-symbolic");
-    search_toggle.set_tooltip_text(Some(wordcraft_gnome::t!("Search Document (Ctrl+F)")));
+    search_toggle.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!(
+        "Search Document (Ctrl+F)"
+    ))));
     side_header.pack_start(&search_toggle);
 
     let open_button = gtk::Button::with_label(wordcraft_gnome::t!("Open…"));
@@ -62,12 +64,12 @@ pub(super) fn build_tab(
     header.pack_start(&sidebar_button);
     let compact_search = gtk::Button::from_icon_name("edit-find-symbolic");
     accessible_name(&compact_search, wordcraft_gnome::t!("Search Document"));
-    compact_search.set_tooltip_text(Some(wordcraft_gnome::t!("Search (Ctrl+F)")));
+    compact_search.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Search (Ctrl+F)"))));
     header.pack_start(&compact_search);
     let zoom_out = gtk::Button::with_label("−");
-    zoom_out.set_tooltip_text(Some(wordcraft_gnome::t!("Zoom Out (Ctrl+-)")));
+    zoom_out.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Zoom Out (Ctrl+-)"))));
     let zoom_in = gtk::Button::with_label("+");
-    zoom_in.set_tooltip_text(Some(wordcraft_gnome::t!("Zoom In (Ctrl++)")));
+    zoom_in.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Zoom In (Ctrl++)"))));
     let zoom_label = gtk::Label::new(Some("100 %"));
     zoom_label.add_css_class("zoom-value");
     // Si el panel lateral está cerrado, su menú de aplicación debe seguir
@@ -287,8 +289,10 @@ pub(super) fn build_tab(
     redo_button.update_property(&[gtk::accessible::Property::Label(wordcraft_gnome::t!(
         "Redo"
     ))]);
-    undo_button.set_tooltip_text(Some(wordcraft_gnome::t!("Undo (Ctrl+Z)")));
-    redo_button.set_tooltip_text(Some(wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")));
+    undo_button.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Undo (Ctrl+Z)"))));
+    redo_button.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!(
+        "Redo (Ctrl+Shift+Z)"
+    ))));
     undo_button.set_sensitive(false);
     redo_button.set_sensitive(false);
     let history_tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -300,10 +304,10 @@ pub(super) fn build_tab(
     let format_tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     format_bar.append(&format_tools);
     let bold_button = gtk::CheckButton::with_label(wordcraft_gnome::t!("Bold"));
-    bold_button.set_tooltip_text(Some(wordcraft_gnome::t!("Bold (Ctrl+B)")));
+    bold_button.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Bold (Ctrl+B)"))));
     bold_button.add_css_class("flat");
     let italic_button = gtk::CheckButton::with_label(wordcraft_gnome::t!("Italic"));
-    italic_button.set_tooltip_text(Some(wordcraft_gnome::t!("Italic (Ctrl+I)")));
+    italic_button.set_tooltip_text(Some(&keys::text(wordcraft_gnome::t!("Italic (Ctrl+I)"))));
     italic_button.add_css_class("flat");
     let text_popover = gtk::Popover::new();
     text_popover.add_css_class("format-popover");
