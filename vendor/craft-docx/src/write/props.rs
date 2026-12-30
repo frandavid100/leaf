@@ -410,19 +410,13 @@ fn write_frame(w: &mut W, p: &ParaProps, framed: bool) {
         let (fw, fh, fx, fy) = (f.w.map(twips), f.h.map(twips), twips(f.x), twips(f.y));
         let (hs, vs) = (twips(f.h_space), twips(f.v_space));
         let mut a: Vec<(&str, &str)> = Vec::new();
-        if let Some(v) = &fw {
-            a.push(("w:w", v));
+        // Leaf: also what is automatic (0) or zero, or it would be the style's.
+        a.push(("w:w", fw.as_deref().unwrap_or("0")));
+        match &fh {
+            Some(v) => a.extend([("w:h", v.as_str()), ("w:hRule", if f.h_exact { "exact" } else { "atLeast" })]),
+            None => a.extend([("w:h", "0"), ("w:hRule", "auto")]),
         }
-        if let Some(v) = &fh {
-            a.push(("w:h", v));
-            a.push(("w:hRule", if f.h_exact { "exact" } else { "atLeast" }));
-        }
-        if f.h_space > 0.0 {
-            a.push(("w:hSpace", &hs));
-        }
-        if f.v_space > 0.0 {
-            a.push(("w:vSpace", &vs));
-        }
+        a.extend([("w:hSpace", hs.as_str()), ("w:vSpace", vs.as_str())]);
         a.push(("w:wrap", &f.wrap));
         if let Some(anchor_lock) = f.anchor_lock {
             a.push(("w:anchorLock", if anchor_lock { "1" } else { "0" }));

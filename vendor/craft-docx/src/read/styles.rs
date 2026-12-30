@@ -1,9 +1,12 @@
+use super::props::{frame_over, text_frame};
 use super::{
     AbstractNum, DocxError, El, Level, LevelSuffix, Num, NumFormat, PartFormat, Reader, RevisionKind, Style, StyleKind, StyleSheet, TablePart,
     TableStyleParts, VAlign, flag, int, props, tw, u32_of,
 };
-use crate::units::tw_i16;
+use crate::units::{measure, tw_i16};
+use craft_wordmodel::numbering::BulletPicture;
 use craft_wordmodel::props::PropChange;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 fn numbering_level_index(value: Option<&str>) -> Option<usize> {
@@ -153,6 +156,39 @@ impl Reader<'_> {
         self.pc.alias.insert(id.to_string(), "Normal".into());
     }
 
+    /// Leaf: the text frame of each paragraph style, with what its base styles say of it.
+    fn style_frames(&self, root: &El) -> HashMap<String, El> {
+        let paragraph = |s: &&El| s.attr("w:type").is_none_or(|t| t == "paragraph");
+        let styles: HashMap<String, &El> = root
+            .children("w:style")
+            .take(10_000)
+            .filter(paragraph)
+            .filter_map(|s| Some((self.pc.style_id(s.attr("w:styleId").filter(|i| !i.is_empty())?), s)))
+            .collect();
+        let own = |s: &El| s.child("w:pPr").and_then(|p| p.child("w:framePr")).cloned();
+        if !styles.values().any(|s| own(s).is_some()) {
+            return HashMap::new();
+        }
+        let chain = |id: &String| {
+            let mut frame: Option<El> = None;
+            let mut at = Some(id.clone());
+            // As deep as Word lets styles build on each other, and more.
+            for _ in 0..32 {
+                let Some(s) = at.as_ref().and_then(|id| styles.get(id)) else { break };
+                if let Some(base) = own(s) {
+                    // A drop cap is no frame to take anything from.
+                    if base.attr("w:dropCap").is_some_and(|d| d != "none") {
+                        break;
+                    }
+                    frame = Some(frame.map_or_else(|| base.clone(), |f| frame_over(&base, &f)));
+                }
+                at = s.child_val("w:basedOn").filter(|b| !b.is_empty()).map(|b| self.pc.style_id(b));
+            }
+            frame
+        };
+        styles.keys().filter_map(|id| Some((id.clone(), chain(id)?))).collect()
+    }
+
     pub(super) fn read_styles(&mut self, path: &str) -> Result<(), DocxError> {
         /// Largest `w:latentStyles` kept (Word's has ~380 exceptions, ~40 KB).
         const MAX_LATENT_STYLES_XML: usize = 1 << 20;
@@ -176,6 +212,7 @@ impl Reader<'_> {
                 self.pc.alias.insert(id.to_string(), canonical);
             }
         }
+        self.pc.frames = self.style_frames(&root);
         let mut sheet = StyleSheet::empty();
         let mut normal_is_default = None;
         sheet.default_para_present = root.child("w:docDefaults").and_then(|dd| dd.child("w:pPrDefault")).is_some();
@@ -230,6 +267,9 @@ impl Reader<'_> {
             let mut old_chr = None;
             if let Some(p) = s.child("w:pPr") {
                 st.para = self.pc.ppr(p).0;
+                if st.para.frame.is_some() {
+                    st.para.frame = self.pc.frames.get(&id).map(text_frame).or(st.para.frame);
+                }
                 if let Some(ch) = p.child("w:pPrChange") {
                     let old = ch.child("w:pPr").map(|o| self.pc.ppr(o).0.formatting()).unwrap_or_default();
                     old_para = Some((self.revision(RevisionKind::Format, ch), old));
@@ -393,8 +433,33 @@ impl Reader<'_> {
         t
     }
 
+    /// The pictures of `w:numPicBullet` (ECMA-376 §17.9.20) that a level shows, by their id.
+    fn picture_bullets(&mut self, root: &El, path: &str) -> HashMap<u32, BulletPicture> {
+        let rels = self.pkg.rels(path);
+        let mut out = HashMap::new();
+        for b in root.children("w:numPicBullet").take(1000) {
+            let Some(id) = b.attr("w:numPicBulletId").and_then(u32_of) else { continue };
+            let (size, rel) = if let Some(image) = b.find("v:imagedata") {
+                let style = b.find("v:shape").and_then(|s| s.attr("style")).unwrap_or("");
+                let len = |key: &str| crate::read::story::vml_style(style, key).and_then(|v| measure(v, 1.0));
+                ((len("width"), len("height")), image.attr("r:id"))
+            } else {
+                let extent = b.find("wp:extent");
+                let len = |key: &str| extent.and_then(|e| e.attr(key)).and_then(|v| measure(v, 12_700.0));
+                ((len("cx"), len("cy")), b.find("a:blip").and_then(|p| p.attr("r:embed")))
+            };
+            let usable = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0).map(|v| v.min(crate::units::MAX_LEN_PT));
+            let (Some(w), Some(h), Some(rel)) = (usable(size.0), usable(size.1), rel) else { continue };
+            if let Some(media) = self.media_for(&rels, rel) {
+                out.insert(id, BulletPicture { media, w, h });
+            }
+        }
+        out
+    }
+
     pub(super) fn read_numbering(&mut self, path: &str) -> Result<(), DocxError> {
         let Some(root) = self.xml(path)? else { return Ok(()) };
+        self.pc.bullets = self.picture_bullets(&root, path);
         let mut abstracts = Vec::new();
         let mut links: Vec<(u32, String)> = Vec::new();
         for a in root.children("w:abstractNum").take(10_000) {
@@ -486,6 +551,7 @@ impl Reader<'_> {
             lv.format = NumFormat::from_ooxml(f);
         }
         lv.text = l.child_val("w:lvlText").map(|t| t.chars().take(64).collect()).unwrap_or_default();
+        lv.picture = l.child_val("w:lvlPicBulletId").and_then(u32_of).and_then(|id| self.pc.bullets.get(&id).cloned());
         if let Some(j) = l.child_val("w:lvlJc") {
             lv.align = props::align(j);
         }

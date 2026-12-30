@@ -37,6 +37,13 @@ impl Writer<'_> {
         crate::linked::target(media).map(crate::linked::file_name).or_else(|| self.media_files.get(media).cloned())
     }
 
+    /// The relationship, in the part `rels` belongs to, of a picture bullet's picture.
+    pub(crate) fn bullet_rel(&mut self, media: &str, rels: &mut PartRels) -> Option<String> {
+        let file = self.media_files.get(media)?;
+        self.used_media.insert(media.to_string());
+        Some(rels.add(rt::IMAGE, &format!("media/{file}"), false))
+    }
+
     /// A picture's `pic:pic` (the image in `media/{file}`, or the one it links to), at `off` in
     /// its group (or 0, 0).
     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
@@ -65,6 +72,31 @@ impl Writer<'_> {
             w.open("a:blip", &[(source, &rid)]);
             if fx.transparency != 0 {
                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
+            }
+            if let Some(c) = fx.recolor.clear {
+                let c = c.hex();
+                w.open("a:clrChange", &[]);
+                w.open("a:clrFrom", &[]);
+                w.empty("a:srgbClr", &[("val", &c)]);
+                w.close("a:clrFrom");
+                w.open("a:clrTo", &[]);
+                w.open("a:srgbClr", &[("val", &c)]);
+                w.empty("a:alpha", &[("val", "0")]);
+                w.close("a:srgbClr");
+                w.close("a:clrTo");
+                w.close("a:clrChange");
+            }
+            if fx.recolor.gray {
+                w.empty("a:grayscl", &[]);
+            }
+            if let Some((dark, light)) = fx.recolor.duotone {
+                w.open("a:duotone", &[]);
+                w.empty("a:srgbClr", &[("val", &dark.hex())]);
+                w.empty("a:srgbClr", &[("val", &light.hex())]);
+                w.close("a:duotone");
+            }
+            if let Some(from) = fx.recolor.black_white {
+                w.empty("a:biLevel", &[("thresh", &n(i64::from(from)))]);
             }
             if fx.bright != 0 || fx.contrast != 0 {
                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
@@ -99,10 +131,9 @@ impl Writer<'_> {
             }
             w.close("a:ln");
         }
-        if let Some(radius) = fx.soft_edge_emu {
-            w.open("a:effectLst", &[]);
-            w.empty("a:softEdge", &[("rad", &n(i64::from(radius)))]);
-            w.close("a:effectLst");
+        let effects = fx.effects();
+        if !effects.is_empty() {
+            effect_list(w, &effects);
         }
         w.close("pic:spPr");
         w.close("pic:pic");

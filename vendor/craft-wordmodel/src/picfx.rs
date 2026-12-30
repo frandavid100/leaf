@@ -25,6 +25,7 @@
 //! `blacklevel` 0.35 (Washout) as 0.30, +205.3, the same as `a:lum` (70 000, −70 000), and
 //! `gain` 1, `blacklevel` 0.2 as the very same picture as `bright="40000"`.
 
+use crate::effects::{Glow, Shadow, ShapeEffects};
 use crate::line_dash::LineDash;
 use crate::props::Rgb;
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,83 @@ pub struct PicFx {
     /// The line around the picture's frame (`a:ln` in `pic:spPr`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outline: Option<PicOutline>,
+    /// Colour changes, made before brightness and contrast.
+    #[serde(skip_serializing_if = "Recolor::is_none")]
+    pub recolor: Recolor,
+    /// An outer shadow (`a:outerShdw`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<PicShadow>,
+    /// A glow (`a:glow`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glow: Option<PicGlow>,
+}
+
+/// A picture's outer shadow: a [`Shadow`] in whole EMUs, thousandths of a percent and 60000ths of
+/// a degree, so that it can be compared and hashed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PicShadow {
+    pub color: Rgb,
+    pub transparency: i32,
+    pub blur: u32,
+    pub distance: u32,
+    pub angle: i32,
+    pub rot_with_shape: bool,
+}
+
+/// A picture's glow: a [`Glow`] in whole EMUs and thousandths of a percent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PicGlow {
+    pub color: Rgb,
+    pub size: u32,
+    pub transparency: i32,
+}
+
+/// Colour changes read from a file that a picture's colours go through before its brightness and
+/// contrast: `a:clrChange`, `a:grayscl`, `a:duotone` and `a:biLevel` in `a:blip` (ECMA-376
+/// §20.1.8.16, §20.1.8.34, §20.1.8.23, §20.1.8.11), VML `chromakey`, `grayscale` and `bilevel`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Recolor {
+    /// Pixels of exactly this colour are see-through (Word's Set Transparent Color).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clear: Option<Rgb>,
+    pub gray: bool,
+    /// From the first colour, for black, to the second, for white, by each pixel's lightness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duotone: Option<(Rgb, Rgb)>,
+    /// White from this lightness up and black below it, thousandths of a percent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub black_white: Option<i32>,
+}
+
+impl Recolor {
+    pub fn is_none(&self) -> bool {
+        *self == Recolor::default()
+    }
+
+    /// A straight (not premultiplied) RGBA pixel with the changes made.
+    pub fn pixel(&self, [r, g, b, a]: [u8; 4]) -> [u8; 4] {
+        if self.clear == Some(Rgb(r, g, b)) {
+            return [r, g, b, 0];
+        }
+        let light = |r: u8, g: u8, b: u8| (299 * u32::from(r) + 587 * u32::from(g) + 114 * u32::from(b) + 500) / 1000;
+        let (mut r, mut g, mut b) = (r, g, b);
+        if self.gray {
+            let l = light(r, g, b).min(255) as u8;
+            (r, g, b) = (l, l, l);
+        }
+        if let Some((dark, bright)) = self.duotone {
+            let l = light(r, g, b).min(255);
+            let mix = |d: u8, w: u8| ((u32::from(d) * (255 - l) + u32::from(w) * l + 127) / 255).min(255) as u8;
+            (r, g, b) = (mix(dark.0, bright.0), mix(dark.1, bright.1), mix(dark.2, bright.2));
+        }
+        if let Some(from) = self.black_white {
+            let on = i64::from(light(r, g, b)) * i64::from(FX_MAX) >= i64::from(from.clamp(0, FX_MAX)) * 255;
+            let v = if on { 255 } else { 0 };
+            (r, g, b) = (v, v, v);
+        }
+        [r, g, b, a]
+    }
 }
 
 /// EMUs in a point.
@@ -190,13 +268,16 @@ impl PicFx {
             transparency: transparency.clamp(0, FX_MAX),
             soft_edge_emu: None,
             outline: None,
+            recolor: Recolor::default(),
+            shadow: None,
+            glow: None,
         }
     }
 
     /// The same corrections, each clamped to its range (for values that came from anywhere).
     pub fn clamped(self) -> PicFx {
-        PicFx { outline: self.outline, ..PicFx::new(self.bright, self.contrast, self.transparency) }
-            .with_soft_edge_emu(self.soft_edge_emu.map_or(0, i64::from))
+        PicFx { outline: self.outline, recolor: self.recolor, ..PicFx::new(self.bright, self.contrast, self.transparency) }
+            .with_effects(self.effects())
     }
 
     /// Sets and bounds the picture's soft-edge radius without changing its other effects.
@@ -205,15 +286,54 @@ impl PicFx {
         self
     }
 
+    /// The shadow, glow and soft edge, as a shape's.
+    pub fn effects(&self) -> ShapeEffects {
+        let points = |emu: u32| emu as f32 / EMU_PER_POINT;
+        let percent = |v: i32| v as f32 / 1000.0;
+        ShapeEffects {
+            shadow: self.shadow.map(|s| Shadow {
+                color: s.color,
+                transparency: percent(s.transparency),
+                blur: points(s.blur),
+                distance: points(s.distance),
+                angle: s.angle as f32 / 60_000.0,
+                rot_with_shape: s.rot_with_shape,
+            }),
+            glow: self.glow.map(|g| Glow { color: g.color, size: points(g.size), transparency: percent(g.transparency) }),
+            soft_edge: self.soft_edge_emu.map(points),
+        }
+        .sanitized()
+    }
+
+    /// With this shadow, glow and soft edge (bounded) in place of its own.
+    pub fn with_effects(self, effects: ShapeEffects) -> PicFx {
+        let e = effects.sanitized();
+        let emu = |points: f32| (points * EMU_PER_POINT).round() as u32;
+        let thousandths = |percent: f32| (percent * 1000.0).round() as i32;
+        PicFx {
+            shadow: e.shadow.map(|s| PicShadow {
+                color: s.color,
+                transparency: thousandths(s.transparency),
+                blur: emu(s.blur),
+                distance: emu(s.distance),
+                angle: (s.angle * 60_000.0).round() as i32,
+                rot_with_shape: s.rot_with_shape,
+            }),
+            glow: e.glow.map(|g| PicGlow { color: g.color, size: emu(g.size), transparency: thousandths(g.transparency) }),
+            soft_edge_emu: e.soft_edge.map(emu).filter(|&r| r != 0),
+            ..self
+        }
+    }
+
     /// No correction at all.
     pub fn is_identity(&self) -> bool {
         *self == PicFx::default()
     }
 
-    /// Brightness or contrast changes the pixels (transparency alone doesn't).
+    /// Brightness, contrast or a colour change changes the pixels (transparency alone doesn't).
     pub fn changes_pixels(&self) -> bool {
         let f = self.clamped();
-        f.bright != 0 || f.contrast != 0
+        f.bright != 0 || f.contrast != 0 || !f.recolor.is_none()
     }
 
     /// The picture's opacity, 0..=1 (1 − transparency).
@@ -256,8 +376,9 @@ impl PicFx {
         t
     }
 
-    /// Apply brightness and contrast to straight (not premultiplied) RGBA8 pixels in place. The
-    /// alpha byte is left alone (transparency is drawn as an opacity, see [`PicFx::opacity`]); a
+    /// Apply the colour changes, brightness and contrast to straight (not premultiplied) RGBA8 pixels in place. The
+    /// alpha byte is left alone but for a colour made see-through (transparency is drawn as an
+    /// opacity, see [`PicFx::opacity`]); a
     /// trailing partial pixel is ignored.
     pub fn apply_rgba(&self, rgba: &mut [u8]) {
         if !self.changes_pixels() {
@@ -265,6 +386,9 @@ impl PicFx {
         }
         let t = self.table();
         for px in rgba.as_chunks_mut::<4>().0 {
+            if !self.recolor.is_none() {
+                *px = self.recolor.pixel(*px);
+            }
             for c in px.iter_mut().take(3) {
                 *c = t.get(usize::from(*c)).copied().unwrap_or(*c);
             }
@@ -275,6 +399,18 @@ impl PicFx {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effects_survive_clamping_and_are_bounded() {
+        let shadow = Shadow { color: Rgb(1, 2, 3), distance: 11.0, blur: 23.0, ..Default::default() };
+        let effects = ShapeEffects { shadow: Some(shadow), glow: Some(Glow::default()), soft_edge: Some(9.0) };
+        let fx = PicFx::default().with_effects(effects);
+        assert_eq!((fx.effects(), fx.clamped()), (effects, fx));
+        assert!(!fx.is_identity() && !fx.changes_pixels());
+        let wild = PicFx { soft_edge_emu: Some(u32::MAX), shadow: fx.shadow.map(|s| PicShadow { blur: u32::MAX, angle: i32::MIN, ..s }), ..fx };
+        assert_eq!(wild.effects(), wild.effects().sanitized());
+        assert_eq!(wild.effects().shadow.map(|s| s.blur), Some(crate::effects::MAX_BLUR));
+    }
 
     /// Word's own output for grey input 0, 128 and 255 (PNG pictures in a PDF export).
     #[test]
@@ -321,6 +457,33 @@ mod tests {
             assert_eq!(fx, fx.clamped(), "{g} {b}");
             let _ = fx.table();
         }
+    }
+
+    #[test]
+    fn recolor_changes_the_pixels_before_brightness_and_contrast() {
+        let with = |recolor: Recolor| PicFx { recolor, ..Default::default() };
+        let run = |fx: PicFx, px: [u8; 4]| {
+            let mut px = px;
+            fx.apply_rgba(&mut px);
+            px
+        };
+        let (navy, white) = (Rgb(0, 0, 128), Rgb(255, 255, 255));
+        let clear = with(Recolor { clear: Some(white), ..Default::default() });
+        assert_eq!((run(clear, [255, 255, 255, 255])[3], run(clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
+        let gray = run(with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
+        assert!(gray[0] == gray[1] && gray[1] == gray[2] && gray[3] == 9);
+        let duo = with(Recolor { duotone: Some((navy, white)), ..Default::default() });
+        assert_eq!((run(duo, [0, 0, 0, 255]), run(duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
+        let two = Recolor { black_white: Some(75_000), ..Default::default() };
+        assert_eq!((run(with(two), [180, 180, 180, 255]), run(with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
+        // Half the brightness off: the white it made, not the picture's own grey, is darkened.
+        let dark = PicFx { recolor: two, ..PicFx::new(-50_000, 0, 0) };
+        assert_eq!(run(dark, [200, 200, 200, 255]), run(PicFx::new(-50_000, 0, 0), [255; 4]));
+        assert!(gray != [255, 0, 0, 9] && dark.changes_pixels() && dark.clamped() == dark);
+        for from in [i32::MIN, i32::MAX] {
+            let _ = run(with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
+        }
+        assert!(!serde_json::to_string(&PicFx::default()).unwrap().contains("recolor"));
     }
 
     #[test]

@@ -289,7 +289,7 @@ impl Reader<'_> {
                 }
             }
             "w:pict" => {
-                if let Some((o, link)) = self.read_signature_line(sc, k, rels) {
+                if let Some((o, link)) = self.read_kept_pict(sc, k, rels) {
                     self.emit_linked_obj(sc, pb, o, props, link);
                 } else {
                     for (o, target) in self.read_vml_all(sc, k, rels) {

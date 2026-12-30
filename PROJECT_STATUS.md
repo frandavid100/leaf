@@ -6,6 +6,25 @@ The Flatpak published on GitHub used GNOME 49, without support since 18/10/2026.
 GNOME 51, as FlatPark's already did. Suggested in #334 by the person who tried alpha.49 on an ARM
 computer.
 
+## 30/12/2026 — how pictures look, and frames of text, for the release after alpha.49
+
+What a DOCX lost on opening and saving, from the list in [real documents](docs/REAL_DOCUMENTS.md):
+
+- Pictures made gray, two-colored, black and white or partly see-through in Word look that way, and
+  stay so after saving (41 of 5,000 documents lost it).
+- The shadow, glow and soft edges of a picture are shown and saved.
+- A spreadsheet, slide or other file behind a floating picture stays in the document: it was dropped
+  on saving and only its picture was left (19 of the 21 documents where that happened).
+- Lists with a picture for a bullet show it and keep it (16 documents), and so do older shapes with
+  their shadow.
+- Text in frames is where Word puts it: several paragraphs of one frame go below each other, and a
+  framed table of contents is no longer written over the top of the page.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Three engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md), and two patches to
+the DOCX reader and writer (`patches/README.md`). Tests: the engine's, `tests/image_properties.rs` and
+`tests/real_documents.rs`.
+
 ## 30/12/2026 — long references, lists and tables kept together, for the release after alpha.49
 
 Against the page breaks Word recorded, 37 [real documents](docs/REAL_DOCUMENTS.md) break nearer to

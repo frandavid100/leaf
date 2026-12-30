@@ -144,7 +144,9 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor, options: WriteOptions)
     push_part(&mut entries, &mut overrides, "word/styles.xml", styles_xml(&mut wr), &format!("{CT_WML}styles+xml"), PartRels::default());
     if !doc.numbering.nums.is_empty() || !doc.numbering.abstracts.is_empty() {
         rels.add(rt::NUMBERING, "numbering.xml", false);
-        push_part(&mut entries, &mut overrides, "word/numbering.xml", numbering_xml(doc), &format!("{CT_WML}numbering+xml"), PartRels::default());
+        let mut prels = PartRels::default();
+        let xml = numbering_xml(doc, &mut |media| wr.bullet_rel(media, &mut prels));
+        push_part(&mut entries, &mut overrides, "word/numbering.xml", xml, &format!("{CT_WML}numbering+xml"), prels);
     }
     rels.add(rt::SETTINGS, "settings.xml", false);
     let (settings, settings_rels) = write_settings(doc, &wr, options)?;

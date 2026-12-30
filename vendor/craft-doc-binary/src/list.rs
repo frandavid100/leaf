@@ -306,6 +306,7 @@ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
         legal: l.flags & 0x04 != 0,
         style: None,
         unsaid,
+        picture: None,
         ..Level::default()
     }
 }

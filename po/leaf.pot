@@ -393,7 +393,7 @@ msgstr ""
 msgid "Bookmark Name"
 msgstr ""
 
-#: src/gnome/navigation.rs:1042 src/losses.rs:74
+#: src/gnome/navigation.rs:1042 src/losses.rs:76
 msgid "Bookmarks"
 msgstr ""
 
@@ -465,7 +465,7 @@ msgstr ""
 msgid "Bullets"
 msgstr ""
 
-#: src/losses.rs:50
+#: src/losses.rs:52
 msgid "Bullets that are images"
 msgstr ""
 
@@ -761,7 +761,7 @@ msgstr ""
 msgid "Color and Effects"
 msgstr ""
 
-#: src/losses.rs:53
+#: src/losses.rs:55
 msgid "Color changes in images"
 msgstr ""
 
@@ -829,7 +829,7 @@ msgstr ""
 msgid "Comment Text"
 msgstr ""
 
-#: src/gnome/annotations.rs:157 src/gnome/review.rs:474 src/losses.rs:75
+#: src/gnome/annotations.rs:157 src/gnome/review.rs:474 src/losses.rs:77
 msgid "Comments"
 msgstr ""
 
@@ -1677,7 +1677,7 @@ msgstr ""
 msgid "Equation"
 msgstr ""
 
-#: src/gnome/navigation.rs:1049 src/losses.rs:73
+#: src/gnome/navigation.rs:1049 src/losses.rs:75
 msgid "Equations"
 msgstr ""
 
@@ -1757,7 +1757,7 @@ msgstr ""
 msgid "Field"
 msgstr ""
 
-#: src/losses.rs:57
+#: src/losses.rs:59
 msgid "Fields that update by themselves"
 msgstr ""
 
@@ -1777,7 +1777,7 @@ msgstr ""
 msgid "File Renamed"
 msgstr ""
 
-#: src/losses.rs:54
+#: src/losses.rs:56
 msgid "Files embedded in the document"
 msgstr ""
 
@@ -1925,7 +1925,7 @@ msgstr ""
 msgid "Footnotes"
 msgstr ""
 
-#: src/losses.rs:71
+#: src/losses.rs:73
 msgid "Footnotes and endnotes"
 msgstr ""
 
@@ -1933,7 +1933,7 @@ msgstr ""
 msgid "Form Field"
 msgstr ""
 
-#: src/losses.rs:56
+#: src/losses.rs:58
 msgid "Form fields"
 msgstr ""
 
@@ -2049,7 +2049,7 @@ msgstr ""
 msgid "Headers and Footers"
 msgstr ""
 
-#: src/losses.rs:70
+#: src/losses.rs:72
 msgid "Headers and footers"
 msgstr ""
 
@@ -2201,7 +2201,7 @@ msgstr ""
 msgid "Image without a description"
 msgstr ""
 
-#: src/gnome/navigation.rs:1043 src/history.rs:404 src/losses.rs:67
+#: src/gnome/navigation.rs:1043 src/history.rs:404 src/losses.rs:69
 msgid "Images"
 msgstr ""
 
@@ -2293,7 +2293,7 @@ msgstr ""
 msgid "Independent copies keep the current content. Linking uses the previous section; existing separate content remains available through Undo."
 msgstr ""
 
-#: src/losses.rs:58
+#: src/losses.rs:60
 msgid "Indexes"
 msgstr ""
 
@@ -2697,7 +2697,7 @@ msgstr ""
 msgid "Linked to Previous Section"
 msgstr ""
 
-#: src/gnome/navigation.rs:1050 src/losses.rs:72
+#: src/gnome/navigation.rs:1050 src/losses.rs:74
 msgid "Links"
 msgstr ""
 
@@ -2777,7 +2777,7 @@ msgstr ""
 msgid "Merge Cells"
 msgstr ""
 
-#: src/losses.rs:69
+#: src/losses.rs:71
 msgid "Merged or colored cells"
 msgstr ""
 
@@ -3265,7 +3265,7 @@ msgstr ""
 msgid "Page Width"
 msgstr ""
 
-#: src/losses.rs:62
+#: src/losses.rs:64
 msgid "Page breaks"
 msgstr ""
 
@@ -3277,7 +3277,7 @@ msgstr ""
 msgid "Page numbers update automatically. Existing header and footer content is kept."
 msgstr ""
 
-#: src/losses.rs:60
+#: src/losses.rs:62
 msgid "Page setup of some sections"
 msgstr ""
 
@@ -3369,7 +3369,7 @@ msgstr ""
 msgid "Phonetic Guide"
 msgstr ""
 
-#: src/losses.rs:55
+#: src/losses.rs:57
 msgid "Pictures linked to other files"
 msgstr ""
 
@@ -3485,7 +3485,7 @@ msgstr ""
 msgid "Protect with a Password…"
 msgstr ""
 
-#: src/losses.rs:59
+#: src/losses.rs:61
 msgid "Protected, hidden or linked sections"
 msgstr ""
 
@@ -4225,7 +4225,7 @@ msgstr ""
 msgid "Shadow"
 msgstr ""
 
-#: src/losses.rs:51
+#: src/losses.rs:53
 msgid "Shadows, 3D and other effects"
 msgstr ""
 
@@ -4241,7 +4241,7 @@ msgstr ""
 msgid "Shapes and Marks"
 msgstr ""
 
-#: src/losses.rs:52
+#: src/losses.rs:54
 msgid "Shapes filled with a pattern"
 msgstr ""
 
@@ -4345,7 +4345,7 @@ msgstr ""
 msgid "Some Variants Are Linked"
 msgstr ""
 
-#: src/losses.rs:65
+#: src/losses.rs:67
 msgid "Some alignment, indents, spacing and borders of paragraphs"
 msgstr ""
 
@@ -4353,7 +4353,7 @@ msgstr ""
 msgid "Some cells have their own margins and keep them."
 msgstr ""
 
-#: src/losses.rs:63
+#: src/losses.rs:65
 msgid "Some fonts, sizes, colors and underlines of the text"
 msgstr ""
 
@@ -4753,7 +4753,7 @@ msgstr ""
 msgid "Text Wrapping"
 msgstr ""
 
-#: src/losses.rs:68
+#: src/losses.rs:70
 msgid "Text boxes and shapes"
 msgstr ""
 
@@ -4761,7 +4761,7 @@ msgstr ""
 msgid "Text of the Field"
 msgstr ""
 
-#: src/losses.rs:77
+#: src/losses.rs:79
 msgid "Text of the file that Leaf does not show"
 msgstr ""
 
@@ -4981,7 +4981,7 @@ msgstr ""
 msgid "The paragraph must start with a letter."
 msgstr ""
 
-#: src/losses.rs:78
+#: src/losses.rs:80
 msgid "The password: anyone can read the file"
 msgstr ""
 
@@ -5209,11 +5209,11 @@ msgstr ""
 msgid "Tracked Change"
 msgstr ""
 
-#: src/losses.rs:76
+#: src/losses.rs:78
 msgid "Tracked changes"
 msgstr ""
 
-#: src/losses.rs:61
+#: src/losses.rs:63
 msgid "Tracked moves and formatting changes"
 msgstr ""
 

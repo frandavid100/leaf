@@ -1,0 +1,152 @@
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -19,13 +19,14 @@
+ 
+ /// A text frame (`w:framePr` without a drop cap, ECMA-376 §17.3.1.11), sizes and offsets in
+ /// points (clamped), names kept as OOXML writes them.
+-fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
++pub(crate) fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
+     let len = |name: &str| tw(k, name).filter(|v| v.is_finite()).map(|v| v.clamp(-1584.0, 1584.0));
+     let word = |name: &str, allowed: &[&str], default: &str| k.attr(name).filter(|v| allowed.contains(v)).unwrap_or(default).to_string();
+     let align = |name: &str, allowed: &[&str]| k.attr(name).filter(|v| allowed.contains(v)).map(str::to_string);
+     craft_wordmodel::props::TextFrame {
+-        w: len("w:w").filter(|v| *v >= 0.0),
+-        h: len("w:h").map(f32::abs),
++        // Leaf: 0 is automatic, as Word has it.
++        w: len("w:w").filter(|v| *v > 0.0),
++        h: len("w:h").map(f32::abs).filter(|v| *v > 0.0),
+         h_exact: k.attr("w:hRule") == Some("exact"),
+         x: len("w:x").unwrap_or(0.0),
+         y: len("w:y").unwrap_or(0.0),
+@@ -65,6 +66,20 @@
+     pub alias: HashMap<String, String>,
+     /// The theme's colours (for WordArt effects in theme colours).
+     pub theme: Vec<Rgb>,
++    /// Leaf: the `w:framePr` of each paragraph style with a text frame, with what its base styles say.
++    pub frames: HashMap<String, El>,
++}
++
++/// Leaf: `own`, a paragraph's or style's `w:framePr`, with what it leaves to the style's (`base`):
++/// Word writes only the attributes that differ from it. An offset and an alignment along the same
++/// axis are one setting, as are a height and its rule.
++pub(crate) fn frame_over(base: &El, own: &El) -> El {
++    const TOGETHER: [[&str; 2]; 3] = [["w:x", "w:xAlign"], ["w:y", "w:yAlign"], ["w:h", "w:hRule"]];
++    let said =
++        |name: &str| own.attr(name).is_some() || TOGETHER.iter().any(|pair| pair.contains(&name) && pair.iter().any(|n| own.attr(n).is_some()));
++    let mut out = own.clone();
++    out.attrs.extend(base.attrs.iter().filter(|(name, _)| !said(name)).cloned());
++    out
+ }
+ 
+ /// A `w:numPr` that gives a level (`w:ilvl`) and no list (`w:numId`): the list is the one the
+@@ -401,7 +416,9 @@
+                         p.drop_cap_distance =
+                             tw(k, "w:hSpace").filter(|d| d.is_finite() && *d > 0.0).map(|d| d.min(craft_wordmodel::resolve::MAX_DROP_CAP_DISTANCE));
+                     } else {
+-                        p.frame = Some(text_frame(k));
++                        // Leaf: what it doesn't say is what its style says.
++                        let style = e.child_val("w:pStyle").filter(|v| !v.is_empty()).map_or_else(|| "Normal".into(), |v| self.style_id(v));
++                        p.frame = Some(self.frames.get(&style).map_or_else(|| text_frame(k), |base| text_frame(&frame_over(base, k))));
+                     }
+                 }
+                 "w:numPr" => {
+--- a/craft-docx/src/read/styles.rs
++++ b/craft-docx/src/read/styles.rs
+@@ -1,9 +1,11 @@
++use super::props::{frame_over, text_frame};
+ use super::{
+     AbstractNum, DocxError, El, Level, LevelSuffix, Num, NumFormat, PartFormat, Reader, RevisionKind, Style, StyleKind, StyleSheet, TablePart,
+     TableStyleParts, VAlign, flag, int, props, tw, u32_of,
+ };
+ use crate::units::tw_i16;
+ use craft_wordmodel::props::PropChange;
++use std::collections::HashMap;
+ use std::sync::Arc;
+ 
+ fn numbering_level_index(value: Option<&str>) -> Option<usize> {
+@@ -153,6 +155,39 @@
+         self.pc.alias.insert(id.to_string(), "Normal".into());
+     }
+ 
++    /// Leaf: the text frame of each paragraph style, with what its base styles say of it.
++    fn style_frames(&self, root: &El) -> HashMap<String, El> {
++        let paragraph = |s: &&El| s.attr("w:type").is_none_or(|t| t == "paragraph");
++        let styles: HashMap<String, &El> = root
++            .children("w:style")
++            .take(10_000)
++            .filter(paragraph)
++            .filter_map(|s| Some((self.pc.style_id(s.attr("w:styleId").filter(|i| !i.is_empty())?), s)))
++            .collect();
++        let own = |s: &El| s.child("w:pPr").and_then(|p| p.child("w:framePr")).cloned();
++        if !styles.values().any(|s| own(s).is_some()) {
++            return HashMap::new();
++        }
++        let chain = |id: &String| {
++            let mut frame: Option<El> = None;
++            let mut at = Some(id.clone());
++            // As deep as Word lets styles build on each other, and more.
++            for _ in 0..32 {
++                let Some(s) = at.as_ref().and_then(|id| styles.get(id)) else { break };
++                if let Some(base) = own(s) {
++                    // A drop cap is no frame to take anything from.
++                    if base.attr("w:dropCap").is_some_and(|d| d != "none") {
++                        break;
++                    }
++                    frame = Some(frame.map_or_else(|| base.clone(), |f| frame_over(&base, &f)));
++                }
++                at = s.child_val("w:basedOn").filter(|b| !b.is_empty()).map(|b| self.pc.style_id(b));
++            }
++            frame
++        };
++        styles.keys().filter_map(|id| Some((id.clone(), chain(id)?))).collect()
++    }
++
+     pub(super) fn read_styles(&mut self, path: &str) -> Result<(), DocxError> {
+         /// Largest `w:latentStyles` kept (Word's has ~380 exceptions, ~40 KB).
+         const MAX_LATENT_STYLES_XML: usize = 1 << 20;
+@@ -176,6 +211,7 @@
+                 self.pc.alias.insert(id.to_string(), canonical);
+             }
+         }
++        self.pc.frames = self.style_frames(&root);
+         let mut sheet = StyleSheet::empty();
+         let mut normal_is_default = None;
+         sheet.default_para_present = root.child("w:docDefaults").and_then(|dd| dd.child("w:pPrDefault")).is_some();
+@@ -230,6 +266,9 @@
+             let mut old_chr = None;
+             if let Some(p) = s.child("w:pPr") {
+                 st.para = self.pc.ppr(p).0;
++                if st.para.frame.is_some() {
++                    st.para.frame = self.pc.frames.get(&id).map(text_frame).or(st.para.frame);
++                }
+                 if let Some(ch) = p.child("w:pPrChange") {
+                     let old = ch.child("w:pPr").map(|o| self.pc.ppr(o).0.formatting()).unwrap_or_default();
+                     old_para = Some((self.revision(RevisionKind::Format, ch), old));
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -410,19 +410,13 @@
+         let (fw, fh, fx, fy) = (f.w.map(twips), f.h.map(twips), twips(f.x), twips(f.y));
+         let (hs, vs) = (twips(f.h_space), twips(f.v_space));
+         let mut a: Vec<(&str, &str)> = Vec::new();
+-        if let Some(v) = &fw {
+-            a.push(("w:w", v));
+-        }
+-        if let Some(v) = &fh {
+-            a.push(("w:h", v));
+-            a.push(("w:hRule", if f.h_exact { "exact" } else { "atLeast" }));
+-        }
+-        if f.h_space > 0.0 {
+-            a.push(("w:hSpace", &hs));
+-        }
+-        if f.v_space > 0.0 {
+-            a.push(("w:vSpace", &vs));
++        // Leaf: also what is automatic (0) or zero, or it would be the style's.
++        a.push(("w:w", fw.as_deref().unwrap_or("0")));
++        match &fh {
++            Some(v) => a.extend([("w:h", v.as_str()), ("w:hRule", if f.h_exact { "exact" } else { "atLeast" })]),
++            None => a.extend([("w:h", "0"), ("w:hRule", "auto")]),
+         }
++        a.extend([("w:hSpace", hs.as_str()), ("w:vSpace", vs.as_str())]);
+         a.push(("w:wrap", &f.wrap));
+         if let Some(anchor_lock) = f.anchor_lock {
+             a.push(("w:anchorLock", if anchor_lock { "1" } else { "0" }));

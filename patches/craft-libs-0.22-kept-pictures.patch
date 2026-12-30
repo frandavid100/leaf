@@ -1,0 +1,999 @@
+--- a/craft-doc-binary/src/list.rs
++++ b/craft-doc-binary/src/list.rs
+@@ -306,6 +306,7 @@
+         legal: l.flags & 0x04 != 0,
+         style: None,
+         unsaid,
++        picture: None,
+         ..Level::default()
+     }
+ }
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -3,7 +3,7 @@
+ pub(crate) mod chart;
+ mod chunk;
+ pub(crate) mod diagram;
+-mod drawing_color;
++pub(crate) mod drawing_color;
+ mod embed;
+ mod freeform;
+ mod glossary;
+@@ -11,7 +11,7 @@
+ mod props;
+ mod sdt;
+ mod shape_style;
+-mod story;
++pub(crate) mod story;
+ mod wordart;
+ 
+ use std::collections::{HashMap, HashSet};
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -68,6 +68,8 @@
+     pub theme: Vec<Rgb>,
+     /// Leaf: the `w:framePr` of each paragraph style with a text frame, with what its base styles say.
+     pub frames: HashMap<String, El>,
++    /// The pictures that list levels show for a bullet, by their `w:numPicBulletId`.
++    pub bullets: HashMap<u32, craft_wordmodel::numbering::BulletPicture>,
+ }
+ 
+ /// Leaf: `own`, a paragraph's or style's `w:framePr`, with what it leaves to the style's (`base`):
+--- a/craft-docx/src/read/story.rs
++++ b/craft-docx/src/read/story.rs
+@@ -26,6 +26,8 @@
+ mod runs;
+ mod vml;
+ 
++pub(crate) use vml::{vml_float, vml_style};
++
+ const INK_URI: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingInk";
+ const INK_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml";
+ /// The `a:graphicData` URI of an Office 2016 chart (`cx:chart`).
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -336,13 +336,9 @@
+         let media = self.picture_for(rels, blip.attr("r:embed").or_else(|| blip.attr("r:link"))?)?;
+         let rect = pic.find("a:srcRect");
+         let crop = ["l", "t", "r", "b"].map(|side| rect.and_then(|r| r.attr(side)).and_then(crop_fraction).unwrap_or(0.0));
+-        let radius = props
+-            .and_then(|e| e.child("a:effectLst"))
+-            .and_then(|e| e.child("a:softEdge"))
+-            .and_then(|e| e.attr("rad"))
+-            .and_then(|value| value.parse().ok())
+-            .unwrap_or(0);
+-        let mut fx = crate::units::blip_fx(blip).with_soft_edge_emu(radius);
++        let theme = &self.doc.settings.theme_colors;
++        let effects = props.and_then(|e| e.child("a:effectLst")).map(|l| effect_list(l, theme)).unwrap_or_default();
++        let mut fx = crate::units::blip_fx(blip, theme).with_effects(effects);
+         // Its outline, read as a shape's is (theme colours and `pic:style` included).
+         let paint = shape_paint(props, pic.find("pic:style"), &self.doc.settings.theme_colors, &self.theme_fills, None);
+         let ln = props.and_then(|p| p.child("a:ln"));
+@@ -407,7 +403,7 @@
+                 alt: String::new(),
+                 float: Float::default(),
+                 crop: [0.0; 4],
+-                fx: crate::units::blip_fx(blip),
++                fx: crate::units::blip_fx(blip, &self.doc.settings.theme_colors),
+                 ole: None,
+             };
+             children.push(craft_wordmodel::para::GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() });
+@@ -588,7 +584,7 @@
+         let (stroke, stroke_width) = (paint.stroke, paint.stroke_width);
+         let fill = if kind.is_open() { None } else { paint.fill };
+         let ln = sppr.and_then(|s| s.child("a:ln"));
+-        let effects = sppr.and_then(|s| s.child("a:effectLst")).map(effect_list).unwrap_or_default();
++        let effects = sppr.and_then(|s| s.child("a:effectLst")).map(|l| effect_list(l, &self.doc.settings.theme_colors)).unwrap_or_default();
+         let story = match txbx {
+             Some(t) if sc.story_depth < MAX_STORY_DEPTH => Some(self.read_textbox(sc, t, rels)),
+             _ => None,
+@@ -932,10 +928,10 @@
+     gd.attr("fmla")?.trim().strip_prefix("val")?.trim().parse::<i64>().ok()
+ }
+ 
+-fn effect_list(l: &El) -> ShapeEffects {
++fn effect_list(l: &El, theme: &[Rgb]) -> ShapeEffects {
+     let pt = |e: &El, n: &str| e.attr(n).and_then(|v| measure(v, 12_700.0)).unwrap_or(0.0);
+     let shadow = l.child("a:outerShdw").map(|e| {
+-        let (color, transparency) = effect_color(e);
++        let (color, transparency) = effect_color(e, theme);
+         // `dir`: 60000ths of a degree, clockwise.
+         let angle = e.attr("dir").and_then(int).map(|v| (v.rem_euclid(21_600_000) as f32) / 60_000.0).unwrap_or(0.0);
+         // `rotWithShape` is true unless it says otherwise (ECMA-376 §20.1.8.49).
+@@ -943,34 +939,16 @@
+         Shadow { color: color.unwrap_or(Rgb::BLACK), transparency, blur: pt(e, "blurRad"), distance: pt(e, "dist"), angle, rot_with_shape }
+     });
+     let glow = l.child("a:glow").map(|e| {
+-        let (color, transparency) = effect_color(e);
++        let (color, transparency) = effect_color(e, theme);
+         Glow { color: color.unwrap_or(Glow::default().color), size: pt(e, "rad"), transparency }
+     });
+     let soft_edge = l.child("a:softEdge").map(|e| pt(e, "rad"));
+     ShapeEffects { shadow, glow, soft_edge }.sanitized()
+ }
+ 
+-/// The colour inside an effect (`a:srgbClr`, `a:prstClr`, `a:sysClr`; theme colours aren't
+-/// resolved here) and its transparency, percent (from `a:alpha`, opaque when absent).
+-fn effect_color(e: &El) -> (Option<Rgb>, f32) {
+-    let Some(c) = e.els().find(|c| matches!(c.name.as_str(), "a:srgbClr" | "a:prstClr" | "a:sysClr" | "a:schemeClr" | "a:scrgbClr" | "a:hslClr"))
+-    else {
+-        return (None, 0.0);
+-    };
+-    let rgb = match c.name.as_str() {
+-        "a:srgbClr" => c.attr("val").and_then(Rgb::parse),
+-        "a:sysClr" => c.attr("lastClr").and_then(Rgb::parse),
+-        "a:prstClr" => match c.attr("val").unwrap_or("") {
+-            "black" => Some(Rgb::BLACK),
+-            "white" => Some(Rgb::WHITE),
+-            "gray" | "grey" => Some(Rgb(0x80, 0x80, 0x80)),
+-            _ => None,
+-        },
+-        _ => None,
+-    };
+-    // `a:alpha`: opacity in 1000ths of a percent.
+-    let opacity = c.child("a:alpha").and_then(|a| a.attr("val")).and_then(int).map(|v| v.clamp(0, 100_000) as f32 / 1000.0).unwrap_or(100.0);
+-    (rgb, 100.0 - opacity)
++/// The colour inside an effect and its transparency, percent (from `a:alpha`, opaque when absent).
++fn effect_color(e: &El, theme: &[Rgb]) -> (Option<Rgb>, f32) {
++    crate::read::drawing_color::color_alpha(e, theme, None).map_or((None, 0.0), |(rgb, transparency)| (Some(rgb), transparency))
+ }
+ 
+ /// A DrawingML `a:xfrm` (ECMA-376 §20.1.7.5/6) in points: offset, extent and, for a group, its
+--- a/craft-docx/src/read/story/runs.rs
++++ b/craft-docx/src/read/story/runs.rs
+@@ -289,7 +289,7 @@
+                 }
+             }
+             "w:pict" => {
+-                if let Some((o, link)) = self.read_signature_line(sc, k, rels) {
++                if let Some((o, link)) = self.read_kept_pict(sc, k, rels) {
+                     self.emit_linked_obj(sc, pb, o, props, link);
+                 } else {
+                     for (o, target) in self.read_vml_all(sc, k, rels) {
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -1,6 +1,7 @@
+ use super::{
+     Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, Paragraph, PartKind, Reader, Rels, Rgb,
+-    ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction, vml_preset_kind,
++    Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, para_block, vml_color, vml_fill, vml_fraction,
++    vml_preset_kind,
+ };
+ 
+ #[derive(Clone, Copy)]
+@@ -272,7 +273,11 @@
+             let alt = shape.attr("alt").or_else(|| img.attr("o:title")).unwrap_or("").to_string();
+             // Brightness and contrast (Word's picture watermark "Washout" sets them, #1711).
+             let frac = |k: &str| img.attr(k).and_then(crate::units::vml_number);
+-            let fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
++            let mut fx = craft_wordmodel::picfx::PicFx::from_vml(frac("gain").unwrap_or(1.0), frac("blacklevel").unwrap_or(0.0));
++            let on = |k: &str| img.attr(k).is_some_and(|v| matches!(v.trim(), "t" | "true"));
++            fx.recolor.clear = img.attr("chromakey").and_then(vml_color);
++            fx.recolor.gray = on("grayscale");
++            fx.recolor.black_white = on("bilevel").then_some(50_000);
+             let crop =
+                 ["cropleft", "croptop", "cropright", "cropbottom"].map(|key| img.attr(key).and_then(vml_fraction).unwrap_or(0.0).clamp(0.0, 1.0));
+             return Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None });
+@@ -299,6 +304,7 @@
+         let stroke = freeform_stroke.filter(|_| !transparent);
+         let stroke_width = attr("strokeweight").and_then(|v| measure(v, 1.0)).unwrap_or(0.75).clamp(0.0, 100.0);
+         let fill = vml_fill(shape, shapetype);
++        let effects = ShapeEffects { shadow: vml_shadow(shape), ..Default::default() };
+         let cap = match stroke_prop("endcap", None) {
+             Some("square") => craft_wordmodel::connector::LineCap::Square,
+             Some("round") => craft_wordmodel::connector::LineCap::Round,
+@@ -342,6 +348,8 @@
+                 font,
+                 size: Some(((h * 0.75).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+                 color: attr("fillcolor").and_then(vml_color).map(TextColor::Rgb),
++                // The letters cast the shadow, as the box has no fill.
++                text_effects: effects.shadow.map(|s| Box::new(craft_wordmodel::wordart::TextEffects { shadow: Some(s), ..Default::default() })),
+                 ..CharProps::default()
+             };
+             let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
+@@ -416,7 +424,7 @@
+                 float,
+                 story,
+                 freeform: None,
+-                effects: Default::default(),
++                effects,
+                 extra: ShapeExtra { cap, ..Default::default() },
+             });
+         }
+@@ -445,7 +453,7 @@
+                 float,
+                 story: None,
+                 freeform: Some(Arc::new(f)),
+-                effects: Default::default(),
++                effects,
+                 extra: ShapeExtra { cap, ..Default::default() },
+             });
+         }
+@@ -519,7 +527,7 @@
+             float,
+             story: None,
+             freeform: None,
+-            effects: Default::default(),
++            effects,
+             extra,
+         })
+     }
+@@ -549,11 +557,12 @@
+     /// A Word signature line (Insert › Signature Line): a `w:pict` whose one VML picture carries
+     /// an `o:signatureline` (the suggested signer, title, e-mail and instructions). Shown as its
+     /// picture, and kept whole like an OLE object so saving writes the signature line back,
+-    /// still signable in Word, not a plain picture. `None` for any other `w:pict`.
+-    pub(super) fn read_signature_line(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
++    /// still signable in Word, not a plain picture. The same for a floating OLE object, which Word
++    /// writes as such a `w:pict` with its `o:OLEObject`. `None` for any other `w:pict`.
++    pub(super) fn read_kept_pict(&mut self, sc: &mut StoryCtx, pict: &El, rels: &Rels) -> Option<(InlineObject, Option<String>)> {
+         let mut drawings = pict.els().filter(|e| e.name.starts_with("v:") && e.local() != "shapetype");
+         let shape = drawings.next().filter(|s| s.name == "v:shape")?;
+-        if drawings.next().is_some() || shape.child("o:signatureline").is_none() {
++        if drawings.next().is_some() || shape.child("o:signatureline").or_else(|| pict.child("o:OLEObject")).is_none() {
+             return None;
+         }
+         let mut o = self.read_vml_shape(sc, pict, shape, rels, None)?;
+@@ -642,7 +651,7 @@
+     })
+ }
+ 
+-fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
++pub(crate) fn vml_style<'a>(style: &'a str, key: &str) -> Option<&'a str> {
+     style.rsplit(';').filter_map(|d| d.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case(key)).map(|(_, v)| v.trim())
+ }
+ 
+@@ -695,7 +704,7 @@
+ /// `mso-position-horizontal` / `mso-position-vertical`), wrapped as its `w10:wrap` says. Without
+ /// wrapping (`none`, or no `w10:wrap`) it's in front of the text, or behind it at a negative
+ /// `z-index`, which is also its stacking order. Anything else stays inline.
+-fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
++pub(crate) fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
+     let get = |k: &str| vml_style(style, k);
+     let hidden = get("visibility").is_some_and(|v| v.eq_ignore_ascii_case("hidden"));
+     if !get("position").is_some_and(|p| p.eq_ignore_ascii_case("absolute")) {
+@@ -819,6 +828,27 @@
+     Some(craft_wordmodel::Watermark { text, font, color, diagonal: vml_spin(style).deg != 0.0, semitransparent: opacity < 1.0, size })
+ }
+ 
++/// A `v:shadow` that is on: Word draws it without a blur, `offset` away (2 pt each way when it
++/// doesn't say). The second shadow of an embossed or double one is left out.
++fn vml_shadow(shape: &El) -> Option<Shadow> {
++    let v = shape.child("v:shadow")?;
++    if !v.attr("on").is_some_and(|v| matches!(v.trim(), "t" | "true" | "1")) {
++        return None;
++    }
++    let mut offset = v.attr("offset").unwrap_or("").split(',').map(|v| measure(v.trim(), 1.0).unwrap_or(2.0));
++    let (dx, dy) = (offset.next().unwrap_or(2.0), offset.next().unwrap_or(2.0));
++    let opacity = v.attr("opacity").and_then(vml_opacity).unwrap_or(1.0);
++    let shadow = Shadow {
++        color: v.attr("color").and_then(vml_color).unwrap_or(Rgb(0x80, 0x80, 0x80)),
++        transparency: (1.0 - opacity) * 100.0,
++        blur: 0.0,
++        distance: dx.hypot(dy),
++        angle: dy.atan2(dx).to_degrees(),
++        rot_with_shape: false,
++    };
++    Some(shadow.sanitized())
++}
++
+ /// A VML `opacity`, 0..=1.
+ fn vml_opacity(v: &str) -> Option<f32> {
+     vml_fraction(v).map(|f| f.clamp(0.0, 1.0))
+--- a/craft-docx/src/read/styles.rs
++++ b/craft-docx/src/read/styles.rs
+@@ -3,7 +3,8 @@
+     AbstractNum, DocxError, El, Level, LevelSuffix, Num, NumFormat, PartFormat, Reader, RevisionKind, Style, StyleKind, StyleSheet, TablePart,
+     TableStyleParts, VAlign, flag, int, props, tw, u32_of,
+ };
+-use crate::units::tw_i16;
++use crate::units::{measure, tw_i16};
++use craft_wordmodel::numbering::BulletPicture;
+ use craft_wordmodel::props::PropChange;
+ use std::collections::HashMap;
+ use std::sync::Arc;
+@@ -432,8 +433,33 @@
+         t
+     }
+ 
++    /// The pictures of `w:numPicBullet` (ECMA-376 §17.9.20) that a level shows, by their id.
++    fn picture_bullets(&mut self, root: &El, path: &str) -> HashMap<u32, BulletPicture> {
++        let rels = self.pkg.rels(path);
++        let mut out = HashMap::new();
++        for b in root.children("w:numPicBullet").take(1000) {
++            let Some(id) = b.attr("w:numPicBulletId").and_then(u32_of) else { continue };
++            let (size, rel) = if let Some(image) = b.find("v:imagedata") {
++                let style = b.find("v:shape").and_then(|s| s.attr("style")).unwrap_or("");
++                let len = |key: &str| crate::read::story::vml_style(style, key).and_then(|v| measure(v, 1.0));
++                ((len("width"), len("height")), image.attr("r:id"))
++            } else {
++                let extent = b.find("wp:extent");
++                let len = |key: &str| extent.and_then(|e| e.attr(key)).and_then(|v| measure(v, 12_700.0));
++                ((len("cx"), len("cy")), b.find("a:blip").and_then(|p| p.attr("r:embed")))
++            };
++            let usable = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0).map(|v| v.min(crate::units::MAX_LEN_PT));
++            let (Some(w), Some(h), Some(rel)) = (usable(size.0), usable(size.1), rel) else { continue };
++            if let Some(media) = self.media_for(&rels, rel) {
++                out.insert(id, BulletPicture { media, w, h });
++            }
++        }
++        out
++    }
++
+     pub(super) fn read_numbering(&mut self, path: &str) -> Result<(), DocxError> {
+         let Some(root) = self.xml(path)? else { return Ok(()) };
++        self.pc.bullets = self.picture_bullets(&root, path);
+         let mut abstracts = Vec::new();
+         let mut links: Vec<(u32, String)> = Vec::new();
+         for a in root.children("w:abstractNum").take(10_000) {
+@@ -525,6 +551,7 @@
+             lv.format = NumFormat::from_ooxml(f);
+         }
+         lv.text = l.child_val("w:lvlText").map(|t| t.chars().take(64).collect()).unwrap_or_default();
++        lv.picture = l.child_val("w:lvlPicBulletId").and_then(u32_of).and_then(|id| self.pc.bullets.get(&id).cloned());
+         if let Some(j) = l.child_val("w:lvlJc") {
+             lv.align = props::align(j);
+         }
+--- a/craft-docx/src/units.rs
++++ b/craft-docx/src/units.rs
+@@ -103,12 +103,29 @@
+ }
+ 
+ /// A picture's brightness, contrast and transparency: `a:lum` (ECMA-376 §20.1.8.42) and
+-/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766).
+-pub fn blip_fx(blip: &El) -> craft_wordmodel::picfx::PicFx {
++/// `a:alphaModFix` (§20.1.8.4) in its `a:blip` (#1766), and its colour changes
++/// ([`Recolor`](craft_wordmodel::picfx::Recolor)).
++pub fn blip_fx(blip: &El, theme: &[craft_wordmodel::props::Rgb]) -> craft_wordmodel::picfx::PicFx {
+     let val = |el: Option<&El>, k: &str| el.and_then(|e| e.attr(k)).and_then(int).map(|v| v.clamp(-1_000_000, 1_000_000) as i32);
+     let lum = blip.child("a:lum");
+     let amt = val(blip.child("a:alphaModFix"), "amt").unwrap_or(100_000).clamp(0, 100_000);
+-    craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt)
++    let color = |e: &El| crate::read::drawing_color::color_alpha(e, theme, None);
++    let recolor = craft_wordmodel::picfx::Recolor {
++        // Only a colour made see-through: Word's interface makes no other change.
++        clear: blip.child("a:clrChange").and_then(|c| {
++            let (_, gone) = color(c.child("a:clrTo")?)?;
++            let (from, _) = color(c.child("a:clrFrom")?)?;
++            (gone >= 100.0).then_some(from)
++        }),
++        gray: blip.child("a:grayscl").is_some(),
++        duotone: blip.child("a:duotone").and_then(|d| {
++            let mut colors = d.els().filter_map(|c| color(c).map(|(c, _)| c));
++            Some((colors.next()?, colors.next()?))
++        }),
++        black_white: blip.child("a:biLevel").map(|b| val(Some(b), "thresh").unwrap_or(50_000).clamp(0, 100_000)),
++    };
++    let fx = craft_wordmodel::picfx::PicFx::new(val(lum, "bright").unwrap_or(0), val(lum, "contrast").unwrap_or(0), 100_000 - amt);
++    craft_wordmodel::picfx::PicFx { recolor, ..fx }
+ }
+ 
+ pub fn u32_of(s: &str) -> Option<u32> {
+--- a/craft-docx/src/wordml2003_write.rs
++++ b/craft-docx/src/wordml2003_write.rs
+@@ -335,7 +335,7 @@
+         let mut shape = self.shape_frame(&shape_id, &style, &src, &alt);
+         // Brightness and contrast as VML `gain` and `blacklevel` (16.16 fixed point, #1711).
+         // `v:imagedata` has no opacity, so a picture's transparency (`a:alphaModFix`) is dropped.
+-        let fx = crate::units::blip_fx(blip);
++        let fx = crate::units::blip_fx(blip, &[]);
+         if fx.changes_pixels()
+             && let Some(Node::El(data)) = shape.kids.iter_mut().find(|k| matches!(k, Node::El(e) if e.name == "v:imagedata"))
+         {
+@@ -343,6 +343,15 @@
+             let fixed = |v: f64| format!("{}f", (v * 65_536.0).round().clamp(-1.0e12, 1.0e12) as i64);
+             data.attrs.push(("gain".into(), fixed(gain)));
+             data.attrs.push(("blacklevel".into(), fixed(black)));
++            if let Some(c) = fx.recolor.clear {
++                data.attrs.push(("chromakey".into(), format!("#{}", c.hex())));
++            }
++            if fx.recolor.gray {
++                data.attrs.push(("grayscale".into(), "t".into()));
++            }
++            if fx.recolor.black_white.is_some() {
++                data.attrs.push(("bilevel".into(), "t".into()));
++            }
+         }
+         kids.push(Node::El(shape));
+         vec![Node::El(plain("w:pict", kids))]
+--- a/craft-docx/src/write/embed.rs
++++ b/craft-docx/src/write/embed.rs
+@@ -531,6 +531,7 @@
+         }
+         match e.name.as_str() {
+             "v:shape" => {
++                replace_vml(e, float);
+                 if let Some((_, style)) = e.attrs.iter_mut().find(|(k, _)| k == "style") {
+                     *style = vml_style_with(style, w, h, float);
+                 }
+@@ -850,6 +851,44 @@
+     Some(out.into_inner())
+ }
+ 
++/// Writes how `float` is anchored and wrapped into `shape`, a VML shape kept from a file, if that isn't how the shape says it already.
++fn replace_vml(shape: &mut El, float: &Float) {
++    let style = shape.attr("style").unwrap_or("").to_string();
++    let as_read = |in_header: bool| {
++        let read = crate::read::story::vml_float(shape, &style, in_header);
++        // A `w:object`'s order isn't in the model: it stays as written.
++        let z = if float.z == 0 { 0 } else { read.z };
++        let mut same = Float { x: float.x, y: float.y, z, hidden: float.hidden, alt: float.alt.clone(), ..read };
++        same.set_spin(float.spin());
++        same == *float
++    };
++    if as_read(false) || as_read(true) {
++        return;
++    }
++    let mut out: Vec<String> = style
++        .split(';')
++        .filter(|d| {
++            let key = d.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
++            let place = matches!(key.as_str(), "" | "position" | "z-index" | "left" | "top" | "margin-left" | "margin-top");
++            !(place || key.starts_with("mso-position-") || key.starts_with("mso-wrap-distance-"))
++        })
++        .map(|d| d.trim().to_string())
++        .collect();
++    shape.kids.retain(|k| !matches!(k, xml::Node::El(e) if e.name == "w10:wrap"));
++    shape.attrs.retain(|(k, _)| k != "wrapcoords");
++    if float.wrap != craft_wordmodel::para::Wrap::Inline {
++        out.push("position:absolute".to_string());
++        // As the reader counts it, one more than the file's order.
++        out.extend(super::story::vml_place(float, float.z.saturating_sub(1)));
++        let attrs = super::story::vml_wrap(float);
++        if !attrs.is_empty() {
++            let attrs = attrs.into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
++            shape.kids.push(xml::Node::El(El { name: "w10:wrap".to_string(), attrs, kids: Vec::new() }));
++        }
++    }
++    set_attr(shape, "style", &out.join(";"));
++}
++
+ /// A VML `style` with the object's size, rotation and flips, and its offset when it floats
+ /// (`position:absolute`).
+ fn vml_style_with(style: &str, w: f32, h: f32, float: &Float) -> String {
+--- a/craft-docx/src/write/glossary.rs
++++ b/craft-docx/src/write/glossary.rs
+@@ -89,7 +89,8 @@
+         push_part(entries, overrides, part, w.into_bytes(), GLOSSARY_CONTENT_TYPE, prels);
+         push_part(entries, overrides, styles, styles_xml(self), &format!("{CT_WML}styles+xml"), PartRels::default());
+         if lists {
+-            push_part(entries, overrides, numbering, numbering_xml(doc), &format!("{CT_WML}numbering+xml"), PartRels::default());
++            // Its pictures stay with the document: the glossary's lists show the characters.
++            push_part(entries, overrides, numbering, numbering_xml(doc, &mut |_| None), &format!("{CT_WML}numbering+xml"), PartRels::default());
+         }
+     }
+ }
+--- a/craft-docx/src/write/parts.rs
++++ b/craft-docx/src/write/parts.rs
+@@ -144,7 +144,9 @@
+     push_part(&mut entries, &mut overrides, "word/styles.xml", styles_xml(&mut wr), &format!("{CT_WML}styles+xml"), PartRels::default());
+     if !doc.numbering.nums.is_empty() || !doc.numbering.abstracts.is_empty() {
+         rels.add(rt::NUMBERING, "numbering.xml", false);
+-        push_part(&mut entries, &mut overrides, "word/numbering.xml", numbering_xml(doc), &format!("{CT_WML}numbering+xml"), PartRels::default());
++        let mut prels = PartRels::default();
++        let xml = numbering_xml(doc, &mut |media| wr.bullet_rel(media, &mut prels));
++        push_part(&mut entries, &mut overrides, "word/numbering.xml", xml, &format!("{CT_WML}numbering+xml"), prels);
+     }
+     rels.add(rt::SETTINGS, "settings.xml", false);
+     let (settings, settings_rels) = write_settings(doc, &wr, options)?;
+--- a/craft-docx/src/write/story.rs
++++ b/craft-docx/src/write/story.rs
+@@ -23,6 +23,7 @@
+ mod toc;
+ 
+ pub(super) use drawing::spin_attrs;
++pub(super) use object::{vml_place, vml_wrap};
+ pub(super) use section::note_pr_inner;
+ pub(crate) use toc::written_toc_span;
+ 
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -37,6 +37,13 @@
+         crate::linked::target(media).map(crate::linked::file_name).or_else(|| self.media_files.get(media).cloned())
+     }
+ 
++    /// The relationship, in the part `rels` belongs to, of a picture bullet's picture.
++    pub(crate) fn bullet_rel(&mut self, media: &str, rels: &mut PartRels) -> Option<String> {
++        let file = self.media_files.get(media)?;
++        self.used_media.insert(media.to_string());
++        Some(rels.add(rt::IMAGE, &format!("media/{file}"), false))
++    }
++
+     /// A picture's `pic:pic` (the image in `media/{file}`, or the one it links to), at `off` in
+     /// its group (or 0, 0).
+     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
+@@ -66,6 +73,31 @@
+             if fx.transparency != 0 {
+                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
+             }
++            if let Some(c) = fx.recolor.clear {
++                let c = c.hex();
++                w.open("a:clrChange", &[]);
++                w.open("a:clrFrom", &[]);
++                w.empty("a:srgbClr", &[("val", &c)]);
++                w.close("a:clrFrom");
++                w.open("a:clrTo", &[]);
++                w.open("a:srgbClr", &[("val", &c)]);
++                w.empty("a:alpha", &[("val", "0")]);
++                w.close("a:srgbClr");
++                w.close("a:clrTo");
++                w.close("a:clrChange");
++            }
++            if fx.recolor.gray {
++                w.empty("a:grayscl", &[]);
++            }
++            if let Some((dark, light)) = fx.recolor.duotone {
++                w.open("a:duotone", &[]);
++                w.empty("a:srgbClr", &[("val", &dark.hex())]);
++                w.empty("a:srgbClr", &[("val", &light.hex())]);
++                w.close("a:duotone");
++            }
++            if let Some(from) = fx.recolor.black_white {
++                w.empty("a:biLevel", &[("thresh", &n(i64::from(from)))]);
++            }
+             if fx.bright != 0 || fx.contrast != 0 {
+                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
+             }
+@@ -99,10 +131,9 @@
+             }
+             w.close("a:ln");
+         }
+-        if let Some(radius) = fx.soft_edge_emu {
+-            w.open("a:effectLst", &[]);
+-            w.empty("a:softEdge", &[("rad", &n(i64::from(radius)))]);
+-            w.close("a:effectLst");
++        let effects = fx.effects();
++        if !effects.is_empty() {
++            effect_list(w, &effects);
+         }
+         w.close("pic:spPr");
+         w.close("pic:pic");
+--- a/craft-docx/src/write/story/object.rs
++++ b/craft-docx/src/write/story/object.rs
+@@ -453,23 +453,7 @@
+         if float.wrap != Wrap::Inline {
+             // The stacking order the choice was given, as a signed 32-bit `z-index`. Behind the text
+             // is negative, shifted down rather than negated, so a higher `z` still stacks higher.
+-            let z = i64::from(z.min(i32::MAX as u32));
+-            let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
+-            style.push(format!("z-index:{z}"));
+-            // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
+-            let d = pt(float.dist.clamp(0.0, 1584.0));
+-            style.push(format!("mso-wrap-distance-left:{d}"));
+-            style.push(format!("mso-wrap-distance-right:{d}"));
+-            style.push(format!("mso-wrap-distance-top:{}", pt(float.dist_top.clamp(0.0, 1584.0))));
+-            style.push(format!("mso-wrap-distance-bottom:{}", pt(float.dist_bottom.clamp(0.0, 1584.0))));
+-            if let Some(a) = float.h_align {
+-                style.push(format!("mso-position-horizontal:{}", a.ooxml(true)));
+-            }
+-            style.push(format!("mso-position-horizontal-relative:{}", vml_rel(float.h_rel, true)));
+-            if let Some(a) = float.v_align {
+-                style.push(format!("mso-position-vertical:{}", a.ooxml(false)));
+-            }
+-            style.push(format!("mso-position-vertical-relative:{}", vml_rel(float.v_rel, false)));
++            style.extend(vml_place(float, z));
+         }
+         let body = (*story).and_then(|id| self.doc.parts.get(&id)).map(|p| p.body).unwrap_or_default();
+         style.push(
+@@ -546,17 +530,9 @@
+             w.raw(content);
+             w.close("v:textbox");
+         }
+-        let wrap = match float.wrap {
+-            Wrap::Square => Some("square"),
+-            Wrap::Tight => Some("tight"),
+-            Wrap::Through => Some("through"),
+-            Wrap::TopAndBottom => Some("topAndBottom"),
+-            Wrap::Inline | Wrap::BehindText | Wrap::InFrontOfText => None,
+-        };
+-        if let Some(wrap) = wrap {
+-            let side = float.wrap_text.ooxml();
+-            let attrs: &[(&str, &str)] = if float.wrap_text.is_both() { &[("type", wrap)] } else { &[("type", wrap), ("side", side)] };
+-            w.empty("w10:wrap", attrs);
++        let wrap = vml_wrap(float);
++        if !wrap.is_empty() {
++            w.empty("w10:wrap", &wrap);
+         }
+         w.close(tag);
+         w.close("w:pict");
+@@ -737,6 +713,47 @@
+     }
+ }
+ 
++/// Where a floating object is placed besides its offset, and how far the text keeps from it, as
++/// entries of a VML `style`. `z` is its stacking order.
++pub(crate) fn vml_place(float: &Float, z: u32) -> Vec<String> {
++    let pt = |v: f32| format!("{:.2}pt", craft_wordmodel::geom::finite(v));
++    let mut style = Vec::new();
++    let z = i64::from(z.min(i32::MAX as u32));
++    let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
++    style.push(format!("z-index:{z}"));
++    // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
++    let d = pt(float.dist.clamp(0.0, 1584.0));
++    style.push(format!("mso-wrap-distance-left:{d}"));
++    style.push(format!("mso-wrap-distance-right:{d}"));
++    style.push(format!("mso-wrap-distance-top:{}", pt(float.dist_top.clamp(0.0, 1584.0))));
++    style.push(format!("mso-wrap-distance-bottom:{}", pt(float.dist_bottom.clamp(0.0, 1584.0))));
++    if let Some(a) = float.h_align {
++        style.push(format!("mso-position-horizontal:{}", a.ooxml(true)));
++    }
++    style.push(format!("mso-position-horizontal-relative:{}", vml_rel(float.h_rel, true)));
++    if let Some(a) = float.v_align {
++        style.push(format!("mso-position-vertical:{}", a.ooxml(false)));
++    }
++    style.push(format!("mso-position-vertical-relative:{}", vml_rel(float.v_rel, false)));
++    style
++}
++
++/// The attributes of a floating object's `w10:wrap`; none when the text doesn't go around it.
++pub(crate) fn vml_wrap(float: &Float) -> Vec<(&'static str, &'static str)> {
++    let wrap = match float.wrap {
++        Wrap::Square => "square",
++        Wrap::Tight => "tight",
++        Wrap::Through => "through",
++        Wrap::TopAndBottom => "topAndBottom",
++        Wrap::Inline | Wrap::BehindText | Wrap::InFrontOfText => return Vec::new(),
++    };
++    let mut attrs = vec![("type", wrap)];
++    if !float.wrap_text.is_both() {
++        attrs.push(("side", float.wrap_text.ooxml()));
++    }
++    attrs
++}
++
+ /// A floating object's anchor as VML names it (`mso-position-horizontal-relative`, `-vertical-`).
+ fn vml_rel(a: Anchor, horiz: bool) -> &'static str {
+     match (a, horiz) {
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -1,6 +1,7 @@
+ use super::{Level, LevelSuffix, ParaProps, Style, StyleKind, TablePart, VAlign, W, Writer, props, xml};
+ use crate::write::props::open_change;
+ use craft_wordmodel::Document;
++use craft_wordmodel::numbering::BulletPicture;
+ use craft_wordmodel::styles::TableStyleParts;
+ 
+ /// `w:tcFitText` for a conditional table-style part: on, off, or absent (inherit).
+@@ -275,11 +276,30 @@
+     }
+ }
+ 
+-pub(super) fn numbering_xml(doc: &Document) -> Vec<u8> {
++/// `numbering.xml`; `media` gives the relationship of a picture bullet's picture.
++pub(super) fn numbering_xml(doc: &Document, media: &mut dyn FnMut(&str) -> Option<String>) -> Vec<u8> {
+     let mut w = W::new();
+     let ns = xml::body_ns();
+     let ns_refs: Vec<(&str, &str)> = ns.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+     w.open("w:numbering", &ns_refs);
++    let overrides = doc.numbering.nums.iter().flat_map(|n| n.level_overrides.iter().map(|(_, l)| l));
++    let mut bullets: Vec<&BulletPicture> = Vec::new();
++    for p in doc.numbering.abstracts.iter().flat_map(|a| a.levels.iter().take(9)).chain(overrides).filter_map(|l| l.picture.as_ref()) {
++        if bullets.contains(&p) {
++            continue;
++        }
++        let Some(rel) = media(&p.media) else { continue };
++        let id = bullets.len().to_string();
++        w.open("w:numPicBullet", &[("w:numPicBulletId", &id)]);
++        w.open("w:pict", &[]);
++        let style = format!("width:{:.2}pt;height:{:.2}pt", p.w, p.h);
++        w.open("v:shape", &[("id", &format!("_x0000_i{}", 1025 + bullets.len())), ("style", &style), ("o:bullet", "t")]);
++        w.empty("v:imagedata", &[("r:id", &rel), ("o:title", "")]);
++        w.close("v:shape");
++        w.close("w:pict");
++        w.close("w:numPicBullet");
++        bullets.push(p);
++    }
+     let mut nsids: std::collections::HashSet<&str> = std::collections::HashSet::new();
+     for a in &doc.numbering.abstracts {
+         let id = a.id.to_string();
+@@ -302,7 +322,7 @@
+             w.val("w:name", n);
+         }
+         for (i, l) in a.levels.iter().take(9).enumerate() {
+-            write_level(&mut w, i, l);
++            write_level(&mut w, i, l, &bullets);
+         }
+         w.close("w:abstractNum");
+     }
+@@ -320,7 +340,7 @@
+                 w.val("w:startOverride", &start.to_string());
+             }
+             if let Some(level) = level {
+-                write_level(&mut w, lvl as usize, level);
++                write_level(&mut w, lvl as usize, level, &bullets);
+             }
+             w.close("w:lvlOverride");
+         }
+@@ -331,7 +351,7 @@
+ }
+ 
+ /// One `w:lvl` (list level `i`).
+-fn write_level(w: &mut W, i: usize, l: &Level) {
++fn write_level(w: &mut W, i: usize, l: &Level, bullets: &[&BulletPicture]) {
+     w.open("w:lvl", &[("w:ilvl", &i.to_string())]);
+     w.val("w:start", &l.start.to_string());
+     w.val("w:numFmt", l.format.ooxml());
+@@ -352,6 +372,9 @@
+         LevelSuffix::Nothing => w.val("w:suff", "nothing"),
+     }
+     w.val("w:lvlText", &l.text);
++    if let Some(id) = l.picture.as_ref().and_then(|p| bullets.iter().position(|b| *b == p)) {
++        w.val("w:lvlPicBulletId", &id.to_string());
++    }
+     w.val("w:lvlJc", props::align_val(l.align));
+     w.open("w:pPr", &[]);
+     if let Some(t) = l.tab.filter(|t| t.is_finite()) {
+--- a/craft-wordmodel/src/numbering.rs
++++ b/craft-wordmodel/src/numbering.rs
+@@ -52,6 +52,18 @@
+     /// stands for "not said", and a paragraph of the list keeps its style's (see [`Level::left`]).
+     #[serde(skip_serializing_if = "indents_said")]
+     pub unsaid: [bool; 2],
++    /// The picture that stands for a bullet's character (Word's picture bullets).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub picture: Option<BulletPicture>,
++}
++
++/// A picture bullet: a picture of the document's media and the size its file gives it, points.
++/// Only its proportions count: it is drawn as tall as the bullet's font.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct BulletPicture {
++    pub media: String,
++    pub w: f32,
++    pub h: f32,
+ }
+ 
+ fn indents_said(unsaid: &[bool; 2]) -> bool {
+@@ -86,6 +98,7 @@
+             legal: false,
+             style: None,
+             unsaid: [false; 2],
++            picture: None,
+         }
+     }
+ }
+--- a/craft-wordmodel/src/picfx.rs
++++ b/craft-wordmodel/src/picfx.rs
+@@ -25,6 +25,7 @@
+ //! `blacklevel` 0.35 (Washout) as 0.30, +205.3, the same as `a:lum` (70 000, −70 000), and
+ //! `gain` 1, `blacklevel` 0.2 as the very same picture as `bright="40000"`.
+ 
++use crate::effects::{Glow, Shadow, ShapeEffects};
+ use crate::line_dash::LineDash;
+ use crate::props::Rgb;
+ use serde::{Deserialize, Serialize};
+@@ -50,6 +51,83 @@
+     /// The line around the picture's frame (`a:ln` in `pic:spPr`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub outline: Option<PicOutline>,
++    /// Colour changes, made before brightness and contrast.
++    #[serde(skip_serializing_if = "Recolor::is_none")]
++    pub recolor: Recolor,
++    /// An outer shadow (`a:outerShdw`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub shadow: Option<PicShadow>,
++    /// A glow (`a:glow`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub glow: Option<PicGlow>,
++}
++
++/// A picture's outer shadow: a [`Shadow`] in whole EMUs, thousandths of a percent and 60000ths of
++/// a degree, so that it can be compared and hashed.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++pub struct PicShadow {
++    pub color: Rgb,
++    pub transparency: i32,
++    pub blur: u32,
++    pub distance: u32,
++    pub angle: i32,
++    pub rot_with_shape: bool,
++}
++
++/// A picture's glow: a [`Glow`] in whole EMUs and thousandths of a percent.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++pub struct PicGlow {
++    pub color: Rgb,
++    pub size: u32,
++    pub transparency: i32,
++}
++
++/// Colour changes read from a file that a picture's colours go through before its brightness and
++/// contrast: `a:clrChange`, `a:grayscl`, `a:duotone` and `a:biLevel` in `a:blip` (ECMA-376
++/// §20.1.8.16, §20.1.8.34, §20.1.8.23, §20.1.8.11), VML `chromakey`, `grayscale` and `bilevel`.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(default)]
++pub struct Recolor {
++    /// Pixels of exactly this colour are see-through (Word's Set Transparent Color).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub clear: Option<Rgb>,
++    pub gray: bool,
++    /// From the first colour, for black, to the second, for white, by each pixel's lightness.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub duotone: Option<(Rgb, Rgb)>,
++    /// White from this lightness up and black below it, thousandths of a percent.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub black_white: Option<i32>,
++}
++
++impl Recolor {
++    pub fn is_none(&self) -> bool {
++        *self == Recolor::default()
++    }
++
++    /// A straight (not premultiplied) RGBA pixel with the changes made.
++    pub fn pixel(&self, [r, g, b, a]: [u8; 4]) -> [u8; 4] {
++        if self.clear == Some(Rgb(r, g, b)) {
++            return [r, g, b, 0];
++        }
++        let light = |r: u8, g: u8, b: u8| (299 * u32::from(r) + 587 * u32::from(g) + 114 * u32::from(b) + 500) / 1000;
++        let (mut r, mut g, mut b) = (r, g, b);
++        if self.gray {
++            let l = light(r, g, b).min(255) as u8;
++            (r, g, b) = (l, l, l);
++        }
++        if let Some((dark, bright)) = self.duotone {
++            let l = light(r, g, b).min(255);
++            let mix = |d: u8, w: u8| ((u32::from(d) * (255 - l) + u32::from(w) * l + 127) / 255).min(255) as u8;
++            (r, g, b) = (mix(dark.0, bright.0), mix(dark.1, bright.1), mix(dark.2, bright.2));
++        }
++        if let Some(from) = self.black_white {
++            let on = i64::from(light(r, g, b)) * i64::from(FX_MAX) >= i64::from(from.clamp(0, FX_MAX)) * 255;
++            let v = if on { 255 } else { 0 };
++            (r, g, b) = (v, v, v);
++        }
++        [r, g, b, a]
++    }
+ }
+ 
+ /// EMUs in a point.
+@@ -190,13 +268,16 @@
+             transparency: transparency.clamp(0, FX_MAX),
+             soft_edge_emu: None,
+             outline: None,
++            recolor: Recolor::default(),
++            shadow: None,
++            glow: None,
+         }
+     }
+ 
+     /// The same corrections, each clamped to its range (for values that came from anywhere).
+     pub fn clamped(self) -> PicFx {
+-        PicFx { outline: self.outline, ..PicFx::new(self.bright, self.contrast, self.transparency) }
+-            .with_soft_edge_emu(self.soft_edge_emu.map_or(0, i64::from))
++        PicFx { outline: self.outline, recolor: self.recolor, ..PicFx::new(self.bright, self.contrast, self.transparency) }
++            .with_effects(self.effects())
+     }
+ 
+     /// Sets and bounds the picture's soft-edge radius without changing its other effects.
+@@ -205,15 +286,54 @@
+         self
+     }
+ 
++    /// The shadow, glow and soft edge, as a shape's.
++    pub fn effects(&self) -> ShapeEffects {
++        let points = |emu: u32| emu as f32 / EMU_PER_POINT;
++        let percent = |v: i32| v as f32 / 1000.0;
++        ShapeEffects {
++            shadow: self.shadow.map(|s| Shadow {
++                color: s.color,
++                transparency: percent(s.transparency),
++                blur: points(s.blur),
++                distance: points(s.distance),
++                angle: s.angle as f32 / 60_000.0,
++                rot_with_shape: s.rot_with_shape,
++            }),
++            glow: self.glow.map(|g| Glow { color: g.color, size: points(g.size), transparency: percent(g.transparency) }),
++            soft_edge: self.soft_edge_emu.map(points),
++        }
++        .sanitized()
++    }
++
++    /// With this shadow, glow and soft edge (bounded) in place of its own.
++    pub fn with_effects(self, effects: ShapeEffects) -> PicFx {
++        let e = effects.sanitized();
++        let emu = |points: f32| (points * EMU_PER_POINT).round() as u32;
++        let thousandths = |percent: f32| (percent * 1000.0).round() as i32;
++        PicFx {
++            shadow: e.shadow.map(|s| PicShadow {
++                color: s.color,
++                transparency: thousandths(s.transparency),
++                blur: emu(s.blur),
++                distance: emu(s.distance),
++                angle: (s.angle * 60_000.0).round() as i32,
++                rot_with_shape: s.rot_with_shape,
++            }),
++            glow: e.glow.map(|g| PicGlow { color: g.color, size: emu(g.size), transparency: thousandths(g.transparency) }),
++            soft_edge_emu: e.soft_edge.map(emu).filter(|&r| r != 0),
++            ..self
++        }
++    }
++
+     /// No correction at all.
+     pub fn is_identity(&self) -> bool {
+         *self == PicFx::default()
+     }
+ 
+-    /// Brightness or contrast changes the pixels (transparency alone doesn't).
++    /// Brightness, contrast or a colour change changes the pixels (transparency alone doesn't).
+     pub fn changes_pixels(&self) -> bool {
+         let f = self.clamped();
+-        f.bright != 0 || f.contrast != 0
++        f.bright != 0 || f.contrast != 0 || !f.recolor.is_none()
+     }
+ 
+     /// The picture's opacity, 0..=1 (1 − transparency).
+@@ -256,8 +376,9 @@
+         t
+     }
+ 
+-    /// Apply brightness and contrast to straight (not premultiplied) RGBA8 pixels in place. The
+-    /// alpha byte is left alone (transparency is drawn as an opacity, see [`PicFx::opacity`]); a
++    /// Apply the colour changes, brightness and contrast to straight (not premultiplied) RGBA8 pixels in place. The
++    /// alpha byte is left alone but for a colour made see-through (transparency is drawn as an
++    /// opacity, see [`PicFx::opacity`]); a
+     /// trailing partial pixel is ignored.
+     pub fn apply_rgba(&self, rgba: &mut [u8]) {
+         if !self.changes_pixels() {
+@@ -265,6 +386,9 @@
+         }
+         let t = self.table();
+         for px in rgba.as_chunks_mut::<4>().0 {
++            if !self.recolor.is_none() {
++                *px = self.recolor.pixel(*px);
++            }
+             for c in px.iter_mut().take(3) {
+                 *c = t.get(usize::from(*c)).copied().unwrap_or(*c);
+             }
+@@ -276,6 +400,18 @@
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn effects_survive_clamping_and_are_bounded() {
++        let shadow = Shadow { color: Rgb(1, 2, 3), distance: 11.0, blur: 23.0, ..Default::default() };
++        let effects = ShapeEffects { shadow: Some(shadow), glow: Some(Glow::default()), soft_edge: Some(9.0) };
++        let fx = PicFx::default().with_effects(effects);
++        assert_eq!((fx.effects(), fx.clamped()), (effects, fx));
++        assert!(!fx.is_identity() && !fx.changes_pixels());
++        let wild = PicFx { soft_edge_emu: Some(u32::MAX), shadow: fx.shadow.map(|s| PicShadow { blur: u32::MAX, angle: i32::MIN, ..s }), ..fx };
++        assert_eq!(wild.effects(), wild.effects().sanitized());
++        assert_eq!(wild.effects().shadow.map(|s| s.blur), Some(crate::effects::MAX_BLUR));
++    }
++
+     /// Word's own output for grey input 0, 128 and 255 (PNG pictures in a PDF export).
+     #[test]
+     fn matches_word() {
+@@ -324,6 +460,33 @@
+     }
+ 
+     #[test]
++    fn recolor_changes_the_pixels_before_brightness_and_contrast() {
++        let with = |recolor: Recolor| PicFx { recolor, ..Default::default() };
++        let run = |fx: PicFx, px: [u8; 4]| {
++            let mut px = px;
++            fx.apply_rgba(&mut px);
++            px
++        };
++        let (navy, white) = (Rgb(0, 0, 128), Rgb(255, 255, 255));
++        let clear = with(Recolor { clear: Some(white), ..Default::default() });
++        assert_eq!((run(clear, [255, 255, 255, 255])[3], run(clear, [254, 255, 255, 255])), (0, [254, 255, 255, 255]));
++        let gray = run(with(Recolor { gray: true, ..Default::default() }), [255, 0, 0, 9]);
++        assert!(gray[0] == gray[1] && gray[1] == gray[2] && gray[3] == 9);
++        let duo = with(Recolor { duotone: Some((navy, white)), ..Default::default() });
++        assert_eq!((run(duo, [0, 0, 0, 255]), run(duo, [255; 4])), ([0, 0, 128, 255], [255; 4]));
++        let two = Recolor { black_white: Some(75_000), ..Default::default() };
++        assert_eq!((run(with(two), [180, 180, 180, 255]), run(with(two), [200, 200, 200, 255])), ([0, 0, 0, 255], [255; 4]));
++        // Half the brightness off: the white it made, not the picture's own grey, is darkened.
++        let dark = PicFx { recolor: two, ..PicFx::new(-50_000, 0, 0) };
++        assert_eq!(run(dark, [200, 200, 200, 255]), run(PicFx::new(-50_000, 0, 0), [255; 4]));
++        assert!(gray != [255, 0, 0, 9] && dark.changes_pixels() && dark.clamped() == dark);
++        for from in [i32::MIN, i32::MAX] {
++            let _ = run(with(Recolor { black_white: Some(from), ..Default::default() }), [1, 2, 3, 4]);
++        }
++        assert!(!serde_json::to_string(&PicFx::default()).unwrap().contains("recolor"));
++    }
++
++    #[test]
+     fn hostile_values_clamp() {
+         for v in [i32::MIN, -100_001, 0, 100_001, i32::MAX] {
+             let fx = PicFx { bright: v, contrast: v, transparency: v, ..Default::default() };

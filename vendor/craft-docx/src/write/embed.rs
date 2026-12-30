@@ -531,6 +531,7 @@ impl super::Writer<'_> {
         }
         match e.name.as_str() {
             "v:shape" => {
+                replace_vml(e, float);
                 if let Some((_, style)) = e.attrs.iter_mut().find(|(k, _)| k == "style") {
                     *style = vml_style_with(style, w, h, float);
                 }
@@ -848,6 +849,44 @@ fn scrub_private(bytes: &[u8], names: bool, dates: bool) -> Option<Vec<u8>> {
         out.write_event(ev).ok()?;
     }
     Some(out.into_inner())
+}
+
+/// Writes how `float` is anchored and wrapped into `shape`, a VML shape kept from a file, if that isn't how the shape says it already.
+fn replace_vml(shape: &mut El, float: &Float) {
+    let style = shape.attr("style").unwrap_or("").to_string();
+    let as_read = |in_header: bool| {
+        let read = crate::read::story::vml_float(shape, &style, in_header);
+        // A `w:object`'s order isn't in the model: it stays as written.
+        let z = if float.z == 0 { 0 } else { read.z };
+        let mut same = Float { x: float.x, y: float.y, z, hidden: float.hidden, alt: float.alt.clone(), ..read };
+        same.set_spin(float.spin());
+        same == *float
+    };
+    if as_read(false) || as_read(true) {
+        return;
+    }
+    let mut out: Vec<String> = style
+        .split(';')
+        .filter(|d| {
+            let key = d.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
+            let place = matches!(key.as_str(), "" | "position" | "z-index" | "left" | "top" | "margin-left" | "margin-top");
+            !(place || key.starts_with("mso-position-") || key.starts_with("mso-wrap-distance-"))
+        })
+        .map(|d| d.trim().to_string())
+        .collect();
+    shape.kids.retain(|k| !matches!(k, xml::Node::El(e) if e.name == "w10:wrap"));
+    shape.attrs.retain(|(k, _)| k != "wrapcoords");
+    if float.wrap != craft_wordmodel::para::Wrap::Inline {
+        out.push("position:absolute".to_string());
+        // As the reader counts it, one more than the file's order.
+        out.extend(super::story::vml_place(float, float.z.saturating_sub(1)));
+        let attrs = super::story::vml_wrap(float);
+        if !attrs.is_empty() {
+            let attrs = attrs.into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            shape.kids.push(xml::Node::El(El { name: "w10:wrap".to_string(), attrs, kids: Vec::new() }));
+        }
+    }
+    set_attr(shape, "style", &out.join(";"));
 }
 
 /// A VML `style` with the object's size, rotation and flips, and its offset when it floats

@@ -52,6 +52,18 @@ pub struct Level {
     /// stands for "not said", and a paragraph of the list keeps its style's (see [`Level::left`]).
     #[serde(skip_serializing_if = "indents_said")]
     pub unsaid: [bool; 2],
+    /// The picture that stands for a bullet's character (Word's picture bullets).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture: Option<BulletPicture>,
+}
+
+/// A picture bullet: a picture of the document's media and the size its file gives it, points.
+/// Only its proportions count: it is drawn as tall as the bullet's font.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BulletPicture {
+    pub media: String,
+    pub w: f32,
+    pub h: f32,
 }
 
 fn indents_said(unsaid: &[bool; 2]) -> bool {
@@ -86,6 +98,7 @@ impl Default for Level {
             legal: false,
             style: None,
             unsaid: [false; 2],
+            picture: None,
         }
     }
 }

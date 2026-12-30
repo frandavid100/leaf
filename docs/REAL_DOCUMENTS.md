@@ -105,8 +105,9 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   Fields that the author disabled stay so.
 - **Lost in DOCX.** A button in the header now says so when a document is opened, in 190 of the
   5,000 at first: space between cells (48) and text fitted to its cell (22), both saved since
-  29/12/2026, color changes in pictures (41), shadows and other effects (40), embedded files whose picture stays (21), picture bullets that a
-  paragraph shows (16) and pattern fills (10). Earlier counts here were higher because they
+  29/12/2026, color changes in pictures (41, all saved since 30/12/2026), shadows and other effects
+  (40, now 23), embedded files whose picture stays (21, now 2), picture bullets that a paragraph shows
+  (16, all saved) and pattern fills (10). Earlier counts here were higher because they
   included spacing of zero, unused bullets and effects that Word had turned off.
 - **Tracked changes.** 118 of the 5,000 carry them. Every listed change can now be accepted or
   rejected alone; in 12 documents, resolving one of formatting also resolved the text it covered.
@@ -288,3 +289,16 @@ automatic hyphenation makes no difference.
 All 10,000 were opened, saved and reopened without a failure and nothing new is lost. 1,449 of 1,542
 DOCX have Word's number of pages (one less: 3686, whose five page starts are now all in Word's place,
 and none was before).
+
+### Frames of text and what pictures look like
+
+A frame (`w:framePr`) takes what it doesn't say from its style, paragraphs that share one go below each
+other in it, and one anchored to the text stands where it says. 8 documents have more page starts in
+place and none fewer: 21,462 of the 25,736 compared, from 21,444. A width, height or distance that a
+frame leaves automatic is now written too: the first run found 57 documents where it became the style's
+after saving.
+
+The color changes, shadow, glow and soft edges of pictures, embedded files that float, picture bullets
+and the shadow of older shapes are kept on saving (see "Lost in DOCX" above). All 10,000 were opened,
+saved and reopened without a failure, and nothing more is lost. 1,450 of 1,542 DOCX have Word's number
+of pages.

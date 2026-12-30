@@ -3,7 +3,7 @@
 pub(crate) mod chart;
 mod chunk;
 pub(crate) mod diagram;
-mod drawing_color;
+pub(crate) mod drawing_color;
 mod embed;
 mod freeform;
 mod glossary;
@@ -11,7 +11,7 @@ pub(crate) mod math;
 mod props;
 mod sdt;
 mod shape_style;
-mod story;
+pub(crate) mod story;
 mod wordart;
 
 use std::collections::{HashMap, HashSet};
