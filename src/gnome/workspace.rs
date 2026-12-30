@@ -165,6 +165,7 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
     let tabs = adw::TabView::new();
     // Preserve the editor's Ctrl+Home/End and Ctrl+PageUp/Down behavior.
     tabs.remove_shortcuts(adw::TabViewShortcuts::CONTROL_HOME | adw::TabViewShortcuts::CONTROL_END);
+    keys::free_digits(&tabs);
     let overview = adw::TabOverview::new();
     overview.set_view(Some(&tabs));
     overview.set_child(Some(&tabs));

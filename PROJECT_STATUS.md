@@ -1,5 +1,17 @@
 # Current state of Leaf
 
+## 30/12/2026 — the keys of a Mac, for the release after alpha.49
+
+In a Mac, shortcuts, clicks, menus and help texts use Command, and Option moves and deletes by words
+in the page. Linux and Windows keep theirs. The rules are in `src/mac_keys.rs`, written for the
+shortcut of Linux, which is the one the code always sees (`src/gnome/keys.rs`). Some keys are others
+because the system has them: Replace is Shift+Cmd+H, full screen Ctrl+Cmd+F, the shortcuts Cmd+/, an equation Ctrl+= and
+the date Ctrl+Shift+D. `tools/check_macos_keys.py` types them in the packaged application.
+
+About, Preferences and Quit work in the menu that macOS shows with the name of the application, and
+quitting from the Dock asks about unsaved changes. GTK looks for those actions in the application;
+Leaf only had them in its window.
+
 ## 30/12/2026 — charts, for the release after alpha.49
 
 - Charts look as their document asks: size and color of the letters, titles, data labels, legend, axes

@@ -43,7 +43,10 @@ pub(super) fn run() {
             gio::ApplicationFlags::NON_UNIQUE
         })
         .build();
-    app.connect_startup(|_| {
+    app.connect_startup(|app| {
+        if cfg!(target_os = "macos") {
+            system_menu(app);
+        }
         if let Some(display) = gdk::Display::default() {
             let icons = gtk::IconTheme::for_display(&display);
             if let Ok(exe) = std::env::current_exe() {
@@ -195,16 +198,47 @@ pub(super) fn run() {
 
 const NEW_WINDOW: &str = "--new-window";
 
-/// Show what was asked for, from this process or from another one that already ended.
-fn receive(app: &Application, new_window: bool, files: &[gio::File]) {
+/// A Mac shows a menu with the name of the application, which looks for these actions in the
+/// application and not in its window. Quitting from the Dock or closing the session uses the
+/// same action: without it macOS ends Leaf at once, with no question about unsaved changes.
+fn system_menu(app: &Application) {
+    for name in ["about", "preferences", "quit"] {
+        let action = gio::SimpleAction::new(name, None);
+        let app_weak = app.downgrade();
+        action.connect_activate(move |_, _| {
+            let Some(app) = app_weak.upgrade() else {
+                return;
+            };
+            match current_workspace(&app) {
+                Some(host) => {
+                    host.window.present();
+                    gio::prelude::ActionGroupExt::activate_action(&host.window, name, None);
+                }
+                None if name == "quit" => app.quit(),
+                None => {}
+            }
+        });
+        app.add_action(&action);
+    }
+    app.set_accels_for_action("app.preferences", &[&*keys::accel("<Control>comma")]);
+    app.set_accels_for_action("app.quit", &[&*keys::accel("<Control>q")]);
+}
+
+/// The window in use, or the last one opened.
+fn current_workspace(app: &Application) -> Option<Rc<Workspace>> {
     let current = app.active_window();
-    let open = WORKSPACES.with(|hosts| {
+    WORKSPACES.with(|hosts| {
         let hosts = hosts.borrow();
         let active = hosts
             .iter()
             .find(|host| Some(host.window.upcast_ref::<gtk::Window>()) == current.as_ref());
         active.or_else(|| hosts.last()).cloned()
-    });
+    })
+}
+
+/// Show what was asked for, from this process or from another one that already ended.
+fn receive(app: &Application, new_window: bool, files: &[gio::File]) {
+    let open = current_workspace(app);
     let host = match open {
         Some(host) if !new_window => host,
         _ => {

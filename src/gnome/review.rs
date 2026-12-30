@@ -302,7 +302,7 @@ impl ReviewPanel {
                     wordcraft_gnome::t!("Corrections, tracked changes and comments appear here"),
                 ),
             };
-            set_empty(&self.status, title, text);
+            set_empty(&self.status, title, &keys::text(text));
         }
         accessible_name(&self.content, wordcraft_gnome::t!("Review"));
         self.rebuilding.set(false);

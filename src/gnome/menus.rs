@@ -377,6 +377,8 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         ("find-previous", vec!["<Control><Shift>F3"]),
         ("reopen-tab", vec!["<Control><Shift>t"]),
     ] {
+        let keys: Vec<_> = keys.into_iter().map(keys::accel).collect();
+        let keys: Vec<_> = keys.iter().map(AsRef::as_ref).collect();
         app.set_accels_for_action(&format!("win.{name}"), &keys);
     }
     let weak = Rc::downgrade(host);
@@ -423,7 +425,7 @@ pub(super) fn menu_item(menu: &gio::Menu, label: &str, action: &str, accel: Opti
     let item = gio::MenuItem::new(Some(label), Some(&format!("win.{action}")));
     // Display history shortcuts without stealing Ctrl+Z from native text fields.
     if let Some(accel) = accel {
-        item.set_attribute_value("accel", Some(&accel.to_variant()));
+        item.set_attribute_value("accel", Some(&keys::accel(accel).to_variant()));
     }
     menu.append_item(&item);
 }
@@ -809,7 +811,7 @@ pub(super) fn show_editor_help(parent: &ApplicationWindow) {
     let text = wordcraft_gnome::t!(
         "DOCUMENTS\nThe main menu opens documents and lists the recent ones. Ctrl+S saves; Ctrl+Shift+S saves a copy. Use DOCX for notes, equations, automatic references, comments and advanced tracked changes.\n\nNAVIGATION AND REVIEW\nF9 shows or hides the sidebar with Pages, Structure and Review. Ctrl+F searches; Ctrl+H replaces. Review filters corrections, tracked changes and comments. Apply or ignore a correction occurrence, accept/reject changes, and reply to or resolve comments. F7 opens corrections. The document menu chooses between editing and suggesting; while suggesting, the header says so.\n\nFORMATTING AND ELEMENTS\nThe bottom toolbar has the everyday tools and brings its own when an image or a table is selected. Each element has one menu, to insert it and to change it; what cannot be used now is greyed out. The last button has the elements that are not in the toolbar and the rest of the text and paragraph options. The alignment buttons also move the selected image. Format rows show current values; mixed checkboxes enable the option across the selection. Arrows open internal options with Back. Reapply remembers that feature’s applied settings. The pin keeps a panel open; in a narrow window panels open at the bottom. Ctrl+Z undoes; Ctrl+Shift+Z redoes. Escape cancels a drag on the ruler.\n\nAUTOSAVE\nPreferences decides whether changes are saved to the document as you work. Leaf always keeps a recovery copy of what is not saved. Pending recovery documents appear above the blank page in each new tab or window."
     );
-    let l = gtk::Label::new(Some(text));
+    let l = gtk::Label::new(Some(&keys::text(text)));
     l.set_wrap(true);
     l.set_selectable(true);
     l.set_xalign(0.0);

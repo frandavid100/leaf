@@ -107,7 +107,7 @@ pub(super) fn install_pointer_and_view_input(
                 if count == 1
                     && !gesture
                         .current_event_state()
-                        .intersects(gdk::ModifierType::SHIFT_MASK | gdk::ModifierType::CONTROL_MASK)
+                        .intersects(gdk::ModifierType::SHIFT_MASK | keys::COMMAND)
                 {
                     if let Some(url) = toc_link_at_point(&ui, x, y) {
                         launch_document_link(&ui, &url);
@@ -187,11 +187,7 @@ pub(super) fn install_pointer_and_view_input(
                         return;
                     }
                 }
-                if count == 1
-                    && gesture
-                        .current_event_state()
-                        .contains(gdk::ModifierType::CONTROL_MASK)
-                {
+                if count == 1 && gesture.current_event_state().contains(keys::COMMAND) {
                     if let Some(url) = document_link_at_point(&ui, x, y) {
                         launch_document_link(&ui, &url);
                         return;

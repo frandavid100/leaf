@@ -254,7 +254,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
                     json!({"value":value}),
                 );
                 let row = list_choice_content(title, icon);
-                let shortcut = gtk::Label::new(Some(key));
+                let shortcut = gtk::Label::new(Some(&keys::text(key)));
                 shortcut.add_css_class("dim-label");
                 row.append(&shortcut);
                 let check = gtk::Label::new(Some(if state["align"] == value { "✓" } else { "" }));
@@ -311,7 +311,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
                 ),
             ] {
                 let b = s.action(title, name, command, json!({}));
-                b.set_tooltip_text(Some(key));
+                b.set_tooltip_text(Some(&keys::text(key)));
                 s.detail.append(&b);
             }
             // The current ruler is centimetres, without a separate unit preference.

@@ -169,7 +169,7 @@ impl CommentComposer {
                 }
                 return glib::Propagation::Stop;
             }
-            if key == gdk::Key::Return && mods.contains(gdk::ModifierType::CONTROL_MASK) {
+            if key == gdk::Key::Return && mods.contains(keys::COMMAND) {
                 if let Some(submit) = submit.upgrade().filter(|button| button.is_sensitive()) {
                     submit.emit_clicked();
                 }

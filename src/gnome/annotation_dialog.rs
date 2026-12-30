@@ -219,7 +219,7 @@ pub(super) fn show_annotation_dialog(
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let button = submit.downgrade();
     keys.connect_key_pressed(move |_, key, _, mods| {
-        if key == gdk::Key::Return && mods.contains(gdk::ModifierType::CONTROL_MASK) {
+        if key == gdk::Key::Return && mods.contains(keys::COMMAND) {
             if let Some(button) = button.upgrade().filter(|b| b.is_sensitive()) {
                 button.emit_clicked();
             }
