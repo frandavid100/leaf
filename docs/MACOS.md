@@ -1,7 +1,7 @@
 # Leaf for Mac — experimental
 
-[Download 0.1.0-alpha.49-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-alpha.49-macos.1),
-published on 29 December 2026. It has the same source as the Linux alpha.49. Mac releases
+[Download 0.1.0-beta.1-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.1-macos.1),
+published on 30 December 2026. It is the same application as the Linux beta.1. Mac releases
 are occasional, so a newer Linux version may exist.
 
 You need a Mac with an Apple chip (M1 or later) and macOS 15 or later. It does not run
@@ -18,11 +18,17 @@ The release also has a ZIP with the same app. Nothing else needs to be installed
 New versions do not arrive by themselves: download them from the
 [releases page](https://github.com/frandavid100/leaf/releases).
 
+## Keys
+
+Leaf uses the keys of a Mac: Command for shortcuts, and Option to move and delete by words.
+**Command+/** shows the whole list. Some are not the usual ones, because macOS keeps those:
+Replace is Shift+Command+H and full screen, Control+Command+F.
+
 ## Limits
 
-This version has only passed automatic checks: the build, its tests, that the app starts
-from the command line, and the package's contents. We have no report of anyone using it
-on a Mac. File dialogs, fonts, the clipboard and printing are unverified.
+Each version is built and tried on a GitHub Mac: writing, formatting and saving a document with
+the keyboard, the application menu, and quitting with unsaved changes. File dialogs, fonts,
+copying from other applications and printing are unverified.
 
 Work on copies of your documents, and
 [tell us what goes wrong](https://github.com/frandavid100/leaf/issues/new/choose).
