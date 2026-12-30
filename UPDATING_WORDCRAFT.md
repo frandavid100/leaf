@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `0a996914bf406f57b7ff8ff48a4875ea2b9e01e9` of
+- Engine/doc/render: `179a915df682bd8579cfcbb26506aa6b3ee45e39` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -70,6 +70,18 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Page break of Word 2003 | Own, not proposed upstream yet | With `w:splitPgBreakAndParaMark`, and in every DOC, the paragraph mark after a page break is an empty line of the new page, and a break that doesn't fit stays at the foot of a full page instead of taking one of its own. With `w:doNotUseHTMLParagraphAutoSpacing`, automatic spacing is a fixed 5 pt. It goes with the DOC formatting patch in the vendored crates: change both together. | `tests/other_formats.rs` and the engine's layout tests |
 | Tab stops in the margin | Own, not proposed upstream yet | Before Word 2013 mode, a left tab goes to a stop the paragraph sets past its right indent and its text stays on the line. Default stops there still wrap. | `tests/engine_changes.rs` |
 | Cells ending with a table | Own, not proposed upstream yet | The empty paragraph a cell must have after a table inside it takes no line, unless it shows a number, shading or a border. | The engine's layout tests |
+| Merged cells over several pages | Own, not proposed upstream yet | The text of a vertically merged cell that doesn't fit the page goes on on the next ones instead of running off the paper. | `tests/engine_changes.rs` |
+| Objects after a page break | Own, not proposed upstream yet | An object anchored after a page break in its paragraph is drawn on the new page. | The engine's layout tests |
+| Text after a tall picture | Own, not proposed upstream yet | In a cell, text after a picture taller than the page goes on on the next page. | The engine's layout tests |
+| Clearing line breaks | Own; storytold/wordcraft#5314 is open for it | The line after a break with `w:clear` starts below the floating objects on that side, and saving keeps the attribute. | `tests/engine_changes.rs` |
+| Slightly raised floating tables | Own, not proposed upstream yet | A floating table set up by less than a line moves the text it meets below it. | The engine's layout tests |
+| Far East fonts | Own, not proposed upstream yet | Text of MS Gothic, SimSun and the like is 1.3 em tall, and Segoe UI Symbol's has its own height, as in Word, so a line with a check box is taller. | The engine's layout tests |
+| Note marks at the end of a line | Own, not proposed upstream yet | A footnote's mark stays on the line of the word before it. | The engine's layout tests |
+| Space above footnotes | Own, not proposed upstream yet | The last paragraph above the footnotes keeps its space after only in Word 2013 mode, as Word does. | The engine's layout tests |
+| Room for cell borders | Own, not proposed upstream yet | Every cell of a row leaves the room of the row's thickest border, so forms with labels beside boxed fields are as tall as in Word. | The engine's layout tests |
+| Continuous sections on other paper | Own, not proposed upstream yet | A continuous section whose paper has another size or lies the other way starts a page, so wide tables aren't cut. | The engine's layout tests |
+| Blank content controls | Own, not proposed upstream yet | When the spaces in a content control run past the edge, its end goes to the next line, so a form's blank cells are as tall as in Word. | The engine's layout tests |
+| Headers as tall as the page | Own, not proposed upstream yet | A header that takes more than half of every page no longer pushes the text down; ODT keeps its own rule. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

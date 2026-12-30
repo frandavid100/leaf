@@ -1,5 +1,25 @@
 # Current state of Leaf
 
+## 30/12/2026 — more pages end where Word's do, for the release after alpha.49
+
+Found with the page breaks that Word recorded in 3,833 of the
+[real documents](docs/REAL_DOCUMENTS.md); 111 of them now break nearer to Word and 27 further away.
+
+- Nothing goes past the edge of the paper in three cases more: a merged cell longer than the page,
+  text after a picture taller than the page in a cell, and a wide table right after a page of the
+  other orientation, which now starts its own page.
+- An object anchored after a page break is drawn on the new page, and the line after a break that
+  clears pictures starts below them.
+- A header with a picture as tall as the page no longer pushes the text out: a document of 2 pages
+  in Word took 68.
+- Heights follow Word in lines with check boxes (MS Gothic, Segoe UI Symbol), rows where only some
+  cells have borders, blank fields wider than their cell, floating tables raised a little, and the
+  room above footnotes. A note's mark stays with the word before it.
+
+Ten thousand documents were opened, saved and reopened again without a failure and nothing more is
+lost. Twelve engine changes, listed in [UPDATING_WORDCRAFT.md](UPDATING_WORDCRAFT.md). Tests: the
+engine's and `tests/engine_changes.rs`.
+
 ## 29/12/2026 — a full disk no longer costs the file an export replaces, for the release after alpha.49
 
 Saving a document was already safe: the old file is replaced only when the new one is whole. It was

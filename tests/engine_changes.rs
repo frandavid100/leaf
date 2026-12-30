@@ -671,3 +671,67 @@ fn text_after_a_tab_stop_in_the_margin_stays_on_its_line() {
     };
     assert!(height(11) < height(15) - 5.0, "one line, not two");
 }
+
+/// A line break can also move the next line below a picture. The file says so in the break, and
+/// saving keeps it.
+#[test]
+fn a_line_break_that_clears_a_picture_is_kept() {
+    use wordcraft_doc::props::BreakClear;
+    let step = |clear: Option<BreakClear>, name: &str| {
+        let mut doc = Document::new();
+        doc.body[0] = para_block(Paragraph::with_text("Before\nAfter", Default::default()));
+        let beside = Float {
+            wrap: Wrap::Square,
+            ..Default::default()
+        };
+        doc.insert_object(
+            &Pos::body(0, 0),
+            logo(100.0, 200.0, beside),
+            &Default::default(),
+        )
+        .unwrap();
+        let at = doc.para_at(&Pos::body(0, 0)).unwrap().text.find('\n');
+        let at = at.unwrap();
+        doc.format_range(&Pos::body(0, at), &Pos::body(0, at + 1), &|c| {
+            c.break_clear = clear;
+        })
+        .unwrap();
+        let mut s = reopened(doc, name);
+        let laid = s.layout();
+        let mut lines = laid.pages[0].items.iter().filter_map(|item| match item {
+            Placed::Lines { para, .. } => {
+                Some(para.lines.iter().map(|l| l.top).collect::<Vec<_>>())
+            }
+            _ => None,
+        });
+        let tops = lines.next().unwrap();
+        tops[1] - tops[0]
+    };
+    assert!(step(None, "plain-break") < 50.0);
+    assert!(step(Some(BreakClear::All), "clearing-break") >= 200.0);
+}
+
+/// The text of a merged cell that is longer than the page goes on on the next one.
+#[test]
+fn the_text_of_a_merged_cell_goes_on_on_the_next_page() {
+    use wordcraft_doc::props::VMerge;
+    let mut table = Table::new(2, 2, 400.0);
+    table.rows[0].cells[0].props.vmerge = VMerge::Restart;
+    table.rows[1].cells[0].props.vmerge = VMerge::Continue;
+    table.rows[0].cells[0].blocks = (0..90)
+        .map(|i| {
+            para_block(Paragraph::with_text(
+                &format!("Line {i}"),
+                Default::default(),
+            ))
+        })
+        .collect();
+    let mut doc = Document::from_text("Before\nAfter");
+    doc.body.insert(1, Arc::new(Block::Table(table)));
+    let mut s = reopened(doc, "merged-cell-pages");
+    let laid = s.layout();
+    assert!(laid.pages.len() > 1);
+    for page in &laid.pages {
+        assert!(text_places(&page.items).iter().all(|(_, y)| *y < page.h));
+    }
+}
