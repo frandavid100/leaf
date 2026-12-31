@@ -129,6 +129,7 @@ mod page_jump;
 mod passwords;
 mod picture_weight;
 mod recent;
+mod recent_previews;
 mod references;
 mod reopen;
 mod template_save;

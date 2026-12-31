@@ -6,7 +6,8 @@ check important files in another editor. The [Spanish guide](USER_GUIDE_ES.md) h
 ## Open and save
 
 - The main menu, in the sidebar, opens documents and lists the recent ones.
-  Ctrl+O opens the file chooser. A document that is already open shows its tab.
+  A new tab also shows them in the sidebar, after the documents to recover and the templates, with
+  their first page. Ctrl+O opens the file chooser. A document that is already open shows its tab.
 - The dot beside the name means that there are unsaved changes. The folder is under the name.
 - Ctrl+S saves. Ctrl+Shift+S saves a copy: choose Word (DOCX), OpenDocument (ODT), RTF or
   Markdown in the list.

@@ -481,7 +481,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
         let recovery = find_widget(&start.template_slot, "start-recovery").unwrap();
         let templates_group = find_widget(&start.template_slot, "start-templates").unwrap();
         assert_eq!(recovery.next_sibling().as_ref(), Some(&templates_group));
-        let rows = children(&recovery.first_child().unwrap());
+        let rows = children(&recovery.last_child().unwrap());
         assert_eq!(rows.len(), 2);
         for row in &rows {
             let preview = find_widget(row, "recovery-preview")
@@ -635,7 +635,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             .unwrap();
         dialog.emit_by_name::<()>("response", &[&"discard"]);
         dialog.close();
-        until(|| children(&recovery.first_child().unwrap()).len() == before - 1).await;
+        until(|| children(&recovery.last_child().unwrap()).len() == before - 1).await;
         assert!(
             find_widget(&start.template_slot, "start-recovery-discard").is_some(),
             "discarding one recovery preserves the other"

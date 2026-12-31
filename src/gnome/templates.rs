@@ -5,6 +5,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+type HistoryKey = (String, Option<String>, Option<std::time::SystemTime>);
+
 pub(super) struct Gallery {
     ui: std::rc::Weak<Ui>,
     document: Option<u64>,
@@ -12,6 +14,12 @@ pub(super) struct Gallery {
     template_group: gtk::Box,
     recovery_group: gtk::Box,
     recovery_strip: gtk::Box,
+    history_group: gtk::Box,
+    history_strip: gtk::Box,
+    /// The recent documents shown, and when the picture of each one was written.
+    history: RefCell<Vec<HistoryKey>>,
+    history_scan: RefCell<Option<glib::JoinHandle<()>>>,
+    history_rescan: Cell<bool>,
     inventory: RefCell<Vec<(String, String, String)>>,
     warning: RefCell<Option<String>>,
     cancelled: Arc<AtomicBool>,
@@ -28,7 +36,12 @@ impl Drop for Gallery {
         if let Some(source) = self.source.get_mut().take() {
             source.remove();
         }
-        for task in [&mut self.scan, &mut self.load, &mut self.previews] {
+        for task in [
+            &mut self.scan,
+            &mut self.load,
+            &mut self.previews,
+            &mut self.history_scan,
+        ] {
             if let Some(task) = task.get_mut().take() {
                 task.abort();
             }
@@ -96,13 +109,24 @@ pub(super) fn offer(ui: &Rc<Ui>) {
         .set(document_identity(ui).map(|id| id.0));
     reload(ui);
 }
-fn row(_title: &str, name: &str) -> (gtk::Box, gtk::Box) {
+fn row(title: &str, name: &str) -> (gtk::Box, gtk::Box) {
     let group = gtk::Box::new(gtk::Orientation::Vertical, 0);
     group.set_widget_name(name);
     group.set_visible(false);
+    // Only needed next to the history: see `Gallery::name_groups`.
+    let heading = gtk::Label::new(Some(title));
+    heading.set_widget_name("start-section-title");
+    heading.add_css_class("heading");
+    heading.set_xalign(0.0);
+    heading.set_margin_start(16);
+    heading.set_margin_end(16);
+    heading.set_margin_top(6);
+    heading.set_margin_bottom(4);
+    heading.set_visible(false);
+    group.append(&heading);
     let strip = gtk::Box::new(gtk::Orientation::Vertical, 0);
     strip.set_valign(gtk::Align::Start);
-    // Both kinds live in the one outer Start scroller; no section chrome.
+    // Every kind lives in the one outer Start scroller.
     if name == "start-templates" {
         strip.set_widget_name("personal-template-gallery");
     }
@@ -138,9 +162,12 @@ fn preview_slot() -> gtk::Box {
     slot
 }
 fn set_preview(slot: &gtk::Box, image: &wordcraft_gnome::PageImage) {
+    // Whole units with a whole number of pixels: a page 337 pixels wide shown in 168 units would
+    // be taken for a denser one, and drawn at two thirds of its size.
     let scale = viewer_layout::thumbnail_scale(image.width as f32);
-    let width = (image.width as f32 * scale).ceil().max(1.) as i32;
-    let height = (image.height as f32 * scale).ceil().max(1.) as i32;
+    let density = (1.0 / scale).round().max(1.) as u32;
+    let width = image.width.div_ceil(density).max(1) as i32;
+    let height = image.height.div_ceil(density).max(1) as i32;
     slot.set_size_request(width, height);
     let paintable = page_paintable::new(
         wordcraft_gnome::PageImage {
@@ -173,6 +200,7 @@ fn card_title(name: &str) -> gtk::Label {
     label.set_max_width_chars(1);
     label.set_width_chars(1);
     label.set_wrap(true);
+    label.set_justify(gtk::Justification::Center);
     label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     label.set_lines(2);
     label
@@ -193,12 +221,12 @@ fn reload(ui: &Rc<Ui>) {
     // The same page inset as the main viewer, less native button padding/margin.
     content.set_margin_top((viewer_layout::PAGE_GAP - 14.0) as i32);
     let (template_group, strip) = row(wordcraft_gnome::t!("Templates"), "start-templates");
-    let (recovery_group, recovery_strip) = row(
-        wordcraft_gnome::t!("Documents to Recover"),
-        "start-recovery",
-    );
+    let (recovery_group, recovery_strip) =
+        row(wordcraft_gnome::t!("Recoverable"), "start-recovery");
+    let (history_group, history_strip) = row(wordcraft_gnome::t!("History"), "start-history");
     content.append(&recovery_group);
     content.append(&template_group);
+    content.append(&history_group);
     ui.template_revealer.set_transition_duration(0);
     ui.template_revealer.set_child(Some(&content));
     ui.template_revealer.set_sensitive(true);
@@ -213,6 +241,11 @@ fn reload(ui: &Rc<Ui>) {
         template_group,
         recovery_group,
         recovery_strip,
+        history_group,
+        history_strip,
+        history: RefCell::new(Vec::new()),
+        history_scan: RefCell::new(None),
+        history_rescan: Cell::new(false),
         inventory: RefCell::new(Vec::new()),
         warning: RefCell::new(None),
         cancelled: cancelled.clone(),
@@ -225,6 +258,7 @@ fn reload(ui: &Rc<Ui>) {
     });
     ui.template_gallery.replace(Some(gallery.clone()));
     gallery.refresh_recovery();
+    gallery.refresh_history();
     let folder = wordcraft_gnome::templates::folder();
     gallery.folder_footer(folder.as_deref());
     gallery.present();
@@ -286,7 +320,7 @@ pub(super) fn align_start(ui: &Rc<Ui>) {
             return glib::ControlFlow::Break;
         };
         frames.set(frames.get() + 1);
-        if let Some(slot) = ["recovery-preview", "template-preview"]
+        if let Some(slot) = ["recovery-preview", "template-preview", "recent-preview"]
             .iter()
             .filter_map(|name| find_widget(&ui.template_slot, name))
             .find(|slot| slot.is_mapped())
@@ -551,7 +585,7 @@ impl Gallery {
                         row.set_child(Some(&button));
                         row.set_halign(gtk::Align::Center);
                         let discard = gtk::Button::from_icon_name("user-trash-symbolic");
-                        discard.add_css_class("flat");
+                        discard.add_css_class("start-discard");
                         discard.set_valign(gtk::Align::Start);
                         discard.set_halign(gtk::Align::End);
                         discard.set_margin_top(20);
@@ -615,6 +649,72 @@ impl Gallery {
             }
         });
         self.scan.replace(Some(task));
+    }
+    /// With a history, each group says what it is. Alone, templates and recoveries need no title.
+    fn name_groups(&self) {
+        let named = !self.history.borrow().is_empty();
+        for group in [
+            &self.recovery_group,
+            &self.template_group,
+            &self.history_group,
+        ] {
+            if let Some(title) = group.first_child() {
+                title.set_visible(named);
+            }
+        }
+    }
+    /// Show the recent documents. Their files are not opened: what is shown was kept for this.
+    fn refresh_history(self: &Rc<Self>) {
+        if self.valid_ui().is_none() {
+            return;
+        }
+        if self.history_scan.borrow().is_some() {
+            self.history_rescan.set(true);
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let (listed, shown) = (recent::listed(), self.history.borrow().clone());
+        let task = glib::spawn_future_local(async move {
+            let found = gio::spawn_blocking(move || {
+                let entries = recent::entries(&listed);
+                let keys: Vec<HistoryKey> = entries
+                    .iter()
+                    .map(|e| {
+                        let stamp = recent_previews::stamp(&e.uri);
+                        (e.uri.clone(), e.folder.clone(), stamp)
+                    })
+                    .collect();
+                (keys != shown).then(|| {
+                    let load = |entry: recent::Entry| {
+                        let preview = recent_previews::load(&entry.uri);
+                        (entry, preview)
+                    };
+                    (keys, entries.into_iter().map(load).collect::<Vec<_>>())
+                })
+            })
+            .await;
+            let Some(gallery) = weak.upgrade() else {
+                return;
+            };
+            gallery.history_scan.borrow_mut().take();
+            if gallery.valid_ui().is_none() {
+                return;
+            }
+            if let Ok(Some((keys, entries))) = found {
+                gallery.history.replace(keys);
+                clear_box(&gallery.history_strip);
+                gallery.history_group.set_visible(!entries.is_empty());
+                for (entry, preview) in entries {
+                    gallery.history_strip.append(&history_card(&entry, preview));
+                }
+                gallery.name_groups();
+                gallery.present();
+            }
+            if gallery.history_rescan.replace(false) {
+                gallery.refresh_history();
+            }
+        });
+        self.history_scan.replace(Some(task));
     }
     fn add(self: &Rc<Self>, path: &Path, image: &wordcraft_gnome::PageImage) {
         let name = path
@@ -732,6 +832,69 @@ impl Gallery {
             }
         });
         self.load.replace(Some(task));
+    }
+}
+fn history_card(entry: &recent::Entry, preview: Option<recent_previews::Preview>) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.set_widget_name("start-recent-document");
+    thumbnail_button(&button);
+    let content = card_layout();
+    let slot = preview_slot();
+    slot.set_widget_name("recent-preview");
+    let icon = |name: &gio::Icon| {
+        slot.add_css_class("thumbnail-blank");
+        if let Some(image) = slot.first_child().and_downcast::<gtk::Image>() {
+            image.set_from_gicon(name);
+            image.set_vexpand(true);
+        }
+    };
+    match &preview {
+        Some(recent_previews::Preview::Page(image)) => set_preview(&slot, image),
+        Some(recent_previews::Preview::Locked) => {
+            icon(gio::ThemedIcon::new("system-lock-screen-symbolic").upcast_ref());
+            button.update_property(
+                &[gtk::accessible::Property::Description(wordcraft_gnome::t!(
+                    "Password Protected"
+                ))],
+            );
+        }
+        // Not opened since Leaf keeps their pages.
+        None => {
+            let (kind, _) = gio::content_type_guess(Some(&entry.name), None::<&[u8]>);
+            icon(&gio::content_type_get_symbolic_icon(&kind));
+        }
+    }
+    content.append(&slot);
+    let labels = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    labels.append(&card_title(&entry.name));
+    let mut name = entry.name.clone();
+    if let Some(folder) = &entry.folder {
+        let label = gtk::Label::new(Some(folder));
+        label.set_max_width_chars(1);
+        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        label.add_css_class("dim-label");
+        labels.append(&label);
+        name = format!("{name} — {folder}");
+    }
+    content.append(&labels);
+    button.set_child(Some(&content));
+    button.set_tooltip_text(Some(&name));
+    accessible_name(&button, &name);
+    // The same as in the menu, with its messages when the file cannot be opened.
+    button.set_action_target_value(Some(&entry.uri.to_variant()));
+    button.set_action_name(Some("win.open-recent"));
+    button
+}
+/// The list of recent documents or one of their pictures changed.
+pub(super) fn refresh_history() {
+    let hosts = WORKSPACES.with(|hosts| hosts.borrow().clone());
+    for host in hosts {
+        for (_, ui) in host.docs.borrow().iter() {
+            let gallery = ui.template_gallery.borrow().clone();
+            if let Some(gallery) = gallery {
+                gallery.refresh_history();
+            }
+        }
     }
 }
 pub(super) fn refresh_if_visible(ui: &Ui) {

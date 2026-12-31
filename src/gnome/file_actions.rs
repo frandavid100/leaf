@@ -68,6 +68,7 @@ fn rename(ui: &Rc<Ui>, path: &Path, name: &str) {
     }
     let uri = gio::File::for_path(path).uri();
     let _ = gtk::RecentManager::default().remove_item(&uri);
+    recent_previews::rename(path, &target);
     recent::remember(&target);
     ui.document_name.replace(
         target

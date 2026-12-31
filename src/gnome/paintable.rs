@@ -231,8 +231,11 @@ pub(super) mod page_paintable {
             let shown = (width.max(1) as u32, height.max(1) as u32);
             let density = pixels.0.div_ceil(shown.0).max(1);
             let image = filled(image, shown.0 * density, shown.1 * density);
+            // A small page is drawn at once: its joints would show where it is made to fit.
+            let small = image.height <= 2 * TILE + 8 && !image.height.is_power_of_two();
+            let rows = if small { image.height } else { TILE };
             Self {
-                tiles: pieces(image, 0, TILE, drawing),
+                tiles: pieces(image, 0, rows, drawing),
                 patches: Vec::new(),
                 pixels,
                 shown: (width, height),

@@ -3010,9 +3010,6 @@ msgstr "La carpeta de plantillas debe permitir la lectura sin acceso de escritur
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Las carpetas de plantillas personalizadas no están disponibles en el entorno aislado. Usa la carpeta de plantillas del sistema."
 
-msgid "Documents to Recover"
-msgstr "Documentos pendientes de recuperar"
-
 msgid "Blank Document"
 msgstr "Documento en blanco"
 
@@ -4980,3 +4977,15 @@ msgstr "Control de cambios"
 
 msgid "{name} — Copy"
 msgstr "{name} — copia"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "Home Folder"
+msgstr "Carpeta personal"
+
+msgid "Recoverable"
+msgstr "Recuperables"
+
+msgid "Password Protected"
+msgstr "Protegido con contraseña"

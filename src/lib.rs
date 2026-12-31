@@ -373,6 +373,7 @@ pub mod review;
 
 pub mod operations;
 
+pub mod recent_previews;
 pub mod recovery;
 pub mod templates;
 

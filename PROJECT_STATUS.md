@@ -1,5 +1,14 @@
 # Current state of Leaf
 
+## 31/12/2026 — recent documents in Home, for after beta.2
+
+After the documents to recover and the templates, Home shows the same ten documents as Open Recent,
+with their first page. Opening or saving a document keeps that page as a small image in the cache
+(`src/recent_previews.rs`), drawn in a worker once the window is idle, so Home never opens a document.
+With a password no image is kept, and one that existed is deleted when the password is saved; clearing
+the recent documents deletes them all. The groups only have titles when there is a history.
+In Flatpak, a file opened from Files leaves the list with its permission when the session ends.
+
 ## 31/12/2026 — typing speed and memory, in beta.2
 
 In a document of 142 pages and without a graphics card, a letter is seen in 5 ms (134 in beta.1)

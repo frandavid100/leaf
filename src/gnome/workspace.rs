@@ -695,6 +695,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                         match wordcraft_gnome::saving::save(&mut doc.session, &path) {
                             Ok(()) => {
                                 matches_disk(&ui, &path);
+                                recent_previews::keep(&mut doc.session, &path);
                                 ui.save_path.replace(Some(path.clone()));
                                 saved_in = Some(path);
                                 doc.session.finish_recovery();
