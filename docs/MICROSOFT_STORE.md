@@ -12,7 +12,7 @@ tested [Windows build](WINDOWS.md) without rebuilding it.
 certificate. It runs Leaf's own checks inside the package, opens a document as Windows does,
 types, waits for the recovery copy, saves through the Windows dialog and uninstalls.
 The [workflow](../.github/workflows/microsoft-store.yml) also runs the Windows App
-Certification Kit. It publishes nothing.
+Certification Kit.
 
 - `packaging/microsoft-store/identity.json` holds the values of **Product identity** in
   Partner Center. They are public and must match exactly. "Leaf" was taken in the Store, so
@@ -25,7 +25,21 @@ Certification Kit. It publishes nothing.
 - The certification kit warns about references to other programs (GTK contains them; it only
   matters in Windows S mode) and about DPI awareness, which GTK sets itself.
 
-## Submission
+## Updates
+
+Run the workflow on main with the `run_id` of the new Windows build and `send`. When every check
+passes, [send_to_store.py](../tools/send_to_store.py) sends the package to certification and the
+Store publishes it when Microsoft approves it. Without `run_id` it only checks the access.
+
+- Write "What's new in this version" in `packaging/microsoft-store/news.json` first.
+  Everything else in the listing stays as it is.
+- It stops if an update is already in progress. An update started this way must not be edited in
+  Partner Center: delete it there and send it again.
+- The secrets `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID` and
+  `AZURE_AD_APPLICATION_SECRET` belong to the application "GitHub Leaf Store", with the role
+  Manager (Windows) in Partner Center. The last one expires: create another key there.
+
+## First submission
 
 - **Reason for `runFullTrust`**: "Leaf is a desktop word processor built with GTK. It is a
   Win32 program and needs full trust to run and to open and save the documents the user chooses."
