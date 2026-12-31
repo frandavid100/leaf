@@ -58,6 +58,7 @@ pub(super) fn release_document(ui: &Rc<Ui>) {
         source.remove();
     }
     ui.printing.cancel();
+    ui.disk.stop();
     let spelling = ui.spelling.borrow_mut().take();
     if let Some(s) = spelling {
         s.stop();
@@ -186,6 +187,7 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
     });
     WORKSPACES.with(|v| v.borrow_mut().push(host.clone()));
     lifecycle_track(&host);
+    disk_watch::install(&host);
     {
         let weak = Rc::downgrade(&host);
         window.connect_destroy(move |_| {
@@ -628,6 +630,9 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
     // document-file mode needs it, and reused while the document is unchanged.
     let preservation = RefCell::new(None);
     let left_out = simple_format::Check::default();
+    // Why the last automatic save failed. It is tried again when its turn comes; meanwhile the
+    // changes go to a recovery copy.
+    let failed: RefCell<Option<(u64, PathBuf, String)>> = RefCell::new(None);
     let source = glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
         let Some(ui) = weak.upgrade() else {
             return glib::ControlFlow::Break;
@@ -640,6 +645,13 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             // Earlier versions could turn recovery copies off. Only diagnostics still do.
             0 if !diagnostics::any_flag(|flag| flag.starts_with("--")) => 1,
             mode => mode,
+        };
+        let due = mode == 2 && ui.dirty.get() && (ticks.get() + 1) % 30 == 0;
+        // The notice of a file that another program changed says that this is paused.
+        let paused = if due || !disk_watch::is_current(&ui) {
+            disk_watch::check(&ui)
+        } else {
+            ui.notices.shows(notices::Kind::Changed)
         };
         let mut reloaded = false;
         let mut saved = false;
@@ -673,7 +685,19 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                     }
                     _ => None,
                 };
+                let document = doc.session.document_id();
+                let still = mode == 2
+                    && !paused
+                    && ui.dirty.get()
+                    && failed.borrow().as_ref().is_some_and(|(id, file, _)| {
+                        *id == document && Some(file) == path.as_ref()
+                    });
+                if !still {
+                    failed.take();
+                }
                 if mode == 1
+                    || still
+                    || paused
                     || (mode == 2 && path.is_none())
                     || (mode == 2 && blocked.is_some())
                     || ui.restoring.get()
@@ -693,22 +717,27 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                 if mode == 2 && ui.dirty.get() && blocked.is_some() {
                     error = blocked.map(str::to_string);
                 }
-                if mode == 2 && ui.dirty.get() && blocked.is_none() && ticks.get() % 30 == 0 {
+                if due && blocked.is_none() && !paused {
                     if let Some(path) = path {
                         let revision = doc.session.rev();
-                        match wordcraft_gnome::saving::save(&mut doc.session, &path) {
+                        match wordcraft_gnome::saving::save_unattended(&mut doc.session, &path) {
                             Ok(()) => {
-                                matches_disk(&ui, &path);
                                 recent_previews::keep(&mut doc.session, &path);
+                                failed.take();
                                 ui.save_path.replace(Some(path.clone()));
                                 saved_in = Some(path);
                                 doc.session.finish_recovery();
                                 saved = true;
                                 saved_derived = doc.session.rev() != revision;
                             }
-                            Err(e) => error = Some(e),
+                            Err(e) => {
+                                failed.replace(Some((doc.session.document_id(), path, e)));
+                            }
                         }
                     }
+                }
+                if let Some((_, _, e)) = failed.borrow().as_ref() {
+                    error = Some(e.clone());
                 }
                 if let Some(e) = doc.session.recovery_error() {
                     error = Some(e.to_string());
@@ -759,6 +788,7 @@ pub(super) fn sync_tab(ui: &Rc<Ui>) {
     let path = document_path(ui);
     if ui.folder.borrow().0 != path {
         let label = path.as_deref().map(windows::folder_label);
+        disk_watch::follow(ui, path.as_deref());
         ui.folder.replace((path, label.unwrap_or_default()));
     }
     let folder = ui.folder.borrow().1.clone();

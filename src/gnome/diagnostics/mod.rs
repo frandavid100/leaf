@@ -25,6 +25,7 @@
 //! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
 //! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
 //! | `simple49` | save Markdown and RTF files in place, asking about losses |
+//! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
@@ -240,6 +241,8 @@ pub(super) mod capture_ready;
 pub(super) mod cells265_checks;
 #[path = "design48.rs"]
 pub(super) mod design48_checks;
+#[path = "disk392.rs"]
+pub(super) mod disk392_checks;
 #[path = "drawings48.rs"]
 pub(super) mod drawings48_checks;
 #[path = "everyday47.rs"]

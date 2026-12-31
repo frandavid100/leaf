@@ -4988,6 +4988,36 @@ msgstr "Text of the file that Leaf does not show"
 msgid "The password: anyone can read the file"
 msgstr "The password: anyone can read the file"
 
+msgid "The file is no longer in its folder."
+msgstr "The file is no longer in its folder."
+
+msgid "Another program has changed this file"
+msgstr "Another program has changed this file"
+
+msgid "Another program has changed this file. Automatic saving is paused."
+msgstr "Another program has changed this file. Automatic saving is paused."
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "Overwrite “{name}”?"
+msgstr "Overwrite “{name}”?"
+
+msgid "Another program has changed the file since you opened it. If you overwrite it, those changes will be lost. Save a copy to keep both versions."
+msgstr "Another program has changed the file since you opened it. If you overwrite it, those changes will be lost. Save a copy to keep both versions."
+
+msgid "Overwrite"
+msgstr "Overwrite"
+
+msgid "Reload “{name}”?"
+msgstr "Reload “{name}”?"
+
+msgid "The changes you have not saved will be lost. Save a copy to keep them."
+msgstr "The changes you have not saved will be lost. Save a copy to keep them."
+
+msgid "Discard and Reload"
+msgstr "Discard and Reload"
+
 msgid "This format cannot keep all of the document. Save it to see what would be left out."
 msgstr "This format cannot keep all of the document. Save it to see what would be left out."
 

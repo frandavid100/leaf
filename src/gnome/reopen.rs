@@ -46,7 +46,6 @@ fn reopen(host: &Rc<Workspace>) {
 
 /// The tab shows this file from now on.
 pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
-    matches_disk(ui, path);
     recent::remember(path);
     if let Some(doc) = ui.current.borrow_mut().as_mut() {
         recent_previews::keep(&mut doc.session, path);

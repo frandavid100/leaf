@@ -9,6 +9,22 @@ With a password no image is kept, and one that existed is deleted when the passw
 the recent documents deletes them all. The groups only have titles when there is a history.
 In Flatpak, a file opened from Files leaves the list with its permission when the session ends.
 
+## 31/12/2026 — files that another program changes, after beta.2
+
+A document whose file another program changes shows a notice with Reload, in the same tab. Reload
+asks only if there are unsaved changes, and reads the whole file before letting go of the document.
+Save, also when closing, asks before it writes over that change. Opening the file again shows its tab
+with the notice, instead of a second tab. The design is posy-ui's `FileWatch`, shared with Stem and
+Petal; Leaf's copy is `src/gnome/disk_watch.rs`.
+
+Automatic saving never writes over a file that was changed, moved or deleted: it pauses, and the
+changes go to a recovery copy, as they now do after any other failed automatic save.
+`saving::on_disk` says what happened to the file; the stamp is the engine's `Session::disk_stamp`.
+It compares size and date. Where folders don't tell of their changes (a network, some Flatpak
+grants), the notice waits until the window is active again; saving always looks. Issue #392.
+
+A document saved with Save As in Markdown stayed marked as unsaved. Now that file is its own.
+
 ## 31/12/2026 — test versions beside the published one
 
 `packaging/devel-bundle.sh` makes "Leaf Prueba", a Flatpak with its own identifier, icon,

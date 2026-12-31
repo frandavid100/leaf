@@ -6,6 +6,7 @@ use wordcraft_gnome::t;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Kind {
     NotSaved,
+    Changed,
     ReadOnly,
     Fonts,
 }
@@ -67,6 +68,10 @@ impl Notices {
     pub(super) fn hide(&self, kind: Kind) {
         self.all.borrow_mut().retain(|notice| notice.kind != kind);
         self.refresh();
+    }
+
+    pub(super) fn shows(&self, kind: Kind) -> bool {
+        self.all.borrow().iter().any(|notice| notice.kind == kind)
     }
 
     /// The tab shows another document.
