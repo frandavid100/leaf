@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 31/12/2026 — test versions beside the published one
+
+`packaging/devel-bundle.sh` makes "Leaf Prueba", a Flatpak with its own identifier, icon,
+settings and recovery copies, from any executable or candidate. The program learns which
+of the two it is from `FLATPAK_ID` (`app_id()` in `src/gnome/mod.rs`), so both packages carry
+the same executable. The published packages don't change.
+[How to use it](docs/CANDIDATES.md#testing-beside-the-installed-leaf).
+
 ## 31/12/2026 — typing speed and memory, in beta.2
 
 In a document of 142 pages and without a graphics card, a letter is seen in 5 ms (134 in beta.1)
