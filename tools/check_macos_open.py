@@ -41,6 +41,29 @@ def offered(document):
         keys.failed.append(f"default application for {document.suffix}")
 
 
+def spanish_menu():
+    """The system menu speaks the language of Leaf on a Mac that has no Homebrew."""
+    prefix = subprocess.check_output(["brew", "--prefix", "gtk4"], text=True).strip()
+    catalogs = Path(prefix).resolve() / "share/locale"
+    hidden = catalogs.with_name("locale-hidden")
+    catalogs.rename(hidden)
+    try:
+        spanish = ["--env=LANG=es_ES.UTF-8", "--env=LC_ALL=es_ES.UTF-8", "--env=LANGUAGE=es"]
+        subprocess.run(["open", "--env=GSK_RENDERER=cairo", *spanish, "-a", str(APP)], check=True)
+        time.sleep(20)
+        names = keys.script(
+            keys.MENU + "get name of every menu item of menu 1 of menu bar item 2 of menu bar 1"
+        )
+        print("MENU", names, flush=True)
+        keys.picture("spanish")
+        if "Acerca de" not in names or "Quit" in names:
+            keys.failed.append(f"menu in Spanish: {names}")
+    finally:
+        hidden.rename(catalogs)
+        subprocess.run(["pkill", "-x", "leaf-bin"], check=False)
+        time.sleep(2)
+
+
 def main():
     folder = Path(tempfile.mkdtemp()).resolve()
     subprocess.run([LSREGISTER, "-f", str(APP)], check=True)
@@ -49,6 +72,7 @@ def main():
         document = folder / f"offered.{extension}"
         document.write_text("text")
         offered(document)
+    spanish_menu()
     try:
         for name, wait in (("closed", 30), ("running", 10)):
             document = folder / f"{name} ñ.docx"
