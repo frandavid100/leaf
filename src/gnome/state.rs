@@ -146,6 +146,8 @@ pub(super) struct Ui {
     >,
     pub(super) caret_motion: Rc<RefCell<wordcraft_gnome::caret_motion::CaretMotion>>,
     pub(super) caret_tick_active: Cell<bool>,
+    /// Starts the caret's next fade.
+    pub(super) caret_wait: Cell<Option<glib::SourceId>>,
     pub(super) drag_scroll: RefCell<Option<glib::SourceId>>,
     pub(super) drag_point: Cell<Option<(f64, f64)>>,
     pub(super) word_drag: RefCell<Option<(Pos, Pos)>>,
@@ -155,6 +157,9 @@ pub(super) struct Ui {
     pub(super) dirty: Cell<bool>,
     pub(super) thumbnail_refresh_pending: Debounce,
     pub(super) memory_release_pending: Debounce,
+    /// While an edit from the keyboard is shown: the controls wait until it is on screen.
+    pub(super) typing: Cell<bool>,
+    pub(super) controls_pending: Cell<bool>,
     pub(super) thumbnail_bounds_pending: Cell<bool>,
     pub(super) tab_page: RefCell<Option<adw::TabPage>>,
     pub(super) closed: Cell<bool>,

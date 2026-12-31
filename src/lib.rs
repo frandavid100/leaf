@@ -19,6 +19,7 @@ use wordcraft_doc::Document;
 use wordcraft_engine::Session;
 
 /// A rendered page as RGBA pixels.
+#[derive(Clone)]
 pub struct PageImage {
     pub width: u32,
     pub height: u32,
@@ -134,6 +135,8 @@ pub struct ShownPage {
     draws: wordcraft_render::PageDraws,
     scale: f32,
     dark: bool,
+    /// The rows drawn last over the raster and the first of them, as long as the page has them.
+    rows: Option<(u32, PageImage)>,
 }
 
 /// How the raster of a [`ShownPage`] becomes the page as it is now.
@@ -153,36 +156,65 @@ pub fn update_page_screen(
     dark: bool,
     shown: Option<&ShownPage>,
 ) -> Result<(ShownPage, PageUpdate), String> {
-    use wordcraft_render::{PageChange, PageDraws, pixel_rows, render_rows};
+    use wordcraft_render::{PageChange, PageDraws, pixel_part, render_part};
     let options = screen_options(session, dark);
     let layout = session.layout();
     let page = layout
         .pages
         .get(page_index)
         .ok_or(wordcraft_gnome::t!("The requested page does not exist"))?;
-    let next = ShownPage {
+    let mut next = ShownPage {
         draws: PageDraws::of(&session.doc, page, &options),
         scale,
         dark,
+        rows: None,
     };
     let change = shown
         .filter(|old| old.scale == scale && old.dark == dark && scale >= MIN_PAGE_SCALE)
         .map_or(PageChange::All, |old| next.draws.changed_since(&old.draws));
     match change {
-        PageChange::None => return Ok((next, PageUpdate::Same)),
-        PageChange::Rows(top, bottom) => {
-            let mut rows = pixel_rows(page, scale, top, bottom);
+        PageChange::None => {
+            next.rows = shown.and_then(|old| old.rows.clone());
+            return Ok((next, PageUpdate::Same));
+        }
+        PageChange::Part(part) => {
+            let (columns, mut rows) = pixel_part(page, scale, &part);
             // Drawing by software, Mesa compiles another shader for textures whose height is a
             // power of two. One such line among others would hold up a key for 0.2 s.
             if (rows.end - rows.start).is_power_of_two() {
                 rows.end += 8;
             }
+            // The line drawn for the key before this one only needs what changes in it.
+            let known = shown
+                .and_then(|old| old.rows.as_ref())
+                .filter(|(first, image)| {
+                    *first <= rows.start
+                        && rows.end <= first + image.height
+                        && image.height <= 2 * (rows.end - rows.start)
+                });
+            if let Some((first, image)) = known {
+                let rows = *first..first + image.height;
+                let part = (columns.clone(), rows);
+                if let Some(output) =
+                    render_part(&session.doc, page, &next.draws, scale, part, &options)
+                    && let Some(image) = with_columns(image, columns.start, &output)
+                {
+                    next.rows = Some((*first, image.clone()));
+                    return Ok((next, PageUpdate::Rows(*first, image)));
+                }
+            }
             // Past half the page, a whole raster costs about the same and leaves nothing over it.
             let few = f64::from(rows.end - rows.start) < f64::from(page.h * scale) / 2.0;
             let first = rows.start;
             if few
-                && let Some(output) =
-                    render_rows(&session.doc, page, &next.draws, scale, rows, &options)
+                && let Some(output) = render_part(
+                    &session.doc,
+                    page,
+                    &next.draws,
+                    scale,
+                    (0..u32::MAX, rows),
+                    &options,
+                )
             {
                 let image = PageImage {
                     width: output.width,
@@ -190,6 +222,7 @@ pub fn update_page_screen(
                     rgba: output.pixels,
                     total_pages: layout.pages.len(),
                 };
+                next.rows = Some((first, image.clone()));
                 return Ok((next, PageUpdate::Rows(first, image)));
             }
         }
@@ -197,6 +230,28 @@ pub fn update_page_screen(
     }
     let image = render_page_screen(session, page_index, scale, dark)?;
     Ok((next, PageUpdate::Whole(image)))
+}
+
+/// `image` with `part`, of the same height, over its columns from `first` on.
+fn with_columns(
+    image: &PageImage,
+    first: u32,
+    part: &wordcraft_render::Rendered,
+) -> Option<PageImage> {
+    let (stride, piece) = (image.width as usize * 4, part.width as usize * 4);
+    let columns = first as usize * 4..first as usize * 4 + piece;
+    if part.height != image.height || columns.end > stride || piece == 0 {
+        return None;
+    }
+    let mut image = image.clone();
+    for (row, new) in image
+        .rgba
+        .chunks_exact_mut(stride)
+        .zip(part.pixels.chunks_exact(piece))
+    {
+        row.get_mut(columns.clone())?.copy_from_slice(new);
+    }
+    Some(image)
 }
 
 /// Pages are never drawn smaller than this.
@@ -255,6 +310,7 @@ fn render_page_pixels(
     })
 }
 
+pub mod graphics;
 pub mod memory;
 pub mod viewer_layout;
 

@@ -183,6 +183,7 @@ use text_palette::*;
 mod units;
 mod view;
 mod view_modes;
+mod visible_children;
 use view::*;
 mod widgets;
 use widgets::*;

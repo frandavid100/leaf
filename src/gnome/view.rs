@@ -5,23 +5,30 @@ pub(super) fn texture(img: wordcraft_gnome::PageImage) -> gdk::MemoryTexture {
     textures(img, height).remove(0).0
 }
 
+/// The pixels in Cairo's own order of colors. In any other, drawing without a graphics card
+/// converts every pixel of the page again on each frame.
+pub(super) fn cairo_pixels(mut rgba: Vec<u8>) -> Vec<u8> {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        if cfg!(target_endian = "little") {
+            pixel.swap(0, 2);
+        } else {
+            pixel.rotate_right(1);
+        }
+    }
+    rgba
+}
+
 /// The image in textures of at most `rows` rows, each with the row where it starts. They share
 /// the image's pixels.
 pub(super) fn textures(
     mut img: wordcraft_gnome::PageImage,
     rows: u32,
 ) -> Vec<(gdk::MemoryTexture, u32)> {
-    // Cairo's own order of colors. In any other, drawing without a graphics card converts
-    // every pixel of the page again on each frame.
     #[cfg(target_endian = "little")]
-    let format = {
-        for pixel in img.rgba.chunks_exact_mut(4) {
-            pixel.swap(0, 2);
-        }
-        gdk::MemoryFormat::B8g8r8a8Premultiplied
-    };
+    let format = gdk::MemoryFormat::B8g8r8a8Premultiplied;
     #[cfg(target_endian = "big")]
-    let format = gdk::MemoryFormat::R8g8b8a8Premultiplied;
+    let format = gdk::MemoryFormat::A8r8g8b8Premultiplied;
+    img.rgba = cairo_pixels(img.rgba);
     let bytes = glib::Bytes::from_owned(img.rgba);
     let stride = img.width as usize * 4;
     (0..img.height.max(1))
@@ -163,18 +170,26 @@ fn show_page(
 ) -> Result<(), String> {
     let raster = picture
         .paintable()
-        .and_downcast::<page_paintable::PagePaintable>()
-        .filter(|raster| raster.can_patch());
-    let old = shown.remove(&index).filter(|_| raster.is_some());
+        .and_downcast::<page_paintable::PagePaintable>();
+    let patched = raster.as_ref().filter(|raster| raster.can_patch());
+    let old = shown.remove(&index).filter(|_| patched.is_some());
     let dark = adw::StyleManager::default().is_dark();
     let (now, update) =
         wordcraft_gnome::update_page_screen(session, index, scale, dark, old.as_ref())?;
     shown.insert(index, now);
-    match (update, raster) {
+    match (update, patched) {
         (PageUpdate::Same, _) => {}
         (PageUpdate::Rows(first, image), Some(raster)) => raster.patch(first, image),
         (PageUpdate::Rows(_, image) | PageUpdate::Whole(image), _) => {
-            picture.set_paintable(Some(&page_paintable::new(image, size.0, size.1)));
+            let drawing = page_paintable::Drawing::of(picture);
+            let image = match &raster {
+                Some(raster) => match raster.replace(image, size, drawing) {
+                    Ok(()) => return Ok(()),
+                    Err(image) => image,
+                },
+                None => image,
+            };
+            picture.set_paintable(Some(&page_paintable::new(image, size.0, size.1, drawing)));
         }
     }
     Ok(())
@@ -233,14 +248,18 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
     for e in errors {
         ui.toasts.add_toast(toast(&e));
     }
-    // Once opening, typing or scrolling have been over for a while.
+    release_memory_later(ui);
+    update_status(ui);
+}
+
+/// Once opening, typing or scrolling have been over for a while.
+fn release_memory_later(ui: &Rc<Ui>) {
     ui.memory_release_pending.schedule(
         ui,
         std::time::Duration::from_secs(4),
         |ui| &ui.memory_release_pending,
         |_| wordcraft_gnome::memory::release_unused(),
     );
-    update_status(ui);
 }
 
 pub(super) fn refresh_thumbnails(ui: &Rc<Ui>) {
@@ -252,6 +271,7 @@ pub(super) fn refresh_thumbnails(ui: &Rc<Ui>) {
     {
         return;
     }
+    release_memory_later(ui);
     let adj = ui.thumbnails_scroll.vadjustment();
     let top = adj.value() - thumbnail_content_top(ui);
     let bottom = top + adj.page_size().max(600.0);

@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `27647373dde2845d4d82652395425b5b111f0e10` of
+- Engine/doc/render: `f3ac2a58fe265409e974a3f6fba39b31262cd849` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -98,6 +98,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Looks of pictures and picture bullets | Own; it goes with the kept pictures patch in `vendor/`: change both together. storytold/craft-libs#10335 and storytold/wordcraft#2645 are open for shadows and soft edges, and storytold/craft-libs#11067 for the bullets | Color changes, shadow, glow and soft edges that Word gives a picture are drawn, in PDF files too, and so are the pictures lists use as bullets, as tall as the bullet's font. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render tests |
 | Pattern fills and 3D looks | Own; it goes with the pattern fills patch in `vendor/`: change both together | Shapes are filled with Word's preset patterns, in PDF files too. The bevels of pictures and shapes are kept for saving and not drawn. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render and PDF tests |
 | Blank page before a section, and the non-breaking hyphen | Own, not proposed yet | An empty paragraph that only closes a section, after a page break, no longer starts a page of its own. A non-breaking hyphen is drawn with the hyphen of its font when the font has none. | The engine's layout tests |
+| Layout and drawing of only what a letter changes | Own, not proposed upstream yet | After an edit the layout starts at a checkpoint before it and stops where a page begins as it did; pages are shared (`crates/layout/src/reuse.rs`). `PageDraws` and `render_part` draw only what differs. A laid-out letter takes less than half the memory. | The engine's layout and render tests, `examples/page_updates.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
 | Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header; a page break inside a table row takes the header rows along. | The engine's tests |

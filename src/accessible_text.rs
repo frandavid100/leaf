@@ -11,7 +11,10 @@ use wordcraft_engine::Session;
 #[derive(Clone, Debug)]
 struct Paragraph {
     path: Path,
-    text: Arc<str>,
+    /// The paragraph's text, unless it is read as it is.
+    text: Option<Arc<str>>,
+    /// Where it starts in the text that is read, in bytes and in characters.
+    byte: usize,
     start: u32,
     len: u32,
     // Images read as words: their character in the paragraph and how many are read instead.
@@ -62,12 +65,17 @@ fn image_text(object: &InlineObject) -> Option<String> {
     })
 }
 
+/// Characters from one of `TextIndex::marks` to the next.
+const MARK: usize = 64;
+
 #[derive(Clone, Debug)]
 pub struct TextIndex {
     story: StoryRef,
     text: String,
-    // UTF-8 byte boundaries for AT-SPI's Unicode character offsets, including EOF.
-    bytes: Vec<u32>,
+    /// Where every `MARK`th character starts, to turn AT-SPI's character offsets into bytes and
+    /// back without a number kept for each letter of the document.
+    marks: Vec<u32>,
+    count: u32,
     paragraphs: Vec<Paragraph>,
     paths: BTreeMap<Path, usize>,
 }
@@ -84,7 +92,8 @@ impl Default for TextIndex {
         Self {
             story: StoryRef::Body,
             text: String::new(),
-            bytes: vec![0],
+            marks: vec![0],
+            count: 0,
             paragraphs: Vec::new(),
             paths: BTreeMap::new(),
         }
@@ -106,11 +115,12 @@ impl TextIndex {
                 out.text.push('\n');
                 count += 1;
             }
-            let start = count;
+            let (start, byte) = (count, out.text.len());
             let mut images = Vec::new();
             // Most paragraphs are read as they are. The whole document is read again on
             // every key, so they are taken in one piece.
-            let special = |c: char| matches!(c, OBJ | '\0' | '\u{000b}' | '\u{000c}' | '\u{000e}');
+            let special =
+                |c: char| matches!(c, OBJ | '\0' | '\n' | '\u{000b}' | '\u{000c}' | '\u{000e}');
             let plain = !p.text.contains(special);
             if plain {
                 out.text.push_str(&p.text);
@@ -139,23 +149,53 @@ impl TextIndex {
             out.paths.insert(path.clone(), out.paragraphs.len());
             out.paragraphs.push(Paragraph {
                 path,
-                text: Arc::from(p.text.as_str()),
+                text: (!plain).then(|| Arc::from(p.text.as_str())),
+                byte,
                 start,
                 len: count - start,
                 images,
             });
         }
-        out.bytes = Vec::with_capacity(count as usize + 1);
-        out.bytes
-            .extend(out.text.char_indices().map(|(i, _)| i as u32));
-        out.bytes.push(out.text.len() as u32);
+        out.count = count;
+        out.marks = out
+            .text
+            .char_indices()
+            .step_by(MARK)
+            .map(|(i, _)| i as u32)
+            .collect();
+        if out.marks.is_empty() {
+            out.marks.push(0);
+        }
         out
+    }
+    /// Where the character at `offset` starts; for the text's length, its end.
+    fn byte(&self, offset: u32) -> Option<usize> {
+        if offset >= self.count {
+            return (offset == self.count).then_some(self.text.len());
+        }
+        let from = *self.marks.get(offset as usize / MARK)? as usize;
+        let (at, _) = self
+            .text
+            .get(from..)?
+            .char_indices()
+            .nth(offset as usize % MARK)?;
+        Some(from + at)
+    }
+    /// The character that starts at `byte`, or the text's length for its end.
+    fn char_at(&self, byte: usize) -> u32 {
+        let mark = self
+            .marks
+            .partition_point(|m| *m as usize <= byte)
+            .saturating_sub(1);
+        let from = self.marks.get(mark).map_or(0, |m| *m as usize);
+        let more = self.text.get(from..byte).map_or(0, |t| t.chars().count());
+        (mark * MARK + more) as u32
     }
     pub fn text(&self) -> &str {
         &self.text
     }
     pub fn len(&self) -> u32 {
-        self.bytes.len().saturating_sub(1) as u32
+        self.count
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -165,15 +205,25 @@ impl TextIndex {
         if start > end {
             return None;
         }
-        self.text
-            .get(*self.bytes.get(start as usize)? as usize..*self.bytes.get(end as usize)? as usize)
+        self.text.get(self.byte(start)?..self.byte(end)?)
+    }
+    /// What the document has in a paragraph.
+    fn text_of<'a>(&'a self, p: &'a Paragraph) -> &'a str {
+        match &p.text {
+            Some(text) => text,
+            // It ends where the next one's line break is.
+            None => {
+                let rest = self.text.get(p.byte..).unwrap_or("");
+                rest.split('\n').next().unwrap_or(rest)
+            }
+        }
     }
     pub fn offset(&self, pos: &Pos) -> Option<u32> {
         if pos.story != self.story {
             return None;
         }
         let p = self.paragraphs.get(*self.paths.get(&pos.path)?)?;
-        Some(p.start + p.read_offset(p.text.get(..pos.off)?.chars().count() as u32))
+        Some(p.start + p.read_offset(self.text_of(p).get(..pos.off)?.chars().count() as u32))
     }
     pub fn position(&self, offset: u32) -> Option<Pos> {
         if offset > self.len() {
@@ -185,12 +235,12 @@ impl TextIndex {
             .saturating_sub(1);
         let p = self.paragraphs.get(index)?;
         let local = p.character((offset - p.start).min(p.len)).0 as usize;
-        let off = p
-            .text
+        let text = self.text_of(p);
+        let off = text
             .char_indices()
             .nth(local)
             .map(|(i, _)| i)
-            .unwrap_or(p.text.len());
+            .unwrap_or(text.len());
         Some(Pos {
             story: self.story,
             path: p.path.clone(),
@@ -238,12 +288,12 @@ impl TextIndex {
         let (start, end) = self.paragraph(offset)?;
         let text = self.contents(start, end)?;
         let mut starts = vec![0];
-        let base = self.bytes[start as usize] as usize;
-        starts.extend(text.unicode_word_indices().filter_map(|(i, _)| {
-            self.bytes
-                .binary_search(&((base + i) as u32))
-                .ok()
-                .map(|n| n as u32 - start)
+        // The words come in order: count on from the one before.
+        let (mut byte, mut chars) = (0, 0);
+        starts.extend(text.unicode_word_indices().map(|(i, _)| {
+            chars += text[byte..i].chars().count() as u32;
+            byte = i;
+            chars
         }));
         // An image is a word of its own, whatever its description says.
         let p = self.paragraph_at(start)?;
@@ -302,19 +352,16 @@ impl TextIndex {
         let (old, new) = (self.text.as_bytes(), next.text.as_bytes());
         let same = old.iter().zip(new).take_while(|(a, b)| a == b).count();
         // A character that only begins the same is a different one.
-        let prefix = self.bytes.partition_point(|b| *b as usize <= same) - 1;
-        let start = self.bytes[prefix] as usize;
+        let start = self.text.floor_char_boundary(same);
         let same = old[start..]
             .iter()
             .rev()
             .zip(new[start..].iter().rev())
             .take_while(|(a, b)| a == b)
             .count();
-        let first = self
-            .bytes
-            .partition_point(|b| (*b as usize) < old.len() - same);
-        let suffix = self.len() - first as u32;
-        let prefix = prefix as u32;
+        let prefix = self.char_at(start);
+        let first = self.text.ceil_char_boundary(old.len() - same);
+        let suffix = self.len() - self.char_at(first);
         Some(Change {
             start: prefix,
             old_end: self.len() - suffix,

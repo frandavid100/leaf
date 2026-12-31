@@ -198,7 +198,9 @@ pub(super) fn apply_user_edit(ui: &Rc<Ui>, edit: Edit) {
             if is_history {
                 after_history_change(ui);
             } else {
+                let outer = ui.typing.replace(true);
                 after_content_change(ui);
+                ui.typing.set(outer);
             }
         }
         Some(Ok(false)) | None => {}

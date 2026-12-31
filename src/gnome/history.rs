@@ -122,8 +122,8 @@ impl HistoryControls {
         }
     }
     /// `opening` when a list is about to be shown: its entries name the document's revision,
-    /// so they are always written again then. While closed they only follow the steps, because
-    /// writing menus again on every key slows typing down.
+    /// so they are always written again then, and only then or for another document: GTK
+    /// measures the whole window again for a menu that changes, open or not.
     pub(super) fn refresh(&self, ui: &Rc<Ui>, opening: bool) {
         let (undo, redo, identity) = ui
             .current
@@ -133,7 +133,8 @@ impl HistoryControls {
                 (
                     d.session.undo_labels(),
                     // Walk redo snapshots only when a history picker is actually open.
-                    if self.redo.popover().is_some_and(|p| p.is_visible())
+                    if opening
+                        || self.redo.popover().is_some_and(|p| p.is_visible())
                         || ui.document_menu_open.get()
                     {
                         engine_history::labels(&d.session, true)
@@ -164,29 +165,9 @@ impl HistoryControls {
         if !open && self.listed.borrow().as_ref() == Some(&listed) {
             return;
         }
-        self.listed.replace(Some(listed));
-        populate(&self.undo_model, &undo, identity, false);
-        if repeat {
-            self.redo_model.remove_all();
-            let history = ui.repeat_action.borrow();
-            for (index, label) in history.descriptions().iter().enumerate() {
-                let item = gio::MenuItem::new(Some(label), None);
-                item.set_action_and_target_value(
-                    Some("history.repeat"),
-                    Some(
-                        &(
-                            identity.0,
-                            identity.1,
-                            history.generation(),
-                            (index + 1) as u32,
-                        )
-                            .to_variant(),
-                    ),
-                );
-                self.redo_model.append_item(&item);
-            }
-        } else {
-            populate(&self.redo_model, &redo, identity, true);
+        let old = self.listed.replace(Some(listed));
+        if open || old.is_none_or(|old| old.0 != identity.0) {
+            self.write_menus(ui);
         }
         accessible_name(
             &self.redo,
@@ -211,17 +192,6 @@ impl HistoryControls {
                 ui.redo_button.set_child(Some(&history_icon(true)));
             }
         }
-        self.document_model.remove_all();
-        self.document_model
-            .append_submenu(Some(wordcraft_gnome::t!("Undo")), &self.undo_model);
-        self.document_model.append_submenu(
-            Some(if repeat {
-                wordcraft_gnome::t!("Repeat Last Action")
-            } else {
-                wordcraft_gnome::t!("Redo")
-            }),
-            &self.redo_model,
-        );
         ui.redo_button.set_sensitive(!redo.is_empty() || repeat);
         accessible_name(
             &ui.redo_button,
@@ -236,6 +206,50 @@ impl HistoryControls {
         } else {
             wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")
         })));
+    }
+    fn write_menus(&self, ui: &Rc<Ui>) {
+        let Some((document, undo, redo, repeated)) = self.listed.borrow().clone() else {
+            return;
+        };
+        let identity = document_identity(ui).unwrap_or_default();
+        if identity.0 != document {
+            return;
+        }
+        let repeat = repeated.is_some();
+        populate(&self.undo_model, &undo, identity, false);
+        if repeat {
+            self.redo_model.remove_all();
+            let history = ui.repeat_action.borrow();
+            for (index, label) in history.descriptions().iter().enumerate() {
+                let item = gio::MenuItem::new(Some(label), None);
+                item.set_action_and_target_value(
+                    Some("history.repeat"),
+                    Some(
+                        &(
+                            identity.0,
+                            identity.1,
+                            history.generation(),
+                            (index + 1) as u32,
+                        )
+                            .to_variant(),
+                    ),
+                );
+                self.redo_model.append_item(&item);
+            }
+        } else {
+            populate(&self.redo_model, &redo, identity, true);
+        }
+        self.document_model.remove_all();
+        self.document_model
+            .append_submenu(Some(wordcraft_gnome::t!("Undo")), &self.undo_model);
+        self.document_model.append_submenu(
+            Some(if repeat {
+                wordcraft_gnome::t!("Repeat Last Action")
+            } else {
+                wordcraft_gnome::t!("Redo")
+            }),
+            &self.redo_model,
+        );
     }
 }
 pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<HistoryControls> {
@@ -357,15 +371,16 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         chevron.set_tooltip_text(Some(title));
         let pop = gtk::PopoverMenu::from_model(Some(model));
         pop.insert_action_group("history", Some(&actions));
+        split.set_popover(Some(&pop));
+        // Before it shows, and not then: a menu written again loses the entry with the focus.
         let weak = Rc::downgrade(ui);
-        pop.connect_show(move |_| {
+        chevron.set_create_popup_func(move |_| {
             if let Some(ui) = weak.upgrade()
                 && let Some(h) = ui.history_controls.borrow().as_ref()
             {
                 h.refresh(&ui, true);
             }
         });
-        split.set_popover(Some(&pop));
         toolbar.append(split);
     }
     Rc::new(HistoryControls {

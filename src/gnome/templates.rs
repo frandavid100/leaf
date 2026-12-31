@@ -151,6 +151,7 @@ fn set_preview(slot: &gtk::Box, image: &wordcraft_gnome::PageImage) {
         },
         width,
         height,
+        page_paintable::Drawing::of(slot),
     );
     let picture = gtk::Picture::for_paintable(&paintable);
     picture.set_size_request(width, height);

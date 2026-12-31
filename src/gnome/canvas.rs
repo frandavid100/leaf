@@ -37,7 +37,7 @@ pub(super) mod document_canvas {
         impl ObjectImpl for DocumentCanvas {}
         impl WidgetImpl for DocumentCanvas {
             fn snapshot(&self, snapshot: &gtk::Snapshot) {
-                self.parent_snapshot(snapshot);
+                visible_children::snapshot_visible(self.obj().upcast_ref(), snapshot);
                 if let Some(ui) = self.ui.borrow().upgrade() {
                     snapshot_caret(&ui, self.obj().upcast_ref(), snapshot);
                 }

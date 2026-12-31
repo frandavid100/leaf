@@ -37,11 +37,8 @@ fn make(app: &Application) -> (Rc<Workspace>, Rc<Ui>) {
     let ui = selected_ui(&host).unwrap();
     (host, ui)
 }
-fn background(window: &ApplicationWindow, widget: &gtk::Widget) -> [u8; 4] {
-    let paintable = gtk::WidgetPaintable::new(Some(window));
-    let snapshot = gtk::Snapshot::new();
-    paintable.snapshot(&snapshot, window.width() as f64, window.height() as f64);
-    let node = snapshot.to_node().unwrap();
+async fn background(window: &ApplicationWindow, widget: &gtk::Widget) -> [u8; 4] {
+    let node = drawn(window).await;
     let image = window.renderer().unwrap().render_texture(&node, None);
     let bounds = widget.compute_bounds(window).unwrap();
     let x = (bounds.x() + bounds.width() * 0.25) as usize;
@@ -71,8 +68,8 @@ async fn selected_modes(ui: &Rc<Ui>, window: &ApplicationWindow) {
             assert!(active.is_active() && !inactive.is_active());
             assert!(active.state_flags().contains(gtk::StateFlags::CHECKED));
             assert_ne!(
-                background(window, active.upcast_ref()),
-                background(window, inactive.upcast_ref()),
+                background(window, active.upcast_ref()).await,
+                background(window, inactive.upcast_ref()).await,
                 "active mode lacks persistent background"
             );
             inactive.set_state_flags(gtk::StateFlags::PRELIGHT, false);

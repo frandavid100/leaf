@@ -61,6 +61,8 @@ pub(super) struct SpellReview {
     pub(super) toggle: gtk::ToggleButton,
     pub(super) list: gtk::ListBox,
     pub(super) status: gtk::Label,
+    /// What `status` says, or will when the Review panel opens.
+    status_text: Cell<&'static str>,
     pub(super) index: Cell<Option<usize>>,
     pub(super) issues: RefCell<Vec<ProofIssue>>,
     choices: RefCell<Vec<Vec<String>>>,
@@ -80,6 +82,23 @@ pub(super) struct SpellReview {
     cards: RefCell<Vec<(ProofIssue, Vec<String>, gtk::Widget)>>,
 }
 impl SpellReview {
+    /// Say how the check goes, at once if the panel is open. While it is closed nobody sees it,
+    /// and for a label that changes GTK measures the whole window again, twice for each letter.
+    fn show_status(&self, text: &'static str) {
+        self.status_text.set(text);
+        if !self.is_closed() {
+            self.status.set_visible(self.issues.borrow().is_empty());
+            self.status.set_text(text);
+        }
+    }
+    fn is_closed(&self) -> bool {
+        self.ui.upgrade().is_some_and(|ui| {
+            ui.review
+                .borrow()
+                .as_ref()
+                .is_some_and(|review| !review.is_open())
+        })
+    }
     pub(super) fn stop(&self) {
         if let Some(cancel) = self.worker_cancel.borrow_mut().take() {
             cancel.store(true, Ordering::Release);
@@ -115,23 +134,24 @@ impl SpellReview {
                         .as_ref()
                         .is_some_and(|old| Arc::ptr_eq(&old.styles, &d.session.doc.styles));
                 if let Some(old) = old.as_ref().filter(|_| same_doc) {
-                    for (index, issue) in self.issues.borrow().iter().enumerate() {
+                    // Moved, not copied: there can be thousands, and every key passes here.
+                    let mut old_choices = self.choices.take().into_iter();
+                    for issue in self.issues.take() {
+                        let choice = old_choices.next().unwrap_or_default();
                         let paragraph = old.para_at(&issue.start);
-                        let changed = paragraph != d.session.doc.para_at(&issue.start);
+                        let now = d.session.doc.para_at(&issue.start);
+                        // An untouched paragraph is shared by both documents.
+                        let changed = paragraph.map(std::ptr::from_ref)
+                            != now.map(std::ptr::from_ref)
+                            && paragraph != now;
                         // The same paragraph under the same rules has the same findings.
                         // Checking each one again on every key slows typing down.
                         if !changed && same_rules && paragraph.is_some() {
-                            choices.push(
-                                self.choices
-                                    .borrow()
-                                    .get(index)
-                                    .cloned()
-                                    .unwrap_or_default(),
-                            );
-                            retained.push(issue.clone());
+                            choices.push(choice);
+                            retained.push(issue);
                             continue;
                         }
-                        let Some(next) = proofing::remap_issue(old, &d.session.doc, issue) else {
+                        let Some(next) = proofing::remap_issue(old, &d.session.doc, &issue) else {
                             continue;
                         };
                         let key = Pos {
@@ -149,14 +169,15 @@ impl SpellReview {
                             .1
                             .contains(&next)
                         {
-                            choices.push(if changed {
+                            // Typing elsewhere in the paragraph leaves the word and its
+                            // language, and so its suggestions, as they were.
+                            let typed = same_rules
+                                && paragraph.map(|p| &p.text)
+                                    != d.session.doc.para_at(&next.start).map(|p| &p.text);
+                            choices.push(if changed && !typed {
                                 proofing::suggestions(&mut d.session, &next)
                             } else {
-                                self.choices
-                                    .borrow()
-                                    .get(index)
-                                    .cloned()
-                                    .unwrap_or_default()
+                                choice
                             });
                             retained.push(next);
                         }
@@ -182,8 +203,7 @@ impl SpellReview {
                     .set(Some((d.session.document_id(), d.session.rev())));
             }
         }
-        self.status.set_visible(self.issues.borrow().is_empty());
-        self.status.set_text(wordcraft_gnome::t!("Checking…"));
+        self.show_status(wordcraft_gnome::t!("Checking…"));
         if let Some(ui) = self.ui.upgrade() {
             if let Some(review) = ui.review.borrow().as_ref() {
                 review.schedule();
@@ -230,8 +250,7 @@ impl SpellReview {
             self.ignored.borrow_mut().clear();
         }
         let generation = self.generation.get();
-        self.status.set_visible(self.issues.borrow().is_empty());
-        self.status.set_text(wordcraft_gnome::t!("Checking…"));
+        self.show_status(wordcraft_gnome::t!("Checking…"));
         let (tx, rx) = std::sync::mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         self.worker_cancel.replace(Some(cancel.clone()));
@@ -298,8 +317,7 @@ impl SpellReview {
                         }
                         return glib::ControlFlow::Break;
                     }
-                    s.status
-                        .set_text(wordcraft_gnome::t!("The spelling check could not finish."));
+                    s.show_status(wordcraft_gnome::t!("The spelling check could not finish."));
                     s.identity.set(identity);
                     s.checked.set(identity);
                     if let Some(review) = ui.review.borrow().as_ref() {
@@ -315,30 +333,24 @@ impl SpellReview {
         }
     }
     pub(super) fn render_list(self: &Rc<Self>) {
+        self.show_status(self.status_text.get());
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
         if self.identity.get().is_none() {
             return;
         }
-        let issues = self.issues.borrow();
-        self.status.set_visible(issues.is_empty());
-        self.status.set_text(wordcraft_gnome::t!(
+        self.show_status(wordcraft_gnome::t!(
             "No corrections found in text with available proofing tools."
         ));
         self.status.set_tooltip_text(Some(wordcraft_gnome::t!(
             "Languages without installed dictionaries are skipped."
         )));
+        let issues = self.issues.borrow();
         let old_cards = self.cards.take();
         // A document can have thousands of findings, and their cards are only seen in the
         // Review panel, which asks for them again when it opens.
-        let closed = self.ui.upgrade().is_some_and(|ui| {
-            ui.review
-                .borrow()
-                .as_ref()
-                .is_some_and(|review| !review.is_open())
-        });
-        if closed {
+        if self.is_closed() {
             return;
         }
         let mut cards = Vec::new();
@@ -627,6 +639,7 @@ pub(super) fn install_spelling(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Sp
         toggle: toggle.clone(),
         list,
         status,
+        status_text: Cell::new(""),
         index: Cell::new(None),
         issues: RefCell::new(Vec::new()),
         choices: RefCell::new(Vec::new()),

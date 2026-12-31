@@ -470,12 +470,7 @@ pub(in crate::gnome) fn test(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appl
             Some(window.upcast_ref::<gtk::Root>())
         );
         assert!(prefs.width() <= window.width() && prefs.height() <= window.height());
-        let paintable = gtk::WidgetPaintable::new(Some(&window));
-        let snapshot = gtk::Snapshot::new();
-        paintable.snapshot(&snapshot, window.width() as f64, window.height() as f64);
-        let node = snapshot
-            .to_node()
-            .expect("parent window includes the integrated dialog");
+        let node = drawn(&window).await;
         let texture = window.renderer().unwrap().render_texture(&node, None);
         assert!(texture.width() > 0 && texture.height() > 0);
         // The shared diagnostic directory is writable inside the sandbox;

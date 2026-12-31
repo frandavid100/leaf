@@ -71,6 +71,24 @@ fn open_preferences(dialog: &adw::PreferencesDialog, row: &str) {
     adw::prelude::ActionRowExt::activate(&row);
 }
 
+/// What the window shows. GTK has nothing to give between asking for a frame, as the caret does
+/// when it starts to fade, and drawing it.
+async fn drawn(window: &ApplicationWindow) -> gtk::gsk::RenderNode {
+    for _ in 0..100 {
+        let snapshot = gtk::Snapshot::new();
+        gtk::WidgetPaintable::new(Some(window)).snapshot(
+            &snapshot,
+            window.width() as f64,
+            window.height() as f64,
+        );
+        if let Some(node) = snapshot.to_node() {
+            return node;
+        }
+        glib::timeout_future(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the window was not drawn");
+}
+
 /// The Text menu offers the font size only while it is out of the toolbar.
 fn place_font_size(ui: &Rc<Ui>, placement: wordcraft_gnome::toolbar::Placement) {
     let mut order = wordcraft_gnome::preferences::toolbar_placements("text");
