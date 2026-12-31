@@ -63,6 +63,11 @@ pub(super) fn run() {
     // keep their own process, so several of them and a normal Leaf can run at once.
     let new_window = diagnostics::flag(NEW_WINDOW);
     let shared = !diagnostics::any_flag(|flag| flag.starts_with("--") && flag != NEW_WINDOW);
+    // GTK writes the application menu as it starts, so its translations have to be found before.
+    #[cfg(target_os = "macos")]
+    if adw::init().is_ok() {
+        wordcraft_gnome::i18n::use_packaged_toolkit_catalogs();
+    }
     let app = Application::builder()
         .application_id(app_id())
         .flags(if shared {
@@ -229,7 +234,10 @@ pub(super) fn run() {
         glib::ExitCode::SUCCESS
     });
     if cfg!(target_os = "macos") {
-        app.connect_open(|app, files, _| receive(app, false, files));
+        app.connect_open(|app, files, _| {
+            receive(app, false, files);
+            glib::MainContext::default().wakeup();
+        });
     }
     app.run_with_args(&arguments);
 }
@@ -255,6 +263,8 @@ fn system_menu(app: &Application) {
                 None if name == "quit" => app.quit(),
                 None => {}
             }
+            // A message from the system does not wake the loop that shows the question.
+            glib::MainContext::default().wakeup();
         });
         app.add_action(&action);
     }
