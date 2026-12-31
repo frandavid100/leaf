@@ -76,6 +76,27 @@ version of that same branch installed from a bundle. The FlatPark branch may
 also be installed; using `--branch=alpha` explicitly selects the candidate. To
 go back, reinstall the previous published bundle.
 
+## Testing beside the installed Leaf
+
+Test versions for David go in a package of their own, "Leaf Prueba" ("Leaf Test" in
+English), that doesn't replace the one from FlatPark. Its identifier is
+`io.github.frandavid100.leaf.Devel`: it has its own icon and striped header bar, its own
+settings and recovery copies, and it can be open at the same time as the published
+one. It declares no file types, so it never becomes the default application; Files
+still offers it in Open With, among all the applications.
+
+`packaging/devel-bundle.sh` makes it in a few seconds, from an executable just built
+or from the FlatPark archive of a candidate, whose executable it doesn't change:
+
+```sh
+packaging/devel-bundle.sh target/release/wordcraft-gnome
+packaging/devel-bundle.sh Leaf-0.1.0-beta.2-flatpark-x86_64.tar.xz
+```
+
+The result is `dist/Leaf-test-VERSION-ARCHITECTURE.flatpak`. Installing another one
+updates the test version. The test package is never attached to a release. A program
+older than this package can't be converted, and the script says so.
+
 The candidate's checks must cover the changes listed in its notes and the
 documents where the problems appeared. A failure produces another candidate,
 with a new source, run and checksums.

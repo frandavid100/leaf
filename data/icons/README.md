@@ -13,6 +13,8 @@ the same quill, so it no longer resembles the generic edit symbol.
   full-color source, transparent, no embedded fonts, rasters or external resources.
 - `hicolor/symbolic/apps/io.github.frandavid100.leaf-symbolic.svg`: exact approved
   16×16 monochrome companion, recolored by the native icon theme.
+- `devel/io.github.frandavid100.leaf.Devel.svg`: the same drawing with the yellow and
+  black stripes of GNOME's test versions, only for the test package.
 - `packaging/windows/leaf.ico`: rasterized from the approved full-color source;
   updating this source does not publish a new Windows package.
 

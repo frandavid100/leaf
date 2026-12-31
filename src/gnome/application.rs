@@ -64,7 +64,7 @@ pub(super) fn run() {
     let new_window = diagnostics::flag(NEW_WINDOW);
     let shared = !diagnostics::any_flag(|flag| flag.starts_with("--") && flag != NEW_WINDOW);
     let app = Application::builder()
-        .application_id(APP_ID)
+        .application_id(app_id())
         .flags(if shared {
             // A Mac sends the documents opened from Finder in a message, not as arguments, and GTK
             // only passes it on to an application with this flag.
@@ -91,7 +91,7 @@ pub(super) fn run() {
             }
             icons.add_search_path(Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons"));
         }
-        gtk::Window::set_default_icon_name(APP_ID);
+        gtk::Window::set_default_icon_name(app_id());
         apply_theme(wordcraft_gnome::preferences::theme());
     });
     app.connect_activate(move |app| {

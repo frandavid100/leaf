@@ -155,6 +155,10 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
         .default_width(if narrow { 640 } else { 1140 })
         .default_height(if narrow { 600 } else { 840 })
         .build();
+    if app_id() == DEVEL_ID {
+        // GNOME's striped header bar for test versions.
+        window.add_css_class("devel");
+    }
     // Diagnostics expect the standard size.
     let remember_size = !diagnostics::any_flag(|flag| flag.starts_with("--"));
     if remember_size && let Some(size) = wordcraft_gnome::preferences::window_size() {

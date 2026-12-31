@@ -16,6 +16,14 @@ grants), the notice waits until the window is active again; saving always looks.
 
 A document saved with Save As in Markdown stayed marked as unsaved. Now that file is its own.
 
+## 31/12/2026 — test versions beside the published one
+
+`packaging/devel-bundle.sh` makes "Leaf Prueba", a Flatpak with its own identifier, icon,
+settings and recovery copies, from any executable or candidate. The program learns which
+of the two it is from `FLATPAK_ID` (`app_id()` in `src/gnome/mod.rs`), so both packages carry
+the same executable. The published packages don't change.
+[How to use it](docs/CANDIDATES.md#testing-beside-the-installed-leaf).
+
 ## 31/12/2026 — typing speed and memory, in beta.2
 
 In a document of 142 pages and without a graphics card, a letter is seen in 5 ms (134 in beta.1)
@@ -548,10 +556,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-beta.1
+## Latest verified release: 0.1.0-beta.2
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.1). Closed issues: none.
-Still open: #348, #376, #377, #378, #379.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.2). Closed issues: none.
+Still open: #348, #376, #377, #378, #379, #384, #392, #393.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
