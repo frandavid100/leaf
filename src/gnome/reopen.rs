@@ -46,7 +46,6 @@ fn reopen(host: &Rc<Workspace>) {
 
 /// The tab shows this file from now on.
 pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
-    matches_disk(ui, path);
     recent::remember(path);
     // Plain text keeps no path in the engine, which would let it be overwritten.
     ui.source_path.replace(Some(path.to_path_buf()));

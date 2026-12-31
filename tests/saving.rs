@@ -3,7 +3,8 @@ use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_gnome::{
     formatting::{self, Format},
-    saving, selection,
+    saving::{self, OnDisk},
+    selection,
 };
 
 #[test]
@@ -112,4 +113,77 @@ fn a_write_that_does_not_fit_leaves_the_file_as_it_was() {
     }
     let left = std::fs::read_dir(folder.path()).unwrap().count();
     assert_eq!(left, 3, "no half-written file stays");
+}
+
+/// A document in a file, and another program's version of that file.
+fn shared(name: &str) -> (std::path::PathBuf, Session, impl Fn(&str)) {
+    let dir = std::env::temp_dir().join(format!("leaf-disk-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    let theirs = path.clone();
+    let write = move |text: &str| {
+        saving::save(&mut Session::new(Document::from_text(text)), &theirs).unwrap();
+    };
+    write("Original");
+    let session = wordcraft_gnome::open_document(&path).unwrap();
+    (path, session, write)
+}
+
+fn body(path: &std::path::Path) -> String {
+    let session = wordcraft_gnome::open_document(path).unwrap();
+    session.doc.plain_text(StoryRef::Body).trim_end().to_owned()
+}
+
+#[test]
+fn an_unattended_save_leaves_what_another_program_wrote() {
+    for name in ["a.docx", "a.odt", "a.md", "a.rtf"] {
+        let (path, mut s, write) = shared(name);
+        let type_in = |s: &mut Session, text: &str| {
+            s.run("text.insert", &json!({"text": text})).unwrap();
+        };
+        assert_eq!(saving::on_disk(&s), OnDisk::Same, "{name}");
+        type_in(&mut s, "Mine ");
+        saving::save_unattended(&mut s, &path).unwrap();
+        assert_eq!(body(&path), "Mine Original", "{name}");
+        assert_eq!(saving::on_disk(&s), OnDisk::Same, "{name}");
+
+        write("Written by another program");
+        type_in(&mut s, "later ");
+        assert_eq!(saving::on_disk(&s), OnDisk::Changed, "{name}");
+        assert!(saving::save_unattended(&mut s, &path).is_err());
+        assert_eq!(body(&path), "Written by another program", "{name}");
+        assert!(s.dirty);
+
+        // The user can still save, and that is the file from then on.
+        saving::save(&mut s, &path).unwrap();
+        assert_eq!(body(&path), "Mine later Original", "{name}");
+        type_in(&mut s, "again ");
+        saving::save_unattended(&mut s, &path).unwrap();
+        assert_eq!(body(&path), "Mine later again Original", "{name}");
+
+        // A file that was moved or deleted is not put back.
+        std::fs::remove_file(&path).unwrap();
+        type_in(&mut s, "end ");
+        assert_eq!(saving::on_disk(&s), OnDisk::Gone, "{name}");
+        assert!(saving::save_unattended(&mut s, &path).is_err());
+        assert!(!path.exists() && s.dirty, "{name}");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+}
+
+/// Automatic saving goes on in the new file after Save As, in every format.
+#[test]
+fn an_unattended_save_follows_the_document_to_another_file() {
+    let (path, mut s, _) = shared("start.docx");
+    for name in ["b.md", "b.rtf", "b.odt", "b.docx"] {
+        let other = path.with_file_name(name);
+        s.run("text.insert", &json!({"text": "x"})).unwrap();
+        saving::save(&mut s, &other).unwrap();
+        assert!(!s.dirty, "{name}");
+        s.run("text.insert", &json!({"text": "y"})).unwrap();
+        saving::save_unattended(&mut s, &other).unwrap();
+        assert!(!s.dirty && body(&other).contains("xy"), "{name}");
+    }
+    assert_eq!(body(&path), "Original");
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

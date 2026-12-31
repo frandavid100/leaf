@@ -493,7 +493,6 @@ pub(super) fn build_tab(
         restoring: Cell::new(false),
         autosave_error: RefCell::new(None),
         pending_tab_close: RefCell::new(None),
-        disk_stamp: Cell::new(None),
         save_path: RefCell::new(None),
         simple: Default::default(),
         source_path: RefCell::new(None),

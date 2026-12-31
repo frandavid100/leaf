@@ -1,5 +1,16 @@
 # Current state of Leaf
 
+## 31/12/2026 — files that another program changes, after beta.1
+
+Automatic saving no longer writes over a file that another program changed, moved or deleted while
+it was open. It stops, the banner of a document that isn't being saved says why, and the changes go
+to a recovery copy, as they now do after any other failed automatic save. Save writes the file as
+before, and automatic saving goes on from there. `saving::on_disk` says what happened to the file;
+the stamp is the engine's `Session::disk_stamp`, and Leaf keeps none of its own. Still missing:
+warning as soon as the file changes, and asking before Save writes over it. Issue #392.
+
+A document saved with Save As in Markdown stayed marked as unsaved. Now that file is its own.
+
 ## 31/12/2026 — typing speed and memory, after beta.1
 
 In a document of 142 pages and without a graphics card, a letter is seen in 5 ms (134 in beta.1)

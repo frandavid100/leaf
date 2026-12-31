@@ -190,8 +190,13 @@ pub(super) fn choose_export(ui: &Rc<Ui>, parent: &ApplicationWindow, format: &'s
 }
 
 pub(super) fn export(ui: &Rc<Ui>, path: &Path, format: &str) {
-    let result = match ui.current.borrow().as_ref() {
-        Some(doc) => wordcraft_gnome::saving::export_as(&doc.session, path, format),
+    let result = match ui.current.borrow_mut().as_mut() {
+        Some(doc) => wordcraft_gnome::saving::export_as(&doc.session, path, format).inspect(|()| {
+            // Over the document's own file, this is not another program's change.
+            if doc.session.path.as_deref() == Some(path) {
+                doc.session.disk_stamp = wordcraft_engine::io::file_stamp(path);
+            }
+        }),
         None => return,
     };
     let text = match result {

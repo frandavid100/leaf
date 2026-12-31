@@ -624,6 +624,9 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
     // document-file mode needs it, and reused while the document is unchanged.
     let preservation = RefCell::new(None);
     let left_out = simple_format::Check::default();
+    // Why the last automatic save failed. It is tried again when its turn comes; meanwhile the
+    // changes go to a recovery copy.
+    let failed: RefCell<Option<(u64, PathBuf, String)>> = RefCell::new(None);
     let source = glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
         let Some(ui) = weak.upgrade() else {
             return glib::ControlFlow::Break;
@@ -669,7 +672,17 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                     }
                     _ => None,
                 };
+                let document = doc.session.document_id();
+                let still = mode == 2
+                    && ui.dirty.get()
+                    && failed.borrow().as_ref().is_some_and(|(id, file, _)| {
+                        *id == document && Some(file) == path.as_ref()
+                    });
+                if !still {
+                    failed.take();
+                }
                 if mode == 1
+                    || still
                     || (mode == 2 && path.is_none())
                     || (mode == 2 && blocked.is_some())
                     || ui.restoring.get()
@@ -692,18 +705,23 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                 if mode == 2 && ui.dirty.get() && blocked.is_none() && ticks.get() % 30 == 0 {
                     if let Some(path) = path {
                         let revision = doc.session.rev();
-                        match wordcraft_gnome::saving::save(&mut doc.session, &path) {
+                        match wordcraft_gnome::saving::save_unattended(&mut doc.session, &path) {
                             Ok(()) => {
-                                matches_disk(&ui, &path);
+                                failed.take();
                                 ui.save_path.replace(Some(path.clone()));
                                 saved_in = Some(path);
                                 doc.session.finish_recovery();
                                 saved = true;
                                 saved_derived = doc.session.rev() != revision;
                             }
-                            Err(e) => error = Some(e),
+                            Err(e) => {
+                                failed.replace(Some((doc.session.document_id(), path, e)));
+                            }
                         }
                     }
+                }
+                if let Some((_, _, e)) = failed.borrow().as_ref() {
+                    error = Some(e.clone());
                 }
                 if let Some(e) = doc.session.recovery_error() {
                     error = Some(e.to_string());

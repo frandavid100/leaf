@@ -126,7 +126,6 @@ pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     };
     result?;
     ui.save_path.replace(Some(path.to_path_buf()));
-    matches_disk(ui, path);
     recent::remember(path);
     losses::saved(ui, path);
     if derived_changed {
@@ -449,18 +448,6 @@ fn write_choice(ui: &Rc<Ui>, parent: &ApplicationWindow, path: &Path, done: Box<
     }
 }
 
-type DiskStamp = (u64, std::time::SystemTime);
-
-fn disk_stamp(path: &Path) -> Option<DiskStamp> {
-    let file = std::fs::metadata(path).ok()?;
-    Some((file.len(), file.modified().ok()?))
-}
-
-/// The tab now matches the file: recognize it if it is opened again.
-pub(super) fn matches_disk(ui: &Ui, path: &Path) {
-    ui.disk_stamp.set(disk_stamp(path));
-}
-
 pub(super) fn document_path(ui: &Ui) -> Option<PathBuf> {
     ui.save_path
         .borrow()
@@ -471,12 +458,13 @@ pub(super) fn document_path(ui: &Ui) -> Option<PathBuf> {
 /// The tab that already shows this file, unless another program changed the file since.
 fn already_open(path: &Path) -> Option<(Rc<Workspace>, Rc<Ui>)> {
     let target = path.canonicalize().ok()?;
-    let stamp = disk_stamp(path)?;
+    let stamp = wordcraft_engine::io::file_stamp(path)?;
     let hosts = WORKSPACES.with(|hosts| hosts.borrow().clone());
     hosts.into_iter().find_map(|host| {
         let ui = host.docs.borrow().iter().find_map(|(_, ui)| {
             let same = document_path(ui)?.canonicalize().ok()? == target;
-            (same && !ui.closed.get() && ui.disk_stamp.get() == Some(stamp)).then(|| ui.clone())
+            let read = ui.current.borrow().as_ref()?.session.disk_stamp;
+            (same && !ui.closed.get() && read == Some(stamp)).then(|| ui.clone())
         })?;
         Some((host, ui))
     })

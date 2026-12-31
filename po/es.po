@@ -4972,6 +4972,12 @@ msgstr "Texto del archivo que Leaf no muestra"
 msgid "The password: anyone can read the file"
 msgstr "La contraseña: cualquiera podrá leer el archivo"
 
+msgid "Another program has changed the file."
+msgstr "Otro programa ha cambiado el archivo."
+
+msgid "The file is no longer in its folder."
+msgstr "El archivo ya no está en su carpeta."
+
 msgid "This format cannot keep all of the document. Save it to see what would be left out."
 msgstr "Este formato no puede conservar todo el documento. Guárdalo para ver qué quedaría fuera."
 
