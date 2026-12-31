@@ -20,6 +20,9 @@ pub(super) struct Current {
     /// What the raster of each painted page shows, and which ones are from before an edit.
     pub(super) shown_pages: std::collections::HashMap<usize, wordcraft_gnome::ShownPage>,
     pub(super) edited_pages: HashSet<usize>,
+    /// The layout that the painted pages are from. Not only edits change it: a misspelled word
+    /// is underlined when the caret leaves it.
+    pub(super) painted_layout: std::sync::Weak<wordcraft_engine::layout::DocLayout>,
     pub(super) shown_thumbs: std::collections::HashMap<usize, wordcraft_gnome::ShownPage>,
     pub(super) edited_thumbs: HashSet<usize>,
     pub(super) painted_thumbs: HashSet<usize>,
@@ -31,6 +34,13 @@ pub(super) struct Current {
 }
 
 impl Current {
+    /// Whether the painted pages are from an earlier layout.
+    pub(super) fn pages_outdated(&mut self) -> bool {
+        !std::ptr::eq(
+            self.painted_layout.as_ptr(),
+            std::sync::Arc::as_ptr(&self.session.layout()),
+        )
+    }
     pub(super) fn page_zoom(&self, page: usize) -> f32 {
         self.page_scales.get(page).copied().unwrap_or(self.zoom)
     }

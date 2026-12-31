@@ -2809,7 +2809,7 @@ msgstr ""
 msgid "Missing; fallback information unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1014 src/gnome/adaptive.rs:1170 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:230 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
+#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1014 src/gnome/adaptive.rs:1170 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:234 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
 msgid "Mixed"
 msgstr ""
 
@@ -3549,7 +3549,7 @@ msgstr ""
 msgid "Recovery did not finish in time."
 msgstr ""
 
-#: src/gnome/view.rs:700
+#: src/gnome/view.rs:704
 msgid "Recovery: {e}"
 msgstr ""
 
@@ -4845,7 +4845,7 @@ msgstr ""
 msgid "The document changed. Reopen the font list."
 msgstr ""
 
-#: src/gnome/view.rs:712
+#: src/gnome/view.rs:716
 msgid "The document contains no pages"
 msgstr ""
 
@@ -5653,7 +5653,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:833
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:837
 msgid "{current} of {total}"
 msgstr ""
 

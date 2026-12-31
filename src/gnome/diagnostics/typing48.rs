@@ -60,6 +60,21 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         })
         .await;
 
+        // A misspelled word is underlined, also on screen, when the caret leaves it.
+        {
+            let mut current = ui.current.borrow_mut();
+            let session = &mut current.as_mut().unwrap().session;
+            wordcraft_gnome::proofing_defaults::apply(session, "es-ES", true).unwrap();
+        }
+        after_content_change(&ui);
+        apply_user_edit(&ui, Edit::Insert(" qqqtypedzz".into()));
+        glib::timeout_future(std::time::Duration::from_millis(400)).await;
+        let painted = || ui.current.borrow().as_ref().unwrap().painted_layout.clone();
+        let typing = painted();
+        selected_command(&ui, "left", false);
+        assert!(!typing.ptr_eq(&painted()), "the page is drawn again");
+        assert!(!ui.current.borrow_mut().as_mut().unwrap().pages_outdated());
+
         selected_command(&ui, "docStart", false);
         glib::timeout_future(std::time::Duration::from_millis(400)).await;
         assert_eq!(ui.scroll.vadjustment().value(), 0.0);
