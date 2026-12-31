@@ -1,5 +1,7 @@
 # Beta.2: faster typing in long documents, with less memory
 
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
+
 ## Contents
 
 | PR | Change |

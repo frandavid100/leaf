@@ -1,5 +1,11 @@
 # Current decisions
 
+## Published and verified automatically: 0.1.0-beta.2
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## Published and verified automatically: 0.1.0-beta.1
 
 The candidate's exact bytes are published after passing every native and
