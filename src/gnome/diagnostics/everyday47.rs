@@ -63,13 +63,23 @@ async fn files(host: &Rc<Workspace>, folder: &Path) {
     settle().await;
     assert_eq!(host.tabs.n_pages(), 2, "saving keeps the tab recognized");
 
-    // Another program's version is not hidden behind the older tab.
+    // Another program's version is offered in the tab that shows the file.
     let mut other = Session::new(wordcraft_doc::Document::from_text("changed outside Leaf"));
     wordcraft_gnome::saving::save(&mut other, &first).unwrap();
     open_path(host, &first);
     settle().await;
-    assert_eq!(host.tabs.n_pages(), 3);
-    assert_eq!(body(&selected_ui(host).unwrap()), "changed outside Leaf");
+    assert_eq!(host.tabs.n_pages(), 2);
+    let shown = selected_ui(host).unwrap();
+    assert!(shown.notices.shows(notices::Kind::Changed));
+    shown
+        .notices
+        .banner()
+        .emit_by_name::<()>("button-clicked", &[]);
+    until("the reloaded document", || {
+        body(&shown) == "changed outside Leaf"
+    })
+    .await;
+    assert!(!shown.notices.shows(notices::Kind::Changed));
 
     until("the recent documents", || recent_labels().len() == 2).await;
     let labels = recent_labels();

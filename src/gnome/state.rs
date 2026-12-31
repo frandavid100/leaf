@@ -51,6 +51,7 @@ pub(super) struct Ui {
     pub(super) current: RefCell<Option<Current>>,
     pub(super) forms: forms::Forms,
     pub(super) losses: losses::Losses,
+    pub(super) disk: disk_watch::Watch,
     pub(super) toc_cache: RefCell<TocCache>,
     pub(super) clipboard_read: RefCell<Option<glib::JoinHandle<()>>>,
     pub(super) printing: PrintState,

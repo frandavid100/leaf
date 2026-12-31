@@ -58,6 +58,7 @@ pub(super) fn release_document(ui: &Rc<Ui>) {
         source.remove();
     }
     ui.printing.cancel();
+    ui.disk.stop();
     let spelling = ui.spelling.borrow_mut().take();
     if let Some(s) = spelling {
         s.stop();
@@ -182,6 +183,7 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
     });
     WORKSPACES.with(|v| v.borrow_mut().push(host.clone()));
     lifecycle_track(&host);
+    disk_watch::install(&host);
     {
         let weak = Rc::downgrade(&host);
         window.connect_destroy(move |_| {
@@ -640,6 +642,13 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             0 if !diagnostics::any_flag(|flag| flag.starts_with("--")) => 1,
             mode => mode,
         };
+        let due = mode == 2 && ui.dirty.get() && (ticks.get() + 1) % 30 == 0;
+        // The notice of a file that another program changed says that this is paused.
+        let paused = if due || !disk_watch::is_current(&ui) {
+            disk_watch::check(&ui)
+        } else {
+            ui.notices.shows(notices::Kind::Changed)
+        };
         let mut reloaded = false;
         let mut saved = false;
         let mut saved_derived = false;
@@ -674,6 +683,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                 };
                 let document = doc.session.document_id();
                 let still = mode == 2
+                    && !paused
                     && ui.dirty.get()
                     && failed.borrow().as_ref().is_some_and(|(id, file, _)| {
                         *id == document && Some(file) == path.as_ref()
@@ -683,6 +693,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                 }
                 if mode == 1
                     || still
+                    || paused
                     || (mode == 2 && path.is_none())
                     || (mode == 2 && blocked.is_some())
                     || ui.restoring.get()
@@ -702,7 +713,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                 if mode == 2 && ui.dirty.get() && blocked.is_some() {
                     error = blocked.map(str::to_string);
                 }
-                if mode == 2 && ui.dirty.get() && blocked.is_none() && ticks.get() % 30 == 0 {
+                if due && blocked.is_none() && !paused {
                     if let Some(path) = path {
                         let revision = doc.session.rev();
                         match wordcraft_gnome::saving::save_unattended(&mut doc.session, &path) {
@@ -772,6 +783,7 @@ pub(super) fn sync_tab(ui: &Rc<Ui>) {
     let path = document_path(ui);
     if ui.folder.borrow().0 != path {
         let label = path.as_deref().map(windows::folder_label);
+        disk_watch::follow(ui, path.as_deref());
         ui.folder.replace((path, label.unwrap_or_default()));
     }
     let folder = ui.folder.borrow().1.clone();

@@ -496,6 +496,7 @@ pub(super) fn build_tab(
         save_path: RefCell::new(None),
         simple: Default::default(),
         source_path: RefCell::new(None),
+        disk: disk_watch::Watch::default(),
         spelling: RefCell::new(None),
         format_toolbar,
         adaptive: RefCell::new(None),

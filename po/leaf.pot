@@ -181,8 +181,16 @@ msgstr ""
 msgid "Another Document…"
 msgstr ""
 
-#: src/saving.rs:48
-msgid "Another program has changed the file."
+#: src/gnome/disk_watch.rs:191
+msgid "Another program has changed the file since you opened it. If you overwrite it, those changes will be lost. Save a copy to keep both versions."
+msgstr ""
+
+#: src/gnome/disk_watch.rs:113 src/saving.rs:45
+msgid "Another program has changed this file"
+msgstr ""
+
+#: src/gnome/disk_watch.rs:111
+msgid "Another program has changed this file. Automatic saving is paused."
 msgstr ""
 
 #: src/gnome/picture_controls.rs:936 src/gnome/tables.rs:504
@@ -273,7 +281,7 @@ msgstr ""
 msgid "Author"
 msgstr ""
 
-#: src/gnome/workspace.rs:360
+#: src/gnome/workspace.rs:362
 msgid "Author Name"
 msgstr ""
 
@@ -289,7 +297,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/gnome/workspace.rs:574
+#: src/gnome/workspace.rs:576
 msgid "Automatic Capitals"
 msgstr ""
 
@@ -477,7 +485,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:91 src/gnome/files.rs:286 src/gnome/files.rs:416 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:399
+#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/disk_watch.rs:143 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:91 src/gnome/files.rs:287 src/gnome/files.rs:417 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:399
 msgid "Cancel"
 msgstr ""
 
@@ -637,7 +645,7 @@ msgstr ""
 msgid "Choose a Dictionary Folder"
 msgstr ""
 
-#: src/gnome/file_actions.rs:177 src/gnome/files.rs:352 src/gnome/pdf_dialog.rs:138 src/gnome/picture_controls.rs:433 src/gnome/template_save.rs:34
+#: src/gnome/file_actions.rs:177 src/gnome/files.rs:353 src/gnome/pdf_dialog.rs:138 src/gnome/picture_controls.rs:433 src/gnome/template_save.rs:34
 msgid "Choose a Local File"
 msgstr ""
 
@@ -733,7 +741,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:177 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:558 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:182
+#: src/gnome/application.rs:177 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:559 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:182
 msgid "Close"
 msgstr ""
 
@@ -933,7 +941,7 @@ msgstr ""
 msgid "Corrections"
 msgstr ""
 
-#: src/gnome/workspace.rs:442
+#: src/gnome/workspace.rs:444
 msgid "Corrections While Typing"
 msgstr ""
 
@@ -969,7 +977,7 @@ msgstr ""
 msgid "Could Not Open the Font Viewer"
 msgstr ""
 
-#: src/gnome/files.rs:552
+#: src/gnome/files.rs:553
 msgid "Could Not Open “{name}”"
 msgstr ""
 
@@ -997,7 +1005,7 @@ msgstr ""
 msgid "Could Not Save"
 msgstr ""
 
-#: src/gnome/workspace.rs:406
+#: src/gnome/workspace.rs:408
 msgid "Could Not Save Preferences: {e}"
 msgstr ""
 
@@ -1057,7 +1065,7 @@ msgstr ""
 msgid "Ctrl+click to open a link"
 msgstr ""
 
-#: src/gnome/workspace.rs:572
+#: src/gnome/workspace.rs:574
 msgid "Curly Quotes"
 msgstr ""
 
@@ -1341,6 +1349,10 @@ msgstr ""
 msgid "Discard Recovery?"
 msgstr ""
 
+#: src/gnome/disk_watch.rs:226
+msgid "Discard and Reload"
+msgstr ""
+
 #: src/gnome/templates.rs:561
 msgid "Discard recovery of “{name}”"
 msgstr ""
@@ -1389,7 +1401,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:112 src/gnome/files.rs:570 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:112 src/gnome/files.rs:571 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -1429,7 +1441,7 @@ msgstr ""
 msgid "Document protection prevents changing header/footer settings"
 msgstr ""
 
-#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:214 src/gnome/menus.rs:831 src/gnome/tab.rs:823
+#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:214 src/gnome/menus.rs:831 src/gnome/tab.rs:824
 msgid "Documents"
 msgstr ""
 
@@ -1861,7 +1873,7 @@ msgstr ""
 msgid "Following Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:486 src/gnome/workspace.rs:501 src/history.rs:226 src/toolbar.rs:145
+#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:488 src/gnome/workspace.rs:503 src/history.rs:226 src/toolbar.rs:145
 msgid "Font"
 msgstr ""
 
@@ -1877,7 +1889,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:504 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
+#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:506 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
 msgid "Font Size"
 msgstr ""
 
@@ -1973,7 +1985,7 @@ msgstr ""
 msgid "Galician"
 msgstr ""
 
-#: src/gnome/workspace.rs:356
+#: src/gnome/workspace.rs:358
 msgid "General"
 msgstr ""
 
@@ -2261,7 +2273,7 @@ msgstr ""
 msgid "Include .pdf in the file name"
 msgstr ""
 
-#: src/saving.rs:144 src/saving.rs:166
+#: src/saving.rs:141 src/saving.rs:163
 msgid "Include .rtf, .md, .html or .txt in the file name"
 msgstr ""
 
@@ -2453,7 +2465,7 @@ msgstr ""
 msgid "Invert"
 msgstr ""
 
-#: src/saving.rs:114
+#: src/saving.rs:111
 msgid "It is not certain that the document was saved. Save a copy to be sure."
 msgstr ""
 
@@ -2545,7 +2557,7 @@ msgstr ""
 msgid "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
 msgstr ""
 
-#: src/gnome/workspace.rs:415
+#: src/gnome/workspace.rs:417
 msgid "Language, font and templates"
 msgstr ""
 
@@ -2569,7 +2581,7 @@ msgstr ""
 msgid "Leaf Help"
 msgstr ""
 
-#: src/gnome/workspace.rs:395
+#: src/gnome/workspace.rs:397
 msgid "Leaf always keeps a copy to recover your work after a problem"
 msgstr ""
 
@@ -2609,7 +2621,7 @@ msgstr ""
 msgid "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
 msgstr ""
 
-#: src/gnome/files.rs:502
+#: src/gnome/files.rs:503
 msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
 msgstr ""
 
@@ -2705,7 +2717,7 @@ msgstr ""
 msgid "Links"
 msgstr ""
 
-#: src/gnome/workspace.rs:577
+#: src/gnome/workspace.rs:579
 msgid "Links from Web Addresses"
 msgstr ""
 
@@ -2725,7 +2737,7 @@ msgstr ""
 msgid "List Level"
 msgstr ""
 
-#: src/gnome/workspace.rs:575
+#: src/gnome/workspace.rs:577
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
@@ -2905,11 +2917,11 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:876 src/gnome/templates.rs:656 src/gnome/workspace.rs:343
+#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:656 src/gnome/workspace.rs:345
 msgid "New Document"
 msgstr ""
 
-#: src/gnome/workspace.rs:414
+#: src/gnome/workspace.rs:416
 msgid "New Documents"
 msgstr ""
 
@@ -2993,7 +3005,7 @@ msgstr ""
 msgid "No Matches"
 msgstr ""
 
-#: src/gnome/diagnostics/everyday47.rs:88 src/gnome/recent.rs:54
+#: src/gnome/diagnostics/everyday47.rs:98 src/gnome/recent.rs:54
 msgid "No Recent Documents"
 msgstr ""
 
@@ -3165,7 +3177,7 @@ msgstr ""
 msgid "Open Containing Folder"
 msgstr ""
 
-#: src/gnome/tab.rs:821
+#: src/gnome/tab.rs:822
 msgid "Open Document"
 msgstr ""
 
@@ -3189,7 +3201,7 @@ msgstr ""
 msgid "Open a Document"
 msgstr ""
 
-#: src/gnome/files.rs:248
+#: src/gnome/files.rs:249
 msgid "OpenDocument Text (.odt)"
 msgstr ""
 
@@ -3197,7 +3209,7 @@ msgstr ""
 msgid "Opening a document preserves its font names. Replace changes the document and can be undone."
 msgstr ""
 
-#: src/gnome/files.rs:519
+#: src/gnome/disk_watch.rs:253 src/gnome/files.rs:520
 msgid "Opening “{name}”…"
 msgstr ""
 
@@ -3223,6 +3235,14 @@ msgstr ""
 
 #: src/gnome/paragraph.rs:1222 src/gnome/table_borders.rs:260
 msgid "Outside"
+msgstr ""
+
+#: src/gnome/disk_watch.rs:194
+msgid "Overwrite"
+msgstr ""
+
+#: src/gnome/disk_watch.rs:190
+msgid "Overwrite “{name}”?"
 msgstr ""
 
 #: src/gnome/pdf_dialog.rs:15 src/gnome/pdf_dialog.rs:109
@@ -3301,7 +3321,7 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:419 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:690 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:419 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:691 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
@@ -3445,7 +3465,7 @@ msgstr ""
 msgid "Power"
 msgstr ""
 
-#: src/gnome/menus.rs:464 src/gnome/menus.rs:938 src/gnome/workspace.rs:353
+#: src/gnome/menus.rs:464 src/gnome/menus.rs:938 src/gnome/workspace.rs:355
 msgid "Preferences"
 msgstr ""
 
@@ -3505,11 +3525,11 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
-#: src/gnome/workspace.rs:573
+#: src/gnome/workspace.rs:575
 msgid "Quotes «» in Spanish Text"
 msgstr ""
 
-#: src/gnome/workspace.rs:443
+#: src/gnome/workspace.rs:445
 msgid "Quotes, capitals, lists and replacements"
 msgstr ""
 
@@ -3521,7 +3541,7 @@ msgstr ""
 msgid "Recently Used"
 msgstr ""
 
-#: src/gnome/templates.rs:527 src/gnome/templates.rs:654 src/gnome/workspace.rs:734
+#: src/gnome/templates.rs:527 src/gnome/templates.rs:654 src/gnome/workspace.rs:745
 msgid "Recovered Document"
 msgstr ""
 
@@ -3579,6 +3599,14 @@ msgstr ""
 
 #: src/gnome/review.rs:503
 msgid "Reject Changes"
+msgstr ""
+
+#: src/gnome/disk_watch.rs:116
+msgid "Reload"
+msgstr ""
+
+#: src/gnome/disk_watch.rs:224
+msgid "Reload “{name}”?"
 msgstr ""
 
 #: src/gnome/spellcheck.rs:430
@@ -3673,7 +3701,7 @@ msgstr ""
 msgid "Repeated word: {word}"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:417 src/gnome/menus.rs:878 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:527
+#: src/gnome/diagnostics/alpha43.rs:646 src/gnome/diagnostics/workflows36.rs:95 src/gnome/document_fonts.rs:166 src/gnome/files.rs:418 src/gnome/menus.rs:878 src/gnome/picture_controls.rs:308 src/gnome/search.rs:399 src/search.rs:527
 msgid "Replace"
 msgstr ""
 
@@ -3681,7 +3709,7 @@ msgstr ""
 msgid "Replace All Matches"
 msgstr ""
 
-#: src/gnome/files.rs:402
+#: src/gnome/files.rs:403
 msgid "Replace File?"
 msgstr ""
 
@@ -3781,7 +3809,7 @@ msgstr ""
 msgid "Review Fonts…"
 msgstr ""
 
-#: src/gnome/workspace.rs:428 src/gnome/workspace.rs:430
+#: src/gnome/workspace.rs:430 src/gnome/workspace.rs:432
 msgid "Review New Documents"
 msgstr ""
 
@@ -3893,7 +3921,7 @@ msgstr ""
 msgid "Sample"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:24 src/gnome/files.rs:285 src/gnome/image_options.rs:65 src/gnome/menus.rs:720 src/gnome/menus.rs:837 src/gnome/table_description.rs:23
+#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:136 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:24 src/gnome/files.rs:286 src/gnome/image_options.rs:65 src/gnome/menus.rs:720 src/gnome/menus.rs:837 src/gnome/table_description.rs:23
 msgid "Save"
 msgstr ""
 
@@ -3909,7 +3937,7 @@ msgstr ""
 msgid "Save As…"
 msgstr ""
 
-#: src/gnome/workspace.rs:393
+#: src/gnome/workspace.rs:395
 msgid "Save Automatically"
 msgstr ""
 
@@ -3921,7 +3949,7 @@ msgstr ""
 msgid "Save Changes?"
 msgstr ""
 
-#: src/gnome/files.rs:256
+#: src/gnome/files.rs:257
 msgid "Save Document"
 msgstr ""
 
@@ -3945,11 +3973,11 @@ msgstr ""
 msgid "Save Image As…"
 msgstr ""
 
-#: src/gnome/files.rs:254
+#: src/gnome/files.rs:255
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/losses.rs:63 src/gnome/notices.rs:121 src/gnome/workspace.rs:758
+#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:63 src/gnome/notices.rs:126 src/gnome/workspace.rs:769
 msgid "Save a Copy…"
 msgstr ""
 
@@ -4429,7 +4457,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:427
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:429
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -4513,7 +4541,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:418 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:689
+#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:418 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:690
 msgid "Style"
 msgstr ""
 
@@ -4697,7 +4725,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:420 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:691 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:420 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -4793,6 +4821,10 @@ msgstr ""
 msgid "The certificate trust file contains no certificates."
 msgstr ""
 
+#: src/gnome/disk_watch.rs:225
+msgid "The changes you have not saved will be lost. Save a copy to keep them."
+msgstr ""
+
 #: src/gnome/clipboard.rs:165
 msgid "The clipboard image is too large."
 msgstr ""
@@ -4841,7 +4873,7 @@ msgstr ""
 msgid "The document has changed; open the image tools again."
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/elements.rs:345 src/gnome/elements.rs:398 src/gnome/files.rs:345 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:173 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:106 src/gnome/tables.rs:251 src/history.rs:173 src/history.rs:306
+#: src/gnome/annotation_dialog.rs:166 src/gnome/close_group.rs:34 src/gnome/disk_watch.rs:285 src/gnome/elements.rs:345 src/gnome/elements.rs:398 src/gnome/files.rs:346 src/gnome/headers.rs:177 src/gnome/links.rs:241 src/gnome/references.rs:173 src/gnome/table_borders.rs:432 src/gnome/table_description.rs:65 src/gnome/table_margins.rs:106 src/gnome/tables.rs:251 src/history.rs:173 src/history.rs:306
 msgid "The document has changed; open this dialog again."
 msgstr ""
 
@@ -4889,7 +4921,7 @@ msgstr ""
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
-#: src/gnome/files.rs:540
+#: src/gnome/disk_watch.rs:279 src/gnome/files.rs:541
 msgid "The file is damaged or has content that Leaf cannot read."
 msgstr ""
 
@@ -4901,15 +4933,15 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/saving.rs:49
+#: src/saving.rs:46
 msgid "The file is no longer in its folder."
 msgstr ""
 
-#: src/lib.rs:73 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:73 src/saving.rs:147 src/saving.rs:178 src/templates.rs:115 src/templates.rs:149
+#: src/lib.rs:73 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:70 src/saving.rs:144 src/saving.rs:175 src/templates.rs:115 src/templates.rs:149
 msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
 msgstr ""
 
-#: src/saving.rs:219
+#: src/saving.rs:216
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
@@ -5121,7 +5153,7 @@ msgstr ""
 msgid "This document is read-only."
 msgstr ""
 
-#: src/gnome/notices.rs:120
+#: src/gnome/notices.rs:125
 msgid "This file is read-only. Save a copy to keep your changes."
 msgstr ""
 
@@ -5273,7 +5305,7 @@ msgstr ""
 msgid "Typing"
 msgstr ""
 
-#: src/gnome/workspace.rs:576
+#: src/gnome/workspace.rs:578
 msgid "Typos, Dashes and Symbols"
 msgstr ""
 
@@ -5325,7 +5357,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:791
+#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:803
 msgid "Unsaved Changes"
 msgstr ""
 
@@ -5377,7 +5409,7 @@ msgstr ""
 msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
 msgstr ""
 
-#: src/saving.rs:71
+#: src/saving.rs:68
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
@@ -5397,7 +5429,7 @@ msgstr ""
 msgid "Use readable system dictionaries, an additional folder or imported Hunspell files. The document language stays independent of the interface language."
 msgstr ""
 
-#: src/gnome/workspace.rs:511
+#: src/gnome/workspace.rs:513
 msgid "Use the Original Font"
 msgstr ""
 
@@ -5493,7 +5525,7 @@ msgstr ""
 msgid "Word Count"
 msgstr ""
 
-#: src/gnome/files.rs:247
+#: src/gnome/files.rs:248
 msgid "Word Document (.docx)"
 msgstr ""
 
@@ -5541,7 +5573,7 @@ msgstr ""
 msgid "Your changes are kept as suggestions"
 msgstr ""
 
-#: src/gnome/workspace.rs:755
+#: src/gnome/workspace.rs:766
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 
@@ -5649,7 +5681,7 @@ msgstr ""
 msgid "“{name}” Was Not Saved"
 msgstr ""
 
-#: src/gnome/files.rs:404
+#: src/gnome/files.rs:405
 msgid "“{name}” already exists. Its content will be replaced."
 msgstr ""
 

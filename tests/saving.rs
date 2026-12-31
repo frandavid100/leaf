@@ -141,15 +141,15 @@ fn an_unattended_save_leaves_what_another_program_wrote() {
         let type_in = |s: &mut Session, text: &str| {
             s.run("text.insert", &json!({"text": text})).unwrap();
         };
-        assert_eq!(saving::on_disk(&s), OnDisk::Same, "{name}");
+        assert_eq!(saving::on_disk(&s, &path), OnDisk::Same, "{name}");
         type_in(&mut s, "Mine ");
         saving::save_unattended(&mut s, &path).unwrap();
         assert_eq!(body(&path), "Mine Original", "{name}");
-        assert_eq!(saving::on_disk(&s), OnDisk::Same, "{name}");
+        assert_eq!(saving::on_disk(&s, &path), OnDisk::Same, "{name}");
 
         write("Written by another program");
         type_in(&mut s, "later ");
-        assert_eq!(saving::on_disk(&s), OnDisk::Changed, "{name}");
+        assert_eq!(saving::on_disk(&s, &path), OnDisk::Changed, "{name}");
         assert!(saving::save_unattended(&mut s, &path).is_err());
         assert_eq!(body(&path), "Written by another program", "{name}");
         assert!(s.dirty);
@@ -164,7 +164,7 @@ fn an_unattended_save_leaves_what_another_program_wrote() {
         // A file that was moved or deleted is not put back.
         std::fs::remove_file(&path).unwrap();
         type_in(&mut s, "end ");
-        assert_eq!(saving::on_disk(&s), OnDisk::Gone, "{name}");
+        assert_eq!(saving::on_disk(&s, &path), OnDisk::Gone, "{name}");
         assert!(saving::save_unattended(&mut s, &path).is_err());
         assert!(!path.exists() && s.dirty, "{name}");
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();

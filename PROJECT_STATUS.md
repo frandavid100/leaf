@@ -2,12 +2,17 @@
 
 ## 31/12/2026 — files that another program changes, after beta.1
 
-Automatic saving no longer writes over a file that another program changed, moved or deleted while
-it was open. It stops, the banner of a document that isn't being saved says why, and the changes go
-to a recovery copy, as they now do after any other failed automatic save. Save writes the file as
-before, and automatic saving goes on from there. `saving::on_disk` says what happened to the file;
-the stamp is the engine's `Session::disk_stamp`, and Leaf keeps none of its own. Still missing:
-warning as soon as the file changes, and asking before Save writes over it. Issue #392.
+A document whose file another program changes shows a notice with Reload, in the same tab. Reload
+asks only if there are unsaved changes, and reads the whole file before letting go of the document.
+Save, also when closing, asks before it writes over that change. Opening the file again shows its tab
+with the notice, instead of a second tab. The design is posy-ui's `FileWatch`, shared with Stem and
+Petal; Leaf's copy is `src/gnome/disk_watch.rs`.
+
+Automatic saving never writes over a file that was changed, moved or deleted: it pauses, and the
+changes go to a recovery copy, as they now do after any other failed automatic save.
+`saving::on_disk` says what happened to the file; the stamp is the engine's `Session::disk_stamp`.
+It compares size and date. Where folders don't tell of their changes (a network, some Flatpak
+grants), the notice waits until the window is active again; saving always looks. Issue #392.
 
 A document saved with Save As in Markdown stayed marked as unsaved. Now that file is its own.
 

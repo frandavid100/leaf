@@ -21,7 +21,7 @@ pub fn format_preservation_error(session: &Session, path: &Path) -> Option<&'sta
 /// What happened to a document's file since Leaf read or wrote it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnDisk {
-    /// Nothing, or the document has no file.
+    /// Nothing.
     Same,
     /// Another program wrote it: saving now would lose what it wrote.
     Changed,
@@ -30,10 +30,7 @@ pub enum OnDisk {
 }
 
 /// Look at the document's file without reading it: its size and the time of its last change.
-pub fn on_disk(session: &Session) -> OnDisk {
-    let Some(path) = session.path.as_deref() else {
-        return OnDisk::Same;
-    };
+pub fn on_disk(session: &Session, path: &Path) -> OnDisk {
     match file_stamp(path) {
         None => OnDisk::Gone,
         now if now == session.disk_stamp => OnDisk::Same,
@@ -43,9 +40,9 @@ pub fn on_disk(session: &Session) -> OnDisk {
 
 /// Save without being asked to: only over the file as Leaf left it.
 pub fn save_unattended(session: &mut Session, path: &Path) -> Result<(), String> {
-    let refused = |session: &Session| match on_disk(session) {
+    let refused = |session: &Session| match on_disk(session, path) {
         OnDisk::Same => None,
-        OnDisk::Changed => Some(wordcraft_gnome::t!("Another program has changed the file.")),
+        OnDisk::Changed => Some(wordcraft_gnome::t!("Another program has changed this file")),
         OnDisk::Gone => Some(wordcraft_gnome::t!("The file is no longer in its folder.")),
     };
     // Before preparing the document, which takes a while in a long one.
