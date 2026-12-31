@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 31/12/2026 — memory of fonts that aren't used, for after beta.2
+
+LibreOffice names a Chinese font (Noto Serif CJK) in the styles of every DOCX it saves. Leaf read
+its files whole, 54 MB, as soon as a paragraph had an accent, a curly quote or a page number. Now
+it reads them only for Chinese, Japanese or Korean text. The change is in the engine. With those
+fonts installed, a blank document with a page number goes from 106 to 44 MB, and a two-page letter
+from 133 to 92 MB (Pss, Cairo). The pages look the same.
+
 ## 31/12/2026 — pasted links and typing in the choosers, for after beta.2
 
 Links pasted from a web page or another program get the Hyperlink style, so they look like links;
