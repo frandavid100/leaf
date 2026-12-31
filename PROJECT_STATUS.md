@@ -1,18 +1,19 @@
 # Current state of Leaf
 
-## 31/12/2026 — typing speed and memory, after beta.1
+## 31/12/2026 — typing speed and memory, in beta.2
 
 In a document of 142 pages and without a graphics card, a letter is seen in 5 ms (134 in beta.1)
 and Leaf takes 129 MB, less than half of LibreOffice Writer's 281. Writer is still about 1 ms
 sooner. What changed and how it was measured: [audit](docs/HOST_PERFORMANCE_AUDIT.md#third-round-what-a-letter-doesnt-touch).
-Three rules keep it so:
+Four rules keep it so:
 
 - Nothing that a letter changes outside its line may resize the window: write to labels and menus
   that are closed when they open.
 - What isn't the letter itself is refreshed after its frame (`refresh_selection`, `sync_soon`).
+- Pages are drawn again when their layout changes, not only after an edit (`pages_outdated`).
 - The canvas and the thumbnails only draw the children in view (`src/gnome/visible_children.rs`).
 
-## 30/12/2026 — documents opened from Finder, after beta.1
+## 30/12/2026 — documents opened from Finder, in beta.2
 
 Finder didn't offer Leaf for any document, and Leaf would have ignored it. The Mac package now
 declares its types as an alternative, never as the default (`tools/package_macos.py`), and only on

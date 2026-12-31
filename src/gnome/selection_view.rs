@@ -39,10 +39,14 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
                 .map(|c| c.page)
         })
     };
-    if let Some(page) = page {
-        if let Some(doc) = ui.current.borrow_mut().as_mut() {
-            doc.active = page;
-        }
+    let mut outdated = false;
+    if let Some(doc) = ui.current.borrow_mut().as_mut() {
+        doc.active = page.unwrap_or(doc.active);
+        outdated = !doc.painted_pages.is_empty() && doc.pages_outdated();
+    }
+    if outdated {
+        refresh_pages(ui);
+        schedule_thumbnail_refresh(ui);
     }
     update_status(ui);
     let now = ui
