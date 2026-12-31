@@ -19,7 +19,7 @@
       <li>Use autosave and recovery, then export to PDF or print.</li>
     </ul>
     <p>Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens.</p>
-    <p>Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance.</p>
+    <p>Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance.</p>
   </description>
   <launchable type="desktop-id">io.github.frandavid100.leaf.desktop</launchable>
   <url type="homepage">https://github.com/frandavid100/leaf</url>
