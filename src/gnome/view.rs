@@ -204,6 +204,10 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
     let mut errors = Vec::new();
     if let Ok(mut borrowed) = ui.current.try_borrow_mut() {
         if let Some(doc) = borrowed.as_mut() {
+            if doc.pages_outdated() {
+                doc.edited_pages = doc.painted_pages.clone();
+                doc.painted_layout = std::sync::Arc::downgrade(&doc.session.layout());
+            }
             // Raster visibility never changes the editing target or active thumbnail.
             let visible = doc.arrangement.visible(top, bottom);
             let keep: HashSet<usize> = visible.iter().copied().collect();
@@ -893,6 +897,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         painted_pages: HashSet::new(),
         shown_pages: std::collections::HashMap::new(),
         edited_pages: HashSet::new(),
+        painted_layout: std::sync::Weak::new(),
         shown_thumbs: std::collections::HashMap::new(),
         edited_thumbs: HashSet::new(),
         painted_thumbs: HashSet::new(),
