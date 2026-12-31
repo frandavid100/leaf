@@ -1325,7 +1325,7 @@ msgstr ""
 msgid "Different Odd and Even Pages"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows38.rs:541 src/gnome/files.rs:23 src/gnome/templates.rs:400
+#: src/gnome/diagnostics/workflows38.rs:538 src/gnome/files.rs:23 src/gnome/templates.rs:400
 msgid "Discard"
 msgstr ""
 
@@ -2893,7 +2893,7 @@ msgstr ""
 msgid "Narrow Right Column"
 msgstr ""
 
-#: src/gnome/diagnostics/navigation131.rs:102 src/gnome/diagnostics/workflows38.rs:177 src/gnome/navigation.rs:16 src/gnome/navigation.rs:41 src/gnome/tab.rs:202 src/gnome/tab.rs:203 src/gnome/tab.rs:220
+#: src/gnome/diagnostics/navigation131.rs:102 src/gnome/diagnostics/workflows38.rs:174 src/gnome/navigation.rs:16 src/gnome/navigation.rs:41 src/gnome/tab.rs:202 src/gnome/tab.rs:203 src/gnome/tab.rs:220
 msgid "Navigation"
 msgstr ""
 
@@ -4469,7 +4469,7 @@ msgstr ""
 msgid "Square Root"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows38.rs:175 src/gnome/diagnostics/workflows40.rs:83 src/gnome/diagnostics/workflows40.rs:331 src/gnome/diagnostics/workflows40.rs:643 src/gnome/navigation.rs:34
+#: src/gnome/diagnostics/workflows38.rs:172 src/gnome/diagnostics/workflows40.rs:83 src/gnome/diagnostics/workflows40.rs:331 src/gnome/diagnostics/workflows40.rs:643 src/gnome/navigation.rs:34
 msgid "Start"
 msgstr ""
 
