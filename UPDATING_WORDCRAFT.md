@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `f3ac2a58fe265409e974a3f6fba39b31262cd849` of
+- Engine/doc/render: `370cabfefa92a24910b0a55c05419eb6df693b53` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -105,6 +105,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Drawings in line with text of older files | Own, not proposed yet | An object placed from its line or its character goes with it. | `tests/real_documents.rs`, the engine's layout tests |
 | Floating tables, wrapped objects and empty paragraphs | Own, not proposed yet | A floating table that doesn't fit goes whole to the next page, also in a section that starts low on its page. An object with the text around it goes to the next page rather than over the text before it. Empty paragraphs keep clear of a table placed on the page. | The engine's layout tests |
 | Line separators in the text | Own, not proposed yet | The line and paragraph separators of Unicode, pasted with a text, draw nothing instead of a box. | The engine's fonts tests |
+| Leaf #401 | Own, not proposed upstream yet | Links pasted from HTML or RTF get the Hyperlink style; the formatting they bring still wins. | `tests/clipboard217.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

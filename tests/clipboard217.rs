@@ -139,3 +139,21 @@ fn rgb_background_spelling_is_preserved_semantically_for_the_public_importer() {
     assert_eq!(properties(&s, "Marker").shading, Some(Rgb(255, 255, 0)));
     assert_eq!(rgb(properties(&s, "Marker").color), Rgb(255, 0, 0));
 }
+/// Issue #401: the engine gives pasted links the Hyperlink style, under the page's own formatting.
+#[test]
+fn pasted_links_look_like_links() {
+    for html in [
+        include_str!("fixtures/clipboard217/chrome-light-authored.html"),
+        include_str!("fixtures/clipboard217/firefox-dark-authored.html"),
+        "<p>Before <a href=\"https://example.org/\">A link</a> after</p>",
+    ] {
+        let s = pasted(html);
+        let link = properties(&s, "A link");
+        assert_eq!(link.underline, wordcraft_doc::props::Underline::Single);
+        assert_ne!(rgb(link.color), Rgb::BLACK);
+    }
+    let s = pasted("<p><a href=\"https://example.org/\" style=\"color:#ff0000\">A link</a></p>");
+    let link = properties(&s, "A link");
+    assert_eq!(rgb(link.color), Rgb(255, 0, 0));
+    assert_eq!(link.underline, wordcraft_doc::props::Underline::Single);
+}

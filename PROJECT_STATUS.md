@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 31/12/2026 — pasted links and typing in the choosers, for after beta.2
+
+Links pasted from a web page or another program get the Hyperlink style, so they look like links;
+the formatting they bring still wins (issue #401, in the engine). The font and language choosers
+open with the keyboard in their search field, floating or below the page (issue #402). Escape in it
+does what it does in the rest of the panel: go back, or close.
+
 ## 31/12/2026 — recent documents in Home, for after beta.2
 
 After the documents to recover and the templates, Home shows the same ten documents as Open Recent,

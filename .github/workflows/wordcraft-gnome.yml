@@ -517,6 +517,11 @@ jobs:
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/simple49-key-test.sh 2>&1 | tee "simple49-$language.log"
         done
+    - name: Verify typing at once in the font and language choosers
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=es GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/chooser402-key-test.sh 2>&1 | tee chooser402-es.log
     - name: Verify that automatic saving leaves other programs' changes alone
       if: ${{ matrix.group == 'text' }}
       run: |

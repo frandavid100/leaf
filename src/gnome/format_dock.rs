@@ -219,6 +219,15 @@ impl FormatDock {
     }
 }
 
+/// Close the panel if it is docked; says whether it was.
+pub(super) fn close(pop: &gtk::Popover) -> bool {
+    let dock = dock_of(pop);
+    if let Some(dock) = &dock {
+        dock.close();
+    }
+    dock.is_some()
+}
+
 /// Close a panel after its choice was made, wherever it is.
 pub(super) fn dismiss(pop: &gtk::Popover) {
     match dock_of(pop) {
