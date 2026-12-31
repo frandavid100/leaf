@@ -269,7 +269,7 @@ msgstr ""
 msgid "Author"
 msgstr ""
 
-#: src/gnome/workspace.rs:360
+#: src/gnome/workspace.rs:364
 msgid "Author Name"
 msgstr ""
 
@@ -285,7 +285,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/gnome/workspace.rs:574
+#: src/gnome/workspace.rs:578
 msgid "Automatic Capitals"
 msgstr ""
 
@@ -929,7 +929,7 @@ msgstr ""
 msgid "Corrections"
 msgstr ""
 
-#: src/gnome/workspace.rs:442
+#: src/gnome/workspace.rs:446
 msgid "Corrections While Typing"
 msgstr ""
 
@@ -993,7 +993,7 @@ msgstr ""
 msgid "Could Not Save"
 msgstr ""
 
-#: src/gnome/workspace.rs:406
+#: src/gnome/workspace.rs:410
 msgid "Could Not Save Preferences: {e}"
 msgstr ""
 
@@ -1053,7 +1053,7 @@ msgstr ""
 msgid "Ctrl+click to open a link"
 msgstr ""
 
-#: src/gnome/workspace.rs:572
+#: src/gnome/workspace.rs:576
 msgid "Curly Quotes"
 msgstr ""
 
@@ -1853,7 +1853,7 @@ msgstr ""
 msgid "Following Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:486 src/gnome/workspace.rs:501 src/history.rs:226 src/toolbar.rs:145
+#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:490 src/gnome/workspace.rs:505 src/history.rs:226 src/toolbar.rs:145
 msgid "Font"
 msgstr ""
 
@@ -1869,7 +1869,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:504 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
+#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:508 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
 msgid "Font Size"
 msgstr ""
 
@@ -1965,7 +1965,7 @@ msgstr ""
 msgid "Galician"
 msgstr ""
 
-#: src/gnome/workspace.rs:356
+#: src/gnome/workspace.rs:360
 msgid "General"
 msgstr ""
 
@@ -2545,7 +2545,7 @@ msgstr ""
 msgid "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
 msgstr ""
 
-#: src/gnome/workspace.rs:415
+#: src/gnome/workspace.rs:419
 msgid "Language, font and templates"
 msgstr ""
 
@@ -2569,7 +2569,7 @@ msgstr ""
 msgid "Leaf Help"
 msgstr ""
 
-#: src/gnome/workspace.rs:395
+#: src/gnome/workspace.rs:399
 msgid "Leaf always keeps a copy to recover your work after a problem"
 msgstr ""
 
@@ -2705,7 +2705,7 @@ msgstr ""
 msgid "Links"
 msgstr ""
 
-#: src/gnome/workspace.rs:577
+#: src/gnome/workspace.rs:581
 msgid "Links from Web Addresses"
 msgstr ""
 
@@ -2725,7 +2725,7 @@ msgstr ""
 msgid "List Level"
 msgstr ""
 
-#: src/gnome/workspace.rs:575
+#: src/gnome/workspace.rs:579
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
@@ -2905,11 +2905,11 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:756 src/gnome/workspace.rs:343
+#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:756 src/gnome/workspace.rs:347
 msgid "New Document"
 msgstr ""
 
-#: src/gnome/workspace.rs:414
+#: src/gnome/workspace.rs:418
 msgid "New Documents"
 msgstr ""
 
@@ -3449,7 +3449,7 @@ msgstr ""
 msgid "Power"
 msgstr ""
 
-#: src/gnome/menus.rs:464 src/gnome/menus.rs:938 src/gnome/workspace.rs:353
+#: src/gnome/menus.rs:464 src/gnome/menus.rs:938 src/gnome/workspace.rs:357
 msgid "Preferences"
 msgstr ""
 
@@ -3509,11 +3509,11 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
-#: src/gnome/workspace.rs:573
+#: src/gnome/workspace.rs:577
 msgid "Quotes «» in Spanish Text"
 msgstr ""
 
-#: src/gnome/workspace.rs:443
+#: src/gnome/workspace.rs:447
 msgid "Quotes, capitals, lists and replacements"
 msgstr ""
 
@@ -3529,7 +3529,7 @@ msgstr ""
 msgid "Recoverable"
 msgstr ""
 
-#: src/gnome/templates.rs:561 src/gnome/templates.rs:754 src/gnome/workspace.rs:717
+#: src/gnome/templates.rs:561 src/gnome/templates.rs:754 src/gnome/workspace.rs:721
 msgid "Recovered Document"
 msgstr ""
 
@@ -3789,7 +3789,7 @@ msgstr ""
 msgid "Review Fonts…"
 msgstr ""
 
-#: src/gnome/workspace.rs:428 src/gnome/workspace.rs:430
+#: src/gnome/workspace.rs:432 src/gnome/workspace.rs:434
 msgid "Review New Documents"
 msgstr ""
 
@@ -3917,7 +3917,7 @@ msgstr ""
 msgid "Save As…"
 msgstr ""
 
-#: src/gnome/workspace.rs:393
+#: src/gnome/workspace.rs:397
 msgid "Save Automatically"
 msgstr ""
 
@@ -3957,7 +3957,7 @@ msgstr ""
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/losses.rs:63 src/gnome/notices.rs:121 src/gnome/workspace.rs:741
+#: src/gnome/losses.rs:63 src/gnome/notices.rs:121 src/gnome/workspace.rs:745
 msgid "Save a Copy…"
 msgstr ""
 
@@ -4437,7 +4437,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:427
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:431
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -5277,7 +5277,7 @@ msgstr ""
 msgid "Typing"
 msgstr ""
 
-#: src/gnome/workspace.rs:576
+#: src/gnome/workspace.rs:580
 msgid "Typos, Dashes and Symbols"
 msgstr ""
 
@@ -5329,7 +5329,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:774
+#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:778
 msgid "Unsaved Changes"
 msgstr ""
 
@@ -5401,7 +5401,7 @@ msgstr ""
 msgid "Use readable system dictionaries, an additional folder or imported Hunspell files. The document language stays independent of the interface language."
 msgstr ""
 
-#: src/gnome/workspace.rs:511
+#: src/gnome/workspace.rs:515
 msgid "Use the Original Font"
 msgstr ""
 
@@ -5545,7 +5545,7 @@ msgstr ""
 msgid "Your changes are kept as suggestions"
 msgstr ""
 
-#: src/gnome/workspace.rs:738
+#: src/gnome/workspace.rs:742
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 

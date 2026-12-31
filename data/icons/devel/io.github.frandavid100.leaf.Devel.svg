@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Leaf Test</title>
+  <desc>A blue leaf-shaped quill resting on a written sheet of paper with
+  the warning stripes of GNOME’s test versions.</desc>
+  <!-- The front profile ends on the GNOME template baseline, y=116. -->
+  <rect x="20" y="26" width="72" height="90" rx="8" fill="#62a0ea"/>
+  <rect x="20" y="22" width="72" height="90" rx="8" fill="#deddda"/>
+  <rect x="22" y="22" width="68" height="88" rx="6" fill="#f6f5f4"/>
+  <g fill="#77767b">
+    <rect x="34" y="40" width="38" height="4" rx="2"/>
+    <rect x="34" y="52" width="30" height="4" rx="2"/>
+    <rect x="34" y="64" width="20" height="4" rx="2"/>
+  </g>
+  <!-- Warning stripes at the foot of the sheet, cut to its silhouette. -->
+  <clipPath id="sheet"><rect x="20" y="22" width="72" height="94" rx="8"/></clipPath>
+  <g clip-path="url(#sheet)">
+    <path fill="#f6d32d" d="M20 94h72v22H20Z"/>
+    <clipPath id="band"><path d="M20 94h72v22H20Z"/></clipPath>
+    <path clip-path="url(#band)" fill="#3d3846" d="M-4 116h12l24-24h-12ZM20 116h12l24-24h-12ZM44 116h12l24-24h-12ZM68 116h12l24-24h-12ZM92 116h12l24-24h-12Z"/>
+  </g>
+  <!-- A shorter quill keeps the combined silhouette horizontally centered. -->
+  <path fill="#1a5fb4" d="M58 86C50 58 72 20 108 20c0 36-22 62-50 66Z"/>
+  <path fill="#3584e4" d="M58 82C50 54 72 16 108 16c0 36-22 62-50 66Z"/>
+  <path fill="#62a0ea" d="M58 82C50 54 72 16 108 16l-4 4c-20.6 20.6-36.2 42.5-46.7 61.6Z"/>
+  <path d="M50 96C60 74 78 46 104 20" fill="none" stroke="#1a5fb4" stroke-width="6" stroke-linecap="round"/>
+  <path d="M68.5 63.5 66 52m9.5 1 10.5-1.5" fill="none" stroke="#1a5fb4" stroke-width="4" stroke-linecap="round"/>
+</svg>
