@@ -1,12 +1,16 @@
 name: Leaf — Microsoft Store package
-# Wraps an already tested Windows build in an MSIX and tries it. It publishes nothing.
+# Wraps an already tested Windows build in an MSIX and tries it. It sends it to the Store
+# only when run by hand on main with `send`.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Successful "experimental Windows package" run to wrap
-        required: true
+        description: Successful "experimental Windows package" run to wrap. Empty, only check the access to the Store
         type: string
+      send:
+        description: Send it to the Store when every check passes
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/microsoft-store.yml'
@@ -23,7 +27,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  access:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+      AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign in to the Store without changing anything
+        run: python3 -I tools/send_to_store.py check
+
   package:
+    if: github.event_name != 'workflow_dispatch' || inputs.run_id
     runs-on: windows-2022
     timeout-minutes: 15
     defaults:
@@ -123,3 +141,21 @@ jobs:
         with:
           name: certification-logs
           path: dist/store/logs/**
+
+  send:
+    if: inputs.send && github.ref == 'refs/heads/main'
+    needs: [access, use, certify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+      AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Leaf-Microsoft-Store
+          path: dist/store
+      - name: Send the update to the Store
+        run: python3 -I tools/send_to_store.py send dist/store
