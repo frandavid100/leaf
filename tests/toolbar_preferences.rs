@@ -86,7 +86,28 @@ fn every_tool_has_one_of_three_placements_and_saved_toolbars_keep_theirs() {
         with("text", null(), IfRoom),
         ["size", "ink", "font", "highlight", "clear"]
     );
-    assert_eq!(with("elements", null(), IfRoom)[..2], ["image", "table"]);
+    assert_eq!(
+        with("elements", null(), IfRoom),
+        [
+            "image", "table", "shape", "link", "comment", "breaks", "symbol", "note"
+        ]
+    );
+    // The toolbar that Leaf had before, as someone who customized it saved it.
+    let before = [
+        "image", "table", "shape", "link", "comment", "note", "headers", "breaks", "symbol",
+    ];
+    let saved = json!(
+        before
+            .iter()
+            .map(|id| {
+                let more = ["headers", "symbol"].contains(id);
+                json!({"id":id,"placement":if more { "more" } else { "adaptive" }})
+            })
+            .collect::<Vec<_>>()
+    );
+    let kept = placements("elements", &saved);
+    assert!(kept.iter().map(|(id, _)| id).take(9).eq(before));
+    assert_eq!(kept[8].1, More);
     let saved = json!([
         {"id":"size","placement":"pinned"},
         {"id":"bold","placement":"more"}
