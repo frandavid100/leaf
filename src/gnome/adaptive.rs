@@ -320,6 +320,23 @@ impl TextTools {
             }
         }
     }
+    /// On the font and language pages, typing filters the list without clicking its field first.
+    /// Only for a page the person has just opened: a refresh must not take the focus.
+    fn focus_search(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        // Once the page is on view: floating, or below the document in a narrow window.
+        glib::idle_add_local_once(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let search = match s.active_page.borrow().as_deref() {
+                Some("font") => s.ui.upgrade().map(|ui| ui.font_input.clone().upcast()),
+                Some("language") => find_widget(&s.language_page, "language-search"),
+                _ => None,
+            };
+            if let Some(search) = search.filter(|search| search.is_mapped()) {
+                search.grab_focus();
+            }
+        });
+    }
     pub(super) fn home(self: &Rc<Self>) {
         self.active_page.replace(None);
         self.header.home();
@@ -951,6 +968,7 @@ pub(super) fn install_text_pages(
     font_open.connect_clicked(move |_| {
         if let Some(s) = weak.upgrade() {
             s.page("font");
+            s.focus_search();
         }
     });
     let weak = Rc::downgrade(&s);
@@ -975,6 +993,7 @@ pub(super) fn install_text_pages(
     language_button.connect_clicked(move |_| {
         if let Some(s) = weak.upgrade() {
             s.page("language");
+            s.focus_search();
         }
     });
     let weak = Rc::downgrade(&s);
@@ -1000,6 +1019,7 @@ pub(super) fn install_text_pages(
                     state.home();
                 }
                 state.stack.set_transition_type(transition);
+                state.focus_search();
             }
             state.sync_selection();
         }
@@ -1206,6 +1226,15 @@ impl TextTools {
                 }
             });
         }
+        // GTK's search field keeps Escape for itself, so the panel would not see it.
+        let weak = Rc::downgrade(self);
+        search.connect_stop_search(move |_| {
+            if let Some(s) = weak.upgrade() {
+                if let Some(pop) = s.popover.upgrade() {
+                    leave_panel(&pop, &s.header);
+                }
+            }
+        });
         let target = choices.downgrade();
         search.connect_search_changed(move |search| {
             let Some(choices) = target.upgrade() else {

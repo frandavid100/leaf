@@ -169,11 +169,11 @@ msgstr ""
 msgid "Always in the Toolbar"
 msgstr ""
 
-#: src/gnome/adaptive.rs:753
+#: src/gnome/adaptive.rs:770
 msgid "Annotation"
 msgstr ""
 
-#: src/gnome/adaptive.rs:481 src/gnome/adaptive.rs:598
+#: src/gnome/adaptive.rs:498 src/gnome/adaptive.rs:615
 msgid "Annotations"
 msgstr ""
 
@@ -205,7 +205,7 @@ msgstr ""
 msgid "Apply Last Border Settings"
 msgstr ""
 
-#: src/gnome/adaptive.rs:909 src/gnome/adaptive.rs:910
+#: src/gnome/adaptive.rs:926 src/gnome/adaptive.rs:927
 msgid "Apply Last Font"
 msgstr ""
 
@@ -213,7 +213,7 @@ msgstr ""
 msgid "Apply Last Highlight"
 msgstr ""
 
-#: src/gnome/adaptive.rs:941 src/gnome/adaptive.rs:942
+#: src/gnome/adaptive.rs:958 src/gnome/adaptive.rs:959
 msgid "Apply Last Language"
 msgstr ""
 
@@ -229,7 +229,7 @@ msgstr ""
 msgid "Apply Last Text Color"
 msgstr ""
 
-#: src/gnome/adaptive.rs:758
+#: src/gnome/adaptive.rs:775
 msgid "Apply Phonetic Guide"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "Bar"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1027
+#: src/gnome/adaptive.rs:1047
 msgid "Basque"
 msgstr ""
 
@@ -493,11 +493,11 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: src/gnome/adaptive.rs:638
+#: src/gnome/adaptive.rs:655
 msgid "Capitalization"
 msgstr ""
 
-#: src/gnome/adaptive.rs:588
+#: src/gnome/adaptive.rs:605
 msgid "Capitalize Each Word"
 msgstr ""
 
@@ -521,7 +521,7 @@ msgstr ""
 msgid "Case Sensitive"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1026
+#: src/gnome/adaptive.rs:1046
 msgid "Catalan"
 msgstr ""
 
@@ -569,7 +569,7 @@ msgstr ""
 msgid "Centered"
 msgstr ""
 
-#: src/gnome/adaptive.rs:480 src/gnome/adaptive.rs:583 src/gnome/adaptive.rs:599 src/gnome/menus.rs:906 src/history.rs:230 src/toolbar.rs:152
+#: src/gnome/adaptive.rs:497 src/gnome/adaptive.rs:600 src/gnome/adaptive.rs:616 src/gnome/menus.rs:906 src/history.rs:230 src/toolbar.rs:152
 msgid "Change Case"
 msgstr ""
 
@@ -585,11 +585,11 @@ msgstr ""
 msgid "Character Border"
 msgstr ""
 
-#: src/gnome/adaptive.rs:630
+#: src/gnome/adaptive.rs:647
 msgid "Character Formatting"
 msgstr ""
 
-#: src/gnome/adaptive.rs:475 src/gnome/adaptive.rs:650 src/gnome/adaptive.rs:660 src/toolbar.rs:161
+#: src/gnome/adaptive.rs:492 src/gnome/adaptive.rs:667 src/gnome/adaptive.rs:677 src/toolbar.rs:161
 msgid "Character Spacing"
 msgstr ""
 
@@ -709,7 +709,7 @@ msgstr ""
 msgid "Choose…"
 msgstr ""
 
-#: src/gnome/adaptive.rs:736
+#: src/gnome/adaptive.rs:753
 msgid "Circle"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 msgid "Clear Tab Stops"
 msgstr ""
 
-#: src/gnome/adaptive.rs:614 src/history.rs:231 src/toolbar.rs:156
+#: src/gnome/adaptive.rs:631 src/history.rs:231 src/toolbar.rs:156
 msgid "Clear Text Formatting"
 msgstr ""
 
@@ -741,7 +741,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:182 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:562 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:182
+#: src/gnome/application.rs:182 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:562 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:296 src/gnome/popovers.rs:297 src/gnome/windows.rs:182
 msgid "Close"
 msgstr ""
 
@@ -765,11 +765,11 @@ msgstr ""
 msgid "Collapse Section"
 msgstr ""
 
-#: src/gnome/adaptive.rs:467 src/gnome/drawings.rs:66 src/gnome/drawings.rs:68 src/gnome/page_background.rs:32 src/gnome/paragraph.rs:828 src/gnome/paragraph_options.rs:135 src/gnome/paragraph_options.rs:146 src/gnome/paragraph_options.rs:163 src/gnome/picture_controls.rs:662 src/gnome/table_borders.rs:336 src/gnome/text_palette.rs:680
+#: src/gnome/adaptive.rs:484 src/gnome/drawings.rs:66 src/gnome/drawings.rs:68 src/gnome/page_background.rs:32 src/gnome/paragraph.rs:828 src/gnome/paragraph_options.rs:135 src/gnome/paragraph_options.rs:146 src/gnome/paragraph_options.rs:163 src/gnome/picture_controls.rs:662 src/gnome/table_borders.rs:336 src/gnome/text_palette.rs:680
 msgid "Color"
 msgstr ""
 
-#: src/gnome/adaptive.rs:479 src/gnome/adaptive.rs:597
+#: src/gnome/adaptive.rs:496 src/gnome/adaptive.rs:614
 msgid "Color and Effects"
 msgstr ""
 
@@ -1189,11 +1189,11 @@ msgstr ""
 msgid "Decrease Size"
 msgstr ""
 
-#: src/gnome/adaptive.rs:835
+#: src/gnome/adaptive.rs:852
 msgid "Default language"
 msgstr ""
 
-#: src/gnome/adaptive.rs:220 src/gnome/adaptive.rs:1056
+#: src/gnome/adaptive.rs:220 src/gnome/adaptive.rs:1076
 msgid "Default — {language}"
 msgstr ""
 
@@ -1297,7 +1297,7 @@ msgstr ""
 msgid "Diagonal"
 msgstr ""
 
-#: src/gnome/adaptive.rs:739
+#: src/gnome/adaptive.rs:756
 msgid "Diamond"
 msgstr ""
 
@@ -1309,7 +1309,7 @@ msgstr ""
 msgid "Dictionaries refreshed."
 msgstr ""
 
-#: src/gnome/adaptive.rs:1250
+#: src/gnome/adaptive.rs:1279
 msgid "Dictionary Settings…"
 msgstr ""
 
@@ -1321,7 +1321,7 @@ msgstr ""
 msgid "Dictionary installed."
 msgstr ""
 
-#: src/gnome/adaptive.rs:1078
+#: src/gnome/adaptive.rs:1098
 msgid "Dictionary not installed"
 msgstr ""
 
@@ -1397,7 +1397,7 @@ msgstr ""
 msgid "Distributed Alignment"
 msgstr ""
 
-#: src/gnome/adaptive.rs:204 src/gnome/adaptive.rs:1013
+#: src/gnome/adaptive.rs:204 src/gnome/adaptive.rs:1033
 msgid "Do not check spelling or grammar"
 msgstr ""
 
@@ -1573,7 +1573,7 @@ msgstr ""
 msgid "Edits affect every list sharing this definition. Heading links are preserved."
 msgstr ""
 
-#: src/gnome/adaptive.rs:701 src/gnome/format_bar.rs:278 src/gnome/format_bar.rs:338
+#: src/gnome/adaptive.rs:718 src/gnome/format_bar.rs:278 src/gnome/format_bar.rs:338
 msgid "Effects"
 msgstr ""
 
@@ -1597,7 +1597,7 @@ msgstr ""
 msgid "Emboss"
 msgstr ""
 
-#: src/gnome/adaptive.rs:705 src/toolbar.rs:172
+#: src/gnome/adaptive.rs:722 src/toolbar.rs:172
 msgid "Embossed"
 msgstr ""
 
@@ -1613,7 +1613,7 @@ msgstr ""
 msgid "Enclose Characters"
 msgstr ""
 
-#: src/gnome/adaptive.rs:477 src/gnome/adaptive.rs:718 src/gnome/adaptive.rs:734 src/toolbar.rs:182
+#: src/gnome/adaptive.rs:494 src/gnome/adaptive.rs:735 src/gnome/adaptive.rs:751 src/toolbar.rs:182
 msgid "Enclosed Characters"
 msgstr ""
 
@@ -1625,11 +1625,11 @@ msgstr ""
 msgid "Endnotes"
 msgstr ""
 
-#: src/gnome/adaptive.rs:207 src/gnome/adaptive.rs:1016
+#: src/gnome/adaptive.rs:207 src/gnome/adaptive.rs:1036
 msgid "English (United Kingdom)"
 msgstr ""
 
-#: src/gnome/adaptive.rs:206 src/gnome/adaptive.rs:1015
+#: src/gnome/adaptive.rs:206 src/gnome/adaptive.rs:1035
 msgid "English (United States)"
 msgstr ""
 
@@ -1637,7 +1637,7 @@ msgstr ""
 msgid "Engrave"
 msgstr ""
 
-#: src/gnome/adaptive.rs:706 src/toolbar.rs:173
+#: src/gnome/adaptive.rs:723 src/toolbar.rs:173
 msgid "Engraved"
 msgstr ""
 
@@ -1869,7 +1869,7 @@ msgstr ""
 msgid "Following Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:492 src/gnome/workspace.rs:507 src/history.rs:226 src/toolbar.rs:145
+#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:489 src/gnome/adaptive.rs:869 src/gnome/adaptive.rs:916 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:492 src/gnome/workspace.rs:507 src/history.rs:226 src/toolbar.rs:145
 msgid "Font"
 msgstr ""
 
@@ -1885,7 +1885,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:510 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
+#: src/gnome/adaptive.rs:493 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:510 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
 msgid "Font Size"
 msgstr ""
 
@@ -1893,7 +1893,7 @@ msgstr ""
 msgid "Font Size in Points"
 msgstr ""
 
-#: src/gnome/adaptive.rs:474 src/gnome/adaptive.rs:596
+#: src/gnome/adaptive.rs:491 src/gnome/adaptive.rs:613
 msgid "Font and Characters"
 msgstr ""
 
@@ -1965,7 +1965,7 @@ msgstr ""
 msgid "Fraction"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1020
+#: src/gnome/adaptive.rs:1040
 msgid "French"
 msgstr ""
 
@@ -1977,7 +1977,7 @@ msgstr ""
 msgid "Full Screen"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1028
+#: src/gnome/adaptive.rs:1048
 msgid "Galician"
 msgstr ""
 
@@ -1985,7 +1985,7 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1021
+#: src/gnome/adaptive.rs:1041
 msgid "German"
 msgstr ""
 
@@ -2125,11 +2125,11 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
-#: src/gnome/adaptive.rs:643 src/toolbar.rs:169
+#: src/gnome/adaptive.rs:660 src/toolbar.rs:169
 msgid "Hidden Text"
 msgstr ""
 
-#: src/gnome/adaptive.rs:471 src/gnome/diagnostics/format136.rs:70 src/gnome/text_palette.rs:133 src/gnome/text_palette.rs:751 src/history.rs:229 src/toolbar.rs:146
+#: src/gnome/adaptive.rs:488 src/gnome/diagnostics/format136.rs:70 src/gnome/text_palette.rs:133 src/gnome/text_palette.rs:751 src/history.rs:229 src/toolbar.rs:146
 msgid "Highlight"
 msgstr ""
 
@@ -2445,7 +2445,7 @@ msgstr ""
 msgid "Inside"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1255
+#: src/gnome/adaptive.rs:1284
 msgid "Install Additional Languages…"
 msgstr ""
 
@@ -2465,7 +2465,7 @@ msgstr ""
 msgid "Interface"
 msgstr ""
 
-#: src/gnome/adaptive.rs:589
+#: src/gnome/adaptive.rs:606
 msgid "Invert"
 msgstr ""
 
@@ -2473,7 +2473,7 @@ msgstr ""
 msgid "It is not certain that the document was saved. Save a copy to be sure."
 msgstr ""
 
-#: src/gnome/adaptive.rs:1022
+#: src/gnome/adaptive.rs:1042
 msgid "Italian"
 msgstr ""
 
@@ -2545,7 +2545,7 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
-#: src/gnome/adaptive.rs:234 src/gnome/adaptive.rs:250 src/gnome/adaptive.rs:473 src/gnome/diagnostics/format136.rs:68 src/gnome/dialogs.rs:147 src/gnome/tab.rs:356 src/history.rs:232 src/toolbar.rs:150
+#: src/gnome/adaptive.rs:234 src/gnome/adaptive.rs:250 src/gnome/adaptive.rs:490 src/gnome/diagnostics/format136.rs:68 src/gnome/dialogs.rs:147 src/gnome/tab.rs:356 src/history.rs:232 src/toolbar.rs:150
 msgid "Language"
 msgstr ""
 
@@ -2557,7 +2557,7 @@ msgstr ""
 msgid "Language and Review"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1196
+#: src/gnome/adaptive.rs:1216
 msgid "Language can be assigned without a dictionary. Use Dictionary Settings to install proofing support."
 msgstr ""
 
@@ -2813,7 +2813,7 @@ msgstr ""
 msgid "Missing; fallback information unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1014 src/gnome/adaptive.rs:1170 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:234 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
+#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1034 src/gnome/adaptive.rs:1190 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:234 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
 msgid "Mixed"
 msgstr ""
 
@@ -2849,7 +2849,7 @@ msgstr ""
 msgid "More Text Options"
 msgstr ""
 
-#: src/gnome/adaptive.rs:482 src/gnome/adaptive.rs:846 src/gnome/tab.rs:355
+#: src/gnome/adaptive.rs:499 src/gnome/adaptive.rs:863 src/gnome/tab.rs:355
 msgid "More Text Options…"
 msgstr ""
 
@@ -3013,7 +3013,7 @@ msgstr ""
 msgid "No Recent Documents"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1242 src/gnome/text_controls.rs:497
+#: src/gnome/adaptive.rs:1271 src/gnome/text_controls.rs:497
 msgid "No Results"
 msgstr ""
 
@@ -3141,7 +3141,7 @@ msgstr ""
 msgid "Odd Page"
 msgstr ""
 
-#: src/gnome/adaptive.rs:674
+#: src/gnome/adaptive.rs:691
 msgid "Offset (pt)"
 msgstr ""
 
@@ -3233,7 +3233,7 @@ msgstr ""
 msgid "Orientation"
 msgstr ""
 
-#: src/gnome/adaptive.rs:703 src/gnome/drawings.rs:134 src/gnome/list_options.rs:121 src/gnome/paragraph.rs:1003 src/toolbar.rs:170
+#: src/gnome/adaptive.rs:720 src/gnome/drawings.rs:134 src/gnome/list_options.rs:121 src/gnome/paragraph.rs:1003 src/toolbar.rs:170
 msgid "Outline"
 msgstr ""
 
@@ -3325,7 +3325,7 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:424 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:691 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:429 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:691 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
@@ -3393,11 +3393,11 @@ msgstr ""
 msgid "Personal Dictionary"
 msgstr ""
 
-#: src/gnome/adaptive.rs:754
+#: src/gnome/adaptive.rs:771
 msgid "Phonetic Annotation"
 msgstr ""
 
-#: src/gnome/adaptive.rs:478 src/gnome/adaptive.rs:719 src/gnome/adaptive.rs:751 src/toolbar.rs:187
+#: src/gnome/adaptive.rs:495 src/gnome/adaptive.rs:736 src/gnome/adaptive.rs:768 src/toolbar.rs:187
 msgid "Phonetic Guide"
 msgstr ""
 
@@ -3405,7 +3405,7 @@ msgstr ""
 msgid "Pictures linked to other files"
 msgstr ""
 
-#: src/gnome/popovers.rs:101 src/gnome/popovers.rs:247 src/gnome/popovers.rs:248
+#: src/gnome/popovers.rs:101 src/gnome/popovers.rs:260 src/gnome/popovers.rs:261
 msgid "Pin"
 msgstr ""
 
@@ -3441,7 +3441,7 @@ msgstr ""
 msgid "Plain Text (.txt)"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1024
+#: src/gnome/adaptive.rs:1044
 msgid "Polish"
 msgstr ""
 
@@ -3449,7 +3449,7 @@ msgstr ""
 msgid "Portrait"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1023
+#: src/gnome/adaptive.rs:1043
 msgid "Portuguese (Brazil)"
 msgstr ""
 
@@ -3637,7 +3637,7 @@ msgstr ""
 msgid "Remove Password"
 msgstr ""
 
-#: src/gnome/adaptive.rs:777
+#: src/gnome/adaptive.rs:794
 msgid "Remove Phonetic Guide"
 msgstr ""
 
@@ -3645,7 +3645,7 @@ msgstr ""
 msgid "Remove Selected Tab Stop"
 msgstr ""
 
-#: src/gnome/adaptive.rs:745
+#: src/gnome/adaptive.rs:762
 msgid "Remove Shape"
 msgstr ""
 
@@ -3925,7 +3925,7 @@ msgstr ""
 msgid "Ruler: {marker}, {value} pt, page {page}"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1025
+#: src/gnome/adaptive.rs:1045
 msgid "Russian"
 msgstr ""
 
@@ -4033,7 +4033,7 @@ msgstr ""
 msgid "Save “{name}” Without Some Parts?"
 msgstr ""
 
-#: src/gnome/adaptive.rs:668
+#: src/gnome/adaptive.rs:685
 msgid "Scale (%)"
 msgstr ""
 
@@ -4065,11 +4065,11 @@ msgstr ""
 msgid "Search Styles"
 msgstr ""
 
-#: src/gnome/adaptive.rs:530 src/gnome/adaptive.rs:531
+#: src/gnome/adaptive.rs:547 src/gnome/adaptive.rs:548
 msgid "Search fonts"
 msgstr ""
 
-#: src/gnome/adaptive.rs:1167 src/gnome/adaptive.rs:1168
+#: src/gnome/adaptive.rs:1187 src/gnome/adaptive.rs:1188
 msgid "Search languages"
 msgstr ""
 
@@ -4249,7 +4249,7 @@ msgstr ""
 msgid "Selection"
 msgstr ""
 
-#: src/gnome/adaptive.rs:585
+#: src/gnome/adaptive.rs:602
 msgid "Sentence case"
 msgstr ""
 
@@ -4265,7 +4265,7 @@ msgstr ""
 msgid "Shading"
 msgstr ""
 
-#: src/gnome/adaptive.rs:704 src/toolbar.rs:171
+#: src/gnome/adaptive.rs:721 src/toolbar.rs:171
 msgid "Shadow"
 msgstr ""
 
@@ -4341,11 +4341,11 @@ msgstr ""
 msgid "Single Line Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:916 src/gnome/picture_controls.rs:741 src/gnome/picture_controls.rs:916 src/gnome/tables.rs:291
+#: src/gnome/adaptive.rs:933 src/gnome/picture_controls.rs:741 src/gnome/picture_controls.rs:916 src/gnome/tables.rs:291
 msgid "Size"
 msgstr ""
 
-#: src/gnome/adaptive.rs:756
+#: src/gnome/adaptive.rs:773
 msgid "Size (pt)"
 msgstr ""
 
@@ -4369,7 +4369,7 @@ msgstr ""
 msgid "Size, Cells and Borders…"
 msgstr ""
 
-#: src/gnome/adaptive.rs:633 src/toolbar.rs:166
+#: src/gnome/adaptive.rs:650 src/toolbar.rs:166
 msgid "Small Caps"
 msgstr ""
 
@@ -4437,7 +4437,7 @@ msgstr ""
 msgid "Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:662 src/gnome/adaptive.rs:757
+#: src/gnome/adaptive.rs:679 src/gnome/adaptive.rs:774
 msgid "Spacing (pt)"
 msgstr ""
 
@@ -4445,15 +4445,15 @@ msgstr ""
 msgid "Spacing After Column {}"
 msgstr ""
 
-#: src/gnome/adaptive.rs:210 src/gnome/adaptive.rs:1019
+#: src/gnome/adaptive.rs:210 src/gnome/adaptive.rs:1039
 msgid "Spanish (Argentina)"
 msgstr ""
 
-#: src/gnome/adaptive.rs:209 src/gnome/adaptive.rs:1018
+#: src/gnome/adaptive.rs:209 src/gnome/adaptive.rs:1038
 msgid "Spanish (Mexico)"
 msgstr ""
 
-#: src/gnome/adaptive.rs:208 src/gnome/adaptive.rs:1017
+#: src/gnome/adaptive.rs:208 src/gnome/adaptive.rs:1037
 msgid "Spanish (Spain)"
 msgstr ""
 
@@ -4505,7 +4505,7 @@ msgstr ""
 msgid "Split the vertically merged cells before sorting."
 msgstr ""
 
-#: src/gnome/adaptive.rs:737
+#: src/gnome/adaptive.rs:754
 msgid "Square"
 msgstr ""
 
@@ -4545,7 +4545,7 @@ msgstr ""
 msgid "Stop Using This Folder"
 msgstr ""
 
-#: src/gnome/adaptive.rs:469 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:903 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
+#: src/gnome/adaptive.rs:486 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:903 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
 msgid "Strikethrough"
 msgstr ""
 
@@ -4553,7 +4553,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:423 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:690
+#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:428 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:690
 msgid "Style"
 msgstr ""
 
@@ -4737,7 +4737,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:425 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:430 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -4753,7 +4753,7 @@ msgstr ""
 msgid "Text Around the Image"
 msgstr ""
 
-#: src/gnome/adaptive.rs:708 src/toolbar.rs:177
+#: src/gnome/adaptive.rs:725 src/toolbar.rs:177
 msgid "Text Border"
 msgstr ""
 
@@ -4765,7 +4765,7 @@ msgstr ""
 msgid "Text Box or Shape"
 msgstr ""
 
-#: src/gnome/adaptive.rs:470 src/gnome/diagnostics/format136.rs:69 src/gnome/text_palette.rs:128 src/gnome/text_palette.rs:741 src/history.rs:228 src/toolbar.rs:134
+#: src/gnome/adaptive.rs:487 src/gnome/diagnostics/format136.rs:69 src/gnome/text_palette.rs:128 src/gnome/text_palette.rs:741 src/history.rs:228 src/toolbar.rs:134
 msgid "Text Color"
 msgstr ""
 
@@ -4789,7 +4789,7 @@ msgstr ""
 msgid "Text Language: {language}"
 msgstr ""
 
-#: src/gnome/adaptive.rs:468 src/gnome/text_palette.rs:72 src/history.rs:217 src/toolbar.rs:143
+#: src/gnome/adaptive.rs:485 src/gnome/text_palette.rs:72 src/history.rs:217 src/toolbar.rs:143
 msgid "Text Position"
 msgstr ""
 
@@ -5277,7 +5277,7 @@ msgstr ""
 msgid "Transparency (%)"
 msgstr ""
 
-#: src/gnome/adaptive.rs:738
+#: src/gnome/adaptive.rs:755
 msgid "Triangle"
 msgstr ""
 
@@ -5321,7 +5321,7 @@ msgstr ""
 msgid "Typos, Dashes and Symbols"
 msgstr ""
 
-#: src/gnome/adaptive.rs:587
+#: src/gnome/adaptive.rs:604
 msgid "UPPERCASE"
 msgstr ""
 
@@ -5329,7 +5329,7 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:466 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:888 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
+#: src/gnome/adaptive.rs:483 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:888 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
 msgid "Underline"
 msgstr ""
 
@@ -5633,7 +5633,7 @@ msgstr ""
 msgid "in"
 msgstr ""
 
-#: src/gnome/adaptive.rs:586
+#: src/gnome/adaptive.rs:603
 msgid "lowercase"
 msgstr ""
 

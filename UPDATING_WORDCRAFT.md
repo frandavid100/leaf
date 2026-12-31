@@ -106,6 +106,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Floating tables, wrapped objects and empty paragraphs | Own, not proposed yet | A floating table that doesn't fit goes whole to the next page, also in a section that starts low on its page. An object with the text around it goes to the next page rather than over the text before it. Empty paragraphs keep clear of a table placed on the page. | The engine's layout tests |
 | Line separators in the text | Own, not proposed yet | The line and paragraph separators of Unicode, pasted with a text, draw nothing instead of a box. | The engine's fonts tests |
 | Shadows without steps | Own, not proposed upstream yet | The shadow and glow of a picture or a shape fade in half-point steps with round corners, on screen and in PDF. See-through pictures and pointed shapes are blurred by copies side by side. | The engine's render tests |
+| Leaf #401 | Own, not proposed upstream yet | Links pasted from HTML or RTF get the Hyperlink style; the formatting they bring still wins. | `tests/clipboard217.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

@@ -85,6 +85,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--writing48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, writing48_checks::run);
     }
+    if requested("--chooser402-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, chooser402_checks::run);
+    }
     if requested("--simple49-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, simple49_checks::run);
     }
@@ -139,6 +142,7 @@ pub(in crate::gnome) fn install_diagnostics(
                 || a.starts_with("--toolbar41-")
                 || a.starts_with("--gnome145-")
                 || a.starts_with("--recent-home-")
+                || a.starts_with("--chooser402-")
         });
     if legacy {
         for group in ["paragraph", "text", "elements"] {
@@ -172,6 +176,7 @@ pub(in crate::gnome) fn install_diagnostics(
             || arg.starts_with("--toolbar41-")
             || arg.starts_with("--gnome145-")
             || arg.starts_with("--recent-home-")
+            || arg.starts_with("--chooser402-")
             || arg.starts_with("--workflows36-")
             || arg.starts_with("--workflows37-")
             || arg.starts_with("--workflows38-")

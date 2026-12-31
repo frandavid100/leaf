@@ -207,6 +207,19 @@ pub(super) fn embedded_format(pop: &gtk::Popover) -> Option<(gtk::Popover, gtk::
         })
     })
 }
+/// What Escape does in a panel: back to the page this one was opened from, or close it.
+pub(super) fn leave_panel(pop: &gtk::Popover, header: &FormatHeader) {
+    let back = header.back.borrow().clone();
+    if let Some(back) = back {
+        back();
+    } else if !format_dock::close(pop) {
+        let pop = embedded_format(pop).map_or_else(|| pop.clone(), |(host, _)| host);
+        pop.popdown();
+        if let Some(anchor) = pop.parent() {
+            anchor.grab_focus();
+        }
+    }
+}
 pub(super) fn close_format_popover(pop: &gtk::Popover) {
     if let Some((host, pin)) = embedded_format(pop) {
         if !pin.is_active() {
