@@ -232,7 +232,7 @@ pub(in crate::gnome) fn chrome_ui_test(ui: &Rc<Ui>, menu: &gtk::MenuButton, app:
     apply_user_edit(ui, Edit::Insert("Prueba".into()));
     refresh_main_actions(&h);
     assert!(h.window.lookup_action("undo").unwrap().is_enabled());
-    // The lists are written as they open, or once typing pauses.
+    // The lists are written as they open.
     let controls = ui.history_controls.borrow().clone().unwrap();
     controls.refresh(ui, true);
     let undo = history.item_link(0, "submenu").unwrap();

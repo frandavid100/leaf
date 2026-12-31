@@ -3533,15 +3533,15 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: src/gnome/history.rs:207 src/gnome/history.rs:268 src/gnome/menus.rs:853 src/gnome/tab.rs:291
+#: src/gnome/history.rs:201 src/gnome/history.rs:249 src/gnome/menus.rs:853 src/gnome/tab.rs:291
 msgid "Redo"
 msgstr ""
 
-#: src/gnome/history.rs:213 src/gnome/tab.rs:295
+#: src/gnome/history.rs:207 src/gnome/tab.rs:295
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:183 src/gnome/history.rs:189 src/gnome/history.rs:385
+#: src/gnome/history.rs:177 src/gnome/history.rs:183 src/gnome/history.rs:366
 msgid "Redo History"
 msgstr ""
 
@@ -3645,11 +3645,11 @@ msgstr ""
 msgid "Repeat Header Rows"
 msgstr ""
 
-#: src/gnome/history.rs:181 src/gnome/history.rs:187
+#: src/gnome/history.rs:175 src/gnome/history.rs:181
 msgid "Repeat History"
 msgstr ""
 
-#: src/gnome/history.rs:205 src/gnome/history.rs:211 src/gnome/history.rs:266 src/history.rs:314
+#: src/gnome/history.rs:199 src/gnome/history.rs:205 src/gnome/history.rs:247 src/history.rs:314
 msgid "Repeat Last Action"
 msgstr ""
 
@@ -5285,7 +5285,7 @@ msgstr ""
 msgid "Underline Color"
 msgstr ""
 
-#: src/gnome/history.rs:263 src/gnome/menus.rs:852 src/gnome/tab.rs:288 src/gnome/widgets.rs:87
+#: src/gnome/history.rs:244 src/gnome/menus.rs:852 src/gnome/tab.rs:288 src/gnome/widgets.rs:87
 msgid "Undo"
 msgstr ""
 
@@ -5293,7 +5293,7 @@ msgstr ""
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:387
+#: src/gnome/history.rs:368
 msgid "Undo History"
 msgstr ""
 
@@ -5585,7 +5585,7 @@ msgstr ""
 msgid "lowercase"
 msgstr ""
 
-#: src/gnome/history.rs:91 src/history.rs:297
+#: src/gnome/history.rs:89 src/history.rs:297
 msgid "{action} ({count} steps)"
 msgstr ""
 

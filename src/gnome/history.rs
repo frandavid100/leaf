@@ -31,8 +31,6 @@ pub(super) struct HistoryControls {
     pub(super) document_model: gio::Menu,
     pub(super) actions: gio::SimpleActionGroup,
     listed: RefCell<Option<Listed>>,
-    ui: std::rc::Weak<Ui>,
-    writing: debounce::Debounce,
 }
 /// What the closed menus list: the document, the steps to undo and redo, and those to repeat.
 type Listed = (u64, Vec<String>, Vec<String>, Option<Vec<String>>);
@@ -124,9 +122,9 @@ impl HistoryControls {
         }
     }
     /// `opening` when a list is about to be shown: its entries name the document's revision,
-    /// so they are always written again then. While closed they only follow the steps, and once
-    /// typing pauses: GTK measures the whole window again for a menu that changes.
-    pub(super) fn refresh(self: &Rc<Self>, ui: &Rc<Ui>, opening: bool) {
+    /// so they are always written again then, and only then or for another document: GTK
+    /// measures the whole window again for a menu that changes, open or not.
+    pub(super) fn refresh(&self, ui: &Rc<Ui>, opening: bool) {
         let (undo, redo, identity) = ui
             .current
             .borrow()
@@ -135,7 +133,8 @@ impl HistoryControls {
                 (
                     d.session.undo_labels(),
                     // Walk redo snapshots only when a history picker is actually open.
-                    if self.redo.popover().is_some_and(|p| p.is_visible())
+                    if opening
+                        || self.redo.popover().is_some_and(|p| p.is_visible())
                         || ui.document_menu_open.get()
                     {
                         engine_history::labels(&d.session, true)
@@ -164,16 +163,11 @@ impl HistoryControls {
             repeat.then(|| ui.repeat_action.borrow().descriptions().to_vec()),
         );
         if !open && self.listed.borrow().as_ref() == Some(&listed) {
-            if self.writing.pending() {
-                self.write_menus_later();
-            }
             return;
         }
         let old = self.listed.replace(Some(listed));
         if open || old.is_none_or(|old| old.0 != identity.0) {
             self.write_menus(ui);
-        } else {
-            self.write_menus_later();
         }
         accessible_name(
             &self.redo,
@@ -212,19 +206,6 @@ impl HistoryControls {
         } else {
             wordcraft_gnome::t!("Redo (Ctrl+Shift+Z)")
         })));
-    }
-    fn write_menus_later(self: &Rc<Self>) {
-        let pause = std::time::Duration::from_secs(1);
-        self.writing.schedule(
-            self,
-            pause,
-            |h| &h.writing,
-            |h| {
-                if let Some(ui) = h.ui.upgrade().filter(|ui| !ui.closed.get()) {
-                    h.write_menus(&ui);
-                }
-            },
-        );
     }
     fn write_menus(&self, ui: &Rc<Ui>) {
         let Some((document, undo, redo, repeated)) = self.listed.borrow().clone() else {
@@ -390,15 +371,16 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         chevron.set_tooltip_text(Some(title));
         let pop = gtk::PopoverMenu::from_model(Some(model));
         pop.insert_action_group("history", Some(&actions));
+        split.set_popover(Some(&pop));
+        // Before it shows, and not then: a menu written again loses the entry with the focus.
         let weak = Rc::downgrade(ui);
-        pop.connect_show(move |_| {
+        chevron.set_create_popup_func(move |_| {
             if let Some(ui) = weak.upgrade()
                 && let Some(h) = ui.history_controls.borrow().as_ref()
             {
                 h.refresh(&ui, true);
             }
         });
-        split.set_popover(Some(&pop));
         toolbar.append(split);
     }
     Rc::new(HistoryControls {
@@ -409,8 +391,6 @@ pub(super) fn install_history_controls(ui: &Rc<Ui>, toolbar: &gtk::Box) -> Rc<Hi
         document_model: gio::Menu::new(),
         actions,
         listed: RefCell::new(None),
-        ui: Rc::downgrade(ui),
-        writing: debounce::Debounce::default(),
     })
 }
 pub(super) fn refresh_history_controls(ui: &Rc<Ui>) {

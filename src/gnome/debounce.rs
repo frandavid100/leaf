@@ -17,10 +17,6 @@ pub(super) struct Debounce {
 }
 
 impl Debounce {
-    /// Whether a run is still to come.
-    pub(super) fn pending(&self) -> bool {
-        self.armed.get()
-    }
     /// Requests `run(owner)` after `delay` without further requests.
     /// `field` returns this `Debounce` from its owner, so the timer only keeps a
     /// weak reference and stops if the owner is dropped.
