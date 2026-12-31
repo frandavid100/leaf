@@ -3020,9 +3020,6 @@ msgstr "The templates folder must be readable without write access."
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 
-msgid "Documents to Recover"
-msgstr "Documents to Recover"
-
 msgid "Blank Document"
 msgstr "Blank Document"
 
@@ -5029,3 +5026,15 @@ msgstr "Tracked changes"
 
 msgid "{name} — Copy"
 msgstr "{name} — Copy"
+
+msgid "History"
+msgstr "History"
+
+msgid "Home Folder"
+msgstr "Home Folder"
+
+msgid "Recoverable"
+msgstr "Recoverable"
+
+msgid "Password Protected"
+msgstr "Password Protected"

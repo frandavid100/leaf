@@ -189,7 +189,8 @@ pub fn preview(path: &Path) -> Result<std::sync::Arc<crate::PageImage>, String> 
 pub fn page_preview(session: &mut Session) -> Result<crate::PageImage, String> {
     let layout = session.layout();
     let page = layout.pages.first().ok_or("The document is empty")?;
-    let scale = crate::viewer_layout::thumbnail_scale(page.w) * 2.0;
+    // A little less, or rounding gives some papers, such as Letter, one pixel more.
+    let scale = crate::viewer_layout::thumbnail_scale(page.w) * 1.9999;
     crate::render_page_premultiplied(session, 0, scale)
 }
 

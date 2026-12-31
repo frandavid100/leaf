@@ -13,8 +13,11 @@ thread_local! {
             if let Some(menu) = weak.upgrade() {
                 fill(&menu);
             }
+            tidy_previews();
+            templates::refresh_history();
         });
         fill(&menu);
+        tidy_previews();
         menu
     };
 }
@@ -31,6 +34,58 @@ fn documents() -> Vec<gtk::RecentInfo> {
         .collect();
     items.sort_by_key(|item| std::cmp::Reverse(item.modified().to_unix()));
     items
+}
+
+/// A document that Home shows.
+pub(super) struct Entry {
+    pub uri: String,
+    pub name: String,
+    /// Where it is, if known.
+    pub folder: Option<String>,
+}
+
+/// The documents for [`entries`], from the most recent one.
+pub(super) fn listed() -> Vec<String> {
+    let uris = documents().into_iter().map(|item| item.uri().into());
+    uris.collect()
+}
+
+/// The same documents as the menu. Runs in a worker, as a file may be on a slow disk.
+pub(super) fn entries(listed: &[String]) -> Vec<Entry> {
+    let there = listed.iter().filter_map(|uri| {
+        let path = gio::File::for_uri(uri).path().filter(|p| p.is_file())?;
+        Some(Entry {
+            uri: uri.clone(),
+            name: path.file_name()?.to_string_lossy().into_owned(),
+            folder: folder_name(&path),
+        })
+    });
+    there.take(LIMIT).collect()
+}
+
+/// The portal gives each file a path of its own and says the real one in an attribute. Older
+/// portals do not, and then the folder is not known.
+fn folder_name(path: &Path) -> Option<String> {
+    const REAL: &str = "xattr::document-portal.host-path";
+    let real = gio::File::for_path(path)
+        .query_info(REAL, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE)
+        .ok()
+        .and_then(|info| info.attribute_as_string(REAL));
+    let real = match real {
+        Some(real) => PathBuf::from(real.trim_end_matches("\\x00")),
+        None if in_document_portal(path) => return None,
+        None => path.to_path_buf(),
+    };
+    let folder = real.parent()?;
+    if folder == glib::home_dir() {
+        return Some(wordcraft_gnome::t!("Home Folder").into());
+    }
+    Some(folder.file_name()?.to_string_lossy().into_owned())
+}
+
+fn tidy_previews() {
+    let listed = listed();
+    drop(gio::spawn_blocking(move || recent_previews::prune(&listed)));
 }
 
 fn fill(menu: &gio::Menu) {
@@ -119,6 +174,7 @@ pub(super) fn remember(path: &Path) {
 /// Only Leaf's own entries: the list belongs to every application.
 pub(super) fn clear() {
     wordcraft_gnome::places::forget_all();
+    recent_previews::clear();
     let manager = gtk::RecentManager::default();
     for item in documents() {
         let _ = manager.remove_item(&item.uri());

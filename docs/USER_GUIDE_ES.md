@@ -88,8 +88,11 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 Leaf mantiene siempre una copia de recuperación. Con Preferencias › Guardar
 automáticamente se escribe además en el propio archivo, y eso puede modificar el
 original abierto: actívalo conscientemente. En cada ventana o
-pestaña nueva, el panel Inicio ofrece primero los documentos por recuperar y
-después las plantillas. El folio permanece en su posición normal. Escribir cambia
+pestaña nueva, el panel Inicio ofrece primero los documentos por recuperar,
+después las plantillas y al final el historial: los mismos documentos que Abrir
+reciente, con su primera página. Los que tienen contraseña muestran un candado, y
+los que no se han abierto desde que existe el historial, el icono de su tipo. Vaciar
+documentos recientes borra también esas imágenes. El folio permanece en su posición normal. Escribir cambia
 el panel a Navegación; al borrar todo el contenido reaparece Inicio. Una imagen o
 tabla sigue contando como contenido. Inicio oculta las pestañas inferiores del
 panel, que vuelven con la navegación habitual. Cada recuperación tiene su botón

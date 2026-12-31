@@ -19,6 +19,7 @@
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
+//! | `recent-home` | Recent documents in Home: pages, passwords and clearing |
 //! | `gnome145` | Docked format panels, tools of the selection, sidebar views, notices and deselecting |
 //! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
 //! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
@@ -264,6 +265,8 @@ pub(super) mod issues300_checks;
 pub(super) mod losses62_checks;
 #[path = "maintenance45.rs"]
 pub(super) mod maintenance45_checks;
+#[path = "recent_home.rs"]
+pub(super) mod recent_home_checks;
 #[path = "retest48.rs"]
 pub(super) mod retest48_checks;
 #[path = "review67.rs"]

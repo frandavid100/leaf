@@ -122,6 +122,9 @@ pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
         };
         let revision = doc.session.rev();
         let result = wordcraft_gnome::saving::save(&mut doc.session, path);
+        if result.is_ok() {
+            recent_previews::keep(&mut doc.session, path);
+        }
         (result, doc.session.rev() != revision)
     };
     result?;

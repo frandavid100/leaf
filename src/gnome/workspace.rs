@@ -722,6 +722,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                         let revision = doc.session.rev();
                         match wordcraft_gnome::saving::save_unattended(&mut doc.session, &path) {
                             Ok(()) => {
+                                recent_previews::keep(&mut doc.session, &path);
                                 failed.take();
                                 ui.save_path.replace(Some(path.clone()));
                                 saved_in = Some(path);
