@@ -44,6 +44,19 @@ impl CaretMotion {
         let done = (into as f64 / 100_000.0).clamp(0.0, 1.0);
         if phase < half { done } else { 1.0 - done }
     }
+    /// How long the caret stays as it is, in microseconds, while it neither glides nor fades.
+    pub fn steady_for(&self, now: i64, period: i64) -> i64 {
+        if self.is_moving() {
+            return 0;
+        }
+        let half = (period / 2).max(100_000);
+        let since = now.saturating_sub(self.blink_start).max(0);
+        let phase = since % half;
+        if since >= half && phase < 100_000 {
+            return 0;
+        }
+        half - phase
+    }
     pub fn position(&self) -> Option<&Rect> {
         self.displayed.as_ref()
     }
@@ -159,6 +172,11 @@ mod blink_tests {
         assert!((alpha(&m, 580_000) - 0.5).abs() < 0.001);
         assert_eq!(alpha(&m, 700_000), 0.0);
         assert!((alpha(&m, 1_110_000) - 0.5).abs() < 0.001);
+        for t in (0..3_000_000).step_by(7_000) {
+            let steady = m.steady_for(t, 1_060_000);
+            assert_eq!(alpha(&m, t), alpha(&m, t + (steady - 1).max(0)));
+            assert!(steady > 0 || (alpha(&m, t) - alpha(&m, t + 90_000)).abs() > 0.0);
+        }
         m.restart_blink(700_000);
         assert_eq!(alpha(&m, 700_000), 1.0);
         assert_eq!(m.opacity(1_400_000, false, 1_060_000, 0), 1.0);

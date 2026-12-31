@@ -185,7 +185,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:433
+#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:445
 msgid "Apply"
 msgstr ""
 
@@ -233,7 +233,7 @@ msgstr ""
 msgid "Apply To"
 msgstr ""
 
-#: src/gnome/tab.rs:371
+#: src/gnome/tab.rs:373
 msgid "Apply and Manage Styles"
 msgstr ""
 
@@ -369,11 +369,11 @@ msgstr ""
 msgid "Body Text"
 msgstr ""
 
-#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:306 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
+#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:308 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
 msgid "Bold"
 msgstr ""
 
-#: src/gnome/tab.rs:307
+#: src/gnome/tab.rs:309
 msgid "Bold (Ctrl+B)"
 msgstr ""
 
@@ -381,7 +381,7 @@ msgstr ""
 msgid "Bold Italic"
 msgstr ""
 
-#: src/gnome/tab.rs:361
+#: src/gnome/tab.rs:363
 msgid "Bold, Italic, Underline and Font Size"
 msgstr ""
 
@@ -473,7 +473,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:91 src/gnome/files.rs:287 src/gnome/files.rs:417 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:398
+#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:134 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:22 src/gnome/files.rs:91 src/gnome/files.rs:287 src/gnome/files.rs:417 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:399
 msgid "Cancel"
 msgstr ""
 
@@ -605,7 +605,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:186 src/gnome/spellcheck.rs:234
+#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
 msgid "Checking…"
 msgstr ""
 
@@ -625,7 +625,7 @@ msgstr ""
 msgid "Choose Suggest in the document menu to keep your changes for review"
 msgstr ""
 
-#: src/gnome/templates.rs:785 src/gnome/templates.rs:805
+#: src/gnome/templates.rs:786 src/gnome/templates.rs:806
 msgid "Choose Templates Folder"
 msgstr ""
 
@@ -729,7 +729,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:149 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:570 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:183
+#: src/gnome/application.rs:177 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:570 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:283 src/gnome/popovers.rs:284 src/gnome/windows.rs:183
 msgid "Close"
 msgstr ""
 
@@ -921,7 +921,7 @@ msgstr ""
 msgid "Correction"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:488
+#: src/gnome/spellcheck.rs:500
 msgid "Correction Options"
 msgstr ""
 
@@ -945,11 +945,11 @@ msgstr ""
 msgid "Could Not Export PDF"
 msgstr ""
 
-#: src/gnome/templates.rs:425 src/gnome/templates.rs:612 src/gnome/templates.rs:729
+#: src/gnome/templates.rs:426 src/gnome/templates.rs:613 src/gnome/templates.rs:730
 msgid "Could Not Load Recovery List"
 msgstr ""
 
-#: src/gnome/application.rs:146
+#: src/gnome/application.rs:174
 msgid "Could Not Open Document"
 msgstr ""
 
@@ -957,7 +957,7 @@ msgstr ""
 msgid "Could Not Open Save Dialog: {e}"
 msgstr ""
 
-#: src/gnome/templates.rs:695
+#: src/gnome/templates.rs:696
 msgid "Could Not Open Template"
 msgstr ""
 
@@ -1101,7 +1101,7 @@ msgstr ""
 msgid "Custom Widths"
 msgstr ""
 
-#: src/gnome/templates.rs:781
+#: src/gnome/templates.rs:782
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr ""
 
@@ -1325,7 +1325,7 @@ msgstr ""
 msgid "Different Odd and Even Pages"
 msgstr ""
 
-#: src/gnome/diagnostics/workflows38.rs:541 src/gnome/files.rs:23 src/gnome/templates.rs:399
+#: src/gnome/diagnostics/workflows38.rs:541 src/gnome/files.rs:23 src/gnome/templates.rs:400
 msgid "Discard"
 msgstr ""
 
@@ -1333,11 +1333,11 @@ msgstr ""
 msgid "Discard All"
 msgstr ""
 
-#: src/gnome/templates.rs:397
+#: src/gnome/templates.rs:398
 msgid "Discard Recovery?"
 msgstr ""
 
-#: src/gnome/templates.rs:560
+#: src/gnome/templates.rs:561
 msgid "Discard recovery of “{name}”"
 msgstr ""
 
@@ -1385,7 +1385,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:84 src/gnome/files.rs:582 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:112 src/gnome/files.rs:582 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -1425,11 +1425,11 @@ msgstr ""
 msgid "Document protection prevents changing header/footer settings"
 msgstr ""
 
-#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:209 src/gnome/menus.rs:831 src/gnome/tab.rs:819
+#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:209 src/gnome/menus.rs:831 src/gnome/tab.rs:824
 msgid "Documents"
 msgstr ""
 
-#: src/gnome/templates.rs:196
+#: src/gnome/templates.rs:197
 msgid "Documents to Recover"
 msgstr ""
 
@@ -1857,7 +1857,7 @@ msgstr ""
 msgid "Following Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:332 src/gnome/tab.rs:335 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:486 src/gnome/workspace.rs:501 src/history.rs:226 src/toolbar.rs:145
+#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:472 src/gnome/adaptive.rs:852 src/gnome/adaptive.rs:899 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:334 src/gnome/tab.rs:337 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:486 src/gnome/workspace.rs:501 src/history.rs:226 src/toolbar.rs:145
 msgid "Font"
 msgstr ""
 
@@ -1873,7 +1873,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:346 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:504 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
+#: src/gnome/adaptive.rs:476 src/gnome/tab.rs:348 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:504 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
 msgid "Font Size"
 msgstr ""
 
@@ -2005,7 +2005,7 @@ msgstr ""
 msgid "Go to Page…"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:392
+#: src/gnome/spellcheck.rs:404
 msgid "Grammar Correction"
 msgstr ""
 
@@ -2141,7 +2141,7 @@ msgstr ""
 msgid "If you continue without saving, your changes will be lost."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:453
+#: src/gnome/spellcheck.rs:465
 msgid "Ignore"
 msgstr ""
 
@@ -2149,11 +2149,11 @@ msgstr ""
 msgid "Ignore All"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:456
+#: src/gnome/spellcheck.rs:468
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/accessible_text.rs:61 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:197 src/gnome/elements.rs:208 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:309 src/toolbar.rs:193
+#: src/accessible_text.rs:64 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:197 src/gnome/elements.rs:208 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:309 src/toolbar.rs:193
 msgid "Image"
 msgstr ""
 
@@ -2197,7 +2197,7 @@ msgstr ""
 msgid "Image transparency must be between 0 and 100 percent."
 msgstr ""
 
-#: src/accessible_text.rs:59
+#: src/accessible_text.rs:62
 msgid "Image without a description"
 msgstr ""
 
@@ -2457,11 +2457,11 @@ msgstr ""
 msgid "Italian"
 msgstr ""
 
-#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:309 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
+#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:311 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
 msgid "Italic"
 msgstr ""
 
-#: src/gnome/tab.rs:310
+#: src/gnome/tab.rs:312
 msgid "Italic (Ctrl+I)"
 msgstr ""
 
@@ -2525,7 +2525,7 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
-#: src/gnome/adaptive.rs:234 src/gnome/adaptive.rs:250 src/gnome/adaptive.rs:473 src/gnome/diagnostics/format136.rs:68 src/gnome/dialogs.rs:147 src/gnome/tab.rs:354 src/history.rs:232 src/toolbar.rs:150
+#: src/gnome/adaptive.rs:234 src/gnome/adaptive.rs:250 src/gnome/adaptive.rs:473 src/gnome/diagnostics/format136.rs:68 src/gnome/dialogs.rs:147 src/gnome/tab.rs:356 src/history.rs:232 src/toolbar.rs:150
 msgid "Language"
 msgstr ""
 
@@ -2545,7 +2545,7 @@ msgstr ""
 msgid "Language, font and templates"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:329
+#: src/gnome/spellcheck.rs:346
 msgid "Languages without installed dictionaries are skipped."
 msgstr ""
 
@@ -2793,7 +2793,7 @@ msgstr ""
 msgid "Missing; fallback information unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1014 src/gnome/adaptive.rs:1170 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:209 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
+#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1014 src/gnome/adaptive.rs:1170 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:230 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
 msgid "Mixed"
 msgstr ""
 
@@ -2825,11 +2825,11 @@ msgstr ""
 msgid "More Table Options…"
 msgstr ""
 
-#: src/gnome/diagnostics/format136.rs:405 src/gnome/format_bar.rs:275 src/gnome/format_bar.rs:453 src/gnome/tab.rs:325
+#: src/gnome/diagnostics/format136.rs:405 src/gnome/format_bar.rs:275 src/gnome/format_bar.rs:453 src/gnome/tab.rs:327
 msgid "More Text Options"
 msgstr ""
 
-#: src/gnome/adaptive.rs:482 src/gnome/adaptive.rs:846 src/gnome/tab.rs:353
+#: src/gnome/adaptive.rs:482 src/gnome/adaptive.rs:846 src/gnome/tab.rs:355
 msgid "More Text Options…"
 msgstr ""
 
@@ -2893,7 +2893,7 @@ msgstr ""
 msgid "Narrow Right Column"
 msgstr ""
 
-#: src/gnome/diagnostics/navigation131.rs:102 src/gnome/diagnostics/workflows38.rs:177 src/gnome/navigation.rs:16 src/gnome/navigation.rs:41 src/gnome/tab.rs:200 src/gnome/tab.rs:201 src/gnome/tab.rs:218
+#: src/gnome/diagnostics/navigation131.rs:102 src/gnome/diagnostics/workflows38.rs:177 src/gnome/navigation.rs:16 src/gnome/navigation.rs:41 src/gnome/tab.rs:202 src/gnome/tab.rs:203 src/gnome/tab.rs:220
 msgid "Navigation"
 msgstr ""
 
@@ -2901,7 +2901,7 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:872 src/gnome/templates.rs:655 src/gnome/workspace.rs:343
+#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:656 src/gnome/workspace.rs:343
 msgid "New Document"
 msgstr ""
 
@@ -3021,7 +3021,7 @@ msgstr ""
 msgid "No application could open the PDF"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:326
+#: src/gnome/spellcheck.rs:343
 msgid "No corrections found in text with available proofing tools."
 msgstr ""
 
@@ -3129,7 +3129,7 @@ msgstr ""
 msgid "One"
 msgstr ""
 
-#: src/gnome/file_actions.rs:236 src/lib.rs:67
+#: src/gnome/file_actions.rs:236 src/lib.rs:68
 msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 msgstr ""
 
@@ -3137,7 +3137,7 @@ msgstr ""
 msgid "Only comments can be added to this document."
 msgstr ""
 
-#: src/gnome/application.rs:76
+#: src/gnome/application.rs:104
 msgid "Only local files are supported"
 msgstr ""
 
@@ -3161,7 +3161,7 @@ msgstr ""
 msgid "Open Containing Folder"
 msgstr ""
 
-#: src/gnome/tab.rs:817
+#: src/gnome/tab.rs:822
 msgid "Open Document"
 msgstr ""
 
@@ -3177,7 +3177,7 @@ msgstr ""
 msgid "Open Recent"
 msgstr ""
 
-#: src/gnome/templates.rs:343 src/gnome/templates.rs:354
+#: src/gnome/templates.rs:344 src/gnome/templates.rs:355
 msgid "Open Templates Folder"
 msgstr ""
 
@@ -3281,11 +3281,11 @@ msgstr ""
 msgid "Page setup of some sections"
 msgstr ""
 
-#: src/gnome/tab.rs:24 src/gnome/tab.rs:181 src/gnome/tab.rs:182 src/gnome/tab.rs:184 src/gnome/tab.rs:213 src/gnome/view.rs:67 src/gnome/word_count.rs:69
+#: src/gnome/tab.rs:24 src/gnome/tab.rs:183 src/gnome/tab.rs:184 src/gnome/tab.rs:186 src/gnome/tab.rs:215 src/gnome/view.rs:74 src/gnome/word_count.rs:69
 msgid "Pages"
 msgstr ""
 
-#: src/gnome/diagnostics/sweep20.rs:620 src/gnome/view.rs:60
+#: src/gnome/diagnostics/sweep20.rs:620 src/gnome/view.rs:67
 msgid "Pages: {current} of {total}"
 msgstr ""
 
@@ -3297,7 +3297,7 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:416 src/gnome/format_bar.rs:457 src/gnome/tab.rs:373 src/gnome/tab.rs:686 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:416 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:691 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
@@ -3305,7 +3305,7 @@ msgstr ""
 msgid "Paragraph Break"
 msgstr ""
 
-#: src/gnome/paragraph.rs:395 src/gnome/tab.rs:375 src/history.rs:233
+#: src/gnome/paragraph.rs:395 src/gnome/tab.rs:377 src/history.rs:233
 msgid "Paragraph Formatting"
 msgstr ""
 
@@ -3517,7 +3517,7 @@ msgstr ""
 msgid "Recently Used"
 msgstr ""
 
-#: src/gnome/templates.rs:526 src/gnome/templates.rs:653 src/gnome/workspace.rs:716
+#: src/gnome/templates.rs:527 src/gnome/templates.rs:654 src/gnome/workspace.rs:716
 msgid "Recovered Document"
 msgstr ""
 
@@ -3525,7 +3525,7 @@ msgstr ""
 msgid "Recovery did not finish in time."
 msgstr ""
 
-#: src/gnome/view.rs:680
+#: src/gnome/view.rs:700
 msgid "Recovery: {e}"
 msgstr ""
 
@@ -3533,15 +3533,15 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: src/gnome/history.rs:221 src/gnome/history.rs:231 src/gnome/menus.rs:853 src/gnome/tab.rs:289
+#: src/gnome/history.rs:207 src/gnome/history.rs:268 src/gnome/menus.rs:853 src/gnome/tab.rs:291
 msgid "Redo"
 msgstr ""
 
-#: src/gnome/history.rs:237 src/gnome/tab.rs:293
+#: src/gnome/history.rs:213 src/gnome/tab.rs:295
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:196 src/gnome/history.rs:202 src/gnome/history.rs:352
+#: src/gnome/history.rs:183 src/gnome/history.rs:189 src/gnome/history.rs:385
 msgid "Redo History"
 msgstr ""
 
@@ -3577,7 +3577,7 @@ msgstr ""
 msgid "Reject Changes"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:418
+#: src/gnome/spellcheck.rs:430
 msgid "Remove"
 msgstr ""
 
@@ -3645,11 +3645,11 @@ msgstr ""
 msgid "Repeat Header Rows"
 msgstr ""
 
-#: src/gnome/history.rs:194 src/gnome/history.rs:200
+#: src/gnome/history.rs:181 src/gnome/history.rs:187
 msgid "Repeat History"
 msgstr ""
 
-#: src/gnome/history.rs:219 src/gnome/history.rs:229 src/gnome/history.rs:235 src/history.rs:314
+#: src/gnome/history.rs:205 src/gnome/history.rs:211 src/gnome/history.rs:266 src/history.rs:314
 msgid "Repeat Last Action"
 msgstr ""
 
@@ -3765,7 +3765,7 @@ msgstr ""
 msgid "Restore Original Size"
 msgstr ""
 
-#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:39 src/gnome/review.rs:311 src/gnome/tab.rs:232 src/gnome/tab.rs:234
+#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:39 src/gnome/review.rs:311 src/gnome/tab.rs:234 src/gnome/tab.rs:236
 msgid "Review"
 msgstr ""
 
@@ -4417,7 +4417,7 @@ msgstr ""
 msgid "Special"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:390
+#: src/gnome/spellcheck.rs:402
 msgid "Spelling Correction"
 msgstr ""
 
@@ -4425,7 +4425,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:602 src/gnome/workspace.rs:427
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:427
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -4505,11 +4505,11 @@ msgstr ""
 msgid "Strikethrough"
 msgstr ""
 
-#: src/gnome/tab.rs:188 src/gnome/tab.rs:189 src/gnome/tab.rs:190 src/gnome/tab.rs:214
+#: src/gnome/tab.rs:190 src/gnome/tab.rs:191 src/gnome/tab.rs:192 src/gnome/tab.rs:216
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:415 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:369 src/gnome/tab.rs:685
+#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:415 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:690
 msgid "Style"
 msgstr ""
 
@@ -4545,7 +4545,7 @@ msgstr ""
 msgid "Suggesting"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:423
+#: src/gnome/spellcheck.rs:435
 msgid "Suggestion: {text}"
 msgstr ""
 
@@ -4677,7 +4677,7 @@ msgstr ""
 msgid "Template Saved"
 msgstr ""
 
-#: src/gnome/templates.rs:194
+#: src/gnome/templates.rs:195
 msgid "Templates"
 msgstr ""
 
@@ -4685,7 +4685,7 @@ msgstr ""
 msgid "Templates (.dotx)"
 msgstr ""
 
-#: src/gnome/templates.rs:766
+#: src/gnome/templates.rs:767
 msgid "Templates Folder"
 msgstr ""
 
@@ -4693,7 +4693,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:417 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:360 src/gnome/tab.rs:687 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:417 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -4773,7 +4773,7 @@ msgstr ""
 msgid "That is not the password of “{name}”. Try again."
 msgstr ""
 
-#: src/gnome/templates.rs:366
+#: src/gnome/templates.rs:367
 msgid "The Templates folder is unavailable."
 msgstr ""
 
@@ -4809,7 +4809,7 @@ msgstr ""
 msgid "The document changed. Reopen the font list."
 msgstr ""
 
-#: src/gnome/view.rs:692
+#: src/gnome/view.rs:712
 msgid "The document contains no pages"
 msgstr ""
 
@@ -4881,7 +4881,7 @@ msgstr ""
 msgid "The downloaded file does not contain the requested font."
 msgstr ""
 
-#: src/lib.rs:64
+#: src/lib.rs:65
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
@@ -4889,7 +4889,7 @@ msgstr ""
 msgid "The file is damaged or has content that Leaf cannot read."
 msgstr ""
 
-#: src/gnome/file_actions.rs:251 src/lib.rs:83
+#: src/gnome/file_actions.rs:251 src/lib.rs:84
 msgid "The file is damaged or has content that Leaf cannot read. Details: {e}"
 msgstr ""
 
@@ -4897,7 +4897,7 @@ msgstr ""
 msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you. Leaf keeps no recovery copies of protected documents."
 msgstr ""
 
-#: src/lib.rs:72 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:29 src/saving.rs:93 src/saving.rs:124 src/templates.rs:115 src/templates.rs:149
+#: src/lib.rs:73 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:29 src/saving.rs:93 src/saving.rs:124 src/templates.rs:115 src/templates.rs:149
 msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
 msgstr ""
 
@@ -4969,11 +4969,11 @@ msgstr ""
 msgid "The next table has header rows that repeat on each page."
 msgstr ""
 
-#: src/lib.rs:248
+#: src/lib.rs:303
 msgid "The page could not be drawn"
 msgstr ""
 
-#: src/lib.rs:236
+#: src/lib.rs:291
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
@@ -4985,11 +4985,11 @@ msgstr ""
 msgid "The password: anyone can read the file"
 msgstr ""
 
-#: src/gnome/templates.rs:391
+#: src/gnome/templates.rs:392
 msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
 msgstr ""
 
-#: src/lib.rs:162 src/lib.rs:231
+#: src/lib.rs:165 src/lib.rs:286
 msgid "The requested page does not exist"
 msgstr ""
 
@@ -5025,7 +5025,7 @@ msgstr ""
 msgid "The selection has its own margins."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:302
+#: src/gnome/spellcheck.rs:320
 msgid "The spelling check could not finish."
 msgstr ""
 
@@ -5273,7 +5273,7 @@ msgstr ""
 msgid "UPPERCASE"
 msgstr ""
 
-#: src/gnome/templates.rs:771 src/gnome/templates.rs:850
+#: src/gnome/templates.rs:772 src/gnome/templates.rs:851
 msgid "Unavailable"
 msgstr ""
 
@@ -5285,15 +5285,15 @@ msgstr ""
 msgid "Underline Color"
 msgstr ""
 
-#: src/gnome/history.rs:216 src/gnome/menus.rs:852 src/gnome/tab.rs:286 src/gnome/widgets.rs:87
+#: src/gnome/history.rs:263 src/gnome/menus.rs:852 src/gnome/tab.rs:288 src/gnome/widgets.rs:87
 msgid "Undo"
 msgstr ""
 
-#: src/gnome/tab.rs:292
+#: src/gnome/tab.rs:294
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
-#: src/gnome/history.rs:354
+#: src/gnome/history.rs:387
 msgid "Undo History"
 msgstr ""
 
@@ -5317,7 +5317,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:771
+#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:773
 msgid "Unsaved Changes"
 msgstr ""
 
@@ -5361,7 +5361,7 @@ msgstr ""
 msgid "Use 1 to 12 columns with spacing between 0 and 105.83 mm."
 msgstr ""
 
-#: src/gnome/templates.rs:789
+#: src/gnome/templates.rs:790
 msgid "Use System Templates Folder"
 msgstr ""
 
@@ -5561,7 +5561,7 @@ msgstr ""
 msgid "Zoom Out (Ctrl+-)"
 msgstr ""
 
-#: src/gnome/templates.rs:806
+#: src/gnome/templates.rs:807
 msgid "_Use Folder"
 msgstr ""
 
@@ -5585,7 +5585,7 @@ msgstr ""
 msgid "lowercase"
 msgstr ""
 
-#: src/gnome/history.rs:89 src/history.rs:297
+#: src/gnome/history.rs:91 src/history.rs:297
 msgid "{action} ({count} steps)"
 msgstr ""
 
@@ -5613,7 +5613,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:813
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:833
 msgid "{current} of {total}"
 msgstr ""
 

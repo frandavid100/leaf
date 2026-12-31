@@ -191,3 +191,39 @@ Same document and computer, median of 30 keys. LibreOffice Writer 24.2 takes 3 t
 is drawn over the page with the whole page. In the 10,000 documents of
 [REAL_DOCUMENTS](REAL_DOCUMENTS.md), 327,627 updates: 27, in 9 documents, differ by more than one
 level of color, by 2 levels or in at most 6 values of the page.
+
+### Third round: what a letter doesn't touch
+
+Final build with LTO. A letter every half second, from the ninth on (30 or 24 letters); a burst is
+40 letters at once. LibreOffice Writer 24.2 has its GTK 3 interface.
+
+| No graphics card | Leaf, 142 pages | Writer, 142 pages | Leaf, 2 pages | Writer, 2 pages |
+| --- | --- | --- | --- | --- |
+| Until a letter is seen, median | 5.3 ms | 4.2 ms | 5.9 ms | 4.8 ms |
+| The same, slowest tenth from | 7.1 ms | 4.9 ms | 6.8 ms | 5.4 ms |
+| Burst, each letter | 2.2 ms | 0.7 ms | 3.0 ms | 0.5 ms |
+
+The round before took 16 ms at 142 pages. A GTK window that only paints a dot again takes 1 ms.
+
+| Memory (Pss), 142 pages | open | after typing | after paging through |
+| --- | --- | --- | --- |
+| Leaf | 133 MB | 129 MB | 150 MB |
+| Writer | 277 MB | 281 MB | 306 MB |
+
+- The engine lays out again from a checkpoint before the edit and stops where a page begins as it
+  did. A laid-out letter takes 34 bytes instead of 84.
+- Only the changed end of a line is drawn; its pixels go over those of the key before.
+- GTK gave Cairo the shadows and borders of all pages and thumbnails for each frame, seen or not:
+  1.5 ms of 142 pages. `visible_children` leaves out those outside the viewport: 0.35 ms.
+- Any change of a label or a menu measures the whole window again, and with the pointer over the
+  page GTK then shows the scroll bar and fades it for a second, during which a key waits up to
+  16 ms for its frame. The closed Review panel's status and the Undo lists now wait.
+- The format bar, the spelling check and the menus are refreshed after the frame of the letter,
+  and a letter no longer waits for the frames of the caret's glide.
+- Without a graphics card GTK draws with Cairo and OpenGL is never loaded (`graphics`): 60 to
+  140 MB less. All threads share one heap, and free memory goes back after typing and paging.
+
+What is left for each letter is spread over laying out its paragraph, drawing the rest of its
+line and GTK's own frame; none of them alone would make up the difference with Writer.
+
+The 10,000 documents of [REAL_DOCUMENTS](REAL_DOCUMENTS.md) have the same pages with both engines.

@@ -766,9 +766,12 @@ pub(super) fn sync_tab(ui: &Rc<Ui>) {
             true => glib::markup_escape_text(&name).to_string(),
             false => glib::markup_escape_text(&format!("{folder}/{name}")).to_string(),
         });
-        let unsaved = gio::ThemedIcon::new("unsaved-symbolic");
-        page.set_indicator_icon(ui.dirty.get().then_some(&unsaved));
-        page.set_indicator_tooltip(wordcraft_gnome::t!("Unsaved Changes"));
+        // Every key passes here: a new icon each time would draw the tabs again.
+        if page.indicator_icon().is_some() != ui.dirty.get() {
+            let unsaved = gio::ThemedIcon::new("unsaved-symbolic");
+            page.set_indicator_icon(ui.dirty.get().then_some(&unsaved));
+            page.set_indicator_tooltip(wordcraft_gnome::t!("Unsaved Changes"));
+        }
     }
     if let Some(host) = ui.host.upgrade() {
         sync_window_title(&host);

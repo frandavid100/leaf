@@ -135,8 +135,9 @@ pub(super) fn build_tab(
     document_content.append(&document_box);
     viewport.set_child(Some(&document_content));
     scroll.set_child(Some(&viewport));
+    visible_children::follow_scroll(&document_box, &scroll);
 
-    let thumbnails_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let thumbnails_box = visible_children::VisibleBox::vertical();
     thumbnails_box.set_valign(gtk::Align::Start);
     let thumbnails_scroll = gtk::ScrolledWindow::new();
     thumbnails_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -147,6 +148,7 @@ pub(super) fn build_tab(
     empty_height.set_vexpand(true);
     thumbnail_column.append(&empty_height);
     thumbnails_scroll.set_child(Some(&thumbnail_column));
+    visible_children::follow_scroll(&thumbnails_box, &thumbnails_scroll);
 
     let sidebar_toolbar = ToolbarView::new();
     side_header.set_widget_name("sidebar-primary-header");
@@ -468,6 +470,7 @@ pub(super) fn build_tab(
         reading_anchor: RefCell::new(None),
         caret_motion: Rc::new(RefCell::new(Default::default())),
         caret_tick_active: Cell::new(false),
+        caret_wait: Cell::new(None),
         drag_scroll: RefCell::new(None),
         drag_point: Cell::new(None),
         word_drag: RefCell::new(None),
@@ -477,6 +480,8 @@ pub(super) fn build_tab(
         dirty: Cell::new(false),
         thumbnail_refresh_pending: Debounce::default(),
         memory_release_pending: Debounce::default(),
+        typing: Cell::new(false),
+        controls_pending: Cell::new(false),
         thumbnail_bounds_pending: Cell::new(false),
         tab_page: RefCell::new(Some(tab_page.clone())),
         closed: Cell::new(false),

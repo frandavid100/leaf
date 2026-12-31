@@ -1,6 +1,34 @@
 use super::*;
 
+/// Draw with GTK itself, and without loading OpenGL, where there is no graphics card. What
+/// the user has chosen in these variables stays.
+fn choose_renderer() {
+    let set = |name| std::env::var_os(name).is_some();
+    if !cfg!(target_os = "linux") || ["GDK_DEBUG", "GDK_DISABLE", "GDK_GL"].into_iter().any(set) {
+        return;
+    }
+    let software = match std::env::var_os("GSK_RENDERER") {
+        Some(chosen) => chosen == "cairo",
+        None => !wordcraft_gnome::graphics::has_card(Path::new("/dev"), Path::new("/sys")),
+    };
+    if !software {
+        return;
+    }
+    let (name, value) = if gtk::minor_version() >= 16 {
+        ("GDK_DISABLE", "gl,vulkan")
+    } else {
+        ("GDK_DEBUG", "gl-disable,vulkan-disable")
+    };
+    // SAFETY: called first of all, before any other thread exists.
+    unsafe {
+        std::env::set_var("GSK_RENDERER", "cairo");
+        std::env::set_var(name, value);
+    }
+}
+
 pub(super) fn run() {
+    wordcraft_gnome::memory::share_among_threads();
+    choose_renderer();
     wordcraft_gnome::i18n::init();
     if diagnostics::startup_commands::run_command() {
         return;

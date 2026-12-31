@@ -69,6 +69,29 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
         panel.sync_caret();
     }
     refresh_overlay_layers(ui);
+    ui.document_box.sync_soon(ui);
+    forms::sync(ui);
+    if !ui.typing.get() {
+        refresh_selection_controls(ui);
+        return;
+    }
+    // The letter is shown first; the controls follow it as soon as it is on screen.
+    if ui.controls_pending.replace(true) {
+        return;
+    }
+    let weak = Rc::downgrade(ui);
+    glib::idle_add_local_once(move || {
+        if let Some(ui) = weak.upgrade().filter(|u| !u.closed.get())
+            && ui.controls_pending.get()
+        {
+            refresh_selection_controls(&ui);
+        }
+    });
+}
+
+/// What the toolbar and the panels show about the text at the caret.
+fn refresh_selection_controls(ui: &Rc<Ui>) {
+    ui.controls_pending.set(false);
     if let Some(p) = ui.table_popover.borrow().as_ref() {
         refresh_table_controls(ui, p);
     }
@@ -88,8 +111,6 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
     if let Some(elements) = ui.elements.borrow().as_ref() {
         elements.sync();
     }
-    ui.document_box.sync_soon(ui);
-    forms::sync(ui);
 }
 
 /// The pages with something drawn over them because of the selection, the search or the caret's
@@ -482,6 +503,9 @@ pub(super) fn snapshot_caret(ui: &Rc<Ui>, canvas: &gtk::Widget, snapshot: &gtk::
         snapshot.append_color(&color, &shown);
     }
 }
+/// Shorter waits than this are not worth stopping the frame clock.
+const STEADY_US: i64 = 40_000;
+
 fn start_caret_animation(ui: &Rc<Ui>) {
     ui.document_box.queue_draw();
     let now = ui
@@ -499,6 +523,9 @@ fn start_caret_animation(ui: &Rc<Ui>) {
     {
         return;
     }
+    if let Some(wait) = ui.caret_wait.take() {
+        wait.remove();
+    }
     let weak = Rc::downgrade(ui);
     let last_alpha = Cell::new(-1.0_f64);
     ui.document_box.add_tick_callback(move |_, clock| {
@@ -507,7 +534,7 @@ fn start_caret_animation(ui: &Rc<Ui>) {
         };
         let now = clock.frame_time();
         let visible = caret_is_shown(&ui);
-        let (enabled, _, timeout) = caret_blink_settings(&ui);
+        let (enabled, period, timeout) = caret_blink_settings(&ui);
         let moving = {
             let mut motion = ui.caret_motion.borrow_mut();
             motion.set_visible(visible, now);
@@ -521,11 +548,26 @@ fn start_caret_animation(ui: &Rc<Ui>) {
         if moving || (last_alpha.replace(alpha) - alpha).abs() > 0.001 {
             ui.document_box.queue_draw();
         }
-        if moving || ui.caret_motion.borrow().blinking(now, enabled, timeout) {
-            glib::ControlFlow::Continue
-        } else {
+        if !moving && !ui.caret_motion.borrow().blinking(now, enabled, timeout) {
             ui.caret_tick_active.set(false);
-            glib::ControlFlow::Break
+            return glib::ControlFlow::Break;
         }
+        // Between fades nothing changes, and a running frame clock would hold the next letter
+        // until its next tick.
+        let steady = ui.caret_motion.borrow().steady_for(now, period);
+        if steady < STEADY_US {
+            return glib::ControlFlow::Continue;
+        }
+        ui.caret_tick_active.set(false);
+        let weak = Rc::downgrade(&ui);
+        let wait = std::time::Duration::from_micros(steady as u64);
+        let next = glib::timeout_add_local_once(wait, move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.caret_wait.set(None);
+                start_caret_animation(&ui);
+            }
+        });
+        ui.caret_wait.set(Some(next));
+        glib::ControlFlow::Break
     });
 }
