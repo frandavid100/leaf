@@ -1,4 +1,4 @@
 **Changed for Mac**
 
-- Finder offers Leaf in Open With, and documents dropped on its icon open. Your default application for each type stays the same.
+- The menus that macOS shows at the top of the screen are in the same language as Leaf.
 - Everything new in the Linux version with the same number.

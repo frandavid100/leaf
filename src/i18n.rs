@@ -62,6 +62,24 @@ pub fn init() {
     });
     catalog();
 }
+/// The libraries of a Mac package come from Homebrew and look for their own translations in the
+/// folder where Homebrew keeps them, which other Macs lack: without this the application menu and
+/// GTK's texts are in English. Call it once GTK has started, because starting sets their folder.
+#[cfg(target_os = "macos")]
+pub fn use_packaged_toolkit_catalogs() {
+    if std::env::var_os("LEAF_LOCALEDIR").is_none() {
+        return;
+    }
+    let Ok(dir) = CString::new(directory().to_string_lossy().as_bytes()) else {
+        return;
+    };
+    for domain in [c"gtk40", c"libadwaita", c"glib20"] {
+        // libintl copies both strings.
+        unsafe {
+            bindtextdomain(domain.as_ptr(), dir.as_ptr());
+        }
+    }
+}
 fn catalog() -> &'static HashMap<&'static str, String> {
     CATALOG.get_or_init(|| {
         let dir = CString::new(directory().to_string_lossy().as_bytes())
