@@ -23,11 +23,11 @@ path = "src/main.rs"
 
 [dependencies]
 # Anclado a una revisión concreta para reproducir cada compilación.
-wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "f7a13fd1fed3945ee51138ee3157fd27e5e7ff04" }
-wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "f7a13fd1fed3945ee51138ee3157fd27e5e7ff04" }
-wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "f7a13fd1fed3945ee51138ee3157fd27e5e7ff04" }
-wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "f7a13fd1fed3945ee51138ee3157fd27e5e7ff04" }
-wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "f7a13fd1fed3945ee51138ee3157fd27e5e7ff04" }
+wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "3f8568b3ae4d941066da6cfcdd8f733789e8bf2d" }
+wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "3f8568b3ae4d941066da6cfcdd8f733789e8bf2d" }
+wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "3f8568b3ae4d941066da6cfcdd8f733789e8bf2d" }
+wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "3f8568b3ae4d941066da6cfcdd8f733789e8bf2d" }
+wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "3f8568b3ae4d941066da6cfcdd8f733789e8bf2d" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
 # Already locked through WordCraft: reads the parts of a DOCX package.
