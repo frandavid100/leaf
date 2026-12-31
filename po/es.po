@@ -4972,6 +4972,36 @@ msgstr "Texto del archivo que Leaf no muestra"
 msgid "The password: anyone can read the file"
 msgstr "La contraseña: cualquiera podrá leer el archivo"
 
+msgid "The file is no longer in its folder."
+msgstr "El archivo ya no está en su carpeta."
+
+msgid "Another program has changed this file"
+msgstr "Otro programa ha cambiado este archivo"
+
+msgid "Another program has changed this file. Automatic saving is paused."
+msgstr "Otro programa ha cambiado este archivo. El guardado automático está en pausa."
+
+msgid "Reload"
+msgstr "Recargar"
+
+msgid "Overwrite “{name}”?"
+msgstr "¿Sobrescribir «{name}»?"
+
+msgid "Another program has changed the file since you opened it. If you overwrite it, those changes will be lost. Save a copy to keep both versions."
+msgstr "Otro programa ha cambiado el archivo desde que lo abriste. Si lo sobrescribes, esos cambios se perderán. Guarda una copia para conservar las dos versiones."
+
+msgid "Overwrite"
+msgstr "Sobrescribir"
+
+msgid "Reload “{name}”?"
+msgstr "¿Recargar «{name}»?"
+
+msgid "The changes you have not saved will be lost. Save a copy to keep them."
+msgstr "Se perderán los cambios que no has guardado. Guarda una copia para conservarlos."
+
+msgid "Discard and Reload"
+msgstr "Descartar y recargar"
+
 msgid "This format cannot keep all of the document. Save it to see what would be left out."
 msgstr "Este formato no puede conservar todo el documento. Guárdalo para ver qué quedaría fuera."
 

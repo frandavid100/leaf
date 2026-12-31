@@ -2,6 +2,7 @@
 use serde_json::json;
 use std::path::Path;
 use wordcraft_engine::Session;
+use wordcraft_engine::io::file_stamp;
 
 /// Why the document can't be saved with this name. An ODT file carries what OpenDocument has
 /// no form for, so only DOCX has something to refuse.
@@ -17,7 +18,47 @@ pub fn format_preservation_error(session: &Session, path: &Path) -> Option<&'sta
     })
 }
 
+/// What happened to a document's file since Leaf read or wrote it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnDisk {
+    /// Nothing.
+    Same,
+    /// Another program wrote it: saving now would lose what it wrote.
+    Changed,
+    /// It was moved or deleted, or its disk is not there.
+    Gone,
+}
+
+/// Look at the document's file without reading it: its size and the time of its last change.
+pub fn on_disk(session: &Session, path: &Path) -> OnDisk {
+    match file_stamp(path) {
+        None => OnDisk::Gone,
+        now if now == session.disk_stamp => OnDisk::Same,
+        Some(_) => OnDisk::Changed,
+    }
+}
+
+/// Save without being asked to: only over the file as Leaf left it.
+pub fn save_unattended(session: &mut Session, path: &Path) -> Result<(), String> {
+    let refused = |session: &Session| match on_disk(session, path) {
+        OnDisk::Same => None,
+        OnDisk::Changed => Some(wordcraft_gnome::t!("Another program has changed this file")),
+        OnDisk::Gone => Some(wordcraft_gnome::t!("The file is no longer in its folder.")),
+    };
+    // Before preparing the document, which takes a while in a long one.
+    if let Some(error) = refused(session) {
+        return Err(error.into());
+    }
+    // The engine looks again just before it replaces the file.
+    write(session, path, true).map_err(|error| refused(session).map_or(error, str::to_owned))
+}
+
+/// Save because the user asks for it, whatever the file has now.
 pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
+    write(session, path, false)
+}
+
+fn write(session: &mut Session, path: &Path, if_unchanged: bool) -> Result<(), String> {
     if let Some(error) = format_preservation_error(session, path) {
         return Err(error.into());
     }
@@ -46,7 +87,10 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
         session.sel = prepared.sel;
         session.relayout();
     }
-    let result = match session.run("file.saveAs", &json!({"path":path})) {
+    let result = match session.run(
+        "file.saveAs",
+        &json!({"path": path, "ifUnchanged": if_unchanged}),
+    ) {
         Ok(value) => value,
         Err(error) => {
             if changed {
@@ -68,6 +112,13 @@ pub fn save(session: &mut Session, path: &Path) -> Result<(), String> {
             "It is not certain that the document was saved. Save a copy to be sure."
         )
         .into());
+    }
+    // The engine takes a document saved as Markdown for a copy and keeps its former file.
+    let file = Path::new(path);
+    if session.path.as_deref() != Some(file) {
+        session.path = Some(file.to_path_buf());
+        session.disk_stamp = file_stamp(file);
+        session.dirty = false;
     }
     Ok(())
 }

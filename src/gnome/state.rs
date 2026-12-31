@@ -61,12 +61,11 @@ pub(super) struct Ui {
     pub(super) current: RefCell<Option<Current>>,
     pub(super) forms: forms::Forms,
     pub(super) losses: losses::Losses,
+    pub(super) disk: disk_watch::Watch,
     pub(super) toc_cache: RefCell<TocCache>,
     pub(super) clipboard_read: RefCell<Option<glib::JoinHandle<()>>>,
     pub(super) printing: PrintState,
     pub(super) spelling: RefCell<Option<Rc<SpellReview>>>,
-    /// Size and time of the open file when it last matched this tab.
-    pub(super) disk_stamp: Cell<Option<(u64, std::time::SystemTime)>>,
     pub(super) document_box: DocumentCanvas,
     pub(super) template_slot: gtk::Box,
     pub(super) template_revealer: gtk::Revealer,

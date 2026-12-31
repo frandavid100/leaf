@@ -126,7 +126,6 @@ pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     };
     result?;
     ui.save_path.replace(Some(path.to_path_buf()));
-    matches_disk(ui, path);
     recent::remember(path);
     losses::saved(ui, path);
     if derived_changed {
@@ -145,6 +144,7 @@ pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     sync_tab(ui);
     ui.notices.hide(notices::Kind::NotSaved);
     ui.notices.hide(notices::Kind::ReadOnly);
+    disk_watch::check(ui);
     Ok(())
 }
 
@@ -170,7 +170,7 @@ pub(super) fn save_document_result(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
     save_as: bool,
-    mut done: Box<dyn FnOnce(bool)>,
+    done: Box<dyn FnOnce(bool)>,
 ) {
     if ui.current.borrow().is_none() {
         cancel_tab_close(ui);
@@ -185,38 +185,38 @@ pub(super) fn save_document_result(
     let imported = existing
         .as_deref()
         .is_some_and(wordcraft_gnome::is_imported);
-    let mut read_only = false;
-    if !save_as
-        && !imported
-        && let Some(path) = existing.as_ref()
-    {
-        done = match simple_format::confirm(ui, parent, path, done) {
-            Some(done) => done,
-            None => return,
-        };
-        match write_to(ui, path) {
-            Ok(()) => {
-                done(true);
-                return;
-            }
-            // Common for files opened from a browser or an email: offer another destination.
-            Err(error) if wordcraft_gnome::saving::write_denied(&error) => {
-                read_only = true;
-                notices::check_writable(ui, path);
-            }
-            Err(error) => {
-                save_failed(ui, parent, &error, done);
-                return;
-            }
+    if let Some(path) = existing.as_ref().filter(|_| !save_as && !imported) {
+        if let Some(done) = disk_watch::confirm(ui, parent, path, done) {
+            save_in_place(ui, parent, path, done);
         }
+        return;
     }
-    let source = existing.or_else(|| ui.source_path.borrow().clone());
-    let mut request = SaveRequest::new(ui, source.as_deref());
-    if read_only {
-        // The folder may refuse new files too, as a document portal grant does.
-        request.folder = None;
-    }
+    let request = SaveRequest::new(ui, existing.as_deref());
     choose_destination(ui, parent, request, done);
+}
+
+/// Write the document's own file, after any question about what another program did to it.
+pub(super) fn save_in_place(
+    ui: &Rc<Ui>,
+    parent: &ApplicationWindow,
+    path: &Path,
+    done: Box<dyn FnOnce(bool)>,
+) {
+    let Some(done) = simple_format::confirm(ui, parent, path, done) else {
+        return;
+    };
+    match write_to(ui, path) {
+        Ok(()) => done(true),
+        // Common for files opened from a browser or an email: offer another destination.
+        Err(error) if wordcraft_gnome::saving::write_denied(&error) => {
+            notices::check_writable(ui, path);
+            let mut request = SaveRequest::new(ui, Some(path));
+            // The folder may refuse new files too, as a document portal grant does.
+            request.folder = None;
+            choose_destination(ui, parent, request, done);
+        }
+        Err(error) => save_failed(ui, parent, &error, done),
+    }
 }
 
 /// Save a Markdown or RTF document as a Word one, which keeps all of it.
@@ -449,18 +449,6 @@ fn write_choice(ui: &Rc<Ui>, parent: &ApplicationWindow, path: &Path, done: Box<
     }
 }
 
-type DiskStamp = (u64, std::time::SystemTime);
-
-fn disk_stamp(path: &Path) -> Option<DiskStamp> {
-    let file = std::fs::metadata(path).ok()?;
-    Some((file.len(), file.modified().ok()?))
-}
-
-/// The tab now matches the file: recognize it if it is opened again.
-pub(super) fn matches_disk(ui: &Ui, path: &Path) {
-    ui.disk_stamp.set(disk_stamp(path));
-}
-
 pub(super) fn document_path(ui: &Ui) -> Option<PathBuf> {
     ui.save_path
         .borrow()
@@ -468,15 +456,14 @@ pub(super) fn document_path(ui: &Ui) -> Option<PathBuf> {
         .or_else(|| ui.source_path.borrow().clone())
 }
 
-/// The tab that already shows this file, unless another program changed the file since.
+/// The tab that already shows this file.
 fn already_open(path: &Path) -> Option<(Rc<Workspace>, Rc<Ui>)> {
     let target = path.canonicalize().ok()?;
-    let stamp = disk_stamp(path)?;
     let hosts = WORKSPACES.with(|hosts| hosts.borrow().clone());
     hosts.into_iter().find_map(|host| {
         let ui = host.docs.borrow().iter().find_map(|(_, ui)| {
             let same = document_path(ui)?.canonicalize().ok()? == target;
-            (same && !ui.closed.get() && ui.disk_stamp.get() == Some(stamp)).then(|| ui.clone())
+            (same && !ui.closed.get()).then(|| ui.clone())
         })?;
         Some((host, ui))
     })
@@ -490,6 +477,8 @@ fn show_open(path: &Path) -> bool {
         owner.tabs.set_selected_page(page);
     }
     owner.window.present();
+    // Another program may have changed the file: the notice offers to reload it.
+    disk_watch::check(&ui);
     ui.document_box.grab_focus();
     true
 }
@@ -558,7 +547,7 @@ pub(super) fn open_files(host: &Rc<Workspace>, files: &[gio::File]) {
     });
 }
 
-fn show_open_error(host: &Workspace, name: &str, error: &str) {
+pub(super) fn show_open_error(host: &Workspace, name: &str, error: &str) {
     let dialog = adw::AlertDialog::new(
         Some(&wordcraft_gnome::i18n::interpolate(
             wordcraft_gnome::t!("Could Not Open “{name}”"),

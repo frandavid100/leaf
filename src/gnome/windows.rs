@@ -48,7 +48,7 @@ fn adopt(host: &Rc<Workspace>, page: &adw::TabPage, old: Rc<Ui>) {
     let position = host.tabs.page_position(page);
     let name = old.document_name.borrow().clone();
     let paths = (old.save_path.take(), old.source_path.take());
-    let (stamp, dirty) = (old.disk_stamp.get(), old.dirty.get());
+    let dirty = old.dirty.get();
     // Without its document and its paths, releasing the old tab closes nothing.
     release_document(&old);
     build_tab(
@@ -70,7 +70,6 @@ fn adopt(host: &Rc<Workspace>, page: &adw::TabPage, old: Rc<Ui>) {
     host.tabs.close_page(page);
     ui.save_path.replace(paths.0);
     ui.source_path.replace(paths.1);
-    ui.disk_stamp.set(stamp);
     ui.dirty.set(dirty);
     if let Some(path) = document_path(&ui) {
         losses::check(&ui, &path);
