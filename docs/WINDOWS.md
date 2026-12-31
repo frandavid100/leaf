@@ -1,8 +1,8 @@
 # Leaf for Windows — experimental
 
-[Download 0.1.0-beta.1-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.1-windows.1), published and verified on 30 December 2026. Windows 10/11 x86_64 is the target;
+[Download 0.1.0-beta.2-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.2-windows.1), published and verified on 31 December 2026. Windows 10/11 x86_64 is the target;
 automated checks ran on Windows Server 2022 x64. The installer is about 40 MB and
-the ZIP about 60 MB. This is based on Linux beta.1 and is an occasional release.
+the ZIP about 60 MB. This is based on Linux beta.2 and is an occasional release.
 
 ## Use
 
@@ -63,7 +63,7 @@ are recorded in BUILD.json, with licenses and source links in the package.
 
 ## Latest verified release
 
-It uses the same application source as the Linux beta.1 package.
+It uses the same application source as the Linux beta.2 package.
 
 - Executable source/tag: `bca5c01271070856e3083517934c4ab09528d481`.
 - [Build, 432 Windows/434 Linux Rust tests, portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/52608984478).
