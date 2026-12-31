@@ -77,7 +77,7 @@ fn debug_info() -> String {
 pub(super) fn show(parent: &ApplicationWindow) {
     let w = adw::AboutDialog::new();
     w.set_application_name("Leaf");
-    w.set_application_icon(APP_ID);
+    w.set_application_icon(app_id());
     w.set_version(APP_VERSION);
     w.set_developer_name("David Prieto");
     w.set_license_type(gtk::License::Gpl30);

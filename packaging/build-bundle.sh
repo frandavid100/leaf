@@ -16,31 +16,13 @@ flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/fl
 flatpak --user install -y --noninteractive flathub "org.gnome.Platform//$runtime_version"
 # No SDK compilation is performed here; the tested Ubuntu-built executable is staged.
 flatpak build-init "$work" "$app_id" org.gnome.Platform org.gnome.Platform "$runtime_version"
-install -Dm0755 "$binary" "$work/files/bin/leaf"
-python tools/update_translations.py --check --compile
-mkdir -p "$work/files/share/locale"
-cp -R po/locale/. "$work/files/share/locale/"
-install -Dm0644 data/io.github.frandavid100.leaf.desktop "$work/files/share/applications/$app_id.desktop"
-install -Dm0644 data/io.github.frandavid100.leaf.metainfo.xml "$work/files/share/metainfo/$app_id.metainfo.xml"
-install -Dm0644 data/icons/hicolor/scalable/apps/io.github.frandavid100.leaf.svg "$work/files/share/icons/hicolor/scalable/apps/$app_id.svg"
-install -Dm0644 data/icons/hicolor/symbolic/apps/io.github.frandavid100.leaf-symbolic.svg "$work/files/share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
-for icon in data/icons/hicolor/scalable/actions/*-symbolic.svg; do
-  install -Dm0644 "$icon" "$work/files/share/icons/hicolor/scalable/actions/$(basename "$icon")"
-done
-install -Dm0644 data/icons/NAUTILUS_SOURCES.md "$work/files/share/licenses/$app_id/NAUTILUS_SOURCES.md"
-install -Dm0644 data/icons/ICON_DEV_KIT_LICENSE.md "$work/files/share/licenses/$app_id/ICON_DEV_KIT_LICENSE.md"
-mkdir -p "$work/files/share/hunspell" "$work/files/share/licenses/$app_id/dictionaries"
-cp data/dictionaries/*.aff data/dictionaries/*.dic "$work/files/share/hunspell/"
-cp data/dictionaries/LICENSE.md data/dictionaries/GPLv3.txt data/dictionaries/README_hunspell_es.txt data/dictionaries/SOURCE.md data/dictionaries/SHA256SUMS "$work/files/share/licenses/$app_id/dictionaries/"
-install -Dm0644 data/THEME_SELECTOR_SOURCES.md "$work/files/share/licenses/$app_id/THEME_SELECTOR_SOURCES.md"
-install -Dm0644 LICENSE "$work/files/share/licenses/$app_id/LICENSE"
+bash packaging/stage-files.sh "$binary" "$work/files"
 # The packaging host need not have GTK: inspect the staged binary in its runtime.
 flatpak build "$work" /app/bin/leaf --language-data-licenses > "$work/files/share/licenses/$app_id/LANGUAGE_DATA.txt"
 test -s "$work/files/share/licenses/$app_id/LANGUAGE_DATA.txt"
-install -Dm0644 docs/AI_ASSISTANCE.md "$work/files/share/doc/leaf/AI_ASSISTANCE.md"
-cp -R --no-preserve=mode vendor/licenses/WordCraft vendor/licenses/craft-libs "$work/files/share/licenses/"
 # Portals grant individual documents. Network is used only for explicit font downloads.
-flatpak build-finish --filesystem=xdg-templates:ro --command=leaf --share=network --share=ipc --socket=wayland --socket=fallback-x11 --device=dri "$work"
+mapfile -t permissions < packaging/flatpak-permissions.txt
+flatpak build-finish --command=leaf "${permissions[@]}" "$work"
 # FlatPark extracts these /app contents at /app/extra/leaf; keep the archive root
 # at bin/ and share/. Resource lookup must remain relative to the executable.
 tar -C "$work/files" -cJf "$out/Leaf-$version-flatpark-$arch.tar.xz" .

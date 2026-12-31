@@ -35,6 +35,21 @@ use wordcraft_gnome::{
 
 const APP_VERSION: &str = "0.1.0-beta.1";
 const APP_ID: &str = "io.github.frandavid100.leaf";
+/// The test package, installed beside the published one (packaging/devel-bundle.sh).
+const DEVEL_ID: &str = "io.github.frandavid100.leaf.Devel";
+
+/// The identity of the installed package. Flatpak only lets a package own its own name on the
+/// bus, and with the published one a test version would open its documents in the other Leaf.
+fn app_id() -> &'static str {
+    static ID: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+        if std::env::var_os("FLATPAK_ID").is_some_and(|id| id == DEVEL_ID) {
+            DEVEL_ID
+        } else {
+            APP_ID
+        }
+    });
+    *ID
+}
 const STEPS: &[f32] = &[0.5, 0.67, 0.75, 0.85, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 // Native state, controllers and panels. Siblings are private to this frontend.
