@@ -56,7 +56,7 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
   texto seleccionado, el mismo menú hace lo contrario.
 - Configurar página › Fondo de página pone color o una marca de agua. El desplegable de zoom ofrece la página
   entera y dos páginas. Recuento de palabras puede dejar el contador siempre a la vista.
-- Más opciones de elementos incluye Símbolos y emojis (Ctrl+.) y, en Fecha y datos, Fecha y hora (Alt+Mayús+D), que escribe
+- La barra inferior o su desplegable incluye Símbolos y emojis (Ctrl+.). Más opciones de elementos tiene, en Fecha y datos, Fecha y hora (Alt+Mayús+D), que escribe
   la fecha de hoy en el idioma del texto. Con el botón derecho sobre una imagen, Guardar
   imagen como la guarda en un archivo, sin el recorte ni los efectos del documento.
 - Guardar como plantilla crea una copia .dotx. Al exportar a PDF se pueden elegir algunas
@@ -232,8 +232,8 @@ La apariencia de páginas y miniaturas sigue el modo claro/oscuro de GNOME.
 ## Insertar y configurar
 
 Cada elemento tiene un solo menú, para insertarlo y para cambiarlo, y todos se pueden poner en
-la barra: imagen, tabla, cuadro de texto o forma, enlace, comentario, nota, encabezado y pie,
-salto, índice de contenidos, marcador, ecuación, símbolos, fecha y datos, y otro documento. Lo que
+la barra: imagen, tabla, cuadro de texto o forma, enlace, comentario, salto, símbolos, nota,
+encabezado y pie, índice de contenidos, marcador, ecuación, fecha y datos, y otro documento. Lo que
 no se puede usar donde está el cursor aparece en gris. Imagen y Tabla tienen un submenú por
 tema, como Tamaño o Filas y columnas, y las opciones de insertar siempre abajo. Con el botón derecho se abre lo propio de lo que hay bajo el puntero. Tab/Mayús+Tab recorren celdas y Tab al final puede
 añadir una fila. Los campos automáticos incluyen página, total, autor, título,

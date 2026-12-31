@@ -397,7 +397,7 @@ msgstr ""
 msgid "Bold, Italic, Underline and Font Size"
 msgstr ""
 
-#: src/gnome/elements.rs:203 src/gnome/links.rs:111 src/gnome/menus.rs:927 src/gnome/references.rs:336 src/history.rs:360 src/toolbar.rs:214
+#: src/gnome/elements.rs:203 src/gnome/links.rs:111 src/gnome/menus.rs:927 src/gnome/references.rs:336 src/history.rs:360 src/toolbar.rs:219
 msgid "Bookmark"
 msgstr ""
 
@@ -449,7 +449,7 @@ msgstr ""
 msgid "Bottom to Top"
 msgstr ""
 
-#: src/gnome/elements.rs:202 src/toolbar.rs:208
+#: src/gnome/elements.rs:202 src/toolbar.rs:202
 msgid "Break"
 msgstr ""
 
@@ -1693,7 +1693,7 @@ msgstr ""
 msgid "Equations"
 msgstr ""
 
-#: src/toolbar.rs:218
+#: src/toolbar.rs:223
 msgid "Equation…"
 msgstr ""
 
@@ -2041,7 +2041,7 @@ msgstr ""
 msgid "Header"
 msgstr ""
 
-#: src/gnome/elements.rs:201 src/toolbar.rs:206
+#: src/gnome/elements.rs:201 src/toolbar.rs:212
 msgid "Header and Footer"
 msgstr ""
 
@@ -3101,7 +3101,7 @@ msgstr ""
 msgid "Not saved to a file"
 msgstr ""
 
-#: src/gnome/elements.rs:200 src/toolbar.rs:202
+#: src/gnome/elements.rs:200 src/toolbar.rs:208
 msgid "Note"
 msgstr ""
 
@@ -4613,7 +4613,7 @@ msgstr ""
 msgid "Symbols and Emoji"
 msgstr ""
 
-#: src/toolbar.rs:223
+#: src/toolbar.rs:206
 msgid "Symbols and Emoji…"
 msgstr ""
 
@@ -4685,7 +4685,7 @@ msgstr ""
 msgid "Table Width"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:327 src/toolbar.rs:212
+#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:327 src/toolbar.rs:217
 msgid "Table of Contents"
 msgstr ""
 

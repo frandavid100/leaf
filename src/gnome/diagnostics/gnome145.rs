@@ -107,7 +107,7 @@ async fn placements(ui: &Rc<Ui>) {
     assert!(
         always
             .into_iter()
-            .chain(["size", "image", "breaks"])
+            .chain(["size", "image", "breaks", "symbol"])
             .all(shown)
     );
     assert!(!shown("strike") && !shown("headers"));

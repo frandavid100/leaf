@@ -199,13 +199,18 @@ pub fn tools(group: &str) -> Vec<Tool> {
             ),
             ("link", "insert-link-symbolic", crate::t!("Link…")),
             ("comment", "comment-symbolic", crate::t!("Comment…")),
+            ("breaks", "element-break-symbolic", crate::t!("Break")),
+            (
+                "symbol",
+                "face-smile-symbolic",
+                crate::t!("Symbols and Emoji…"),
+            ),
             ("note", "element-note-symbolic", crate::t!("Note")),
             (
                 "headers",
                 "element-headers-symbolic",
                 crate::t!("Header and Footer"),
             ),
-            ("breaks", "element-break-symbolic", crate::t!("Break")),
             (
                 "toc",
                 "element-contents-symbolic",
@@ -216,11 +221,6 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "equation",
                 "element-equation-symbolic",
                 crate::t!("Equation…"),
-            ),
-            (
-                "symbol",
-                "face-smile-symbolic",
-                crate::t!("Symbols and Emoji…"),
             ),
             (
                 "data",
@@ -609,8 +609,8 @@ pub fn tools(group: &str) -> Vec<Tool> {
 /// The elements of a document. Each has one tool, to insert it and to change it, that is
 /// either in the toolbar or in the menu at its end, as the person chose.
 pub const ELEMENTS: [&str; 14] = [
-    "image", "table", "shape", "link", "comment", "note", "headers", "breaks", "toc", "bookmark",
-    "equation", "symbol", "data", "document",
+    "image", "table", "shape", "link", "comment", "breaks", "symbol", "note", "headers", "toc",
+    "bookmark", "equation", "data", "document",
 ];
 /// Where a tool is, as the person chose. Placement is presentation state and never changes
 /// document content.
@@ -646,9 +646,10 @@ fn default_placement(group: &str, id: &str) -> Placement {
         }
         ("text", "size" | "ink" | "highlight" | "font" | "clear")
         | ("paragraph", "spacing" | "indents")
-        | ("elements", "image" | "table" | "link" | "comment" | "note" | "shape" | "breaks") => {
-            Placement::IfRoom
-        }
+        | (
+            "elements",
+            "image" | "table" | "shape" | "link" | "comment" | "breaks" | "symbol" | "note",
+        ) => Placement::IfRoom,
         _ => Placement::More,
     }
 }
