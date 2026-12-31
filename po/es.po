@@ -3493,8 +3493,8 @@ msgstr "Utiliza el autoguardado y la recuperación, y exporta el resultado a PDF
 msgid "Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens."
 msgstr "Leaf está en fase beta. Guarda copias de los documentos importantes: la compatibilidad sigue mejorando y algunas funciones avanzadas requieren DOCX. Otras aplicaciones no muestran todo lo que Leaf puede guardar en un archivo ODT; Leaf avisa cuando ocurre."
 
-msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
-msgstr "Leaf utiliza el motor de documentos WordCraft. Buena parte de su interfaz nativa, pruebas y empaquetado se ha producido mediante vibe coding con ChatGPT/Codex; el icono también se ha creado con asistencia de IA."
+msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance."
+msgstr "Leaf utiliza el motor de documentos WordCraft. Buena parte de su interfaz nativa, pruebas y empaquetado se ha producido mediante vibe coding con ChatGPT/Codex y Claude; el icono también se ha creado con asistencia de IA."
 
 msgid "All fonts used by this document are now available."
 msgstr "Todas las fuentes utilizadas en este documento están disponibles."

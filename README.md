@@ -69,6 +69,6 @@ Contributors: work on [`main`](https://github.com/frandavid100/leaf/tree/main). 
 
 ## Development with AI
 
-**Built through vibe coding with ChatGPT/Codex.** The maintainer designs the interface, devising or choosing its details, where each element goes and how its mechanisms work, and tests builds; AI agents write much of the native interface, tests and packaging. [How Leaf is developed](docs/AI_ASSISTANCE.md).
+**Built through vibe coding with ChatGPT/Codex and Claude.** The maintainer designs the interface, devising or choosing its details, where each element goes and how its mechanisms work, and tests builds; AI agents write much of the native interface, tests and packaging. [How Leaf is developed](docs/AI_ASSISTANCE.md).
 
 Leaf is an independent project, not an official GNOME application. Free software under [GPL-3.0-or-later](LICENSE).

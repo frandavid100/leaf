@@ -2610,7 +2610,7 @@ msgid "Leaf only opens files on this computer or in a folder that Files keeps av
 msgstr ""
 
 #: data/*.in
-msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
+msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance."
 msgstr ""
 
 #: src/gnome/word_lists.rs:197

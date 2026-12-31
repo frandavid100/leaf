@@ -3512,8 +3512,8 @@ msgid "Leaf is in beta. Keep copies of important documents: compatibility is sti
 msgstr "Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens."
 
 #: data/*.in
-msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
-msgstr "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex; the icon also used AI assistance."
+msgid "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance."
+msgstr "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance."
 
 msgid "All fonts used by this document are now available."
 msgstr "All fonts used by this document are now available."
