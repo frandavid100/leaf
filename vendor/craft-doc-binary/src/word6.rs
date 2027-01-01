@@ -437,7 +437,8 @@ fn style(std: &[u8], cb_base: usize) -> Option<(RawStyle, StyleFacts)> {
         _ => (&[][..], upxs.first().copied().unwrap_or_default()),
     };
     let fact = StyleFacts { base: istd_base, font: last_font(chpx), lid: last_lid(chpx) };
-    Some((RawStyle { stk, istd_base, name, papx: translate_pap(papx), chpx: translate_chp(chpx) }, fact))
+    let next = upx_next >> 4;
+    Some((RawStyle { stk, istd_base, next, sti, name, papx: translate_pap(papx), chpx: translate_chp(chpx), ..Default::default() }, fact))
 }
 
 /// One font table entry.

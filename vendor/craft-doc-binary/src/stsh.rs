@@ -13,12 +13,29 @@ pub(crate) struct RawStyle {
     pub(crate) stk: u8,
     /// Zero-based index of the parent style; 0x0FFF = none.
     pub(crate) istd_base: u16,
+    /// Zero-based index of the style of the paragraph after one of these; 0x0FFF = none.
+    pub(crate) next: u16,
+    /// Zero-based index of the character style linked to a paragraph style, or the other way
+    /// round; 0 = none.
+    pub(crate) link: u16,
+    /// Which of Word's own styles it is; past the table for an author's ([`built_in_name`]).
+    pub(crate) sti: u16,
+    /// `grfstd` ([MS-DOC] §2.9.108): see the `STYLE_` bits.
+    pub(crate) flags: u16,
+    /// Its place among Word's styles (`iPriority`), where the file gives one.
+    pub(crate) priority: Option<u32>,
     pub(crate) name: String,
     /// Paragraph-formatting UPX grpprl (paragraph styles).
     pub(crate) papx: Vec<u8>,
     /// Character-formatting UPX grpprl (paragraph and character styles).
     pub(crate) chpx: Vec<u8>,
 }
+
+/// `grfstd` bits: kept out of the list of styles (`fHidden`, `fSemiHidden`), not to be applied
+/// while editing is restricted (`fLocked`), and in the gallery (`fQFormat`).
+pub(crate) const STYLE_HIDDEN: u16 = 0x0002 | 0x0100;
+pub(crate) const STYLE_LOCKED: u16 = 0x0200;
+pub(crate) const STYLE_QUICK: u16 = 0x1000;
 
 /// The stylesheet's standard fonts, the ones text takes when neither its style nor its own
 /// formatting names a font: font-table indexes of the ASCII, East Asian and other
@@ -339,6 +356,11 @@ pub(crate) fn built_in_name(sti: u16) -> Option<&'static str> {
     BUILT_IN_NAMES.get(usize::from(sti)).copied()
 }
 
+/// Word's own spelling of the built-in name `name`, whatever its capitals.
+pub(crate) fn built_in_named(name: &str) -> Option<&'static str> {
+    BUILT_IN_NAMES.iter().find(|n| n.eq_ignore_ascii_case(name)).copied()
+}
+
 /// Parse the `STSH` at `table[fc..fc+lcb]`.
 pub(crate) fn parse(table: &[u8], fc: u32, lcb: u32) -> Result<Vec<RawStyle>, DocbinError> {
     let fc = fc as usize;
@@ -385,7 +407,13 @@ pub(crate) fn parse(table: &[u8], fc: u32, lcb: u32) -> Result<Vec<RawStyle>, Do
         let istd_base = w1 >> 4;
         let w2 = stdf.get(4..6).map(|b| u16::from_le_bytes([b[0], b[1]])).unwrap_or(0);
         let cupx = (w2 & 0x0F) as usize;
-        let _istd_next = w2 >> 4; // next-paragraph style; unused for now
+        let next = w2 >> 4;
+        let flags = stdf.get(8..10).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        // StdfPost2000 ([MS-DOC] §2.9.261): istdLink(12)+flags(4); rsid(32); iftcHtml(3)+
+        // unused(1)+iPriority(12).
+        let post = |o: usize| stdf.get(o..o + 2).filter(|_| cb_std_base == 18).map(|b| u16::from_le_bytes([b[0], b[1]]));
+        let link = post(10).map_or(0, |v| v & 0x0FFF);
+        let priority = post(16).map(|v| u32::from(v >> 4));
         let mut at = 2 + cb_std_base;
         // xstzName: Xst (cch u16 + UTF-16LE) + terminator u16.
         let mut name = String::new();
@@ -422,7 +450,7 @@ pub(crate) fn parse(table: &[u8], fc: u32, lcb: u32) -> Result<Vec<RawStyle>, Do
         }
         // A built-in style goes by its built-in name ("Normal", "heading 1"), as in Word.
         let name = built_in_name(sti).map_or(name, str::to_owned);
-        out.push(RawStyle { stk, istd_base, name, papx, chpx });
+        out.push(RawStyle { stk, istd_base, next, link, sti, flags, priority, name, papx, chpx });
     }
     Ok(out)
 }

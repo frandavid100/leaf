@@ -443,6 +443,31 @@ hyperlinks): change them together.
   differ by a little, or that go past the others, stay in their column (`align_rows`). A bullet keeps the
   character of its own symbol font.
 
+### Word's sources and bibliography
+
+[craft-libs-0.22-word-sources.patch](craft-libs-0.22-word-sources.patch) changes craft-docx, on top of all
+the others. The model holds some fields of a source; saving lost the rest (`b:Institution`,
+`b:InternetSiteTitle`, `b:ThesisType`, `b:Guid`, a book's author…). The reader now keeps them in
+`Document::passthrough`, as the other parts it has no model for, and the writer puts back whole each source
+that hasn't changed, and what it doesn't know of the ones that have. The name of the style stays while the
+style is the same. Sources added to a document whose store is empty, as Word leaves it, take its place.
+
+`BIBLIOGRAPHY`, `INDEX` and `TOA` fields are read around their entries, as tables of contents are. The
+entries were left outside an empty field, so updating it in Word wrote the whole list again above them.
+
+### Styles of DOC files and turned text
+
+[craft-libs-0.22-styles-and-turned-text.patch](craft-libs-0.22-styles-and-turned-text.patch) changes
+craft-doc-binary, craft-docx and craft-wordmodel, on top of all the others; it goes with the engine commit on
+text that doesn't turn with its shape: change them together.
+
+- The styles of Word in a DOC file have the names and identifiers of a DOCX (`style_ids.rs`), and every style
+  keeps the next one, the linked one, its priority and whether it is hidden, locked or in the gallery.
+- Pieces of a group turned on their side take the size and place the file gives them already turned
+  (`on_its_side`).
+- Text that stays upright when its shape turns (`upright`), in DOCX, VML and DOC files. VML and DOC say it only
+  in the copy of the drawing Word keeps beside them (`o:gfxdata`, `metroBlob`).
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

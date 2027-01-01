@@ -1,5 +1,27 @@
 # Current state of Leaf
 
+## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
+
+Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the
+commands that use them (headings, contents tables, comments) use the document's own, and a DOC saved as DOCX
+no longer shows them as styles of its author. Of the 5,000 real DOC, 70 change something when saved and opened
+again instead of 201, and 53 of those only write an empty field more simply. Pieces of a group turned on their
+side had the wrong size and place (25 DOC: organization charts, arrows). Text in a shape that is turned or
+upside down stays upright where the document says so (11 DOCX and 9 DOC), and runs along the side in groups.
+The empty paragraph that ends a section no longer takes a number of its list, and a box around words makes
+its line taller. Patch `patches/craft-libs-0.22-styles-and-turned-text.patch`, one engine change; tests: the
+vendored readers' and the engine's.
+
+## 01/01/2027 — citations and sources that Word wrote, after beta.4
+
+Saving a document with Word's citations lost content without saying so. In one of the real files,
+"(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
+2007)", because every save with page numbers or an index wrote the citations again from their first
+source. The sources lost the fields that Leaf doesn't show (institution, website, kind of thesis…), and the
+bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
+now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
+`tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
+
 ## 01/01/2027 — what a screen reader is told, after beta.4
 
 - `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and

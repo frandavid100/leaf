@@ -1,15 +1,13 @@
 # Leaf's Flatpak for ARM (issue #334), added to a release after it is published, as the
 # Ubuntu deb is: the release itself keeps the files that were approved.
+# It doesn't start with pull requests: run it by hand on the branch, without a tag, to try one.
 name: Leaf — ARM Flatpak
 'on':
-  pull_request:
-    branches: [main]
-    paths: ['packaging/build-bundle.sh', 'packaging/flatpark-smoke.sh', '.github/workflows/arm64.yml']
   workflow_dispatch:
     inputs:
       source_tag:
-        description: Published Linux version to build for ARM (0.1.0-alpha.49 or later)
-        required: true
+        description: Published Linux version to build for ARM (0.1.0-alpha.49 or later). Empty, the branch itself
+        type: string
       publish:
         description: Add the tested ARM packages to that release (only after David approves it)
         type: boolean

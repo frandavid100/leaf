@@ -1,0 +1,760 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -106,12 +106,8 @@
+         let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
+         let sp = node.sp();
+         let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
+-        // A shape turned by 45°–135° (or 225°–315°) is anchored by its turned bounds: the
+-        // unrotated frame has the other aspect, about the same centre.
+-        if (45.0..135.0).contains(&rot) || (225.0..315.0).contains(&rot) {
+-            x += (w - h) / 2.0;
+-            y += (h - w) / 2.0;
+-            std::mem::swap(&mut w, &mut h);
++        if on_its_side(rot) {
++            (x, y, w, h) = unturned(x, y, w, h);
+         }
+         let mut float = spa_float(flags, &sp.props);
+         float.x = x;
+@@ -313,7 +309,8 @@
+     let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
+     if let Some(id) = story {
+         if let Some(part) = b.doc.borrow_mut().parts.get_mut(&id) {
+-            part.body = text_body(p, shape.area);
++            let turned = float.rot != 0.0 || float.flip_h || float.flip_v;
++            part.body = text_body(p, shape.area, turned && !craft_docx::turns_its_text(&p.drawing));
+         }
+     }
+     let (mut freeform, preset) = shape.own.unzip();
+@@ -363,8 +360,9 @@
+ 
+ /// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top
+ /// and bottom, which way it runs and whether the shape grows with it; `area` is the part of the
+-/// frame its geometry gives the text.
+-fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
++/// frame its geometry gives the text, and `upright` whether the text stays
++/// upright in a turned shape.
++fn text_body(p: &Props, area: Option<[u32; 4]>, upright: bool) -> TextBody {
+     let mut inset = TEXT_BOX_INSET;
+     for (slot, v) in inset.iter_mut().zip(p.text_inset) {
+         if let Some(v) = v {
+@@ -386,6 +384,7 @@
+         auto_fit: p.fit_text,
+         no_wrap: p.no_wrap,
+         area,
++        upright,
+         ..TextBody::default()
+     }
+ }
+@@ -441,8 +440,10 @@
+     let [l, t, r, btm] = sp.group_space.unwrap_or([0, 0, 0, 0]);
+     let (cw, ch) = ((r as f64 - l as f64) as f32, (btm as f64 - t as f64) as f32);
+     let (ch_w, ch_h) = if cw > 0.0 && ch > 0.0 { (cw, ch) } else { (w.max(1.0), h.max(1.0)) };
+-    // WordArt's letters are sized in points, so with it the members are placed in the group's own box.
+-    let (kx, ky) = if w > 0.0 && h > 0.0 && has_art(members) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
++    // WordArt's letters are sized in points, and a shape on its side changes its width for its
++    // height, so with either the members are placed in the group's own box.
++    let own_box = |sp: &Sp| is_art(sp) || on_its_side(sp.props.rot);
++    let (kx, ky) = if w > 0.0 && h > 0.0 && any_shape(members, &own_box) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+     let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
+     let mut children = Vec::new();
+     // Map: outer = x0 + inner × s; the top group's space starts at its FSPGR origin.
+@@ -453,14 +454,26 @@
+     Some(InlineObject::Group { w, h, float, ch_w, ch_h, children, canvas: None })
+ }
+ 
+-/// Whether there is WordArt among `nodes` or in a group of them.
+-fn has_art(nodes: &[Node]) -> bool {
++/// Whether a shape among `nodes`, or in a group of them, is `such`.
++fn any_shape(nodes: &[Node], such: &dyn Fn(&Sp) -> bool) -> bool {
+     nodes.iter().any(|n| match n {
+-        Node::Shape(sp) => is_art(sp),
+-        Node::Group(_, members) => has_art(members),
++        Node::Shape(sp) => such(sp),
++        Node::Group(_, members) => any_shape(members, such),
+     })
+ }
+ 
++/// Whether a shape turned by `rot` degrees lies on its side: turned by 45°–135° or 225°–315°. Its
++/// anchor holds its turned bounds then ([`unturned`]).
++fn on_its_side(rot: f32) -> bool {
++    let rot = craft_wordmodel::geom::normalize_degrees(if rot.is_finite() { rot } else { 0.0 });
++    (45.0..135.0).contains(&rot) || (225.0..315.0).contains(&rot)
++}
++
++/// The frame of a shape before it is laid on its side: the other aspect, about the same centre.
++fn unturned(x: f32, y: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
++    (x + (w - h) / 2.0, y + (h - w) / 2.0, h, w)
++}
++
+ fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build, pics: &mut Pictures, out: &mut Vec<GroupChild>) {
+     let (x0, y0, sx, sy) = t;
+     let fit = |v: f32| if v.is_finite() { v.clamp(-1e7, 1e7) } else { 0.0 };
+@@ -485,9 +498,12 @@
+             }
+             Node::Shape(sp) => {
+                 let float = Float { rot: sp.props.rot, flip_h: sp.flip_h(), flip_v: sp.flip_v(), ..Float::default() };
+-                let (w, h) = (fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
++                let (mut x, mut y, mut w, mut h) = (fit(x0 + ox * sx), fit(y0 + oy * sy), fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
++                if on_its_side(float.rot) {
++                    (x, y, w, h) = unturned(x, y, w, h);
++                }
+                 if let Some(obj) = leaf(sp, w, h, float, b, pics) {
+-                    out.push(GroupChild { link: None, x: fit(x0 + ox * sx), y: fit(y0 + oy * sy), obj });
++                    out.push(GroupChild { link: None, x, y, obj });
+                 }
+             }
+         }
+@@ -501,11 +517,11 @@
+     #[test]
+     fn a_shape_says_where_its_text_goes() {
+         let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, no_wrap: true, ..Default::default() };
+-        let body = text_body(&p, Some([1, 2, 3, 4]));
++        let body = text_body(&p, Some([1, 2, 3, 4]), false);
+         let inset = body.inset.expect("margins of its own");
+         assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
+         assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.no_wrap && body.area == Some([1, 2, 3, 4]));
+-        assert_eq!(text_body(&Props::default(), None), TextBody::default());
++        assert_eq!(text_body(&Props::default(), None, false), TextBody::default());
+     }
+ 
+     #[test]
+@@ -514,4 +530,25 @@
+         let look = line_look(&p, None);
+         assert!(!look.arrow_start && look.arrow_end && look.dash != Default::default());
+     }
++
++    /// A connector on its side in an organisation chart: its anchor is the room it takes turned.
++    #[test]
++    fn a_shape_on_its_side_in_a_group_keeps_the_room_its_anchor_gives() {
++        let shape = |rot: f32, child: [i32; 4]| Node::Shape(Sp { spt: 1, props: Props { rot, ..Default::default() }, child: Some(child), ..Default::default() });
++        let chart = Sp { group_space: Some([0, 0, 1000, 1000]), ..Default::default() };
++        let members = [shape(0.0, [100, 100, 500, 200]), shape(270.0, [100, 100, 500, 200])];
++        let mut doc = Document::default();
++        let b = Build { bstore: &[], delay: &[], stories: &HashMap::new(), doc: std::cell::RefCell::new(&mut doc) };
++        // Twice as wide as its members' space.
++        let Some(InlineObject::Group { children, .. }) = group(&chart, &members, 200.0, 100.0, Float::default(), &b, &mut Pictures::default()) else { panic!() };
++        let room: Vec<[f32; 4]> = children
++            .iter()
++            .map(|c| {
++                let (w, h, float) = c.obj.frame().unwrap();
++                let (across, down) = float.spin().extent(w, h);
++                [c.x + (w - across) / 2.0, c.y + (h - down) / 2.0, across, down]
++            })
++            .collect();
++        assert!(room[0].iter().zip(&room[1]).all(|(a, b)| (a - b).abs() < 0.01), "{room:?}");
++    }
+ }
+--- a/craft-doc-binary/src/fmt.rs
++++ b/craft-doc-binary/src/fmt.rs
+@@ -8,6 +8,8 @@
+ use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
+ 
+ use crate::sprm::{self, Prl, Toggle};
++use crate::stsh::{STYLE_HIDDEN, STYLE_LOCKED, STYLE_QUICK};
++use crate::style_ids::style_ids;
+ 
+ // Character sprms ([MS-DOC] §2.6.1).
+ const C_BOLD: u16 = 0x0835;
+@@ -737,14 +739,15 @@
+         if st.name.is_empty() {
+             continue;
+         }
+-        let canonical = style_id(&st.name) == *id;
+         let kind = match st.stk {
+             2 => StyleKind::Character,
+             3 => StyleKind::Table,
+             4 => StyleKind::Numbering,
+             _ => StyleKind::Paragraph,
+         };
+-        let base = base_of(raw, istd).and_then(|i| ids.get(i)).cloned();
++        // Another style of the file, by its index.
++        let other = |i: usize| ids.get(i).filter(|_| i != istd).map(|s| s.id.clone()).filter(|id| !id.is_empty());
++        let base = base_of(raw, istd).and_then(other);
+         // Inherit: properties come from the base chain, root first, then our own grpprls.
+         let mut chr = CharProps::default();
+         let mut para = ParaProps::default();
+@@ -761,12 +764,35 @@
+                 para.outline_level = Some(h - 1);
+             }
+         }
+-        let name = if canonical { display_name(&st.name) } else { st.name.trim().to_string() };
+-        sheet.styles.push(Style { id: id.clone(), name, kind, based_on: base, chr, para, ..Default::default() });
++        sheet.styles.push(Style {
++            id: id.id.clone(),
++            name: id.name.clone(),
++            kind,
++            based_on: base,
++            next: (kind == StyleKind::Paragraph).then(|| other(usize::from(st.next))).flatten(),
++            linked: linked_to(raw, istd).and_then(other),
++            builtin: id.built_in,
++            hidden: st.flags & STYLE_HIDDEN != 0,
++            locked: st.flags & STYLE_LOCKED != 0,
++            quick: st.flags & STYLE_QUICK != 0,
++            priority: st.priority,
++            chr,
++            para,
++            ..Default::default()
++        });
+     }
+     sheet
+ }
+ 
++/// The style linked to style `istd`: a character style for a paragraph's, or the other way round,
++/// that is linked back to it.
++fn linked_to(raw: &[crate::stsh::RawStyle], istd: usize) -> Option<usize> {
++    let st = raw.get(istd)?;
++    let link = usize::from(st.link);
++    let other = raw.get(link).filter(|_| link != 0)?;
++    (matches!((st.stk, other.stk), (1, 2) | (2, 1)) && usize::from(other.link) == istd).then_some(link)
++}
++
+ /// Most `istdBase` links followed; a longer chain (or a cycle) in a corrupt file stops there.
+ const MAX_STYLE_DEPTH: usize = 16;
+ 
+@@ -795,78 +821,12 @@
+     chain
+ }
+ 
+-/// The id each raw style has in the model: [`style_id`]'s, unless two names differ only in their
+-/// capitals ("Body Text" and "Body text"). Word's own spelling keeps it then, and the other style
+-/// gets one of its own, so that neither is taken for the other.
+-pub(crate) fn style_ids(raw: &[crate::stsh::RawStyle]) -> Vec<String> {
+-    let mut ids = vec![String::new(); raw.len()];
+-    let mut taken = std::collections::HashSet::new();
+-    for own_spelling in [true, false] {
+-        for (istd, (st, slot)) in raw.iter().zip(&mut ids).enumerate() {
+-            let name = st.name.trim();
+-            if name.is_empty() || (display_name(name) == name) != own_spelling {
+-                continue;
+-            }
+-            let free = [style_id(name), name.to_string(), format!("{name} ({istd})")].into_iter().find(|id| !taken.contains(id));
+-            *slot = free.unwrap_or_default();
+-            taken.insert(slot.clone());
+-        }
+-    }
+-    ids
+-}
+-
+-/// The style-id form of a stored (lower-case) built-in name, matching the docx reader's ids.
+-pub(crate) fn style_id(name: &str) -> String {
+-    let lower = name.trim().to_ascii_lowercase();
+-    match lower.as_str() {
+-        "normal" => "Normal".into(),
+-        "title" => "Title".into(),
+-        "subtitle" => "Subtitle".into(),
+-        "quote" | "body text" | "body text 2" | "body text 3" | "body text indent" | "body text indent 2" | "body text indent 3" => {
+-            let mut c = lower.chars();
+-            match c.next() {
+-                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+-                None => String::new(),
+-            }
+-        }
+-        "default paragraph font" => "Default Paragraph Font".into(),
+-        _ => {
+-            let mut out = String::with_capacity(name.len());
+-            let mut up = true;
+-            for ch in name.trim().chars() {
+-                if ch == ' ' {
+-                    up = true;
+-                    out.push(ch);
+-                } else if up {
+-                    out.extend(ch.to_uppercase());
+-                    up = false;
+-                } else {
+-                    out.push(ch);
+-                }
+-            }
+-            out
+-        }
+-    }
+-}
+-
+ /// "heading 3" → 3; 0 when not a heading.
+ fn heading_level(name: &str) -> u8 {
+     let lower = name.trim().to_ascii_lowercase();
+     lower.strip_prefix("heading ").and_then(|d| d.parse().ok()).filter(|&l: &u8| (1..=9).contains(&l)).unwrap_or(0)
+ }
+ 
+-fn display_name(name: &str) -> String {
+-    let lower = name.trim().to_ascii_lowercase();
+-    let h = heading_level(&lower);
+-    if h > 0 {
+-        return format!("Heading {h}");
+-    }
+-    match lower.as_str() {
+-        "body text" => "Body Text".into(),
+-        _ => style_id(name),
+-    }
+-}
+-
+ /// Apply a grpprl of character sprms with a toggle base.
+ fn apply_chain(chr: &mut CharProps, grpprl: &[u8], fonts: &[String]) {
+     let base = chr.clone();
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -36,6 +36,7 @@
+ mod sections;
+ mod sprm;
+ mod stsh;
++mod style_ids;
+ mod table;
+ mod unread;
+ mod word6;
+@@ -376,7 +377,7 @@
+     doc.styles = Arc::new(fmt::stylesheet(&raw_styles, &fonts, standard_fonts));
+     doc.numbering = Arc::new(list::parse(&table, &fib, &fonts));
+     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
+-    let style_ids = fmt::style_ids(&raw_styles);
++    let style_ids = style_ids::ids(&raw_styles);
+     let revs = rmark::Revisions::new(&table, &fib);
+     let sects = sections::parse(&word, &table, &fib, &revs);
+     let stories = sections::header_stories(&table, &fib);
+@@ -584,7 +585,7 @@
+     // The paragraph styles, built as for Word 97 files from their translated formatting.
+     doc.styles = Arc::new(fmt::stylesheet(&content.styles, &content.fonts, stsh::StandardFonts::default()));
+     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
+-    let style_ids = fmt::style_ids(&content.styles);
++    let style_ids = style_ids::ids(&content.styles);
+     // As for Word 97 files: the text read can't exceed twice the stream, nor `limits.max_chars`.
+     let chars = CharBudget::new(word.len(), limits.max_chars);
+     let work = Work::new(MAX_WORK);
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -322,6 +322,8 @@
+     pub(crate) pib: Option<u32>,
+     /// Rotation, degrees clockwise.
+     pub(crate) rot: f32,
++    /// `metroBlob`: the shape as Word 2010 and later draw it, a package.
++    pub(crate) drawing: Vec<u8>,
+     /// Crop fractions (left, top, right, bottom).
+     pub(crate) crop: [f32; 4],
+     /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
+@@ -538,6 +540,9 @@
+                         _ => {}
+                     }
+                 }
++                if pid == 0x03A9 {
++                    self.drawing = body.get(start..complex_at.min(body.len())).unwrap_or_default().to_vec();
++                }
+                 let text = match pid {
+                     0x00C0 => Some(&mut self.art),
+                     0x00C5 => Some(&mut self.art_font),
+--- a/craft-doc-binary/src/stsh.rs
++++ b/craft-doc-binary/src/stsh.rs
+@@ -13,6 +13,17 @@
+     pub(crate) stk: u8,
+     /// Zero-based index of the parent style; 0x0FFF = none.
+     pub(crate) istd_base: u16,
++    /// Zero-based index of the style of the paragraph after one of these; 0x0FFF = none.
++    pub(crate) next: u16,
++    /// Zero-based index of the character style linked to a paragraph style, or the other way
++    /// round; 0 = none.
++    pub(crate) link: u16,
++    /// Which of Word's own styles it is; past the table for an author's ([`built_in_name`]).
++    pub(crate) sti: u16,
++    /// `grfstd` ([MS-DOC] §2.9.108): see the `STYLE_` bits.
++    pub(crate) flags: u16,
++    /// Its place among Word's styles (`iPriority`), where the file gives one.
++    pub(crate) priority: Option<u32>,
+     pub(crate) name: String,
+     /// Paragraph-formatting UPX grpprl (paragraph styles).
+     pub(crate) papx: Vec<u8>,
+@@ -20,6 +31,12 @@
+     pub(crate) chpx: Vec<u8>,
+ }
+ 
++/// `grfstd` bits: kept out of the list of styles (`fHidden`, `fSemiHidden`), not to be applied
++/// while editing is restricted (`fLocked`), and in the gallery (`fQFormat`).
++pub(crate) const STYLE_HIDDEN: u16 = 0x0002 | 0x0100;
++pub(crate) const STYLE_LOCKED: u16 = 0x0200;
++pub(crate) const STYLE_QUICK: u16 = 0x1000;
++
+ /// The stylesheet's standard fonts, the ones text takes when neither its style nor its own
+ /// formatting names a font: font-table indexes of the ASCII, East Asian and other
+ /// (non-East-Asian, non-ASCII) fonts (`Stshif.rgftcStandardChpStsh`, [MS-DOC] §2.9.273) and the
+@@ -339,6 +356,11 @@
+     BUILT_IN_NAMES.get(usize::from(sti)).copied()
+ }
+ 
++/// Word's own spelling of the built-in name `name`, whatever its capitals.
++pub(crate) fn built_in_named(name: &str) -> Option<&'static str> {
++    BUILT_IN_NAMES.iter().find(|n| n.eq_ignore_ascii_case(name)).copied()
++}
++
+ /// Parse the `STSH` at `table[fc..fc+lcb]`.
+ pub(crate) fn parse(table: &[u8], fc: u32, lcb: u32) -> Result<Vec<RawStyle>, DocbinError> {
+     let fc = fc as usize;
+@@ -385,7 +407,13 @@
+         let istd_base = w1 >> 4;
+         let w2 = stdf.get(4..6).map(|b| u16::from_le_bytes([b[0], b[1]])).unwrap_or(0);
+         let cupx = (w2 & 0x0F) as usize;
+-        let _istd_next = w2 >> 4; // next-paragraph style; unused for now
++        let next = w2 >> 4;
++        let flags = stdf.get(8..10).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
++        // StdfPost2000 ([MS-DOC] §2.9.261): istdLink(12)+flags(4); rsid(32); iftcHtml(3)+
++        // unused(1)+iPriority(12).
++        let post = |o: usize| stdf.get(o..o + 2).filter(|_| cb_std_base == 18).map(|b| u16::from_le_bytes([b[0], b[1]]));
++        let link = post(10).map_or(0, |v| v & 0x0FFF);
++        let priority = post(16).map(|v| u32::from(v >> 4));
+         let mut at = 2 + cb_std_base;
+         // xstzName: Xst (cch u16 + UTF-16LE) + terminator u16.
+         let mut name = String::new();
+@@ -422,7 +450,7 @@
+         }
+         // A built-in style goes by its built-in name ("Normal", "heading 1"), as in Word.
+         let name = built_in_name(sti).map_or(name, str::to_owned);
+-        out.push(RawStyle { stk, istd_base, name, papx, chpx });
++        out.push(RawStyle { stk, istd_base, next, link, sti, flags, priority, name, papx, chpx });
+     }
+     Ok(out)
+ }
+--- a/craft-doc-binary/src/style_ids.rs
++++ b/craft-doc-binary/src/style_ids.rs
+@@ -0,0 +1,146 @@
++//! The ids and the names the model gives a file's styles: a style of Word's own takes those the
++//! `.docx` reader gives it (`Heading1`, `Heading 1`), so that commands, contents tables and a copy
++//! saved as `.docx` know it; any other keeps the name its author gave it.
++
++use std::collections::HashSet;
++
++use crate::stsh::{RawStyle, built_in_name, built_in_named};
++
++/// A style's id and name in the model, and whether it is one of Word's own.
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub(crate) struct StyleId {
++    pub(crate) id: String,
++    pub(crate) name: String,
++    pub(crate) built_in: bool,
++}
++
++/// The [`StyleId`] of each raw style, all of them different; an empty one for an empty slot.
++///
++/// A style is Word's own when its `sti` says so, or, in files that give none, when its name is one
++/// of Word's. Two styles can claim the same one ("Body Text" and "Body text"): the `sti` decides
++/// first, then the spelling, and the other is the author's.
++pub(crate) fn style_ids(raw: &[RawStyle]) -> Vec<StyleId> {
++    let mut ids = vec![StyleId::default(); raw.len()];
++    let mut taken = HashSet::new();
++    let by_sti = |st: &RawStyle| built_in_name(st.sti);
++    let by_spelling = |st: &RawStyle| built_in_named(st.name.trim()).filter(|n| *n == st.name.trim());
++    let by_name = |st: &RawStyle| built_in_named(st.name.trim());
++    let claims: [&dyn Fn(&RawStyle) -> Option<&'static str>; 3] = [&by_sti, &by_spelling, &by_name];
++    for claim in claims {
++        for (st, slot) in raw.iter().zip(&mut ids) {
++            if st.name.is_empty() || slot.built_in {
++                continue;
++            }
++            if let Some(name) = claim(st) {
++                let id = built_in_id(name);
++                if taken.insert(id.clone()) {
++                    *slot = StyleId { id, name: built_in_display(name), built_in: true };
++                }
++            }
++        }
++    }
++    for (istd, (st, slot)) in raw.iter().zip(&mut ids).enumerate() {
++        let name = st.name.trim();
++        if name.is_empty() || slot.built_in {
++            continue;
++        }
++        let free = [name.to_string(), format!("{name} ({istd})"), format!("{name} (style {istd})")].into_iter().find(|id| !taken.contains(id));
++        let id = free.unwrap_or_default();
++        taken.insert(id.clone());
++        *slot = StyleId { id, name: name.to_string(), built_in: false };
++    }
++    ids
++}
++
++/// Only the ids of [`style_ids`].
++pub(crate) fn ids(raw: &[RawStyle]) -> Vec<String> {
++    style_ids(raw).into_iter().map(|s| s.id).collect()
++}
++
++/// The id Word gives its own style `name` in a `.docx`.
++fn built_in_id(name: &str) -> String {
++    match name {
++        "annotation text" => return "CommentText".into(),
++        "annotation reference" => return "CommentReference".into(),
++        "annotation subject" => return "CommentSubject".into(),
++        "macro" => return "MacroText".into(),
++        "Normal Table" => return "TableNormal".into(),
++        "Normal (Web)" => return "NormalWeb".into(),
++        "HTML Top of Form" => return "z-TopofForm".into(),
++        "HTML Bottom of Form" => return "z-BottomofForm".into(),
++        "Outline List 1" => return "1ai".into(),
++        "Outline List 2" => return "111111".into(),
++        "Outline List 3" => return "ArticleSection".into(),
++        _ => {}
++    }
++    let words = |s: &str| capitalised(s).replace(' ', "");
++    match name.split_once(" Accent ") {
++        Some((table, n)) => format!("{}-Accent{n}", words(table)),
++        None => words(name),
++    }
++}
++
++/// The name shown for Word's own style `name`, which the file keeps in lower case for some.
++fn built_in_display(name: &str) -> String {
++    if name.starts_with(|c: char| c.is_ascii_lowercase()) { capitalised(name) } else { name.to_string() }
++}
++
++/// Each word with a capital, but for "of"; "toc" and "toa" are initials.
++fn capitalised(name: &str) -> String {
++    let word = |w: &str| match w {
++        "of" | "effects" => w.to_string(),
++        "toc" | "toa" => w.to_ascii_uppercase(),
++        _ => {
++            let mut c = w.chars();
++            c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
++        }
++    };
++    name.split(' ').map(word).collect::<Vec<_>>().join(" ")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn raw(sti: u16, name: &str) -> RawStyle {
++        RawStyle { sti, name: name.into(), ..Default::default() }
++    }
++
++    #[test]
++    fn words_own_styles_take_the_ids_of_a_docx() {
++        let of = |name: &str| {
++            let id = style_ids(&[raw(0x0FFE, name)]).remove(0);
++            assert!(id.built_in, "{name}");
++            (id.id, id.name)
++        };
++        for (name, id, shown) in [
++            ("heading 1", "Heading1", "Heading 1"),
++            ("toc 3", "TOC3", "TOC 3"),
++            ("TOC Heading", "TOCHeading", "TOC Heading"),
++            ("table of figures", "TableofFigures", "Table of Figures"),
++            ("annotation text", "CommentText", "Annotation Text"),
++            ("Normal Table", "TableNormal", "Normal Table"),
++            ("Default Paragraph Font", "DefaultParagraphFont", "Default Paragraph Font"),
++            ("Normal (Web)", "NormalWeb", "Normal (Web)"),
++            ("Light List Accent 2", "LightList-Accent2", "Light List Accent 2"),
++        ] {
++            assert_eq!(of(name), (id.to_string(), shown.to_string()));
++        }
++    }
++
++    /// The author's styles keep their names, also where they look like Word's or like each other.
++    #[test]
++    fn an_authors_style_keeps_its_name_and_never_shares_an_id() {
++        let ids = style_ids(&[raw(0x0FFE, "Body text"), raw(66, "Body Text"), raw(0x0FFE, "my style"), raw(0x0FFE, "my style"), raw(0x0FFE, "Heading1"), raw(1, "heading 1"), raw(0x0FFE, "")]);
++        let names: Vec<_> = ids.iter().map(|i| (i.name.as_str(), i.built_in)).collect();
++        assert_eq!(
++            names,
++            [("Body text", false), ("Body Text", true), ("my style", false), ("my style", false), ("Heading1", false), ("Heading 1", true), ("", false)]
++        );
++        assert_eq!(ids[5].id, "Heading1");
++        let mut all: Vec<_> = ids.iter().map(|i| i.id.as_str()).collect();
++        all.sort_unstable();
++        all.dedup();
++        assert_eq!(all.len(), ids.len());
++    }
++}
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -968,7 +968,7 @@
+     let heading = doc.styles.styles.iter().find(|s| s.name == "Heading 1").expect("style");
+     assert_eq!(heading.para.align, Some(craft_wordmodel::props::Align::Center));
+     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
+-    assert_eq!(p0.props.style.as_deref(), Some("Heading 1"));
++    assert_eq!(p0.props.style.as_deref(), Some("Heading1"));
+     assert_eq!(heading.para.outline_level, Some(0));
+     let p1 = doc.body.get(1).and_then(|b| b.as_para()).expect("para");
+     assert_eq!(p1.props.indent_left, Some(36.0)); // 720 twips = 36pt
+--- a/craft-doc-binary/src/word6.rs
++++ b/craft-doc-binary/src/word6.rs
+@@ -437,7 +437,8 @@
+         _ => (&[][..], upxs.first().copied().unwrap_or_default()),
+     };
+     let fact = StyleFacts { base: istd_base, font: last_font(chpx), lid: last_lid(chpx) };
+-    Some((RawStyle { stk, istd_base, name, papx: translate_pap(papx), chpx: translate_chp(chpx) }, fact))
++    let next = upx_next >> 4;
++    Some((RawStyle { stk, istd_base, next, sti, name, papx: translate_pap(papx), chpx: translate_chp(chpx), ..Default::default() }, fact))
+ }
+ 
+ /// One font table entry.
+--- a/craft-doc-binary/src/write/tests.rs
++++ b/craft-doc-binary/src/write/tests.rs
+@@ -144,6 +144,10 @@
+     // The heading keeps its outline level, the stylesheet its default font.
+     let h = r.styles.styles.iter().find(|s| s.name == "Heading 1").unwrap();
+     assert_eq!(h.para.outline_level, Some(0));
++    // Word's own styles stay Word's, and what follows a heading is still Normal.
++    let was = d.styles.get("Heading1").unwrap();
++    assert_eq!((&h.id, h.builtin, &h.next, h.quick), (&was.id, true, &was.next, was.quick));
++    assert!(h.next.is_some() && !q.builtin);
+ }
+ 
+ #[test]
+--- a/craft-docx/src/lib.rs
++++ b/craft-docx/src/lib.rs
+@@ -96,6 +96,21 @@
+     (!title.is_empty()).then(|| title.to_string())
+ }
+ 
++/// Whether the text of a shape turns with it, as the DrawingML Word 2010 and later keep beside an
++/// older form of the shape says (VML's `o:gfxdata`, a `.doc`'s `metroBlob`: a package whose
++/// `drs/e2oDoc.xml` is the drawing). Without it, and where it says `upright`, the text stays
++/// upright, as in the Word versions those forms come from.
++pub fn turns_its_text(package: &[u8]) -> bool {
++    const MAX_DRAWING: u64 = 4 << 20;
++    fn body(e: &xml::El, depth: usize) -> Option<&xml::El> {
++        e.els().find_map(|c| if c.local() == "bodyPr" { Some(c) } else if depth < 8 { body(c, depth + 1) } else { None })
++    }
++    let Ok(mut pkg) = craft_opc::LazyPackage::open(package, &package::LIMITS) else { return false };
++    let Ok(Some(xml)) = pkg.read_limited("drs/e2oDoc.xml", MAX_DRAWING) else { return false };
++    let Ok(root) = xml::parse(&xml) else { return false };
++    body(&root, 0).is_some_and(|b| !b.attr("upright").is_some_and(|v| matches!(v.trim(), "1" | "true")))
++}
++
+ /// What [`DocxError::PasswordRequired`] says.
+ pub const PASSWORD_REQUIRED: &str = "this document is protected with a password";
+ /// What [`DocxError::WrongPassword`] says.
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -723,6 +723,9 @@
+             part.body.inset = (inset != craft_wordmodel::TEXT_BOX_INSET).then_some(inset);
+             part.body.auto_fit = bp.child("a:spAutoFit").is_some();
+             part.body.no_wrap = bp.attr("wrap") == Some("none");
++            // Word says it of every shape of an older file: kept where there is a turn to ignore.
++            let turned = float.rot != 0.0 || float.flip_h || float.flip_v;
++            part.body.upright = turned && bp.attr("upright").is_some_and(|v| matches!(v.trim(), "1" | "true"));
+         }
+         // The shape style's text colour (`a:fontRef`, often `lt1`: white on the accent fill).
+         if let Some(id) = story
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -431,6 +431,7 @@
+                 let fit = vml_style(tb.attr("style").unwrap_or(""), "mso-fit-shape-to-text").or_else(|| vml_style(style, "mso-fit-shape-to-text"));
+                 part.body.auto_fit = fit.is_some_and(|v| v.eq_ignore_ascii_case("t") || v.eq_ignore_ascii_case("true"));
+                 part.body.no_wrap = vml_style(style, "mso-wrap-style").is_some_and(|v| v.eq_ignore_ascii_case("none"));
++                part.body.upright = (float.rot != 0.0 || float.flip_h || float.flip_v) && !drawn_turned(shape);
+                 // Where the text sits between the box's top and bottom (DrawingML's `anchor`).
+                 if let Some(a) = vml_style(tb.attr("style").unwrap_or(""), "v-text-anchor").or_else(|| vml_style(style, "v-text-anchor")) {
+                     let al = a.trim().to_ascii_lowercase();
+@@ -651,6 +652,14 @@
+ }
+ 
+ /// The value of property `key` in a VML `style` attribute (CSS declarations; the last one wins).
++/// Whether the drawing Word keeps beside a VML shape (`o:gfxdata`) turns its text with it.
++fn drawn_turned(shape: &El) -> bool {
++    use base64::Engine as _;
++    let Some(data) = shape.attr("o:gfxdata") else { return false };
++    let data: String = data.chars().filter(|c| !c.is_whitespace() && *c != '=').collect();
++    base64::engine::general_purpose::STANDARD_NO_PAD.decode(data).is_ok_and(|package| crate::turns_its_text(&package))
++}
++
+ /// The first `v:textbox` under `e` holding text, with its `w:txbxContent` (depth-first, bounded
+ /// like `El::find`): in a group, a member's margins go with that member's text.
+ /// A VML `coordsize="w,h"` or `coordorigin="x,y"` pair (ECMA-376 Part 4 §14.1.2): the member
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -291,6 +291,9 @@
+         if body.no_wrap {
+             attrs.push(("wrap", "none"));
+         }
++        if body.upright {
++            attrs.push(("upright", "1"));
++        }
+         // Internal margins, when the box has its own.
+         let inset = body.inset.map(|i| i.map(|v| v.min(craft_wordmodel::MAX_TEXT_BOX_INSET).to_string()));
+         if let Some(inset) = &inset {
+@@ -906,32 +909,57 @@
+     use craft_wordmodel::para::{InlineObject, ShapeKind};
+     use craft_wordmodel::{Document, PartKind, Pos, StoryRef, para_block, para::Paragraph};
+ 
++    fn saved(float: craft_wordmodel::para::Float, set: impl Fn(&mut craft_wordmodel::TextBody)) -> craft_wordmodel::TextBody {
++        let mut doc = Document::from_text("x");
++        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
++        set(&mut doc.parts.get_mut(&id).unwrap().body);
++        let shape = InlineObject::Shape {
++            kind: ShapeKind::TextBox,
++            w: 78.0,
++            h: 14.0,
++            fill: None,
++            stroke: None,
++            stroke_width: 0.0,
++            float,
++            story: Some(id),
++            freeform: None,
++            effects: Default::default(),
++            extra: ShapeExtra::default(),
++        };
++        let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
++        doc.insert_object(&at, shape, &Default::default()).unwrap();
++        let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
++        back.parts.values().find(|p| p.kind == PartKind::TextBox).unwrap().body
++    }
++
+     /// A box saved as wrapping broke its words in two when Word opened the file: it is as wide as
+     /// its text in Word's fonts.
+     #[test]
+     fn a_text_box_keeps_whether_its_text_wraps() {
+         for no_wrap in [true, false] {
+-            let mut doc = Document::from_text("x");
+-            let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
+-            doc.parts.get_mut(&id).unwrap().body.no_wrap = no_wrap;
+-            let shape = InlineObject::Shape {
+-                kind: ShapeKind::TextBox,
+-                w: 78.0,
+-                h: 14.0,
+-                fill: None,
+-                stroke: None,
+-                stroke_width: 0.0,
+-                float: Default::default(),
+-                story: Some(id),
+-                freeform: None,
+-                effects: Default::default(),
+-                extra: ShapeExtra::default(),
+-            };
+-            let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
+-            doc.insert_object(&at, shape, &Default::default()).unwrap();
+-            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
+-            let boxes: Vec<_> = back.parts.values().filter(|p| p.kind == PartKind::TextBox).map(|p| p.body.no_wrap).collect();
+-            assert_eq!(boxes, [no_wrap]);
++            assert_eq!(saved(Default::default(), |b| b.no_wrap = no_wrap).no_wrap, no_wrap);
+         }
+     }
++
++    /// Text that stays upright in a flipped shape read upside down.
++    #[test]
++    fn a_turned_text_box_keeps_whether_its_text_turns() {
++        for upright in [true, false] {
++            let flipped = craft_wordmodel::para::Float { flip_v: true, ..Default::default() };
++            assert_eq!(saved(flipped, |b| b.upright = upright).upright, upright);
++        }
++    }
++
++    /// The drawing Word keeps beside an older form of a shape says whether its text turns; without
++    /// it the text stays upright.
++    #[test]
++    fn the_drawing_beside_an_older_shape_says_whether_its_text_turns() {
++        let package = |attr: &str| {
++            let xml = format!(r#"<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:bodyPr rot="0" {attr}/></wps:wsp>"#);
++            crate::package::zip_entries(&[("drs/e2oDoc.xml".into(), xml.into_bytes())]).unwrap()
++        };
++        assert!(crate::turns_its_text(&package("")));
++        assert!(!crate::turns_its_text(&package(r#"upright="1""#)));
++        assert!(!crate::turns_its_text(b"") && !crate::turns_its_text(b"PK\x03\x04 not a package"));
++    }
+ }
+--- a/craft-wordmodel/src/parts.rs
++++ b/craft-wordmodel/src/parts.rs
+@@ -90,6 +90,10 @@
+     /// Word still shows each paragraph on one line; lines are laid out in the box's own width.
+     #[serde(skip_serializing_if = "std::ops::Not::not")]
+     pub no_wrap: bool,
++    /// Do not rotate text (`wps:bodyPr upright="1"`; a VML or `.doc` shape's text never turns):
++    /// the text stays upright when the shape is turned or flipped.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub upright: bool,
+     /// The colour the shape's style gives its text (`wps:style/a:fontRef`): what automatic text
+     /// colour means inside this box, instead of black. Text whose colour comes from its runs,
+     /// styles or the document defaults keeps it (Word, observed with synthetic documents).

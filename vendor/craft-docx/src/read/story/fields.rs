@@ -20,9 +20,10 @@ fn enclosure(f: &FieldState) -> Option<craft_wordmodel::eq::Enclosure> {
 }
 
 /// Fields kept as ranges: those whose result another program writes, with formatting and often
-/// several paragraphs (TOCs and citation managers' `ADDIN` fields).
+/// several paragraphs (TOCs, the other lists Word generates and citation managers' `ADDIN` fields).
 fn is_range_instr(instr: &str) -> bool {
-    crate::read::is_toc(instr) || instr.trim_start().get(..5).is_some_and(|k| k.eq_ignore_ascii_case("ADDIN"))
+    let list = |k: &str| ["BIBLIOGRAPHY", "INDEX", "TOA"].iter().any(|l| k.eq_ignore_ascii_case(l));
+    crate::read::is_toc(instr) || instr.split_whitespace().next().is_some_and(list) || instr.trim_start().get(..5).is_some_and(|k| k.eq_ignore_ascii_case("ADDIN"))
 }
 
 /// `ASK` and `SET` only assign text to a bookmark: their result is never shown (ECMA-376 §17.16.5.4, §17.16.5.60).

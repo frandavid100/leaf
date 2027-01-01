@@ -112,6 +112,9 @@ pub fn font_table_key<V>(parts: &BTreeMap<String, V>) -> Option<&str> {
 /// Custom XML roots kept by the package (P) or main document (D): `owner\ttype\tpart`.
 /// Their opaque bytes and related parts use the same bounded manifest as embedded objects.
 pub const CUSTOM_XML_ROOTS: &str = "wordcraft:customXml.roots";
+/// The bibliography as read, for what its model doesn't hold (`bibliography::Original`). Not a
+/// package part: Leaf's own bookkeeping.
+pub const SOURCES_ORIG: &str = "wordcraft:bibliography.orig";
 /// The original `word/settings.xml` when it holds settings the model doesn't (merged into on
 /// save by `write::settings_merge`). Not a package part: WordCraft's own bookkeeping.
 pub const SETTINGS_ORIG: &str = "wordcraft:settings.orig";

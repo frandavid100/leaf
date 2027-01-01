@@ -1,8 +1,8 @@
 # Leaf for Windows — experimental
 
-[Download 0.1.0-beta.3-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.3-windows.1), published and verified on 1 January 2027. Windows 10/11 x86_64 is the target;
+[Download 0.1.0-beta.4-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.4-windows.1), published and verified on 1 January 2027. Windows 10/11 x86_64 is the target;
 automated checks ran on Windows Server 2022 x64. The installer is about 40 MB and
-the ZIP about 60 MB. This is based on Linux beta.3 and is an occasional release.
+the ZIP about 60 MB. This is based on Linux beta.4 and is an occasional release.
 
 ## Use
 
@@ -63,13 +63,13 @@ are recorded in BUILD.json, with licenses and source links in the package.
 
 ## Latest verified release
 
-It uses the same application source as the Linux beta.3 package.
+It uses the same application source as the Linux beta.4 package.
 
-- Executable source: `055df17851406204e4da71a7a852a10dbff327c2`, the tag of the Linux beta.3.
-- [Build and 475 Windows/478 Linux Rust tests](https://github.com/frandavid100/leaf/actions/runs/53101427131),
-  [portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/53108501265).
-- Installer: 41,010,869 bytes; SHA-256 `9f370f749151f3e659609fd9b8b1836626be8377c0dc89fb2b7113ff3497e0ab`.
-- Portable ZIP: 63,156,631 bytes; SHA-256 `dfa1448a16e757a6b80d4fe9e10605f51c1e17400b679192bd6c5f5e5ba6cd0c`.
+- Executable source: `cbdd4174523716c2849240c3a200e75e79d5a801`, the tag of the Linux beta.4.
+- [Build and 476 Windows/479 Linux Rust tests](https://github.com/frandavid100/leaf/actions/runs/53127161109),
+  [portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/53133098710).
+- Installer: 41,152,954 bytes; SHA-256 `3f66610ec56a9c4f7dc279fab9e667fb833e4a007bc4e26637f89f67f3d4d37a`.
+- Portable ZIP: 63,254,054 bytes; SHA-256 `a8e7977ad632b13bb7bd0feed2411ffac5c896c645660459996bd2a6bd99b321`.
 
 The sizes and checksums are GitHub's; `BUILD.txt`
 identifies the source and successful workflow above.

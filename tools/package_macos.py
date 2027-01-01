@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 import urllib.request
 
 import macos_updates as updates
@@ -264,9 +265,17 @@ run("codesign", "--verify", "--deep", "--strict", APP)
 zipname = DIST / f"Leaf-{PREVIEW}-macos-arm64.zip"
 run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", APP, zipname)
 # DMG is a convenience container of exactly the same app.
-run("hdiutil", "create", "-volname", "Leaf " + PREVIEW,
-    "-srcfolder", APP, "-ov", "-format", "UDZO",
-    DIST / f"Leaf-{PREVIEW}-macos-arm64.dmg")
+# macOS can still be reading the new app, and then hdiutil fails with "Resource busy".
+for attempt in range(5):
+    try:
+        run("hdiutil", "create", "-volname", "Leaf " + PREVIEW,
+            "-srcfolder", APP, "-ov", "-format", "UDZO",
+            DIST / f"Leaf-{PREVIEW}-macos-arm64.dmg")
+        break
+    except subprocess.CalledProcessError:
+        if attempt == 4:
+            raise
+        time.sleep(10 * (attempt + 1))
 with (DIST / "SHA256SUMS").open("w") as f:
     for p in sorted(DIST.glob("*")):
         if p.suffix in (".zip", ".dmg"):
