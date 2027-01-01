@@ -1,5 +1,5 @@
 use super::{CharProps, FieldState, InlineObject, Item, MAX_FIELD_DEPTH, PB, Phase, Reader, StoryCtx};
-use craft_wordmodel::link::hyperlink_target;
+use craft_wordmodel::link::{hyperlink_target, macro_button_text};
 
 /// Enclosed characters (`eq \o\ac(○,字)`), with their style from the code's font sizes: Word
 /// enlarges the symbol (bigger than the text, which keeps the field's size) or shrinks the text
@@ -162,6 +162,11 @@ impl Reader<'_> {
                 Item::Text(t) => result.push_str(t),
                 Item::Obj(o) => result.push_str(o.plain_text()),
             }
+        }
+        if result.is_empty()
+            && let Some(text) = macro_button_text(&f.instr)
+        {
+            result.push_str(text);
         }
         let (instr, result) = match enclosure(&f) {
             // Word writes no result for enclosed characters: the text is their plain text.

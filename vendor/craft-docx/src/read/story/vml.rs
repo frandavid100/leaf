@@ -127,8 +127,8 @@ impl Reader<'_> {
         let (ch_w, ch_h) = vml_coordpair(grp, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((w.max(1.0), h.max(1.0)));
         let (cx, cy) = vml_coordpair(grp, "coordorigin").unwrap_or((0.0, 0.0));
         // A space finer than a member's place can say (a canvas of Word 2010 counts in 1/127 pt)
-        // is brought to the group's own box.
-        let (kx, ky) = if ch_w.max(ch_h) > crate::units::MAX_LEN_PT && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+        // is brought to the group's own box. So is that of WordArt, whose letters are sized in points.
+        let (kx, ky) = if (ch_w.max(ch_h) > crate::units::MAX_LEN_PT || has_textpath(grp)) && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
         let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
         let mut children = Vec::new();
         let mut remaining = craft_wordmodel::para::MAX_GROUP_CHILDREN;
@@ -289,7 +289,8 @@ impl Reader<'_> {
             extra: ShapeExtra::default(),
         };
         let keeps_room = grp.is_none() && float.wrap == Wrap::Inline && w > 0.0 && h > 0.0;
-        if let Some(img) = shape.find("v:imagedata") {
+        // Its own picture: one in the text of a text box is part of that text.
+        if let Some(img) = shape.child("v:imagedata") {
             if keeps_room && !["r:id", "r:pict", "r:href", "src"].iter().any(|k| img.attr(k).is_some()) {
                 return Some(room(float));
             }
@@ -304,6 +305,12 @@ impl Reader<'_> {
             fx.recolor.clear = img.attr("chromakey").and_then(vml_color);
             fx.recolor.gray = on("grayscale");
             fx.recolor.black_white = on("bilevel").then_some(50_000);
+            // Its own outline only: a picture's shapetype has none, and isn't always written here.
+            if shape.attr("stroked").is_some_and(|v| matches!(v.trim(), "t" | "true" | "1")) {
+                let color = vml_stroke_prop(shape, None, "color", Some("strokecolor")).map_or(Some(Rgb::BLACK), vml_color);
+                let width = shape.attr("strokeweight").and_then(|v| measure(v, 1.0)).unwrap_or(0.75);
+                fx.outline = color.map(|c| craft_wordmodel::picfx::PicOutline::new(c, width, Default::default(), Default::default()));
+            }
             let crop =
                 ["cropleft", "croptop", "cropright", "cropbottom"].map(|key| img.attr(key).and_then(vml_fraction).unwrap_or(0.0).clamp(0.0, 1.0));
             return Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None });
@@ -379,15 +386,23 @@ impl Reader<'_> {
                 .and_then(|i| VML_TEXT_WARPS.get(i as usize))
                 .copied()
                 .and_then(TextWarp::new);
-            // The letters fill the box (`fitshape`): sized to its height, or less for its longest
+            // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
             // line to fit its width, as a line that wrapped would be cut off with the box.
+            let outline = stroke.filter(|_| stroke_width > 0.0).map(|color| craft_wordmodel::wordart::TextOutline {
+                color: Some(color),
+                width: stroke_width,
+                transparency: (1.0 - stroke_opacity) * 100.0,
+            });
+            let lines = text.lines().count().max(1) as f32;
             let longest = text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
             let props = CharProps {
                 font,
-                size: Some(((h * 0.75).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
-                color: attr("fillcolor").and_then(vml_color).map(TextColor::Rgb),
-                // The letters cast the shadow, as the box has no fill.
-                text_effects: effects.shadow.map(|s| Box::new(craft_wordmodel::wordart::TextEffects { shadow: Some(s), ..Default::default() })),
+                size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+                // Letters with an outline and no fill colour named have VML's own, white.
+                color: attr("fillcolor").and_then(vml_color).or(stroke.map(|_| Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
+                // The letters have the outline and cast the shadow, as the box has neither.
+                text_effects: (outline.is_some() || effects.shadow.is_some())
+                    .then(|| Box::new(craft_wordmodel::wordart::TextEffects { outline, shadow: effects.shadow, ..Default::default() })),
                 ..CharProps::default()
             };
             let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
@@ -681,6 +696,15 @@ fn vml_dash(v: &str) -> LineDash {
     }
 }
 
+/// Whether group `g` has WordArt (`v:textpath`) in it, itself or in a group inside it.
+fn has_textpath(g: &El) -> bool {
+    g.els().any(|e| match e.local() {
+        "group" => has_textpath(e),
+        "shape" => e.child("v:textpath").is_some(),
+        _ => false,
+    })
+}
+
 /// A VML shape's preset type (`o:spt`): its own, its shapetype's, or the number in Word's
 /// shapetype id `_x0000_tNN` (`type_id`), Word writing each shapetype only at its first use.
 fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<u32> {
@@ -828,6 +852,7 @@ pub(crate) fn vml_float(shape: &El, style: &str, in_hf: bool) -> Float {
         dist_bottom: dist("mso-wrap-distance-bottom"),
         hidden,
         z: vml_stacking(z_index),
+        behind: behind && !matches!(wrap, Wrap::BehindText | Wrap::InFrontOfText),
         // Word for Mac draws a VML shape anchored in a header table cell on the page whatever
         // `o:allowincell` says (user-checked), as for Word's picture and text watermarks. In the
         // body, Layout in table cell off (`o:allowincell="f"`) places the shape outside its cell,

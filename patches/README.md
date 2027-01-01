@@ -271,6 +271,25 @@ upgrade brings it.
 craft-doc-binary depends on craft-docx since this patch, for the table of shape numbers. The engine's
 `doc` crate has the same fields and draws them: change both together.
 
+### Shapes filled with a picture, and text boxes with pictures in them
+
+[craft-libs-0.22-picture-fills.patch](craft-libs-0.22-picture-fills.patch) changes craft-docx, on top of
+the ones above. A text box filled with a picture was read as that picture alone, and an older (VML) text
+box as the first picture in its text, so the rest of its text was neither shown nor saved. Now:
+
+- A text box filled with a picture is a group of the picture and the text box over it. With nothing
+  written in it, it is still that picture, cut as `a:fillRect` says.
+- In a group, a shape's picture fill goes under it as a member of its own, as a canvas's background
+  does. Word's own covers have one. A shape that isn't a rectangle shows the whole picture.
+- Only a VML shape's own `v:imagedata` makes it a picture.
+
+### The text of macro buttons
+
+[craft-libs-0.22-macro-buttons.patch](craft-libs-0.22-macro-buttons.patch) changes craft-wordmodel and
+craft-docx, on top of the ones above. A `MACROBUTTON` field shows the text in its own code ("Click here
+to type" in many letter templates) and has no result, so nothing was shown. That text is its result now;
+the code is saved as it was.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the
@@ -355,9 +374,28 @@ With all sixteen patches applied to a craft-libs checkout, craft-odf and craft-f
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
 [craft-libs-0.22-doc-unread.patch](craft-libs-0.22-doc-unread.patch) changes craft-doc-binary.
-**Apply it last.** The documents it reads are the same: `unread` counts what the reader leaves out
+**Apply it after the ones above.** The documents it reads are the same: `unread` counts what the reader leaves out
 of a DOC (freely drawn shapes, WordArt, effects, comments, the data of form fields, embedded files and, in
 Word 6.0/95 files, everything but the main text), so that Leaf can say so on opening.
+
+### Comments and custom note marks in DOC files
+
+[craft-libs-0.22-doc-comments.patch](craft-libs-0.22-doc-comments.patch) changes craft-doc-binary, on
+top of all the others. The comments of a DOC file were not read; now they are, with their author,
+initials, date, place and the comment they answer. Word 6 and 95 files still lose theirs. A footnote or
+endnote with a mark of its own (an asterisk, a symbol, a number somebody typed) was dropped with its
+text; the mark is now the note's. A field
+keeps the formatting of what it shows, which was lost; it takes the macro buttons patch.
+`formatting_runs_break_where_the_chpx_changes` expected the lost formatting, so its expected runs changed.
+
+### Exact margins, objects behind the text and older WordArt
+
+[craft-libs-0.22-exact-margins.patch](craft-libs-0.22-exact-margins.patch) changes craft-docx,
+craft-wordmodel and craft-odf, on top of all the others. A negative top or bottom margin is exact (the header
+or footer overlaps the text instead of pushing it); its sign was dropped on reading, and so on saving.
+ODT has no such margin and gets its size. An object that the text wraps around can be behind the others
+(`Float::behind`), which was lost too; it goes with the engine's `Float::is_under`. The letters of older
+WordArt have the outline of their shape, and inside a group they are sized to the group's own box. Older pictures have their outline (`stroked`).
 
 ## Historical: WordCraft 0.17.0
 

@@ -345,7 +345,7 @@ impl Writer<'_> {
             // A stacking order read from a file is kept (one less: see `Float::z`); objects made
             // here go above those.
             let z = self.drawing_order(float);
-            let behind = if float.wrap == Wrap::BehindText { "1" } else { "0" };
+            let behind = if float.is_under() { "1" } else { "0" };
             w.open(
                 "wp:anchor",
                 &[

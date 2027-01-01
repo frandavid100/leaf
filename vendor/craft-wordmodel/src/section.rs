@@ -905,7 +905,7 @@ impl SectionProps {
         (self.page_w - self.margin_left - self.margin_right - self.gutter).max(18.0)
     }
     pub fn text_height(&self) -> f32 {
-        (self.page_h - self.margin_top - self.margin_bottom).max(18.0)
+        (self.page_h - self.margin_top.abs() - self.margin_bottom.abs()).max(18.0)
     }
     /// Swap to landscape/portrait (keeps margins relative to the paper as Word does: rotates them).
     pub fn set_landscape(&mut self, on: bool) {
@@ -914,7 +914,7 @@ impl SectionProps {
         }
         self.landscape = on;
         std::mem::swap(&mut self.page_w, &mut self.page_h);
-        let (t, b, l, r) = (self.margin_top, self.margin_bottom, self.margin_left, self.margin_right);
+        let (t, b, l, r) = (self.margin_top.abs(), self.margin_bottom.abs(), self.margin_left, self.margin_right);
         if on {
             self.margin_top = l;
             self.margin_bottom = r;

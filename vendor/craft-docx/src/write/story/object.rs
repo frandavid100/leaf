@@ -719,7 +719,7 @@ pub(crate) fn vml_place(float: &Float, z: u32) -> Vec<String> {
     let pt = |v: f32| format!("{:.2}pt", craft_wordmodel::geom::finite(v));
     let mut style = Vec::new();
     let z = i64::from(z.min(i32::MAX as u32));
-    let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
+    let z = if float.is_under() { z - (i64::from(i32::MAX) + 1) } else { z };
     style.push(format!("z-index:{z}"));
     // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
     let d = pt(float.dist.clamp(0.0, 1584.0));

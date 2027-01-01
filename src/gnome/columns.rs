@@ -365,7 +365,7 @@ pub(super) fn columns_editor(ui: &Rc<Ui>, on_applied: impl Fn() + 'static) -> Co
             );
             cr.rectangle(margin, 12., paper_w * scale, paper_h * scale);
             let _ = cr.stroke();
-            let y = 12. + section.margin_top as f64 * scale;
+            let y = 12. + section.margin_top.abs() as f64 * scale;
             let height = section.text_height() as f64 * scale;
             let mut x = margin + (section.margin_left + section.gutter) as f64 * scale;
             for i in 0..cols.count as usize {

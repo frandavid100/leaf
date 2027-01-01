@@ -1,5 +1,49 @@
 # Current state of Leaf
 
+## 01/01/2027 — comments and notes of DOC files, for after beta.2
+
+Opening a DOC file lost its comments, all of them, and the footnotes and endnotes that have a mark of
+their own instead of an automatic number; nothing said so. Both are kept now. In the 5,000 real DOC files,
+12 have comments and 13 have such notes, and none is lost. Comparing the words of each file with the ones
+Leaf saves finds no other loss. DOC files of Word 6 and 95 still give only their main text. Patch
+`patches/craft-libs-0.22-doc-comments.patch`, with its tests.
+
+The fields of DOC files (dates, page numbers) keep their font and size. The text of `MACROBUTTON` fields,
+"Click here" in many templates, is shown in DOC and DOCX.
+
+## 01/01/2027 — text boxes with pictures keep their text, for after beta.2
+
+Two faults of the DOCX reader lost text, on screen and in the saved file, with no warning: a text box
+filled with a picture was read as the picture alone, and so was an older text box with a picture among
+its text. In the 5,000 real DOCX the second one took text from two documents, forms among it. Comparing
+the words of each of the 5,000 files with the ones Leaf saves finds no other loss. The picture that fills
+a shape in a group is drawn too, as in Word's own covers. A shape that isn't a rectangle shows the whole
+picture, not cut to its outline. Patch `patches/craft-libs-0.22-picture-fills.patch`; tests:
+`tests/real_documents.rs`. The engine also has three corrections from the review of our proposals: tall
+floating tables with footnotes, rows that start a page, and objects taller than the paper.
+
+Turned text in a table row with a minimum height no longer makes the row grow, as in Word: seven of the
+76 real documents with such text and recorded breaks start their pages nearer to Word's, and none is
+farther. Lines that don't fit are cut at the cell's edge.
+A picture moved up from its paragraph over the text before it no longer leaves empty room above (1 document).
+
+## 1/1/2027 — margins, and objects behind the text, for after beta.2
+
+A negative top or bottom margin is exact: the header overlaps the text instead of pushing it. Leaf read it as
+a plain one and saved it so (14 of 5,000 documents); now it stays, 2186 has Word's 23 pages instead of 28,
+and Document Properties shows its size and keeps it exact. An object with the text around it that is
+marked as behind the others (323 documents) is drawn and saved so, and one placed past the side of the paper is moved onto it.
+A table that goes on on the next page starts below the header's logo in documents of Word 2010, as in
+Word. Older WordArt has the outline of its letters, and fits its box inside a group.
+
+Four documents lose an empty page that Leaf left before a page break, and 0117 has Word's 33. An object placed
+from the margin goes where the text starts, below a tall header: 13 more pages of 3180 start as in Word.
+
+Arial Black, used in 77 documents, takes the room it takes in Word and is drawn in a bold face when it isn't
+installed. A table row whose first paragraph has Keep with next goes to the next page whole instead of
+being split, also the last one of its table, and the heading above goes with it: 19 documents have more
+page breaks where Word saved them.
+
 ## 01/01/2027 — Leaf updates itself on a Mac, for after beta.2
 
 The Mac package has [Sparkle](https://sparkle-project.org), which looks for new versions once a day
@@ -29,7 +73,7 @@ Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fourth-round-memory-t
 
 Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX
 (issue #412). The reader itself counts what it leaves out (`craft_doc_binary::unread`). It appears in
-965 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
+957 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
 
 ## 01/01/2027 — empty pages and room in real documents, for after beta.2
 

@@ -1,0 +1,60 @@
+--- a/craft-wordmodel/src/link.rs
++++ b/craft-wordmodel/src/link.rs
+@@ -46,6 +46,21 @@
+     (first.is_ascii_alphabetic() && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))).then(|| s.to_ascii_lowercase())
+ }
+ 
++/// The text a `MACROBUTTON` field shows, which is in its code, after the name of its macro
++/// (ECMA-376 §17.16.5.35): it has no result. None for any other field.
++pub fn macro_button_text(instr: &str) -> Option<&str> {
++    let (name, rest) = instr.trim_start().split_once(char::is_whitespace)?;
++    if !name.eq_ignore_ascii_case("MACROBUTTON") {
++        return None;
++    }
++    let rest = rest.trim_start();
++    let text = match rest.strip_prefix('"') {
++        Some(quoted) => quoted.split_once('"')?.1,
++        None => rest.split_once(char::is_whitespace)?.1,
++    };
++    Some(text.trim()).filter(|t| !t.is_empty())
++}
++
+ /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
+ /// or `#bookmark`. None for any other field, or one with no target.
+ pub fn hyperlink_target(instr: &str) -> Option<String> {
+@@ -121,6 +136,14 @@
+ 
+     /// Every reader's `HYPERLINK` cases: switches with and without values, quotes, escapes, spelling.
+     #[test]
++    fn a_macro_button_shows_the_text_in_its_code() {
++        assert_eq!(super::macro_button_text(" MACROBUTTON  NoMacro [Click here to type] "), Some("[Click here to type]"));
++        assert_eq!(super::macro_button_text(r#"MacroButton "Follow Link" Guide"#), Some("Guide"));
++        assert_eq!(super::macro_button_text("MACROBUTTON NoMacro"), None);
++        assert_eq!(super::macro_button_text("PAGE the page"), None);
++    }
++
++    #[test]
+     fn hyperlink_field_codes_name_their_targets() {
+         for (code, want) in [
+             (r#"HYPERLINK "http://example.com" \l "heading""#, Some("http://example.com#heading")),
+--- a/craft-docx/src/read/story/fields.rs
++++ b/craft-docx/src/read/story/fields.rs
+@@ -1,5 +1,5 @@
+ use super::{CharProps, FieldState, InlineObject, Item, MAX_FIELD_DEPTH, PB, Phase, Reader, StoryCtx};
+-use craft_wordmodel::link::hyperlink_target;
++use craft_wordmodel::link::{hyperlink_target, macro_button_text};
+ 
+ /// Enclosed characters (`eq \o\ac(○,字)`), with their style from the code's font sizes: Word
+ /// enlarges the symbol (bigger than the text, which keeps the field's size) or shrinks the text
+@@ -163,6 +163,11 @@
+                 Item::Obj(o) => result.push_str(o.plain_text()),
+             }
+         }
++        if result.is_empty()
++            && let Some(text) = macro_button_text(&f.instr)
++        {
++            result.push_str(text);
++        }
+         let (instr, result) = match enclosure(&f) {
+             // Word writes no result for enclosed characters: the text is their plain text.
+             Some(e) => (e.instr(), if result.is_empty() { e.text } else { result }),

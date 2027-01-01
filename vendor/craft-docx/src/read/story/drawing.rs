@@ -60,10 +60,11 @@ impl Reader<'_> {
             return Some(InlineObject::Graphic { w, h, alt, float, graphic });
         }
         // A textbox may contain a picture; its descendant blip is not the outer payload.
-        let direct_shape = gd.child("wps:wsp").filter(|shape| {
-            // Picture fills still use the image fallback; the shape model has no image fill.
-            shape.child("wps:spPr").and_then(|props| props.child("a:blipFill")).is_none()
-        });
+        let shape = gd.child("wps:wsp");
+        // A shape filled with a picture and nothing else in it is read as that picture.
+        let filled = shape.and_then(|s| s.child("wps:spPr")).filter(|props| props.child("a:blipFill").is_some());
+        let fill_only = filled.filter(|_| !shape.is_some_and(holds_text));
+        let fill = filled.and_then(|props| self.picture_fill(props, rels, (w, h)));
         let mut obj = if let Some(c) = gd.child("wpc:wpc") {
             self.read_canvas(sc, c, rels, w, h, float)
         } else if let Some(g) = gd.child("wpg:wgp") {
@@ -72,7 +73,14 @@ impl Reader<'_> {
             // Word 2007's shapes, pictures and text in a drawing: read as the group they are.
             let g = super::locked_canvas::as_group(lc, &self.doc.settings.theme_colors);
             self.read_group(sc, &g, rels, w, h, float)?
-        } else if direct_shape.is_none() && gd.find("a:blip").is_some() {
+        } else if let (Some(fill), Some(props)) = (&fill, fill_only)
+            && let InlineObject::Image { media, crop, fx, .. } = &fill.obj
+        {
+            float.set_spin(xfrm_spin(Some(props)));
+            let mut fx = fx.clone();
+            fx.outline = self.pic_outline(filled, shape.and_then(|s| s.child("wps:style")));
+            InlineObject::Image { media: media.clone(), w, h, alt: alt.clone(), float, crop: *crop, fx, ole: None }
+        } else if shape.is_none() && gd.find("a:blip").is_some() {
             // Only a direct picture can supply missing frame metadata. Take it as a unit:
             // a stale decorative mark must not silence a description on the frame.
             if !c.child("wp:docPr").is_some_and(has_alt_properties)
@@ -82,8 +90,11 @@ impl Reader<'_> {
             }
             self.read_pic(gd, rels, w, h, alt.clone(), float)?
         } else {
-            let wsp = direct_shape.or_else(|| gd.find("wps:wsp"))?;
-            let mut obj = self.read_wsp(sc, wsp, rels, w, h, float);
+            let wsp = shape.or_else(|| gd.find("wps:wsp"))?;
+            // A shape with text on a picture: the model's shapes have no picture fill, so the
+            // picture is a member of its own, under the shape and its text.
+            let (own, group) = if fill.is_some() { (Float::default(), Some(float)) } else { (float, None) };
+            let mut obj = self.read_wsp(sc, wsp, rels, w, h, own);
             // A freeform: whether it's ink WordCraft wrote.
             if let InlineObject::Shape { freeform: Some(f), extra, .. } = &mut obj
                 && let Some(name) = c.child("wp:docPr").and_then(|p| p.attr("name"))
@@ -96,7 +107,20 @@ impl Reader<'_> {
                 // its canonical model unchanged when reading the round cap the writer adds.
                 extra.cap = Default::default();
             }
-            obj
+            match (fill, group) {
+                (Some(mut fill), Some(mut float)) => {
+                    // The turn is the group's, not its members'.
+                    for o in [&mut fill.obj, &mut obj] {
+                        if let Some(f) = o.float_mut() {
+                            f.set_spin(Default::default());
+                        }
+                    }
+                    float.set_spin(xfrm_spin(filled));
+                    let shape = craft_wordmodel::para::GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() };
+                    InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children: vec![fill, shape], canvas: None }
+                }
+                _ => obj,
+            }
         };
         if !alt.is_empty() {
             obj.set_alt_text(&alt);
@@ -340,15 +364,51 @@ impl Reader<'_> {
         let effects = props.and_then(|e| e.child("a:effectLst")).map(|l| effect_list(l, theme)).unwrap_or_default();
         let mut fx = crate::units::blip_fx(blip, theme).with_effects(effects);
         // Its outline, read as a shape's is (theme colours and `pic:style` included).
-        let paint = shape_paint(props, pic.find("pic:style"), &self.doc.settings.theme_colors, &self.theme_fills, None);
+        fx.outline = self.pic_outline(props, pic.find("pic:style"));
+        fx.look_3d = look_3d(props);
+        Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
+    }
+
+    /// The outline of a picture with `props` and the shape style `style`.
+    fn pic_outline(&self, props: Option<&El>, style: Option<&El>) -> Option<PicOutline> {
+        let paint = shape_paint(props, style, &self.doc.settings.theme_colors, &self.theme_fills, None);
         let ln = props.and_then(|p| p.child("a:ln"));
-        fx.outline = paint.stroke.map(|color| {
+        paint.stroke.map(|color| {
             let dash = OutlineDash::of(&crate::read::shape_style::line_dash(ln));
             let compound = ln.and_then(|l| l.attr("cmpd")).map(CompoundLine::from_ooxml).unwrap_or_default();
             PicOutline::new(color, paint.stroke_width, dash, compound)
-        });
-        fx.look_3d = look_3d(props);
-        Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
+        })
+    }
+
+    /// The picture that fills a shape of `size` (`a:blipFill` in its `props`), placed from the
+    /// shape's corner. `a:fillRect` moves each side in, or out past the shape's, where the shape
+    /// cuts it (ECMA-376 Part 1, §20.1.8.30). `None` without a picture that can be read.
+    fn picture_fill(&mut self, props: &El, rels: &Rels, size: (f32, f32)) -> Option<craft_wordmodel::para::GroupChild> {
+        let fill = props.child("a:blipFill")?;
+        let blip = fill.child("a:blip")?;
+        let media = self.picture_for(rels, blip.attr("r:embed").or_else(|| blip.attr("r:link"))?)?;
+        let sides = |rect: Option<&El>| ["l", "t", "r", "b"].map(|side| rect.and_then(|r| r.attr(side)).and_then(fill_side).unwrap_or(0.0));
+        let source = sides(fill.child("a:srcRect")).map(|v| v.max(0.0));
+        let stretch = sides(fill.child("a:stretch").and_then(|s| s.child("a:fillRect")));
+        // One direction: where the picture starts and how long it is, as parts of the shape's
+        // side, and what is cut off at each end, as parts of the picture's.
+        let along = |near: usize| {
+            let (a, b, far) = (stretch[near], stretch[near + 2], near + 2);
+            let whole = 1.0 - a - b;
+            let shown = (1.0 - source[near] - source[far]).max(0.0);
+            if whole <= 0.0 {
+                return (0.0, 1.0, source[near], source[far]);
+            }
+            let cut = |side: f32| (-side).max(0.0) / whole * shown;
+            (a.max(0.0), 1.0 - a.max(0.0) - b.max(0.0), source[near] + cut(a), source[far] + cut(b))
+        };
+        let ((x, w, l, r), (y, h, t, b)) = (along(0), along(1));
+        let theme = &self.doc.settings.theme_colors;
+        let fx = crate::units::blip_fx(blip, theme);
+        let mut float = Float::default();
+        float.set_spin(xfrm_spin(Some(props)));
+        let obj = InlineObject::Image { media, w: size.0 * w, h: size.1 * h, alt: String::new(), float, crop: [l, t, r, b], fx, ole: None };
+        Some(craft_wordmodel::para::GroupChild { x: size.0 * x, y: size.1 * y, obj, link: Default::default() })
     }
 
     /// A `wpg:wgp` group (`w` × `h`): its pictures, shapes and text boxes, nested groups
@@ -498,6 +558,19 @@ impl Reader<'_> {
             } else if e.name == "pic:pic" {
                 self.read_pic(e, rels, w, h, alt.clone(), float)
             } else {
+                // A picture as the fill: the model has none, so it is the member under the shape.
+                if *remaining > 1
+                    && let Some(props) = sppr.filter(|p| p.child("a:blipFill").is_some())
+                    && let Some(mut fill) = self.picture_fill(props, rels, (w, h))
+                {
+                    if let Some(f) = fill.obj.float_mut() {
+                        f.hidden = float.hidden;
+                    }
+                    fill.x = fit(x0 + ox * sx + fill.x, -max);
+                    fill.y = fit(y0 + oy * sy + fill.y, -max);
+                    *remaining -= 1;
+                    out.push(fill);
+                }
                 let mut o = self.read_wsp(sc, e, rels, w, h, float);
                 self.set_shape_id(&mut o, e.child("wps:cNvPr").and_then(|p| p.attr("id")));
                 Some(o)
@@ -748,6 +821,30 @@ impl Reader<'_> {
     }
 }
 
+/// Whether shape `wsp` has anything in its text box besides empty paragraphs, or goes on with
+/// the text of another one.
+fn holds_text(wsp: &El) -> bool {
+    fn says(e: &El) -> bool {
+        e.els().any(|c| match c.name.as_str() {
+            "w:pPr" | "w:sectPr" | "w:proofErr" | "w:bookmarkStart" | "w:bookmarkEnd" => false,
+            "w:p" => says(c),
+            _ => true,
+        })
+    }
+    wsp.child("wps:linkedTxbx").is_some() || wsp.child("wps:txbx").and_then(|t| t.child("w:txbxContent")).is_some_and(says)
+}
+
+/// A side of `a:fillRect`, in parts of one: negative outside the shape, and no more than ten
+/// times its size.
+fn fill_side(value: &str) -> Option<f32> {
+    let value = value.trim();
+    let fraction = match value.strip_suffix('%') {
+        Some(percent) if value.len() <= 40 => craft_xml::value::to_f64(percent)? / 100.0,
+        _ => int(value)? as f64 / 100_000.0,
+    };
+    Some(fraction.clamp(-10.0, 1.0) as f32)
+}
+
 /// An `a:srcRect` edge (ECMA-376 Part 1, `ST_Percentage`): `12.5%` and `12500` crop the same fraction.
 fn crop_fraction(value: &str) -> Option<f32> {
     let value = value.trim();
@@ -899,6 +996,7 @@ fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
     f.dist_bottom = dist("distB");
     // Required by the schema; a file leaving it out lays out in the cell, as before.
     f.outside_cell = !on_off_attr(c, "layoutInCell") && c.attr("layoutInCell").is_some();
+    f.behind = behind && !matches!(f.wrap, Wrap::BehindText | Wrap::InFrontOfText);
     f
 }
 

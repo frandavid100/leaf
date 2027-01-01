@@ -821,7 +821,7 @@ msgstr ""
 msgid "Column {n}"
 msgstr ""
 
-#: src/document_properties.rs:474 src/gnome/columns.rs:721 src/gnome/paragraph.rs:830 src/gnome/tables.rs:148 src/gnome/tables.rs:538 src/toolbar.rs:59
+#: src/document_properties.rs:475 src/gnome/columns.rs:721 src/gnome/paragraph.rs:830 src/gnome/tables.rs:148 src/gnome/tables.rs:538 src/toolbar.rs:59
 msgid "Columns"
 msgstr ""
 
@@ -1425,7 +1425,7 @@ msgstr ""
 msgid "Document Options"
 msgstr ""
 
-#: src/document_properties.rs:157 src/gnome/document_properties_dialog.rs:82 src/gnome/menus.rs:742
+#: src/document_properties.rs:158 src/gnome/document_properties_dialog.rs:82 src/gnome/menus.rs:742
 msgid "Document Properties"
 msgstr ""
 
@@ -1665,7 +1665,7 @@ msgstr ""
 msgid "Enter a whole number."
 msgstr ""
 
-#: src/document_properties.rs:308
+#: src/document_properties.rs:309
 msgid "Enter a width for each column."
 msgstr ""
 
@@ -3433,7 +3433,7 @@ msgstr ""
 msgid "Place the cursor in the document body to insert a footnote."
 msgstr ""
 
-#: src/document_properties.rs:402
+#: src/document_properties.rs:403
 msgid "Place the cursor in the document body, outside a table."
 msgstr ""
 
@@ -4209,7 +4209,7 @@ msgstr ""
 msgid "Select some text and press Ctrl+Alt+M to add one"
 msgstr ""
 
-#: src/document_properties.rs:395
+#: src/document_properties.rs:396
 msgid "Select text in the document body, outside tables."
 msgstr ""
 
@@ -4853,7 +4853,7 @@ msgstr ""
 msgid "The color also appears in PDF files. Printing it uses a lot of ink."
 msgstr ""
 
-#: src/document_properties.rs:277
+#: src/document_properties.rs:278
 msgid "The columns do not fit in the text area. Reduce their number, width or spacing."
 msgstr ""
 
@@ -5065,7 +5065,7 @@ msgstr ""
 msgid "The search result no longer matches."
 msgstr ""
 
-#: src/document_properties.rs:131 src/gnome/document_properties_dialog.rs:970
+#: src/document_properties.rs:132 src/gnome/document_properties_dialog.rs:970
 msgid "The section does not contain an editable paragraph"
 msgstr ""
 
@@ -5417,7 +5417,7 @@ msgstr ""
 msgid "Use %1 through %9 for level numbers, or a bullet character."
 msgstr ""
 
-#: src/document_properties.rs:286
+#: src/document_properties.rs:287
 msgid "Use 1 to 12 columns with spacing between 0 and 105.83 mm."
 msgstr ""
 

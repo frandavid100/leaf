@@ -316,9 +316,13 @@ the same in every one as on 30/12/2026, after the charts: 1,457 of 1,542 DOCX ha
 pages, and 8 of the 5,000 lose something (effects 6, embedded files 2). Only dates that update
 themselves changed, in 14 documents. The figures of the [website](../site/README.md) are these.
 
-Of the 5,000 DOC, 965 have something that Leaf doesn't read: form fields (489, whose text stays),
+Of the 5,000 DOC, 957 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), freely drawn shapes (156), shadows, 3D and gradients (91),
-comments (12), patterns (6), equations (4) and pictures that can't be read (2). The original is never
+patterns (6), equations (4) and pictures that can't be read (2). The original is never
 written over: Leaf saves a DOCX. Leaf says so on opening, with the button that DOCX already had (issue
 #412). None of them is a Word 6.0/95 file, so what it says of those has not been tried with a real
 one, and files with a password say nothing.
+
+Opening without a failure doesn't show that nothing is missing, so the words of each file were compared
+with those of the DOCX that Leaf saves. Text boxes with a picture inside (2 DOCX), comments (12 DOC) and
+notes with a mark of their own (13 DOC) were lost with no warning; they are kept now.

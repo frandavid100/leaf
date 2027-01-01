@@ -46,6 +46,21 @@ fn scheme(url: &str) -> Option<String> {
     (first.is_ascii_alphabetic() && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))).then(|| s.to_ascii_lowercase())
 }
 
+/// The text a `MACROBUTTON` field shows, which is in its code, after the name of its macro
+/// (ECMA-376 §17.16.5.35): it has no result. None for any other field.
+pub fn macro_button_text(instr: &str) -> Option<&str> {
+    let (name, rest) = instr.trim_start().split_once(char::is_whitespace)?;
+    if !name.eq_ignore_ascii_case("MACROBUTTON") {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let text = match rest.strip_prefix('"') {
+        Some(quoted) => quoted.split_once('"')?.1,
+        None => rest.split_once(char::is_whitespace)?.1,
+    };
+    Some(text.trim()).filter(|t| !t.is_empty())
+}
+
 /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
 /// or `#bookmark`. None for any other field, or one with no target.
 pub fn hyperlink_target(instr: &str) -> Option<String> {
@@ -120,6 +135,14 @@ mod tests {
     use super::*;
 
     /// Every reader's `HYPERLINK` cases: switches with and without values, quotes, escapes, spelling.
+    #[test]
+    fn a_macro_button_shows_the_text_in_its_code() {
+        assert_eq!(super::macro_button_text(" MACROBUTTON  NoMacro [Click here to type] "), Some("[Click here to type]"));
+        assert_eq!(super::macro_button_text(r#"MacroButton "Follow Link" Guide"#), Some("Guide"));
+        assert_eq!(super::macro_button_text("MACROBUTTON NoMacro"), None);
+        assert_eq!(super::macro_button_text("PAGE the page"), None);
+    }
+
     #[test]
     fn hyperlink_field_codes_name_their_targets() {
         for (code, want) in [
