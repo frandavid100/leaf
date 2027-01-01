@@ -31,6 +31,7 @@ mod media;
 mod metadata;
 mod notes;
 mod officeart;
+mod ole;
 mod piece;
 mod rmark;
 mod sections;
@@ -401,6 +402,8 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     // emits those in its own range: a header's bookmarks lie in the header subdocument.
     let marks = notes::parse_bookmarks(&table, &fib);
 
+    let objects = ole::Objects::new(&comp, enc.is_some());
+
     let ctx = WalkCtx {
         word: &word,
         data: &data,
@@ -419,6 +422,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
         paragraphs: &paragraphs,
         work: &work,
         revs: &revs,
+        objects: &objects,
     };
 
     // Drawings: text box stories become parts first, then the floating shapes and pictures
@@ -559,6 +563,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
         comments: notes::comments(&table, &fib).saturating_sub(doc.comments.len()),
         ..pics.unread
     };
+    objects.finish(&mut doc, &pics.media);
     doc.media.extend(pics.media);
     doc.revisions = revs.take();
     doc.body = table::assemble(paras);
@@ -593,6 +598,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     let paragraphs = ParaBudget::new(limits.max_paragraphs);
     let mut pics = media::Pictures::for_input(word.len());
     let revs = rmark::Revisions::none();
+    let objects = ole::Objects::new(comp, true);
     let ctx = WalkCtx {
         word,
         data: &[],
@@ -611,6 +617,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
         paragraphs: &paragraphs,
         work: &work,
         revs: &revs,
+        objects: &objects,
     };
     let paras = walk(&ctx, 0, fib.ccp_text, &mut pics);
     ctx.check_budgets()?;
@@ -775,6 +782,8 @@ struct WalkCtx<'a> {
     work: &'a Work,
     /// Tracked insertions and deletions met so far.
     revs: &'a rmark::Revisions,
+    /// The files, equations and controls behind some pictures.
+    objects: &'a ole::Objects<'a>,
 }
 
 impl WalkCtx<'_> {
@@ -1118,7 +1127,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             f.hide_from = Some(f.depth);
                         }
                     }
-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new() }),
+                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new(), object: FieldObject::None }),
                 }
                 cp = cp.saturating_add(1);
                 continue;
@@ -1139,6 +1148,10 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                     Some(mut f) => {
                         if f.depth == 1 && f.sep.is_none() {
                             f.sep = Some(FieldResult::default());
+                            let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
+                            if let Some(id) = ole::id(ctx.chpx_bins.chpx(ctx.word, fc)) {
+                                f.object = if ctx.objects.lacks(id) { FieldObject::Absent } else { FieldObject::Waiting(id) };
+                            }
                         } else if f.hide_from == Some(f.depth) {
                             f.hide_from = None;
                         }
@@ -1209,7 +1222,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             cp = cp.saturating_add(1);
                             continue;
                         }
-                        pb.objects.push(InlineObject::Image {
+                        let mut image = InlineObject::Image {
                             media: p.key.clone(),
                             w: p.w,
                             h: p.h,
@@ -1218,7 +1231,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             crop: p.crop,
                             fx: Default::default(),
                             ole: None,
-                        });
+                        };
+                        attach_object(ctx, field.as_mut(), &mut image);
+                        pb.objects.push(image);
                     }
                     None => {
                         pics.dropped(cp);
@@ -1236,7 +1251,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                         continue;
                     }
                     pb.push('\u{FFFC}', anchor_props(ctx, cp));
-                    pb.objects.push(obj.clone());
+                    let mut obj = obj.clone();
+                    attach_object(ctx, field.as_mut(), &mut obj);
+                    pb.objects.push(obj);
                 }
             }
             '\u{2}' => {
@@ -1392,6 +1409,30 @@ struct FieldBuild {
     anchor: CharProps,
     /// A form field's definition, as `w:ffData`; empty for the others.
     form: String,
+    /// The file, equation or control it shows.
+    object: FieldObject,
+}
+
+/// The object of an `EMBED` or `CONTROL` field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FieldObject {
+    None,
+    /// Named by the separator, for the picture that follows.
+    Waiting(u32),
+    /// Named by the separator, but the file doesn't have it: only its picture is left to read.
+    Absent,
+    /// Kept with its picture, which then is all there is of the field.
+    Kept,
+}
+
+/// Gives the picture `obj` in the result of `field` the object the field names.
+fn attach_object(ctx: &WalkCtx<'_>, field: Option<&mut FieldBuild>, obj: &mut InlineObject) {
+    if let Some(f) = field.filter(|f| f.depth == 1)
+        && let FieldObject::Waiting(id) = f.object
+        && ctx.objects.attach(obj, id, &f.instr)
+    {
+        f.object = FieldObject::Kept;
+    }
 }
 
 /// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
@@ -1498,7 +1539,11 @@ fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
 fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     let instr = f.instr.trim().to_string();
     let result = f.sep.unwrap_or_default();
-    if f.form.is_empty() {
+    let kept = f.object == FieldObject::Kept;
+    if kept && result.text.is_empty() {
+        return;
+    }
+    if f.form.is_empty() && !kept && f.object != FieldObject::Absent {
         work.field(&instr);
     }
     if let Some((target, tip)) = hyperlink_field(&instr) {
@@ -1549,11 +1594,11 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
             f.sep = Some(result);
             return Some(f);
         }
-        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() }, work);
+        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new(), object: FieldObject::None }, work);
         f.sep = Some(FieldResult::default());
         return Some(f);
     }
-    if f.form.is_empty() {
+    if f.form.is_empty() && !matches!(f.object, FieldObject::Kept | FieldObject::Absent) {
         work.field(&instr);
     }
     ranges.push(Marker::at(para, pb));

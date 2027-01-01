@@ -468,10 +468,22 @@ text that doesn't turn with its shape: change them together.
 - Text that stays upright when its shape turns (`upright`), in DOCX, VML and DOC files. VML and DOC say it only
   in the copy of the drawing Word keeps beside them (`o:gfxdata`, `metroBlob`).
 
+### Embedded files, controls and shadows of DOC files
+
+[craft-libs-0.22-doc-objects.patch](craft-libs-0.22-doc-objects.patch) changes craft-doc-binary, on top of
+all the above.
+
+- The file, equation or control that an `EMBED` or `CONTROL` field names in the `ObjectPool` is kept with its
+  picture as a DOCX keeps it: the `w:object` and its parts (`ole.rs`). The storage goes whole, without the
+  copies Word keeps to print it; a file of Office 2007 or later goes as it is. Links stay out.
+- Form fields saved by Word 97, with texts of one byte a character (`form.rs`).
+- Shadows of shapes and WordArt, as craft-docx reads them from VML. Shadows of pictures stay out.
+- `unread` no longer counts what is kept, nor an object that the file itself lacks.
+
 ### List numbers of DOC files and WordArt
 
 [craft-libs-0.22-list-numbers-and-wordart.patch](craft-libs-0.22-list-numbers-and-wordart.patch) changes
-craft-doc-binary, craft-docx and craft-wordmodel, on top of all the others; it goes with the engine commits on
+craft-doc-binary, craft-docx and craft-wordmodel, on top of all the others (**apply it last**); it goes with the engine commits on
 the text after a list number and on WordArt: change them together.
 
 - What follows a number made in Word 6 (`w:legacy`): its least distance and its width, in DOC and DOCX.

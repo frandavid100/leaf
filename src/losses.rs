@@ -97,6 +97,8 @@ pub fn is_doc(path: &Path) -> bool {
 }
 
 /// What the reader of older Word files says it left out. With a password it says nothing.
+/// None of it is in the document, however many of the same the document has: no count of what
+/// saving keeps reaches these.
 fn in_doc(path: &Path) -> Parts {
     let Some(left) = std::fs::read(path)
         .ok()
@@ -118,6 +120,7 @@ fn in_doc(path: &Path) -> Parts {
     ]
     .into_iter()
     .filter(|(_, n)| *n > 0)
+    .map(|(part, _)| (part, usize::MAX))
     .collect()
 }
 
