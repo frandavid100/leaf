@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `9ea3fcfdbd9a2531f5f90570ae3764d45ecf4b33` of
+- Engine/doc/render: `ba0dedf7e4fc849f0fc9227b0ad23966f623a740` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -101,7 +101,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Layout and drawing of only what a letter changes | Own, not proposed upstream yet | After an edit the layout starts at a checkpoint before it and stops where a page begins as it did; pages are shared (`crates/layout/src/reuse.rs`). `PageDraws` and `render_part` draw only what differs. A laid-out letter takes less than half the memory. | The engine's layout and render tests, `examples/page_updates.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
-| Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header; a page break inside a table row takes the header rows along. | The engine's tests |
+| Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header, and leaves room for its footnotes; a page break inside a table row takes the header rows along, and nothing is kept beside that row. | The engine's tests |
 | Drawings in line with text of older files | Own, not proposed yet | An object placed from its line or its character goes with it. | `tests/real_documents.rs`, the engine's layout tests |
 | Floating tables, wrapped objects and empty paragraphs | Own, not proposed yet | A floating table that doesn't fit goes whole to the next page, also in a section that starts low on its page. An object with the text around it goes to the next page rather than over the text before it. Empty paragraphs keep clear of a table placed on the page. | The engine's layout tests |
 | Line separators in the text | Own, not proposed yet | The line and paragraph separators of Unicode, pasted with a text, draw nothing instead of a box. | The engine's fonts tests |
@@ -109,7 +109,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | East Asian fonts nobody writes in | Own, not proposed upstream yet | The East Asian font of a style is read only when a paragraph has Chinese, Japanese or Korean text, not for accents, curly quotes or page numbers. | The engine's layout tests |
 | Leaf #401 | Own, not proposed upstream yet | Links pasted from HTML or RTF get the Hyperlink style; the formatting they bring still wins. | `tests/clipboard217.rs` |
 | Pages left empty, and room for pictures | Own, not proposed yet | A kept heading that starts with a page break, and an empty heading that closes a section, leave no empty page. A picture that goes to the next page with its paragraph leaves no empty room behind. An object after a right tab stays on its line when it ends before the edge. A picture in the footer taller than half the page runs off it instead of taking the room of the text. | The engine's layout tests |
-| Objects past the foot of the paper | storytold/wordcraft#12626, as changed after review | A turned object, or one whose height is a share of the page, dropped past the foot of the paper stays put by its drawn bounds. Left out: the refusal of Move with Text, which in Leaf would only be an error where the switch already moves the picture up to fit. | The engine's object tests |
+| Objects past the foot of the paper | storytold/wordcraft#12626, as changed after review | A turned object, or one whose height is a share of the page, dropped past the foot of the paper stays put by its drawn bounds, also if it is taller than the paper. Left out: the refusal of Move with Text, which in Leaf would only be an error where the switch already moves the picture up to fit. | The engine's object tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

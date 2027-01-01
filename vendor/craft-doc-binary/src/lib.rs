@@ -43,7 +43,7 @@ pub use write::write;
 
 use std::sync::Arc;
 
-use craft_wordmodel::link::hyperlink_target;
+use craft_wordmodel::link::{hyperlink_target, macro_button_text};
 use craft_wordmodel::para::InlineObject;
 use craft_wordmodel::para::NoteKind;
 use craft_wordmodel::para::Paragraph;
@@ -378,6 +378,7 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
         raw_styles: &raw_styles,
         sheet: &sheet,
         notes: &[],
+        comments: &[],
         marks: &marks,
         drawn: &[],
         sect_ends: &[],
@@ -460,11 +461,31 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
             note_links.push((cp, NoteKind::Endnote, id));
         }
     }
+    // Comments: their stories become parts too; the main walk marks the text each is on.
+    let atn_base = hdd_base.saturating_add(fib.ccp.hdd);
+    let mut comment_marks: Vec<(u32, u8, InlineObject)> = Vec::new();
+    for (i, c) in notes::parse_comments(&table, &fib).into_iter().enumerate() {
+        let Some((a, b)) = story(atn_base, fib.ccp.atn, c.story) else { continue };
+        if doc.parts.len() >= MAX_PARTS {
+            break;
+        }
+        let blocks = story_blocks(&ctx, a, b, &mut pics)?;
+        let id = i as u32;
+        let part = doc.add_part(PartKind::Comment, blocks);
+        let parent = c.parent.map(|p| p as u32).filter(|p| doc.comments.contains_key(p));
+        let date = rmark::dttm_iso(c.dttm);
+        doc.comments.insert(id, craft_wordmodel::Comment { author: c.author, initials: c.initials, date, parent, part, ..Default::default() });
+        // What ends at a character goes before what starts there, unless it is the same comment.
+        let (from, to) = c.on;
+        comment_marks.push((from, 1, InlineObject::CommentStart { id }));
+        comment_marks.push((to, if from == to { 1 } else { 0 }, InlineObject::CommentEnd { id }));
+    }
+    comment_marks.sort_by_key(|(cp, order, _)| (*cp, *order));
     // Sorted so the main walk finds each reference by binary search.
     note_links.sort_by_key(|(cp, _, _)| *cp);
     let mut sect_ends: Vec<u32> = sects.iter().map(|s| s.end_cp).collect();
     sect_ends.sort_unstable();
-    let ctx = WalkCtx { notes: &note_links, sect_ends: &sect_ends, ..ctx };
+    let ctx = WalkCtx { notes: &note_links, comments: &comment_marks, sect_ends: &sect_ends, ..ctx };
 
     // Sections: each section's properties attach to the paragraph that ends it (its story of
     // header/footer parts included); the section reaching the end of the text is the final one.
@@ -539,6 +560,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
         raw_styles: &content.styles,
         sheet: &sheet,
         notes: &[],
+        comments: &[],
         marks: &[],
         drawn: &[],
         sect_ends: &[],
@@ -664,6 +686,8 @@ struct WalkCtx<'a> {
     sheet: &'a StyleSheet,
     /// (reference CP in the main document, kind, part id) for notes.
     notes: &'a [(u32, NoteKind, u32)],
+    /// Where the comments start and end in the main document, sorted.
+    comments: &'a [(u32, u8, InlineObject)],
     /// Bookmark boundaries (CPs in the whole document, every story), sorted for a sequential walk.
     marks: &'a [(u32, notes::Mark)],
     /// Floating shapes and pictures by anchor CP (absolute), sorted.
@@ -913,8 +937,13 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
     // Closed ranges, as (start, end); [`keep_whole_ranges`] checks them once the walk is done.
     let mut closed: Vec<(Marker, Marker)> = Vec::new();
     let mut fmt = FmtState::default();
+    let mut comments = ctx.comments.iter().peekable();
     while cp < cp_end {
         marks.emit_through(cp, &mut pb);
+        while let Some((_, _, mark)) = comments.next_if(|(at, _, _)| *at <= cp) {
+            pb.push('\u{FFFC}', CharProps::default());
+            pb.objects.push(mark.clone());
+        }
         let (c, units) = match ctx.pieces.char_at(ctx.word, cp) {
             Ok(found) => found,
             Err(next) => {
@@ -926,6 +955,27 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
         // and fail the read rather than returning truncated text.
         if !ctx.chars.spend() {
             break;
+        }
+        // A note with a mark of its own has it here instead of the 0x02 of a numbered one.
+        if c != '\u{2}'
+            && let Ok(at) = ctx.notes.binary_search_by_key(&cp, |(c, _, _)| *c)
+            && let Some((_, kind, id)) = ctx.notes.get(at)
+        {
+            let (custom, end) = custom_mark(ctx, cp, ctx.notes.get(at + 1).map_or(cp_end, |(next, _, _)| *next));
+            let mut props = field_props(ctx, cp);
+            if let Some((font, _)) = symbol_operand(ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0))).filter(|_| c == '(') {
+                props.font = ctx.fonts.get(usize::from(font)).cloned().or(props.font);
+            }
+            pb.push('\u{FFFC}', props);
+            pb.objects.push(InlineObject::NoteRef { kind: *kind, id: *id, custom });
+            if end > cp {
+                // Its first character is counted already.
+                if !(cp + 1..end).all(|_| ctx.chars.spend()) {
+                    break;
+                }
+                cp = end;
+                continue;
+            }
         }
         // A section mark (0x0C) at a section's end is that section's last paragraph mark.
         let section_mark = c == '\u{C}' && ctx.sect_ends.binary_search(&cp.saturating_add(1)).is_ok();
@@ -997,7 +1047,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             f.hide_from = Some(f.depth);
                         }
                     }
-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: anchor_props(ctx, cp) }),
+                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp) }),
                 }
                 cp = cp.saturating_add(1);
                 continue;
@@ -1106,7 +1156,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 }
             }
             '\u{2}' => {
-                // Footnote or endnote reference; custom symbols share the same character.
+                // Footnote or endnote reference, with an automatic number.
                 let at = ctx.notes.partition_point(|(c, _, _)| *c < cp);
                 if let Some((_, kind, id)) = ctx.notes.get(at).filter(|(c, _, _)| *c == cp) {
                     pb.push('\u{FFFC}', anchor_props(ctx, cp));
@@ -1119,7 +1169,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
             '\u{E}' => push_formatted(&mut pb, cp, '\u{E}', ctx, field.as_mut(), &mut fmt),
             '\u{1E}' => push_formatted(&mut pb, cp, '\u{2011}', ctx, field.as_mut(), &mut fmt),
             '\u{1F}' => push_formatted(&mut pb, cp, '\u{AD}', ctx, field.as_mut(), &mut fmt),
-            // Object anchors, comment references and other special characters are dropped
+            // Object anchors, comment references (their marks are in `ctx.comments`) and other special characters are dropped
             // (or handled by later passes).
             c if (c as u32) < 0x20 => {}
             c => push_formatted(&mut pb, cp, c, ctx, field.as_mut(), &mut fmt),
@@ -1306,6 +1356,48 @@ fn anchor_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
     props
 }
 
+/// The mark a note has instead of a number, at `cp`, and where it ends, `limit` at most: a
+/// number, one letter or sign, or that sign repeated, in brackets or not. Word writes where it
+/// starts, and not how long it is. Empty where there is none.
+fn custom_mark(ctx: &WalkCtx<'_>, cp: u32, limit: u32) -> (String, u32) {
+    let limit = limit.min(cp.saturating_add(10));
+    let mut chars: Vec<(char, u32)> = Vec::new();
+    let mut at = cp;
+    while at < limit {
+        let Ok((c, units)) = ctx.pieces.char_at(ctx.word, at) else { break };
+        if c < ' ' {
+            break;
+        }
+        at = at.saturating_add(units);
+        chars.push((c, at));
+    }
+    let Some(&(first, _)) = chars.first() else { return (String::new(), cp) };
+    // A symbol stands for the character its formatting gives.
+    if first == '('
+        && let Some(symbol) = symbol_operand(ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0)))
+    {
+        return (char::from_u32(u32::from(symbol.1)).unwrap_or('*').to_string(), cp.saturating_add(1));
+    }
+    let close = match first {
+        '[' => chars.iter().position(|(c, _)| *c == ']'),
+        '(' => chars.iter().position(|(c, _)| *c == ')'),
+        _ => None,
+    };
+    let len = match close {
+        Some(at) => at + 1,
+        None if first.is_ascii_digit() => chars.iter().take_while(|(c, _)| c.is_ascii_digit()).count(),
+        None => chars.iter().take_while(|(c, _)| *c == first).count(),
+    };
+    let end = chars.get(len - 1).map_or(cp, |(_, end)| *end);
+    (chars.iter().take(len).map(|(c, _)| *c).collect(), end)
+}
+
+/// The formatting of the character at `cp`: where a field starts, or the mark of a note.
+fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
+    let chpx = ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0));
+    char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs)
+}
+
 /// Emit a finished field: HYPERLINK keeps its result text as a linked run; every other
 /// field becomes one inline object with its cached result.
 ///
@@ -1335,8 +1427,16 @@ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
         }
         return;
     }
-    pb.push('\u{FFFC}', f.anchor);
-    pb.objects.push(InlineObject::Field { instr, result: result.text, locked: false, dirty: false, code: false, form: String::new() });
+    // The formatting of what it shows, as in a DOCX; an empty one keeps its start's.
+    let props = result.runs.into_iter().next().filter(|_| !result.text.is_empty()).map_or(f.anchor, |(_, props)| props);
+    let mut text = result.text;
+    if text.is_empty()
+        && let Some(shown) = macro_button_text(&instr)
+    {
+        text.push_str(shown);
+    }
+    pb.push('\u{FFFC}', props);
+    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: String::new() });
 }
 
 /// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is

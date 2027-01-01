@@ -289,7 +289,8 @@ impl Reader<'_> {
             extra: ShapeExtra::default(),
         };
         let keeps_room = grp.is_none() && float.wrap == Wrap::Inline && w > 0.0 && h > 0.0;
-        if let Some(img) = shape.find("v:imagedata") {
+        // Its own picture: one in the text of a text box is part of that text.
+        if let Some(img) = shape.child("v:imagedata") {
             if keeps_room && !["r:id", "r:pict", "r:href", "src"].iter().any(|k| img.attr(k).is_some()) {
                 return Some(room(float));
             }

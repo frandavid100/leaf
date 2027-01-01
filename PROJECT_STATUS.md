@@ -1,5 +1,24 @@
 # Current state of Leaf
 
+## 01/01/2027 — comments and notes of DOC files, for after beta.2
+
+Opening a DOC file lost its comments, all of them, and the footnotes and endnotes that have a mark of
+their own instead of an automatic number; nothing said so. Both are kept now. In the 5,000 real DOC files,
+12 have comments and 13 have such notes, and none is lost. Comparing the words of each file with the ones
+Leaf saves finds no other loss. DOC files of Word 6 and 95 still give only their main text. Patch
+`patches/craft-libs-0.22-doc-comments.patch`, with its tests.
+
+## 01/01/2027 — text boxes with pictures keep their text, for after beta.2
+
+Two faults of the DOCX reader lost text, on screen and in the saved file, with no warning: a text box
+filled with a picture was read as the picture alone, and so was an older text box with a picture among
+its text. In the 5,000 real DOCX the second one took text from two documents, forms among it. Comparing
+the words of each of the 5,000 files with the ones Leaf saves finds no other loss. The picture that fills
+a shape in a group is drawn too, as in Word's own covers. A shape that isn't a rectangle shows the whole
+picture, not cut to its outline. Patch `patches/craft-libs-0.22-picture-fills.patch`; tests:
+`tests/real_documents.rs`. The engine also has three corrections from the review of our proposals: tall
+floating tables with footnotes, rows that start a page, and objects taller than the paper.
+
 ## 01/01/2027 — empty pages and room in real documents, for after beta.2
 
 Five faults in the engine, found by comparing Leaf's pages with the breaks Word saved. A heading

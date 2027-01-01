@@ -271,6 +271,26 @@ upgrade brings it.
 craft-doc-binary depends on craft-docx since this patch, for the table of shape numbers. The engine's
 `doc` crate has the same fields and draws them: change both together.
 
+### Shapes filled with a picture, and text boxes with pictures in them
+
+[craft-libs-0.22-picture-fills.patch](craft-libs-0.22-picture-fills.patch) changes craft-docx, on top of
+the ones above. A text box filled with a picture was read as that picture alone, and an older (VML) text
+box as the first picture in its text, so the rest of its text was neither shown nor saved. Now:
+
+- A text box filled with a picture is a group of the picture and the text box over it. With nothing
+  written in it, it is still that picture, cut as `a:fillRect` says.
+- In a group, a shape's picture fill goes under it as a member of its own, as a canvas's background
+  does. Word's own covers have one. A shape that isn't a rectangle shows the whole picture.
+- Only a VML shape's own `v:imagedata` makes it a picture.
+
+### Comments and custom note marks in DOC files
+
+[craft-libs-0.22-doc-comments.patch](craft-libs-0.22-doc-comments.patch) changes craft-doc-binary, on
+top of the ones above. The comments of a DOC file were not read; now they are, with their author,
+initials, date, place and the comment they answer. Word 6 and 95 files still lose theirs. A footnote or
+endnote with a mark of its own (an asterisk, a symbol, a number somebody typed) was dropped with its
+text; the mark is now the note's.
+
 ### Size of ink drawn in Word
 
 [craft-libs-0.22-ink-size.patch](craft-libs-0.22-ink-size.patch) changes craft-docx, on top of the

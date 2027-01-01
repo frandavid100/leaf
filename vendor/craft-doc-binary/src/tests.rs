@@ -36,6 +36,7 @@ pub(crate) struct FibSpec {
     pub(crate) ccp_text: u32,
     pub(crate) ccp_ftn: u32,
     pub(crate) ccp_hdd: u32,
+    pub(crate) ccp_atn: u32,
     pub(crate) ccp_edn: u32,
     /// (pair index, fc, lcb) entries to poke into the RgFcLcb blob.
     pub(crate) pairs: Vec<(usize, u32, u32)>,
@@ -43,7 +44,7 @@ pub(crate) struct FibSpec {
 
 impl Default for FibSpec {
     fn default() -> Self {
-        FibSpec { nfib: 0x00C1, flags: 0x1000, ccp_text: 0, ccp_ftn: 0, ccp_hdd: 0, ccp_edn: 0, pairs: Vec::new() }
+        FibSpec { nfib: 0x00C1, flags: 0x1000, ccp_text: 0, ccp_ftn: 0, ccp_hdd: 0, ccp_atn: 0, ccp_edn: 0, pairs: Vec::new() }
     }
 }
 
@@ -66,6 +67,7 @@ pub(crate) fn fib_bytes(spec: &FibSpec) -> Vec<u8> {
     put32(&mut v, 0x4C, spec.ccp_text); // rglw[3] = ccpText
     put32(&mut v, 0x50, spec.ccp_ftn); // rglw[4] = ccpFtn
     put32(&mut v, 0x54, spec.ccp_hdd); // rglw[5] = ccpHdd
+    put32(&mut v, 0x5C, spec.ccp_atn); // rglw[7] = ccpAtn
     put32(&mut v, 0x60, spec.ccp_edn); // rglw[8] = ccpEdn
     put16(&mut v, 0x98, 0x005D);
     for (i, fc, lcb) in &spec.pairs {
@@ -1045,7 +1047,9 @@ struct StructSpec {
     plf_lfo: Vec<u8>,
     /// Footnote subdocument stories, placed right after the main text.
     note_stories: Vec<&'static str>,
-    /// Endnote subdocument stories, placed after the header stories.
+    /// Comment subdocument stories, placed after the header stories.
+    comment_stories: Vec<&'static str>,
+    /// Endnote subdocument stories, placed after those.
     endnote_stories: Vec<&'static str>,
     /// Extra raw Table-stream blobs with their FIB pair index.
     extra_pairs: Vec<(usize, Vec<u8>)>,
@@ -1069,6 +1073,12 @@ fn struct_doc(spec: &StructSpec) -> Vec<u8> {
         let t: String = (*s).into();
         hdd_len += t.chars().count() as u32;
         story_ends.push(hdd_len);
+        all.push(Piece { compressed: false, text: t });
+    }
+    let mut atn_len = 0u32;
+    for s in &spec.comment_stories {
+        let t: String = (*s).into();
+        atn_len += t.chars().count() as u32;
         all.push(Piece { compressed: false, text: t });
     }
     let mut edn_len = 0u32;
@@ -1182,7 +1192,7 @@ fn struct_doc(spec: &StructSpec) -> Vec<u8> {
         pairs.push((74, lfo_at as u32, spec.plf_lfo.len() as u32));
     }
     pairs.extend(extra_at);
-    let spec_fib = FibSpec { ccp_text: ccp, ccp_ftn: ftn_len, ccp_hdd: hdd_len, ccp_edn: edn_len, pairs, ..Default::default() };
+    let spec_fib = FibSpec { ccp_text: ccp, ccp_ftn: ftn_len, ccp_hdd: hdd_len, ccp_atn: atn_len, ccp_edn: edn_len, pairs, ..Default::default() };
     let fib = fib_bytes(&spec_fib);
     word[..fib.len()].copy_from_slice(&fib);
     word.extend(std::iter::repeat_n(0, first_sepx - word.len()));
@@ -1207,6 +1217,7 @@ fn section_props_parsed() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1229,6 +1240,7 @@ fn two_sections_box_the_first() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1295,6 +1307,7 @@ fn vertical_merge_and_alignment_kept_only_in_tc80s_are_read() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1365,6 +1378,7 @@ fn sections_ending_off_a_paragraph_mark_attach_nowhere() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1386,6 +1400,7 @@ fn header_story_becomes_part() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1409,6 +1424,7 @@ fn odd_header_blocks(story: &'static str, papx_entries: Vec<(u32, u16, Vec<u8>)>
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1490,6 +1506,7 @@ fn table_assembled_from_marks() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1666,6 +1683,7 @@ fn rows_with_their_own_edges_share_one_grid() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1888,6 +1906,7 @@ fn table_merges_borders_shading() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -1936,6 +1955,7 @@ fn table_borders_read_border_types_as_paragraphs_do() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -2026,6 +2046,7 @@ fn list_numbering_parsed() {
         plf_lst: plf_lst(0x1000, false, &levels),
         plf_lfo: plf_lfo(0x1000),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -2140,6 +2161,7 @@ fn structured_doc() -> Vec<u8> {
         plf_lst: plf_lst(0x2000, false, &levels),
         plf_lfo: plf_lfo(0x2000),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -2219,6 +2241,82 @@ fn footnote_reference_links_story_part() {
     let part = doc.parts.get(id).expect("note part");
     assert!(part.blocks.iter().any(|b| b.as_para().is_some_and(|p| p.text.contains("Note body"))), "note text: {:?}", part.blocks);
     assert_eq!(part.kind, craft_wordmodel::PartKind::Footnote);
+}
+
+/// A note can have a mark of its own where a numbered one has its 0x02.
+#[test]
+fn a_note_with_a_mark_of_its_own_is_kept() {
+    let text = "See* and [12]. End\r";
+    let ccp = text.chars().count() as u32;
+    let spec = StructSpec {
+        text,
+        note_stories: vec!["First\r", "Other\r"],
+        extra_pairs: vec![(2, plc(&[3, 9, ccp], &[0; 4])), (3, plc(&[0, 6, 12], &[]))],
+        ..structured_spec(text, ccp)
+    };
+    let doc = read(&struct_doc(&spec)).expect("opens");
+    let p = para0(&doc);
+    let marks: Vec<&str> = p
+        .objects
+        .iter()
+        .filter_map(|o| match o {
+            craft_wordmodel::para::InlineObject::NoteRef { custom, .. } => Some(custom.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks, ["*", "[12]"]);
+    assert_eq!(p.text, "See\u{FFFC} and \u{FFFC}. End");
+}
+
+#[test]
+fn comments_keep_their_text_author_and_place() {
+    use craft_wordmodel::para::InlineObject;
+    let text = "One two\u{5} three\u{5}\r";
+    let ccp = text.chars().count() as u32;
+    // Two `ATRDPre10`: initials, author and the tag of the range (none for the second).
+    let data = |initial: u8, tag: i32| {
+        let mut d = vec![0u8; 30];
+        d[0] = 1;
+        d[2] = initial;
+        d[26..].copy_from_slice(&tag.to_le_bytes());
+        d
+    };
+    let owners: Vec<u8> = [3u16].into_iter().chain("Ada".encode_utf16()).flat_map(u16::to_le_bytes).collect();
+    let mut tags = vec![0xFF, 0xFF, 1, 0, 10, 0, 0, 0, 0, 1];
+    tags.extend_from_slice(&77i32.to_le_bytes());
+    tags.extend_from_slice(&(-1i32).to_le_bytes());
+    let spec = StructSpec {
+        text,
+        comment_stories: vec!["\u{5}Why two?\r", "\u{5}And three\r"],
+        // A story after the comments, which must not move.
+        endnote_stories: vec!["Endnote\r"],
+        extra_pairs: vec![
+            (4, plc(&[7, 14, ccp], &[data(b'A', 77), data(b'A', -1)].concat())),
+            (5, plc(&[0, 10, 21], &[])),
+            (36, owners),
+            (37, tags),
+            (42, plc(&[4, ccp], &[0; 4])),
+            (43, plc(&[7, ccp], &[])),
+        ],
+        ..structured_spec(text, ccp)
+    };
+    let doc = read(&struct_doc(&spec)).expect("opens");
+    let said = |id: u32| doc.parts[&doc.comments[&id].part].blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.to_string()).collect::<String>();
+    assert_eq!((said(0).as_str(), said(1).as_str()), ("Why two?", "And three"));
+    assert_eq!((doc.comments[&0].author.as_str(), doc.comments[&0].initials.as_str()), ("Ada", "A"));
+    let p = para0(&doc);
+    // The first is on "two"; the second only has its place.
+    assert_eq!(p.text, "One \u{FFFC}two\u{FFFC} three\u{FFFC}\u{FFFC}");
+    let order: Vec<(bool, u32)> = p
+        .objects
+        .iter()
+        .filter_map(|o| match o {
+            InlineObject::CommentStart { id } => Some((true, *id)),
+            InlineObject::CommentEnd { id } => Some((false, *id)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(order, [(true, 0), (false, 0), (true, 1), (false, 1)]);
 }
 
 #[test]
@@ -2340,6 +2438,7 @@ fn a_table_of_contents_across_table_cells_keeps_the_text_and_no_lone_marker() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -2636,6 +2735,7 @@ fn structured_spec(text: &'static str, ccp: u32) -> StructSpec {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -2978,6 +3078,7 @@ fn one_section(text: &'static str, sepx: Vec<u8>, papx_entries: Vec<(u32, u16, V
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -3244,6 +3345,7 @@ fn section_marks_end_paragraphs() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -3313,6 +3415,7 @@ fn word_table_doc(row1: Vec<u8>, row2: Vec<u8>, row3: Vec<u8>) -> craft_wordmode
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -3508,6 +3611,7 @@ fn second_table_gets_its_own_grid() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),
@@ -3575,6 +3679,7 @@ fn sprm_t_cell_width_twips_and_percentage() {
         plf_lst: Vec::new(),
         plf_lfo: Vec::new(),
         note_stories: vec![],
+        comment_stories: vec![],
         endnote_stories: vec![],
         extra_pairs: Vec::new(),
         data_stream: Vec::new(),

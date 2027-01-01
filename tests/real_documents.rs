@@ -1,6 +1,6 @@
 //! What saving did to documents written in Word, found by opening 5,000 public ones.
 use serde_json::json;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use wordcraft_doc::{Document, Pos, StoryRef, para::InlineObject, props::Rgb};
 use wordcraft_engine::{
@@ -380,6 +380,11 @@ fn odt_keeps_the_style_of_the_following_paragraph() {
 
 /// The drawings of the first paragraph of a document with this run content.
 fn drawings(name: &str, runs: &str) -> Vec<InlineObject> {
+    drawings_and_saved(name, runs).0
+}
+
+/// Those, and the body of the document after saving it.
+fn drawings_and_saved(name: &str, runs: &str) -> (Vec<InlineObject>, String) {
     let names = [
         ("v", "urn:schemas-microsoft-com:vml"),
         ("o", "urn:schemas-microsoft-com:office:office"),
@@ -416,8 +421,14 @@ fn drawings(name: &str, runs: &str) -> Vec<InlineObject> {
         read.len(),
         "{name}"
     );
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+    let mut saved = String::new();
+    zip.by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut saved)
+        .unwrap();
     std::fs::remove_file(path).unwrap();
-    read
+    (read, saved)
 }
 
 fn anchor(uri: &str, order: u32, content: &str) -> String {
@@ -867,4 +878,50 @@ fn shading_taken_off_stays_off_after_saving() {
         [(false, false), (true, true)]
     );
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn a_text_box_filled_with_a_picture_keeps_its_text() {
+    let filled = |text: &str, rect: &str| {
+        format!(
+            r#"<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:link="rId4"/><a:stretch><a:fillRect {rect}/></a:stretch></a:blipFill></wps:spPr><wps:txbx><w:txbxContent><w:p>{text}</w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>"#
+        )
+    };
+    let run = r#"<w:r><w:t>Text on a picture</w:t></w:r>"#;
+    let box_of = |text, rect| {
+        drawings_and_saved(
+            "filled.docx",
+            &anchor("wordprocessingShape", 1, &filled(text, rect)),
+        )
+    };
+    let (read, saved) = box_of(run, r#"r="-25000""#);
+    let InlineObject::Group { children, .. } = &read[0] else {
+        panic!("{read:?}")
+    };
+    let [picture, shape] = &children[..] else {
+        panic!("{children:?}")
+    };
+    let InlineObject::Image { crop, .. } = &picture.obj else {
+        panic!("{picture:?}")
+    };
+    // A fifth of the picture is past the right side of the box.
+    assert!(crop[0] == 0.0 && (crop[2] - 0.2).abs() < 0.001, "{crop:?}");
+    assert!(
+        matches!(&shape.obj, InlineObject::Shape { story: Some(_), .. }),
+        "{shape:?}"
+    );
+    assert!(saved.contains("Text on a picture"));
+    // With nothing written in it, it is that picture.
+    assert!(matches!(box_of("", "").0[0], InlineObject::Image { .. }));
+}
+
+#[test]
+fn an_older_text_box_with_a_picture_in_it_keeps_its_text() {
+    let run = r#"<w:r><w:pict><v:shape style="position:absolute;width:200pt;height:60pt"><v:textbox><w:txbxContent><w:p><w:r><w:t>Before</w:t></w:r><w:r><w:pict><v:shape style="width:20pt;height:20pt"><v:imagedata r:href="rId4"/></v:shape></w:pict></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>"#;
+    let (read, saved) = drawings_and_saved("old-box.docx", run);
+    assert!(
+        matches!(&read[0], InlineObject::Shape { story: Some(_), .. }),
+        "{read:?}"
+    );
+    assert!(saved.contains("Before"));
 }
