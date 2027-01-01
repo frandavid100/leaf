@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `92ac4ab1bec0913fe96f008889ea6c4b0fbeda69` of
+- Engine/doc/render: `9c1bccf82db32600f9f4a3f75da2e6b7f966615c` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -133,6 +133,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Wrapped objects on the paper, and behind the others | Own, not proposed yet; the second goes with the exact margins patch in `vendor/`: change both together | An object with the text around it, placed from its column or character, is moved onto the paper sideways too. One marked as behind is drawn under the other objects. | The engine's layout tests, `tests/real_documents.rs` |
 | Header objects with square wrapping, mode 14 | Own, not proposed yet | The body keeps clear of them too, as of the tight ones: a table that goes on on the next page starts below the logo, where Word's saved breaks put it. | The engine's layout tests |
 | Page breaks after a kept paragraph, and objects placed from the margin | Own, not proposed yet | A kept paragraph needs only the line of the page break after it on its page, so no empty page is left. An object of the body placed from the margin is placed from where the body starts, below a header taller than the margin. | The engine's layout tests |
+| Links and groups on saving | Own, not proposed upstream yet | Saving through a symbolic link writes the file it leads to, and a replaced file keeps its owner and group where the user may set them. | `tests/saving.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and
