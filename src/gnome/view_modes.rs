@@ -60,7 +60,7 @@ pub(super) fn controls(ui: &Rc<Ui>) -> gtk::Box {
         (&ui.zoom_out, "list-remove-symbolic", "zoom-out"),
         (&ui.zoom_in, "list-add-symbolic", "zoom-in"),
     ] {
-        button.set_child(Some(&gtk::Image::from_icon_name(icon)));
+        button.replace_label(Some(&gtk::Image::from_icon_name(icon)));
         button.set_widget_name(name);
         steps.append(button);
     }

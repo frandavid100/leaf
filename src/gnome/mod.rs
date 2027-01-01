@@ -139,6 +139,7 @@ mod disk_watch;
 mod document_drop;
 mod drawings;
 mod file_actions;
+mod icons;
 mod insert_text;
 mod page_background;
 mod page_jump;
