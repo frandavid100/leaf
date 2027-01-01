@@ -2061,6 +2061,13 @@ fn list_numbering_parsed() {
         .collect();
     // No number, and a bullet: both without a text.
     (levels[1], levels[2]) = (lvl(1, 0xFF, &[], true), lvl(1, 0x17, &[], true));
+    // A level from Word 6 (fWord6, dxaSpace, dxaIndent), and one with a tab stop after the number.
+    levels[3][5] |= 0x40;
+    levels[3][16..20].copy_from_slice(&144i32.to_le_bytes());
+    levels[3][20..24].copy_from_slice(&360i32.to_le_bytes());
+    let tab = [0x15, 0xC6, 5, 0, 1, 0xB0, 0x01, 6];
+    levels[4][25] += tab.len() as u8;
+    levels[4].splice(28..28, tab);
     let text = "one\rtwo\rplain\r";
     let listed = |off: bool| {
         if off { grpprl(&[(0x460B, &[0x00, 0x00])]) } else { [grpprl(&[(0x260A, &[0x00])]), grpprl(&[(0x460B, &[0x01, 0x00])])].concat() }
@@ -2090,6 +2097,8 @@ fn list_numbering_parsed() {
     assert_eq!(l0.suffix, craft_wordmodel::numbering::LevelSuffix::Space);
     let shown = |i| doc.numbering.level(1, i).map(|l| l.text.as_str());
     assert_eq!((shown(1), shown(2)), (Some(""), Some("\u{2022}")));
+    let after = |i| doc.numbering.level(1, i).map(|l| (l.legacy, l.tab));
+    assert_eq!((after(3), after(4)), (Some((Some([18.0, 7.2]), None)), Some((None, Some(21.6)))));
     // Paragraphs 1-2 are in the list, paragraph 3 is not.
     let n = |i: usize| doc.body.get(i).and_then(|b| b.as_para()).and_then(|p| p.props.numbering);
     assert_eq!(n(0), Some(craft_wordmodel::props::NumRef { num: 1, level: 0 }));
@@ -3302,6 +3311,50 @@ fn an_inverted_toggle_is_the_opposite_of_the_paragraph_style() {
     assert_eq!(bold(1), (Some(true), Some(true)), "in a regular style");
 }
 
+/// Text keeps its character style (`sprmCIstd`), and a toggle of 0x81 is the opposite of the two
+/// styles together, where a bold one in a bold paragraph is regular.
+#[test]
+fn text_keeps_its_character_style() {
+    let strong = |toggle: &[u8]| grpprl(&[(0x4A30, &[2, 0]), (0x0835, toggle)]);
+    let spec = RichSpec {
+        text: "Heading\rText\r",
+        styles: vec![
+            (1, 0x0FFF, "Normal", Vec::new(), Vec::new()),
+            (1, 0, "Title", Vec::new(), grpprl(&[(0x0835, &[0x01])])),
+            (2, 0x0FFF, "Strong", Vec::new(), grpprl(&[(0x0835, &[0x01])])),
+        ],
+        fonts: vec!["Times New Roman"],
+        // A paragraph's style is no character style.
+        chpx_runs: vec![(0, strong(&[0x81])), (9, grpprl(&[(0x4A30, &[1, 0])])), (10, grpprl(&[(0x4A30, &[2, 0])]))],
+        papx_entries: vec![(0, 1, Vec::new()), (8, 0, Vec::new())],
+    };
+    let doc = read(&rich_doc(&spec)).expect("opens");
+    let runs = |i: usize| doc.body[i].as_para().unwrap().runs.iter().map(|r| (r.props.style.clone(), r.props.bold)).collect::<Vec<_>>();
+    let id = Some("Strong".to_string());
+    assert_eq!(runs(0), [(id.clone(), Some(true))]);
+    assert_eq!(runs(1), [(id.clone(), Some(false)), (None, None), (id, None)]);
+}
+
+/// The links of a table of contents are plain though they have the style of links, as Word draws
+/// them; the document's other links keep it.
+#[test]
+fn only_the_links_of_a_table_of_contents_are_plain() {
+    let spec = RichSpec {
+        text: "\u{13}TOC \\h\u{14}\u{13}HYPERLINK \\l \"_Toc1\"\u{14}Entry\u{15}\r\u{15}\rSee \u{13}HYPERLINK \"http://x\"\u{14}here\u{15}\r",
+        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (2, 0x0FFF, "Hyperlink", Vec::new(), grpprl(&[(0x2A3E, &[1])]))],
+        fonts: vec!["Times New Roman"],
+        chpx_runs: vec![(0, grpprl(&[(0x4A30, &[1, 0])]))],
+        papx_entries: vec![(0, 0, Vec::new())],
+    };
+    let doc = read(&rich_doc(&spec)).expect("opens");
+    let of = |text: &str| {
+        let runs = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| p.run_ranges().map(|(r, c)| (&p.text[r], c)));
+        runs.filter(|(t, _)| t.contains(text)).map(|(_, c)| (c.link.is_some(), c.style.clone())).collect::<Vec<_>>()
+    };
+    assert_eq!(of("Entry"), [(true, None)]);
+    assert_eq!(of("here"), [(true, Some("Hyperlink".to_string()))]);
+}
+
 #[test]
 fn alternate_font_name_keeps_later_entries() {
     // #463. An STTB entry's length is its cchData ([MS-DOC] §2.2.4), which covers the FFN's
@@ -3987,9 +4040,9 @@ fn prm_grpprls_past_the_work_budget_are_skipped() {
     let work = super::Work::new(g.len() as u64 + 1);
     let base = CharProps::default();
     let revs = crate::rmark::Revisions::none();
-    let first = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &work, &revs);
+    let first = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &|_| None, &work, &revs);
     assert_eq!(first.bold, Some(true));
-    let second = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &work, &revs);
+    let second = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &|_| None, &work, &revs);
     assert_eq!(second.bold, None);
     assert_eq!(work.left.get(), 1);
     assert_eq!(work.dropped(), [super::Cost::Formatting]);

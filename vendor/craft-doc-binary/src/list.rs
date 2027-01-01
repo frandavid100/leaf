@@ -28,6 +28,9 @@ struct RawLvl {
     jc: u8,
     flags: u8,
     ixch_follow: u8,
+    /// dxaSpace and dxaIndent, twips: what a level made in Word 6 or 95 (fWord6) keeps after its
+    /// number and the width it gives it.
+    legacy: [i32; 2],
     rgbxch_nums: [u8; 9],
     papx: Vec<u8>,
     chpx: Vec<u8>,
@@ -148,6 +151,8 @@ fn parse_lvl(table: &[u8], at: usize) -> Option<(RawLvl, usize)> {
     let mut rgbxch_nums = [0u8; 9];
     rgbxch_nums.copy_from_slice(&lvlf[6..15]);
     let ixch_follow = lvlf[15];
+    let i32_at = |i: usize| i32::from_le_bytes([lvlf[i], lvlf[i + 1], lvlf[i + 2], lvlf[i + 3]]);
+    let legacy = [i32_at(16), i32_at(20)];
     let cb_chpx = lvlf[24] as usize;
     let cb_papx = lvlf[25] as usize;
     let mut at = at.saturating_add(28);
@@ -161,7 +166,7 @@ fn parse_lvl(table: &[u8], at: usize) -> Option<(RawLvl, usize)> {
     let chars = table.get(at.saturating_add(2)..at.saturating_add(2).saturating_add(cch * 2))?;
     let xst: Vec<u16> = chars.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
     let len = 28 + cb_chpx + cb_papx + 2 + cch * 2;
-    Some((RawLvl { start: start.min(0x7FFF), nfc, jc: jc_flags & 3, flags: jc_flags, ixch_follow, rgbxch_nums, papx, chpx, xst }, len))
+    Some((RawLvl { start: start.min(0x7FFF), nfc, jc: jc_flags & 3, flags: jc_flags, ixch_follow, legacy, rgbxch_nums, papx, chpx, xst }, len))
 }
 
 /// `PlfLfo`: lfoMac u32, then lfoMac × LFO (16 bytes), then lfoMac × LFOData in parallel.
@@ -278,9 +283,11 @@ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
     }
     // Indents from the level's grpprlPapx.
     let mut props = ParaProps::default();
+    let mut tab = None;
     for prl in sprm::iter(&l.papx) {
         if prl.sgc() == 1 {
             fmt::apply_para(&mut props, &prl);
+            tab = fmt::number_tab(&prl).or(tab);
         }
     }
     let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
@@ -297,6 +304,8 @@ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
         },
         indent,
         hanging,
+        tab,
+        legacy: (l.flags & 0x40 != 0).then(|| [l.legacy[1], l.legacy[0]].map(|v| v.clamp(0, 31_680) as f32 / 20.0)),
         suffix: match l.ixch_follow {
             1 => LevelSuffix::Space,
             2 => LevelSuffix::Nothing,

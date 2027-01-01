@@ -1,13 +1,19 @@
 # Current state of Leaf
 
-## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
+## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
 
-- The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
-  offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
-  after the letter is on screen. A new item in the middle of a list is told with its own number
-  (`change_to_tell`), although the ones after it change too.
-- The headings of the structure panel are read by their text, and say if they are expanded.
-- libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
+Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
+small, not turned or not shown at all, a watermark among them (about 35 files). Drawings anchored in a table
+cell went to the wrong place: backgrounds and photos (57 files), and those Word places from the page (about
+45: logos, lines across the page, the seal of a form). Tables that Word 97 put in a text frame were at the
+wrong margin (about 15). A header that takes half the page no longer has the text over it, a page border no
+longer leaves the first page empty, and pictures in turned text stay upright. The text after a list number
+starts where Word starts it, also in lists made in Word 6. Old logos that came out blank show (9 files), and
+borders of a thin and a thick line are no longer a single one (about 120). The text of DOC files keeps its
+character styles (links, strong, emphasis and the author's own), which were lost on opening in 2,630 of the
+5,000, so it looks as it should and saving keeps them. Patch
+`patches/craft-libs-0.22-list-numbers-and-wordart.patch`, 14 engine changes; tests: the vendored readers', the
+engine's and `tests/real_documents.rs`.
 
 ## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
 
@@ -39,6 +45,15 @@ source. The sources lost the fields that Leaf doesn't show (institution, website
 bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
+
+## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
+
+- The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
+  offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
+  after the letter is on screen. A new item in the middle of a list is told with its own number
+  (`change_to_tell`), although the ones after it change too.
+- The headings of the structure panel are read by their text, and say if they are expanded.
+- libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
 ## 01/01/2027 — what a screen reader is told, after beta.4
 

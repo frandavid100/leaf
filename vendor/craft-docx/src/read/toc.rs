@@ -1,30 +1,4 @@
-use super::{Arc, Block, Blocks, ControlEvent, ControlKind, Document, HashSet, InlineObject, OBJ, StyleKind, control_events, pair_events};
-
-/// Word draws a table of contents' entry links without the Hyperlink character style (no blue,
-/// no underline) though the entries carry it (measured in Word for Windows: a Hyperlink-styled run
-/// in a hyperlink inside a TOC field's result is plain; one outside a hyperlink, another style,
-/// direct formatting, or a hyperlink in another field keep their look). The style is dropped from
-/// those runs so they look the same here; the links stay. The style is found by its built-in
-/// name: localized Word and older files give it another id (`Hipervnculo`, `Hyperlnk`).
-pub(super) fn unstyle_toc_links(doc: &mut Document) {
-    let ids: HashSet<String> = doc
-        .styles
-        .styles
-        .iter()
-        .filter(|s| s.kind == StyleKind::Character && s.name.eq_ignore_ascii_case("Hyperlink"))
-        .map(|s| s.id.clone())
-        .chain(["Hyperlink".to_string()])
-        .collect();
-    for f in doc.field_ranges(craft_wordmodel::StoryRef::Body) {
-        if is_toc(&f.instr) {
-            let _ = doc.format_range(&f.start, &f.end, &|c| {
-                if c.link.is_some() && c.style.as_deref().is_some_and(|s| ids.contains(s)) {
-                    c.style = None;
-                }
-            });
-        }
-    }
-}
+use super::{Arc, Block, Blocks, ControlEvent, ControlKind, InlineObject, OBJ, control_events, pair_events};
 
 /// Word's Table of Contents content control belongs to the TOC: the writer puts it back around
 /// the TOC heading and its entries (`toc_span`), which References › Update Table rebuilds. It is

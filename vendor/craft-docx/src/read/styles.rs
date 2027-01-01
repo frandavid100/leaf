@@ -574,6 +574,9 @@ impl Reader<'_> {
             _ => LevelSuffix::Tab,
         };
         lv.legal = flag(l, "w:isLgl").unwrap_or(false);
+        lv.legacy = l.child("w:legacy").filter(|g| g.attr("w:legacy").is_some_and(|v| matches!(v, "1" | "true" | "on"))).map(|g| {
+            ["w:legacyIndent", "w:legacySpace"].map(|k| tw(g, k).filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1584.0))
+        });
         let restart = l.child_val("w:lvlRestart").and_then(int);
         lv.restart = restart.is_none_or(|v| v != 0);
         lv.restart_after = restart.filter(|v| (1..=9).contains(v)).map(|v| v as u8);

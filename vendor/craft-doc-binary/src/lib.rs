@@ -55,7 +55,7 @@ use craft_wordmodel::para::Paragraph;
 use craft_wordmodel::para::Run;
 use craft_wordmodel::props::CharProps;
 use craft_wordmodel::section::HeaderSet;
-use craft_wordmodel::styles::StyleSheet;
+use craft_wordmodel::styles::{StyleKind, StyleSheet};
 use craft_wordmodel::{Document, PartKind};
 
 use fkp::Bins;
@@ -568,6 +568,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     doc.revisions = revs.take();
     doc.body = table::assemble(paras);
     doc.ensure_nonempty();
+    doc.unstyle_toc_links();
     work.log();
     Ok((doc, unread))
 }
@@ -1101,7 +1102,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
                 let mark_prm = ctx.pieces.piece_prm(cp);
                 let base = if inverts(chpx, mark_prm) { style_chars(ctx, istd) } else { None };
-                pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+                pb.mark = run_props(ctx, chpx, mark_prm, base);
                 let done = std::mem::take(&mut pb);
                 out.push(ParaOut {
                     para: Box::new(Paragraph {
@@ -1202,7 +1203,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                         // Every anchor of a picture gets its own copy of the alt text; the
                         // copies are charged to the work budget (#3709).
                         let alt = if ctx.work.charge(p.alt.len() as u64, Cost::AltText) { p.alt.clone() } else { String::new() };
-                        let props = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
+                        let props = run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None);
                         pb.push('\u{FFFC}', props);
                         if p.key.is_empty() {
                             pb.objects.push(InlineObject::Shape {
@@ -1526,7 +1527,7 @@ fn custom_mark(ctx: &WalkCtx<'_>, cp: u32, limit: u32) -> (String, u32) {
 /// The formatting of the character at `cp`: where a field starts, or the mark of a note.
 fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
     let chpx = ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0));
-    char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs)
+    run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None)
 }
 
 /// Emit a finished field: HYPERLINK keeps its result text as a linked run; every other
@@ -1681,7 +1682,7 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
         } else {
             (None, None)
         };
-        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+        let props = run_props(ctx, grpprl, piece_prm, base);
         st.memo = Some(FmtMemo { chpx: grpprl, prm, until, props });
         st.generation += 1;
     }
@@ -1847,10 +1848,63 @@ fn apply_para_sprms(
     }
 }
 
+/// The formatting of the text with `grpprl` and `prm`, in a paragraph of a style with the
+/// formatting `para` (given where a toggle may invert it), with its character style.
+fn run_props(ctx: &WalkCtx<'_>, grpprl: &[u8], prm: PrmRef<'_>, para: Option<&CharProps>) -> CharProps {
+    let styled = |istd: u16| {
+        let id = ctx.style_ids.get(usize::from(istd))?;
+        // Style 10 is the one text has when it has none.
+        let style = ctx.sheet.get(id).filter(|s| istd != 10 && s.kind == StyleKind::Character)?;
+        ctx.work.charge(id.len() as u64, Cost::Formatting).then_some(style)
+    };
+    let style_of = |istd: u16| styled(istd).map(|s| s.id.clone());
+    // What a toggle inverts is the paragraph's style with the text's own over it: one that has
+    // the same formatting takes it away.
+    let own = para.and_then(|_| char_istd(grpprl, prm)).and_then(styled);
+    let none = CharProps::default();
+    let para = para.unwrap_or(&none);
+    let Some(own) = own.map(|s| &s.chr) else {
+        return char_props_with_revs(grpprl, prm, ctx.fonts, para, &style_of, ctx.work, ctx.revs);
+    };
+    let either = |a: Option<bool>, b: Option<bool>| Some(a.unwrap_or(false) != b.unwrap_or(false));
+    let base = CharProps {
+        bold: either(para.bold, own.bold),
+        bold_cs: either(para.bold_cs, own.bold_cs),
+        italic: either(para.italic, own.italic),
+        italic_cs: either(para.italic_cs, own.italic_cs),
+        strike: either(para.strike, own.strike),
+        caps: either(para.caps, own.caps),
+        small_caps: either(para.small_caps, own.small_caps),
+        hidden: either(para.hidden, own.hidden),
+        emboss: either(para.emboss, own.emboss),
+        engrave: either(para.engrave, own.engrave),
+        outline: either(para.outline, own.outline),
+        shadow: either(para.shadow, own.shadow),
+        ..Default::default()
+    };
+    char_props_with_revs(grpprl, prm, ctx.fonts, &base, &style_of, ctx.work, ctx.revs)
+}
+
+/// The character style of text with `grpprl` and `prm` (`sprmCIstd`), the last one it names.
+fn char_istd(grpprl: &[u8], prm: PrmRef<'_>) -> Option<u16> {
+    let last = |g: &[u8]| sprm::iter(g).filter(|p| p.op == fmt::C_ISTD).last().and_then(|p| Some(u16::from_le_bytes(*p.operand.first_chunk()?)));
+    let of_piece = if let PrmRef::Grpprl { grpprl: Some(g), .. } = prm { last(g) } else { None };
+    of_piece.or_else(|| last(grpprl))
+}
+
 /// Character props from a CHPX grpprl and a piece's Prm, including tracked insertions,
 /// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`). `base` is the
-/// paragraph style's formatting, which toggles may invert.
-fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: &CharProps, work: &Work, revs: &rmark::Revisions) -> CharProps {
+/// formatting of the styles, which toggles may invert, and `style_of` gives the id of a character
+/// style.
+fn char_props_with_revs(
+    grpprl: &[u8],
+    prm: PrmRef<'_>,
+    fonts: &[String],
+    base: &CharProps,
+    style_of: &dyn Fn(u16) -> Option<String>,
+    work: &Work,
+    revs: &rmark::Revisions,
+) -> CharProps {
     let mut p = CharProps::default();
     let mut old: Option<CharProps> = None;
     let mut prop_rmark = rmark::PropRMark::default();
@@ -1861,6 +1915,7 @@ fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: 
         match prl.op {
             rmark::C_WALL => old = if rmark::wall_on(prl.operand) { Some(p.clone()) } else { None },
             rmark::C_PROP_RMARK90 | rmark::C_PROP_RMARK => prop_rmark.apply(prl.operand),
+            fmt::C_ISTD => p.style = prl.operand.first_chunk().and_then(|b| style_of(u16::from_le_bytes(*b))),
             _ => fmt::apply_char(&mut p, prl, base, fonts),
         }
     };

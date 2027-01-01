@@ -44,6 +44,10 @@ pub struct Level {
     /// paragraph's left edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tab: Option<f32>,
+    /// The number comes from Word 6 or 95 (`w:legacy`): no tab follows it, the text starts this
+    /// far from where the number does, points, or this least space after it: `[width, space]`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub legacy: Option<[f32; 2]>,
     /// Show all levels as decimal (legal numbering).
     pub legal: bool,
     /// Paragraph style linked to this level (e.g. Heading 1 for outline numbering).
@@ -95,6 +99,7 @@ impl Default for Level {
             restart: true,
             restart_after: None,
             tab: None,
+            legacy: None,
             legal: false,
             style: None,
             unsaid: [false; 2],
