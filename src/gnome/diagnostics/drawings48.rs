@@ -119,6 +119,20 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         eprintln!("DRAWINGS48_READY options");
         pause(1200).await;
         let dialog = window.visible_dialog().unwrap();
+        let kind = find_widget(&dialog, "shape-kind")
+            .and_downcast::<adw::ComboRow>()
+            .unwrap();
+        let names: Vec<_> = wordcraft_gnome::shape_kinds::names().collect();
+        let at = |name| names.iter().position(|known| *known == name).unwrap() as u32;
+        assert_eq!(kind.selected(), at("rectangle"));
+        kind.set_selected(at("hexagon"));
+        until("the hexagon", || {
+            let current = ui.current.borrow();
+            drawings::shape(&current.as_ref().unwrap().session)
+                .and_then(|(_, object)| wordcraft_gnome::shape_kinds::of(object))
+                == Some("hexagon")
+        })
+        .await;
         find_widget(&dialog, "shape-fill")
             .and_downcast::<adw::SwitchRow>()
             .unwrap()
@@ -157,6 +171,57 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         pause(1500).await;
         eprintln!("DRAWINGS48_READY delete");
         until("the deleted arrow", || rect(&ui, 4).is_none()).await;
+
+        // The two pages of shapes, and one of every kind drawn.
+        opened(
+            &ui,
+            Session::new(wordcraft_doc::Document::from_text("")),
+            "Shapes",
+        );
+        pause(400).await;
+        // The bubbles are wider, so they go in the last row.
+        let bubble = |name: &&str| matches!(*name, "speech" | "thought");
+        let all = || drawings::SHAPES.into_iter().chain(drawings::MORE_SHAPES);
+        let names = all().filter(|name| !bubble(name));
+        for (n, name) in names.chain(all().filter(bubble)).enumerate() {
+            let (column, row) = (n % 4, n / 4);
+            tools_change(&ui, |session| {
+                session
+                    .run("caret.docEnd", &serde_json::json!({}))
+                    .map_err(|e| e.to_string())?;
+                drawings::insert_shape(session, name)?;
+                session
+                    .run(
+                        "arrange.position",
+                        &serde_json::json!({
+                            "x": if bubble(&name) { (n % 2) * 220 } else { column * 115 },
+                            "y": if bubble(&name) { 430 } else { row * 105 },
+                        }),
+                    )
+                    .map_err(|e| e.to_string())?;
+                let start = session.doc.start_of(StoryRef::Body);
+                selection::set_caret(session, &start, false)
+            });
+        }
+        let panel = ui.elements.borrow().as_ref().unwrap().clone();
+        for (page, step) in [("shape", "menu"), ("more-shapes", "more")] {
+            if page == "shape" {
+                panel.show(page);
+            } else {
+                find_widget(&panel.pop, "elements-action-more-shapes")
+                    .and_downcast::<gtk::Button>()
+                    .unwrap()
+                    .emit_clicked();
+            }
+            pause(700).await;
+            assert!(panel.shows(page));
+            assert!(format_dock::shown(&panel.pop));
+            eprintln!("DRAWINGS48_READY {step}");
+            pause(1500).await;
+        }
+        let back = panel.header.back.borrow().clone();
+        back.expect("a way back to the first shapes")();
+        assert!(panel.shows("shape"));
         eprintln!("DRAWINGS48_UI_OK");
         std::process::exit(0);
     });

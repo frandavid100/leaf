@@ -1,7 +1,7 @@
 //! Shapes, text boxes and the comparison of two versions.
 use wordcraft_doc::{Document, StoryRef, para::Wrap};
 use wordcraft_engine::Session;
-use wordcraft_gnome::{comparison, drawings, open_document, saving};
+use wordcraft_gnome::{comparison, drawings, open_document, saving, shape_kinds};
 
 fn folder(name: &str) -> std::path::PathBuf {
     let folder = std::env::temp_dir().join(format!("leaf-drawings-{name}-{}", std::process::id()));
@@ -22,13 +22,21 @@ fn only_object(s: &Session) -> wordcraft_doc::Pos {
 #[test]
 fn every_shape_is_drawn_selected_and_kept_in_both_formats() {
     let folder = folder("shapes");
-    for name in drawings::SHAPES {
+    for name in drawings::SHAPES.into_iter().chain(drawings::MORE_SHAPES) {
         let mut s = Session::new(Document::from_text("some text"));
         s.run("select.all", &serde_json::json!({})).unwrap();
         drawings::insert_shape(&mut s, name).unwrap();
         assert!(body(&s).contains("some text"), "{name}");
-        assert!(drawings::shape(&s).is_some(), "{name}");
-        assert_eq!(drawings::can_fill(&s), !["arrow", "line"].contains(&name));
+        if ["speech", "thought"].contains(&name) {
+            assert!(
+                matches!(s.sel.focus.story, StoryRef::Part(_)),
+                "it is written in"
+            );
+        } else {
+            assert!(drawings::shape(&s).is_some(), "{name}");
+            let line = ["arrow", "double-arrow", "line"].contains(&name);
+            assert_eq!(drawings::can_fill(&s), !line, "{name}");
+        }
         for extension in ["docx", "odt"] {
             let path = folder.join(format!("{name}.{extension}"));
             saving::save(&mut s, &path).unwrap();
@@ -42,6 +50,62 @@ fn every_shape_is_drawn_selected_and_kept_in_both_formats() {
         s.run("edit.undo", &serde_json::json!({})).unwrap();
         assert!(!body(&s).contains('\u{fffc}'), "{name} is one undo step");
     }
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_shape_becomes_any_other_keeps_its_look_and_is_saved_as_word_names_it() {
+    let folder = folder("kinds");
+    for boxed in [false, true] {
+        for name in shape_kinds::names() {
+            let mut s = Session::new(Document::from_text("some text"));
+            if boxed {
+                drawings::insert_text_box(&mut s).unwrap();
+                s.run("text.insert", &serde_json::json!({"text": "inside"}))
+                    .unwrap();
+            } else {
+                drawings::insert_shape(&mut s, "ellipse").unwrap();
+            }
+            let pos = only_object(&s);
+            drawings::select(&mut s, &pos).unwrap();
+            let look = drawings::look(&s).unwrap();
+            shape_kinds::change(&mut s, name).unwrap();
+            assert_eq!(drawings::look(&s).as_ref(), Some(&look), "{name}");
+            for extension in ["docx", "odt"] {
+                let path = folder.join(format!("{name}.{extension}"));
+                saving::save(&mut s, &path).unwrap();
+                let opened = open_document(&path).unwrap();
+                let pos = only_object(&opened);
+                let object = opened.doc.para_at(&pos).unwrap().object_at(pos.off);
+                assert_eq!(
+                    shape_kinds::of(object.unwrap()),
+                    Some(name),
+                    "{name}.{extension}"
+                );
+                let inside: String = opened
+                    .doc
+                    .parts
+                    .keys()
+                    .map(|id| opened.doc.plain_text(StoryRef::Part(*id)))
+                    .collect();
+                assert_eq!(inside.contains("inside"), boxed, "{name}.{extension}");
+            }
+            let changed = s.doc.para_at(&pos).unwrap().object_at(pos.off).cloned();
+            s.run("edit.undo", &serde_json::json!({})).unwrap();
+            let before = s.doc.para_at(&pos).unwrap().object_at(pos.off).unwrap();
+            let same = if boxed { "rectangle" } else { "ellipse" };
+            assert_eq!(
+                shape_kinds::of(before),
+                Some(same),
+                "{name} is one undo step"
+            );
+            assert_eq!(changed.as_ref() == Some(before), name == same);
+        }
+    }
+    let mut s = Session::new(Document::from_text("text"));
+    assert!(shape_kinds::change(&mut s, "star").is_err());
+    drawings::insert_shape(&mut s, "line").unwrap();
+    assert!(shape_kinds::change(&mut s, "star").is_err());
     std::fs::remove_dir_all(folder).unwrap();
 }
 

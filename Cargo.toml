@@ -30,6 +30,7 @@ wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "0c
 wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "0c47bca2780d2703180c1fd8470b6b6be1cf5cc0" }
 # Already locked through WordCraft: tells what an older Word file has that it leaves out.
 craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
 quick-xml = "0.41"
 # Already locked through WordCraft: reads the parts of a DOCX package.

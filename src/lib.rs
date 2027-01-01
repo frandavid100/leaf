@@ -389,6 +389,7 @@ pub mod toolbar;
 
 pub mod paragraph_borders;
 pub mod shading_padding;
+pub mod shape_kinds;
 pub mod simple_formats;
 
 pub mod list_design;

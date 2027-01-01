@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 01/01/2027 — more shapes, for 0.3: NOT for main before 0.1
+
+The shapes menu keeps its length: five shapes and the text box, and a page "More Shapes" with twelve. A
+speech or thought bubble is a text box, so the caret goes inside. Shape Options has a row that makes the
+selected shape, or a text box, any of seventeen, keeping size, colors, place and text. Each is Word's own
+preset, with its geometry, and DOCX and ODT give it back as what it was. Logic: `src/shape_kinds.rs`.
+Tests: `tests/drawings.rs`, `--drawings48-ui-test`.
+
 ## 01/01/2027 — page border, for 0.3: NOT for main before 0.1
 
 Page Background has a third group: a line around every page, with its style, thickness and color. A new

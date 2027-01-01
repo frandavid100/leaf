@@ -586,8 +586,15 @@ pub(super) fn elements_submenu(id: &str) -> Option<gio::Menu> {
 }
 
 /// The pages of the Elements panel that are only a list of actions.
-pub(super) const ELEMENT_PAGES: [&str; 7] = [
-    "shape", "note", "headers", "breaks", "cite", "bookmark", "data",
+pub(super) const ELEMENT_PAGES: [&str; 8] = [
+    "shape",
+    "more-shapes",
+    "note",
+    "headers",
+    "breaks",
+    "cite",
+    "bookmark",
+    "data",
 ];
 
 /// What one element offers: how to insert it and, below, how to change the one at the cursor.
@@ -618,6 +625,7 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
                 &drawings::EDIT.map(|(label, action)| (label(), action, selected)),
             );
         }
+        "more-shapes" => menu.append_section(None, &drawings::more_shapes_menu()),
         "note" => {
             use wordcraft_doc::PartKind;
             let has = |kind| session.doc.parts.values().any(|part| part.kind == kind);

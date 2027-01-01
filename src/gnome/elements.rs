@@ -67,6 +67,17 @@ impl ElementsPanel {
         self.stack.set_visible_child_name("home");
     }
     pub(super) fn show(self: &Rc<Self>, page: &str) {
+        if page == "more-shapes" && self.shows("shape") && format_dock::shown(&self.pop) {
+            // A step further in the open panel, whose Back button returns from it. The pressed
+            // row goes away with its page, so its own handler ends first.
+            let weak = Rc::downgrade(self);
+            glib::idle_add_local_once(move || {
+                if let Some(panel) = weak.upgrade() {
+                    panel.prepare("more-shapes");
+                }
+            });
+            return;
+        }
         if let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) {
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
                 tools.open_group("elements", Some(page));
@@ -197,6 +208,7 @@ impl ElementsPanel {
             "image" => wordcraft_gnome::t!("Image"),
             "toc" => wordcraft_gnome::t!("Table of Contents"),
             "shape" => wordcraft_gnome::t!("Text Box or Shape"),
+            "more-shapes" => wordcraft_gnome::t!("More Shapes"),
             "note" => wordcraft_gnome::t!("Note"),
             "headers" => wordcraft_gnome::t!("Header and Footer"),
             "breaks" => wordcraft_gnome::t!("Break"),
@@ -209,9 +221,14 @@ impl ElementsPanel {
                 .map_or(wordcraft_gnome::t!("Image"), |t| t.label),
             _ => wordcraft_gnome::t!("Elements"),
         };
+        let further = page == "more-shapes";
         self.header.page(page, title, move || {
             if let Some(s) = weak.upgrade() {
-                s.home();
+                if further {
+                    s.prepare("shape");
+                } else {
+                    s.home();
+                }
             }
         });
     }

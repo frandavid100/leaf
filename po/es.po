@@ -5244,3 +5244,48 @@ msgstr "Borde de página"
 
 msgid "Draw a Line around the Pages"
 msgstr "Rodear las páginas con una línea"
+
+msgid "Double Arrow"
+msgstr "Flecha doble"
+
+msgid "Right Triangle"
+msgstr "Triángulo rectángulo"
+
+msgid "Parallelogram"
+msgstr "Paralelogramo"
+
+msgid "Pentagon"
+msgstr "Pentágono"
+
+msgid "Hexagon"
+msgstr "Hexágono"
+
+msgid "Star"
+msgstr "Estrella"
+
+msgid "Cross"
+msgstr "Cruz"
+
+msgid "Heart"
+msgstr "Corazón"
+
+msgid "Cylinder"
+msgstr "Cilindro"
+
+msgid "Double Block Arrow"
+msgstr "Flecha gruesa doble"
+
+msgid "Speech Bubble"
+msgstr "Bocadillo"
+
+msgid "Thought Bubble"
+msgstr "Bocadillo de pensamiento"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Change Shape"
+msgstr "Cambiar forma"
+
+msgid "More Shapes"
+msgstr "Más formas"

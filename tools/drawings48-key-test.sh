@@ -41,6 +41,8 @@ wait_for 'DRAWINGS48_READY options'; shot drawing-options
 drag tilt
 wait_for 'DRAWINGS48_READY arrow'; shot drawing-arrow
 wait_for 'DRAWINGS48_READY delete'; xdotool key Delete
+wait_for 'DRAWINGS48_READY menu'; shot drawing-menu
+wait_for 'DRAWINGS48_READY more'; shot drawing-more
 wait_for DRAWINGS48_UI_OK
 wait "$pid"; pid=
 echo DRAWINGS48_OK

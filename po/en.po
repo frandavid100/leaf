@@ -5263,3 +5263,48 @@ msgstr "Page Border"
 
 msgid "Draw a Line around the Pages"
 msgstr "Draw a Line around the Pages"
+
+msgid "Double Arrow"
+msgstr "Double Arrow"
+
+msgid "Right Triangle"
+msgstr "Right Triangle"
+
+msgid "Parallelogram"
+msgstr "Parallelogram"
+
+msgid "Pentagon"
+msgstr "Pentagon"
+
+msgid "Hexagon"
+msgstr "Hexagon"
+
+msgid "Star"
+msgstr "Star"
+
+msgid "Cross"
+msgstr "Cross"
+
+msgid "Heart"
+msgstr "Heart"
+
+msgid "Cylinder"
+msgstr "Cylinder"
+
+msgid "Double Block Arrow"
+msgstr "Double Block Arrow"
+
+msgid "Speech Bubble"
+msgstr "Speech Bubble"
+
+msgid "Thought Bubble"
+msgstr "Thought Bubble"
+
+msgid "Shape"
+msgstr "Shape"
+
+msgid "Change Shape"
+msgstr "Change Shape"
+
+msgid "More Shapes"
+msgstr "More Shapes"
