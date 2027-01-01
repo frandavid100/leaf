@@ -16,6 +16,15 @@ menu of the application; the windows are Sparkle's. Beta.2 and older have to be 
   a key of its own, refuses a wrong signature and keeps unsaved changes
   (`tools/check_macos_update.py`).
 
+## 01/01/2027 — memory and letters in tables and theses, for after beta.2
+
+A letter in a long table, or in a document whose footnotes start again on each page, laid out the
+whole document. Now it lays out what changes: it is seen in 18 ms instead of 497 in a table of 87
+pages, and in 38 instead of 408 in a thesis. After typing in that table Leaf keeps 137 MB instead
+of 205. Recovery copies are checked and listed without loading the document twice, and Home draws
+their first page without laying out the rest. Nothing changes in the interface nor in the pages.
+Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fourth-round-memory-that-stayed).
+
 ## 1/1/2027 — what an older Word file loses, for after beta.2
 
 Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX

@@ -2,9 +2,12 @@
 //! bookmark ranges; tables use a standard, unlocked OOXML content-control tag.
 //! Caption text remains an ordinary editable paragraph with native SEQ fields.
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Weak};
 use wordcraft_doc::{
-    Block, CharProps, Document, Path, Pos, StoryRef, control::ContentControl, para::InlineObject,
+    Block, Blocks, CharProps, Document, KnownCells, Path, Pos, Row, StoryRef,
+    control::ContentControl, para::InlineObject,
 };
 use wordcraft_engine::{CmdError, CmdResult, CommandSpec, Registry, Selection, Session};
 
@@ -49,22 +52,62 @@ fn marks_caption(object: &InlineObject) -> bool {
         if identifier(name, CAPTION).or_else(|| identifier(name, OBJECT)).is_some())
 }
 
-/// Whether any paragraph has a mark of ours. Asked several times per key, so it neither
-/// reads the text nor lists the paragraphs.
-fn any_marked(blocks: &wordcraft_doc::Blocks) -> bool {
+fn any_marked(blocks: &Blocks) -> bool {
     blocks.iter().any(|block| match &**block {
         Block::Para(p) => p.objects.iter().any(marks_caption),
-        Block::Table(t) => t
-            .rows
-            .iter()
-            .flat_map(|row| &row.cells)
-            .any(|cell| any_marked(&cell.blocks)),
+        Block::Table(t) => t.rows.iter().any(|row| row_marked(row)),
     })
+}
+
+fn row_marked(row: &Row) -> bool {
+    row.cells.iter().any(|cell| any_marked(&cell.blocks))
+}
+
+/// Which blocks of the body, and rows of its tables, were seen to have a mark of ours.
+#[derive(Default)]
+struct Seen {
+    blocks: Vec<(Weak<Block>, bool)>,
+    rows: HashMap<usize, Vec<(KnownCells, bool)>>,
+}
+
+impl Seen {
+    /// Whether any paragraph has a mark of ours, looking only at what changed since it was asked.
+    fn any_marked(&mut self, body: &Blocks) -> bool {
+        self.blocks.resize(body.len(), (Weak::new(), false));
+        self.rows.retain(|at, _| *at < body.len());
+        let mut any = false;
+        for (at, (block, seen)) in body.iter().zip(&mut self.blocks).enumerate() {
+            if seen.0.as_ptr() != Arc::as_ptr(block) {
+                let marked = match &**block {
+                    Block::Para(p) => p.objects.iter().any(marks_caption),
+                    Block::Table(t) => {
+                        let rows = self.rows.entry(at).or_default();
+                        rows.resize_with(t.rows.len(), Default::default);
+                        for (row, seen) in t.rows.iter().zip(rows.iter_mut()) {
+                            if !seen.0.are(&row.cells) {
+                                *seen = (row.cells.downgrade(), row_marked(row));
+                            }
+                        }
+                        rows.iter().any(|(_, marked)| *marked)
+                    }
+                };
+                *seen = (Arc::downgrade(block), marked);
+            }
+            any |= seen.1;
+        }
+        any
+    }
+}
+
+/// Whether any paragraph of the body has a mark of ours. Asked several times per key.
+fn body_marked(body: &Blocks) -> bool {
+    thread_local!(static SEEN: RefCell<Seen> = RefCell::default());
+    SEEN.with_borrow_mut(|seen| seen.any_marked(body))
 }
 
 /// Ambiguous, copied or deleted anchors never acquire a nearby object by guess.
 pub fn all(doc: &Document) -> Vec<Caption> {
-    if !any_marked(&doc.body) {
+    if !body_marked(&doc.body) {
         return Vec::new();
     }
     let mut owners: HashMap<String, Vec<Target>> = HashMap::new();
