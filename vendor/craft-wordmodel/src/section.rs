@@ -756,6 +756,36 @@ impl DocGrid {
     }
 }
 
+/// How a section's page borders stand (`w:pgBorders`, ECMA-376 §17.6.10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PageBorderPlace {
+    /// Their space is measured from the text, not from the edge of the paper.
+    pub from_text: bool,
+    /// The section's pages that have them.
+    pub pages: PageBorderPages,
+    /// They cast a shadow to the right and below (`w:shadow` on the sides).
+    pub shadow: bool,
+    /// They are drawn behind the page's objects (`w:zOrder="back"`).
+    pub behind: bool,
+}
+
+impl PageBorderPlace {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The pages of a section that have its page borders (`w:display`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PageBorderPages {
+    #[default]
+    All,
+    First,
+    NotFirst,
+}
+
 /// Page setup and section-level settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -802,6 +832,9 @@ pub struct SectionProps {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub form_prot: Option<bool>,
     pub page_borders: Option<Borders>,
+    /// Where and on which pages `page_borders` stand.
+    #[serde(skip_serializing_if = "PageBorderPlace::is_default")]
+    pub page_border_place: PageBorderPlace,
     /// Text direction / bidi section.
     pub rtl: bool,
     /// Which way the section's text runs (`w:textDirection`, ECMA-376 §17.6.20): vertical
@@ -865,6 +898,7 @@ impl Default for SectionProps {
             valign: PageVAlign::Top,
             form_prot: None,
             page_borders: None,
+            page_border_place: PageBorderPlace::default(),
             rtl: false,
             text_direction: crate::props::TextDirection::Horizontal,
             text_direction_set: false,

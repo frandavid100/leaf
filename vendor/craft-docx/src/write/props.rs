@@ -182,7 +182,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
         w.empty("w:u", &attrs);
     }
     if let Some(b) = &c.border {
-        border_el(w, "w:bdr", b);
+        border_el(w, "w:bdr", b, false);
     }
     shd(w, c.shading, c.no_shading);
     if let Some(v) = c.vert_align {
@@ -312,38 +312,39 @@ pub fn tab_leader(l: TabLeader) -> &'static str {
     }
 }
 
-fn border_el(w: &mut W, name: &str, b: &Border) {
+fn border_el(w: &mut W, name: &str, b: &Border, shadow: bool) {
     let sz = n(round(b.width.clamp(0.0, 12.0) * 8.0));
     let space = n(round(b.space.clamp(0.0, 31.0)));
     let color = b.color.map(|c| c.hex()).unwrap_or_else(|| "auto".into());
     let style = if b.style == BorderStyle::None { "nil" } else { b.style.ooxml() };
-    w.empty(name, &[("w:val", style), ("w:sz", &sz), ("w:space", &space), ("w:color", &color)]);
+    let attrs = [("w:val", style), ("w:sz", &*sz), ("w:space", &*space), ("w:color", &*color), ("w:shadow", "1")];
+    w.empty(name, attrs.get(..if shadow { 5 } else { 4 }).unwrap_or(&attrs));
 }
 
 /// Borders element. `inner` names the between/insideH element (`w:between` for paragraphs,
 /// `w:insideH` for tables/cells; `None` for page borders).
-pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)]) {
+pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)], shadow: bool) {
     w.open(tag, extra);
     if let Some(x) = &b.top {
-        border_el(w, "w:top", x);
+        border_el(w, "w:top", x, shadow);
     }
     if let Some(x) = &b.left {
-        border_el(w, "w:left", x);
+        border_el(w, "w:left", x, shadow);
     }
     if let Some(x) = &b.bottom {
-        border_el(w, "w:bottom", x);
+        border_el(w, "w:bottom", x, shadow);
     }
     if let Some(x) = &b.right {
-        border_el(w, "w:right", x);
+        border_el(w, "w:right", x, shadow);
     }
     if let Some(name) = inner {
         if let Some(x) = &b.between {
-            border_el(w, name, x);
+            border_el(w, name, x, shadow);
         }
         if name == "w:insideH"
             && let Some(x) = &b.inside_v
         {
-            border_el(w, "w:insideV", x);
+            border_el(w, "w:insideV", x, shadow);
         }
     }
     w.close(tag);
@@ -375,7 +376,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     }
     toggle(w, "w:suppressLineNumbers", p.suppress_line_numbers);
     if let Some(b) = &p.borders {
-        borders(w, "w:pBdr", b, Some("w:between"), &[]);
+        borders(w, "w:pBdr", b, Some("w:between"), &[], p.box_shadow == Some(true));
     }
     shd(w, p.shading, p.no_shading);
     write_tabs(w, p);
@@ -629,7 +630,7 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
     }
     if let Some(b) = &t.borders {
-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
     }
     if let Some(s) = t.shading {
         w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
@@ -711,7 +712,7 @@ fn tblprex_inner(w: &mut W, t: &TableProps) {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
     }
     if let Some(b) = &t.borders {
-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
     }
     if let Some(s) = t.shading {
         w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
@@ -795,7 +796,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
         VMerge::None => {}
     }
     if let Some(b) = &c.borders {
-        borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tcBorders", b, Some("w:insideH"), &[], false);
     }
     shd(w, c.shading, c.no_shading);
     if c.no_wrap {

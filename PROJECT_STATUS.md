@@ -12,7 +12,7 @@ style is chosen or Update Bibliography is used. Logic: `src/citations.rs`; inter
 Compared with the texts that Word saved in the real files: in APA 6 the same words, except that Leaf writes
 a letter after equal years (2020a) where Word adds the title. A manager of references is for 2.0.
 
-## 01/01/2027 — citations and sources that Word wrote, after beta.3
+## 01/01/2027 — citations and sources that Word wrote, after beta.4
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,
 "(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
@@ -22,7 +22,18 @@ bibliography was left outside its field, so updating it in Word repeated it. All
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
 
-## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
+## 01/01/2027 — page borders, text over links and table rows, in beta.4
+
+Saving a DOCX moved its page borders in Word (about 110 of the 5,000 real files) and lost the text shown over
+its links (259) and the shadows of boxes (about 45); text boxes that don't wrap were saved as if they did (16).
+All are kept now, and page borders are drawn on the pages and from the place their section says. DOC files
+also keep page borders (154), the text over links (268), the sections left open in a form (110), and the
+outline, shadow and relief of letters. Nine DOC had table rows out of their columns, and lists showed
+round bullets where Word has squares. In a form (0114) and a report (2186), shaded paragraphs painted over the
+floating tables beside them and hid their cells. Patch `patches/craft-libs-0.22-borders-and-links.patch`,
+three engine changes; tests: the vendored readers' and the engine's.
+
+## 01/01/2027 — formatting, forms and notes of DOC files, in beta.4
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without
 their borders (986), yellow highlighting read as dark blue (367), notes without their number (about 300),
@@ -36,7 +47,7 @@ on reopening (#428). Layout, from the pages Word saved: turned text in merged ce
 minimum height, a hanging paragraph joins the box before it, and an empty paragraph that only closes a
 section ignores its page break before. Tests: the engine's.
 
-## 01/01/2027 — the save question and the language on a Mac, after beta.3
+## 01/01/2027 — the save question and the language on a Mac, in beta.4
 
 - On a Mac the window that asks about unsaved changes comes to the front first
   (`windows::bring_to_ask`), also before other applications. Before, when quitting from behind, the

@@ -86,6 +86,12 @@ pub struct Settings {
     /// Default tab stop interval, points.
     pub default_tab: f32,
     pub even_odd_headers: bool,
+    /// Page borders measured from the text leave the header out, and the footer
+    /// (`w:bordersDoNotSurroundHeader`, `w:bordersDoNotSurroundFooter`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub page_borders_below_header: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub page_borders_above_footer: bool,
     pub mirror_margins: bool,
     /// The gutter (`w:gutter` of a section's page margins) is added to the top margin instead of
     /// the left one (`w:gutterAtTop`; Page Setup › Gutter position › Top). A document-wide
@@ -326,6 +332,8 @@ impl Default for Settings {
             track_moves: true,
             default_tab: 36.0,
             even_odd_headers: false,
+            page_borders_below_header: false,
+            page_borders_above_footer: false,
             mirror_margins: false,
             gutter_at_top: false,
             auto_hyphenation: false,
