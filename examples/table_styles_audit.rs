@@ -12,6 +12,8 @@ use wordcraft_gnome::{
 fn plain(table: &mut Table) {
     (table.props.style, table.props.borders) = (None, None);
     (table.props.shading, table.props.look) = (None, Default::default());
+    // With changes tracked, the old formatting is kept beside the new one.
+    table.props.fmt_change = None;
     for row in &mut table.rows {
         if let Some(own) = &mut row.props.exceptions {
             (own.borders, own.shading) = (None, None);
@@ -19,18 +21,60 @@ fn plain(table: &mut Table) {
         for cell in &mut row.cells {
             let props = &mut cell.props;
             (props.borders, props.shading, props.no_shading) = (None, None, None);
+            (props.fmt_change, props.laid) = (None, None);
             for block in &mut cell.blocks {
-                if let Block::Para(p) = std::sync::Arc::make_mut(block) {
-                    for run in &mut p.runs {
-                        run.props.color = None;
+                match std::sync::Arc::make_mut(block) {
+                    Block::Table(table) => plain(table),
+                    Block::Para(p) => {
+                        for run in &mut p.runs {
+                            run.props.color = None;
+                        }
                     }
                 }
             }
         }
     }
 }
+/// The block as text, without what a style changes by moving the pages or by being a tracked
+/// change: page numbers of an index, and the numbers of the revisions.
 fn json(block: &Block) -> String {
-    serde_json::to_string(block).unwrap_or_default()
+    fn clean(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Object(map) => {
+                map.remove("fmtChange");
+                map.remove("rev");
+                for mark in ["ins", "del"] {
+                    if map.get(mark).is_some_and(|v| v.is_number()) {
+                        map.insert(mark.into(), true.into());
+                    }
+                }
+                let instr = map
+                    .get("instr")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                if instr.contains("PAGE") {
+                    map.remove("result");
+                }
+                if let Some(serde_json::Value::Array(runs)) = map.get_mut("runs") {
+                    runs.iter_mut().for_each(clean);
+                    runs.dedup_by(|b, a| {
+                        let same = a["props"] == b["props"];
+                        if same {
+                            let len = |v: &serde_json::Value| v["len"].as_u64().unwrap_or(0);
+                            a["len"] = (len(a) + len(b)).into();
+                        }
+                        same
+                    });
+                }
+                map.values_mut().for_each(clean);
+            }
+            serde_json::Value::Array(list) => list.iter_mut().for_each(clean),
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(block).unwrap_or_default();
+    clean(&mut value);
+    value.to_string()
 }
 fn reopened(s: &mut Session, path: &Path) -> Result<Document, String> {
     saving::save(s, path)?;

@@ -7,8 +7,8 @@ use wordcraft_doc::{
 };
 use wordcraft_engine::Session;
 use wordcraft_gnome::{
-    saving, selection,
-    table_styles::{self as styles, COLORS, Choice, DESIGNS, PARTS, SAMPLE},
+    saving,
+    table_styles::{self as styles, COLORS, Choice, DESIGNS, Draft, Lines, PARTS, SAMPLE},
 };
 
 fn run(s: &mut Session, cmd: &str, args: Value) {
@@ -218,4 +218,70 @@ fn colors_come_from_the_theme_and_protection_is_respected() {
     let mut outside = Session::new(Document::new());
     assert!(styles::apply(&mut outside, &Choice::Design(0, 0)).is_err());
     assert_eq!(styles::current(&outside), None);
+}
+
+#[test]
+fn a_style_of_ones_own_starts_from_a_design_and_changes_every_table_that_has_it() {
+    let mut s = sample();
+    styles::apply(&mut s, &Choice::Design(design("Grid Table 4"), 2)).unwrap();
+    let word = s.doc.styles.styles.len();
+    let mut draft = Draft::new(&s).unwrap();
+    assert!(!draft.existing);
+    for name in [
+        "",
+        "  ",
+        "Table Grid",
+        "Grid Table 2 Accent 1",
+        "normal table",
+    ] {
+        assert!(draft.refused(name).is_some(), "{name}");
+    }
+    draft.set_fill(TablePart::FirstRow, Some(Rgb(9, 8, 7)));
+    draft.set_bold(TablePart::FirstCol, false);
+    draft.set_italic(TablePart::LastRow, true);
+    let (kind, mut line) = draft.lines(TablePart::WholeTable);
+    assert_eq!(kind, Lines::All);
+    line.width = 2.0;
+    for kind in [Lines::None, Lines::All, Lines::Outside, Lines::Rows] {
+        draft.set_lines(TablePart::WholeTable, kind, line);
+        assert_eq!(draft.lines(TablePart::WholeTable).0, kind);
+    }
+    let depth = s.undo_depth();
+    draft.save(&mut s, " Garden ").unwrap();
+    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.doc.styles.styles.len(), word + 1);
+    let id = table(&s.doc).props.style.clone().unwrap();
+    assert_eq!(
+        styles::of_document(&s.doc),
+        [(id.clone(), "Garden".to_string())]
+    );
+    assert_eq!(
+        styles::sample(&s, &Choice::Style(id.clone())),
+        draft.sample()
+    );
+
+    // What was chosen is what a saved file has.
+    let doc = reopened(&mut s);
+    let kept = doc.styles.get(&id).unwrap();
+    assert!(!kept.builtin);
+    assert_eq!(
+        kept.table_part(TablePart::FirstRow).fill,
+        Some(Rgb(9, 8, 7))
+    );
+    assert_eq!(kept.table_part(TablePart::FirstCol).chr.bold, Some(false));
+    assert_eq!(kept.table_part(TablePart::LastRow).chr.italic, Some(true));
+
+    // Changing it changes its tables, and deleting it leaves them with the plain grid.
+    let mut again = Draft::new(&s).unwrap();
+    assert!(again.existing && again.refused("Garden").is_none());
+    again.set_fill(TablePart::FirstRow, None);
+    again.save(&mut s, "Orchard").unwrap();
+    assert_eq!(styles::of_document(&s.doc), [(id, "Orchard".to_string())]);
+    assert_eq!(s.doc.styles.styles.len(), word + 1);
+    again.delete(&mut s).unwrap();
+    assert!(styles::of_document(&s.doc).is_empty());
+    assert_eq!(
+        styles::current(&s),
+        Some(Choice::Design(design("Table Grid"), 0))
+    );
 }

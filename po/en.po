@@ -5110,3 +5110,45 @@ msgstr "Last Column"
 
 msgid "Alternate Columns"
 msgstr "Alternate Columns"
+
+msgid "Customize Style…"
+msgstr "Customize Style…"
+
+msgid "Same as the Table"
+msgstr "Same as the Table"
+
+msgid "Remove Color"
+msgstr "Remove Color"
+
+msgid "The style needs a name."
+msgstr "The style needs a name."
+
+msgid "Another style has this name."
+msgstr "Another style has this name."
+
+msgid "My Table Style {number}"
+msgstr "My Table Style {number}"
+
+msgid "Change Table Style"
+msgstr "Change Table Style"
+
+msgid "New Table Style"
+msgstr "New Table Style"
+
+msgid "Change the Look Of"
+msgstr "Change the Look Of"
+
+msgid "Lines"
+msgstr "Lines"
+
+msgid "Line Color"
+msgstr "Line Color"
+
+msgid "Line Width (Points)"
+msgstr "Line Width (Points)"
+
+msgid "Tables with this style go back to the plain grid."
+msgstr "Tables with this style go back to the plain grid."
+
+msgid "All Lines"
+msgstr "All Lines"

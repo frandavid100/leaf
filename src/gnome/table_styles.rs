@@ -38,7 +38,7 @@ fn rgb(c: &gtk::cairo::Context, color: wordcraft_doc::Rgb) {
 }
 
 /// A table of a few cells on paper, with a dash for the text of each.
-fn draw(c: &gtk::cairo::Context, width: i32, height: i32, cells: &[Sample]) {
+pub(super) fn draw(c: &gtk::cairo::Context, width: i32, height: i32, cells: &[Sample]) {
     let (rows, columns) = SAMPLE;
     let (w, h) = (
         (f64::from(width) - 12.) / columns as f64,
@@ -210,7 +210,7 @@ impl Gallery {
         }
         gallery.page.append(&designs);
 
-        let colors = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        let colors = grid();
         colors.set_widget_name("table-style-colors");
         for n in 0..styles::COLORS {
             let title = if n == 0 {
@@ -238,7 +238,7 @@ impl Gallery {
                     gallery.choose_color(n);
                 }
             });
-            colors.append(&button);
+            colors.attach(&button, n as i32, 0, 1, 1);
             gallery.colors.borrow_mut().push((button, area));
         }
         gallery.page.append(&colors);
@@ -287,6 +287,26 @@ impl Gallery {
             gallery.parts.borrow_mut().push(check);
         }
         gallery.page.append(&parts);
+        let customize = gtk::Button::with_label(wordcraft_gnome::t!("Customize Style…"));
+        customize.add_css_class("flat");
+        customize.set_widget_name("table-style-customize");
+        if let Some(label) = customize.child().and_downcast::<gtk::Label>() {
+            label.set_xalign(0.);
+        }
+        let weak = Rc::downgrade(&gallery);
+        customize.connect_clicked(move |button| {
+            let Some(ui) = weak.upgrade().and_then(|g| g.ui.upgrade()) else {
+                return;
+            };
+            if let Some(popover) = button
+                .ancestor(gtk::Popover::static_type())
+                .and_downcast::<gtk::Popover>()
+            {
+                close_format_popover(&popover);
+            }
+            table_style_dialog::show(&ui);
+        });
+        gallery.page.append(&customize);
         gallery
     }
 

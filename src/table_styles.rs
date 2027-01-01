@@ -8,7 +8,7 @@ use crate::tables;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use wordcraft_doc::{
-    Block, Cell, Document, THEME_COLORS, Table,
+    Block, Cell, Document, StyleSheet, THEME_COLORS, Table,
     props::{
         Border, BorderStyle, Borders, CharProps, LineSpacing, ParaProps, Rgb, TableLook, TextColor,
     },
@@ -495,7 +495,7 @@ pub fn design_of(style: &Style) -> Option<(usize, usize)> {
 fn own_definition<'a>(doc: &'a Document, design: &Design, n: usize) -> Option<&'a Style> {
     let style = find(doc, &design.name(n))?;
     let sample = design.colored
-        && wordcraft_doc::styles::StyleSheet::default().get(&style.id) == Some(style)
+        && StyleSheet::default().get(&style.id) == Some(style)
         && !used(doc).contains(&style.id);
     (!sample).then_some(style)
 }
@@ -858,7 +858,7 @@ pub fn sample(s: &Session, choice: &Choice) -> Vec<Sample> {
                 None => {
                     let style = definition(&s.doc, design, *color);
                     let id = style.id.clone();
-                    let mut sheet = wordcraft_doc::styles::StyleSheet {
+                    let mut sheet = StyleSheet {
                         styles: Vec::new(),
                         ..Default::default()
                     };
@@ -912,4 +912,259 @@ fn draw(style: &TableStyleProps, look: &TableLook) -> Vec<Sample> {
         }
     }
     out
+}
+
+/// Where the lines of a part go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lines {
+    /// The part adds none of its own to those of the table.
+    Unset,
+    None,
+    All,
+    Outside,
+    Rows,
+    /// Another mixture, which only a file can bring. It stays as it is.
+    Other,
+}
+
+/// The parts of a style that can be changed, as in the switches, after the whole table.
+pub const EDITED: [TablePart; 7] = [
+    TablePart::WholeTable,
+    TablePart::FirstRow,
+    TablePart::LastRow,
+    TablePart::Band1Horz,
+    TablePart::FirstCol,
+    TablePart::LastCol,
+    TablePart::Band1Vert,
+];
+
+/// A style of the document's author while it is made or changed.
+#[derive(Clone)]
+pub struct Draft {
+    pub style: Style,
+    /// The style is in the document, and every table that has it changes with it.
+    pub existing: bool,
+    sheet: StyleSheet,
+    look: TableLook,
+}
+
+impl Draft {
+    /// The style of the table at the caret, or a copy of it when it is one of Word's designs:
+    /// those stay as Word knows them.
+    pub fn new(s: &Session) -> Option<Draft> {
+        let look = look_of(&s.doc, table(s)?);
+        let sheet = StyleSheet::clone(&s.doc.styles);
+        let (mut style, existing) = match current(s)? {
+            Choice::Style(id) => (sheet.get(&id)?.clone(), true),
+            Choice::Design(design, color) => {
+                let design = &DESIGNS[design];
+                let known = own_definition(&s.doc, design, color).cloned();
+                (
+                    known.unwrap_or_else(|| definition(&s.doc, design, color)),
+                    false,
+                )
+            }
+        };
+        if !existing {
+            let free = |name: &String| !sheet.name_taken("", name);
+            style.name = (1..)
+                .map(|n| {
+                    wordcraft_gnome::i18n::interpolate(
+                        wordcraft_gnome::t!("My Table Style {number}"),
+                        &[("number", n.to_string())],
+                    )
+                })
+                .find(free)?;
+            style.id = sheet.new_id(&style.name);
+            (style.builtin, style.hidden, style.priority) = (false, false, Some(99));
+            if style.based_on.is_none() {
+                style.based_on = find(&s.doc, "Normal Table").map(|s| s.id.clone());
+            }
+        }
+        Some(Draft {
+            style,
+            existing,
+            sheet,
+            look,
+        })
+    }
+
+    fn resolved(&self) -> TableStyleProps {
+        let mut sheet = self.sheet.clone();
+        sheet.upsert(self.style.clone());
+        sheet.table_style(&self.style.id).unwrap_or_default()
+    }
+    pub fn sample(&self) -> Vec<Sample> {
+        draw(&self.resolved(), &self.look)
+    }
+    /// What a part shows, with what the style takes from the one it is based on.
+    pub fn part(&self, part: TablePart) -> PartFormat {
+        self.resolved().part(part)
+    }
+    fn change(&mut self, part: TablePart, edit: impl FnOnce(&mut PartFormat)) {
+        let mut own = self.style.table_part(part);
+        edit(&mut own);
+        self.style.set_table_part(part, own);
+        // Word reads a style that doesn't say how wide its bands are as having none.
+        let sizes = bands(&self.resolved());
+        let parts = self.style.table.get_or_insert_default();
+        if part == TablePart::Band1Horz && sizes.0 == 0 {
+            parts.band_size = Some(1);
+        }
+        if part == TablePart::Band1Vert && sizes.1 == 0 {
+            parts.col_band_size = Some(1);
+        }
+    }
+    pub fn set_fill(&mut self, part: TablePart, fill: Option<Rgb>) {
+        self.change(part, |own| own.fill = fill);
+    }
+    pub fn set_text(&mut self, part: TablePart, color: Option<Rgb>) {
+        self.change(part, |own| own.chr.color = color.map(TextColor::Rgb));
+    }
+    pub fn set_bold(&mut self, part: TablePart, on: bool) {
+        self.change(part, |own| {
+            (own.chr.bold, own.chr.bold_cs) = (Some(on), Some(on));
+        });
+    }
+    pub fn set_italic(&mut self, part: TablePart, on: bool) {
+        self.change(part, |own| {
+            (own.chr.italic, own.chr.italic_cs) = (Some(on), Some(on));
+        });
+    }
+
+    /// Where the lines of a part go, and how they are drawn.
+    pub fn lines(&self, part: TablePart) -> (Lines, Border) {
+        let borders = self.part(part).borders.unwrap_or_default();
+        let sides = sides(&borders);
+        let first = sides.iter().flatten().find(|b| b.is_visible());
+        let line = first.copied().unwrap_or(Border {
+            style: BorderStyle::Single,
+            width: 0.5,
+            color: None,
+            space: 0.,
+        });
+        let drawn = sides.map(|side| side.is_some_and(|b| b.is_visible()));
+        let kind = if sides.iter().all(Option::is_none) {
+            Lines::Unset
+        } else {
+            match drawn {
+                [false, false, false, false, false, false] => Lines::None,
+                [true, true, true, true, true, true] => Lines::All,
+                [true, true, true, true, false, false] => Lines::Outside,
+                [true, true, false, false, true, false] => Lines::Rows,
+                _ => Lines::Other,
+            }
+        };
+        (kind, line)
+    }
+    /// Put lines drawn as `line` somewhere else in a part.
+    pub fn set_lines(&mut self, part: TablePart, lines: Lines, line: Border) {
+        let hidden = Border {
+            style: BorderStyle::None,
+            width: 0.,
+            color: None,
+            space: 0.,
+        };
+        let (on, off) = (Some(line), Some(hidden));
+        let borders = match lines {
+            Lines::Other => return,
+            Lines::Unset => None,
+            Lines::None => Some(Borders::all(hidden)),
+            Lines::All => Some(Borders::all(line)),
+            Lines::Outside => Some(Borders {
+                between: off,
+                inside_v: off,
+                ..Borders::box_(line)
+            }),
+            Lines::Rows => Some(Borders {
+                top: on,
+                bottom: on,
+                between: on,
+                left: off,
+                right: off,
+                inside_v: off,
+            }),
+        };
+        self.change(part, |own| own.borders = borders);
+    }
+    /// Draw the lines that a part has in another way, each where it is.
+    pub fn restyle_lines(&mut self, part: TablePart, edit: impl Fn(&mut Border)) {
+        let mut borders = self.part(part).borders.unwrap_or_default();
+        for side in [
+            &mut borders.top,
+            &mut borders.bottom,
+            &mut borders.left,
+            &mut borders.right,
+            &mut borders.between,
+            &mut borders.inside_v,
+        ] {
+            if let Some(line) = side.as_mut().filter(|line| line.is_visible()) {
+                edit(line);
+            }
+        }
+        self.change(part, |own| {
+            own.borders = (borders != Borders::default()).then_some(borders);
+        });
+    }
+
+    /// Why the style can't be saved with this name, or `None` when it can.
+    pub fn refused(&self, name: &str) -> Option<&'static str> {
+        let name = name.trim();
+        if name.is_empty() {
+            Some(wordcraft_gnome::t!("The style needs a name."))
+        } else if self.sheet.name_taken(&self.style.id, name) || reserved(name) {
+            Some(wordcraft_gnome::t!("Another style has this name."))
+        } else {
+            None
+        }
+    }
+
+    /// Put the style in the document and give it to the table at the caret: one Undo step.
+    pub fn save(&self, s: &mut Session, name: &str) -> Result<(), String> {
+        if let Some(reason) = self.refused(name) {
+            return Err(reason.into());
+        }
+        let mut style = self.style.clone();
+        style.name = name.trim().to_string();
+        let style = serde_json::to_value(style).map_err(|e| e.to_string())?;
+        tables::run_own(
+            s,
+            "table.leafCustomStyle",
+            "Customize Table Style",
+            save_style,
+            &json!({"style":style}),
+        )
+    }
+
+    /// Take the style out of the document. Its tables go back to the plain grid.
+    pub fn delete(&self, s: &mut Session) -> Result<(), String> {
+        s.run("table.deleteStyle", &json!({"style":self.style.id}))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// Names that Word gives a meaning of its own.
+fn reserved(name: &str) -> bool {
+    let named = Style {
+        name: name.into(),
+        kind: StyleKind::Table,
+        ..Style::default()
+    };
+    named.is_normal_table() || design_of(&named).is_some()
+}
+
+/// Top, bottom, left, right and the inner ones: between rows and between columns.
+fn sides(b: &Borders) -> [Option<Border>; 6] {
+    [b.top, b.bottom, b.left, b.right, b.between, b.inside_v]
+}
+
+fn save_style(s: &mut Session, args: &Value) -> CmdResult {
+    tables::check_formatting(s)?;
+    let style: Style = serde_json::from_value(args["style"].clone())
+        .map_err(|e| CmdError::Params(e.to_string()))?;
+    let id = style.id.clone();
+    Arc::make_mut(&mut s.doc.styles).upsert(style);
+    edit(s, &json!({"style":id}))?;
+    Ok(json!({"id":id}))
 }

@@ -5091,3 +5091,45 @@ msgstr "Última columna"
 
 msgid "Alternate Columns"
 msgstr "Columnas alternas"
+
+msgid "Customize Style…"
+msgstr "Personalizar estilo…"
+
+msgid "Same as the Table"
+msgstr "Las de la tabla"
+
+msgid "Remove Color"
+msgstr "Quitar color"
+
+msgid "The style needs a name."
+msgstr "El estilo necesita un nombre."
+
+msgid "Another style has this name."
+msgstr "Otro estilo ya se llama así."
+
+msgid "My Table Style {number}"
+msgstr "Mi estilo de tabla {number}"
+
+msgid "Change Table Style"
+msgstr "Cambiar el estilo de tabla"
+
+msgid "New Table Style"
+msgstr "Nuevo estilo de tabla"
+
+msgid "Change the Look Of"
+msgstr "Cambiar el aspecto de"
+
+msgid "Lines"
+msgstr "Líneas"
+
+msgid "Line Color"
+msgstr "Color de las líneas"
+
+msgid "Line Width (Points)"
+msgstr "Grosor de las líneas (puntos)"
+
+msgid "Tables with this style go back to the plain grid."
+msgstr "Las tablas con este estilo vuelven a la cuadrícula sencilla."
+
+msgid "All Lines"
+msgstr "Todas las líneas"
