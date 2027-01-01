@@ -9,7 +9,8 @@ use craft_wordmodel::fill::Fill;
 use craft_wordmodel::line_dash::LineDash;
 use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
 use craft_wordmodel::props::{Rgb, TextVert, VAlign};
-use craft_wordmodel::{MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody};
+use craft_wordmodel::wordart::TextOutline;
+use craft_wordmodel::{Document, MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody, Watermark};
 
 use crate::media::Pictures;
 use crate::officeart::{Node, Props, Sp};
@@ -69,8 +70,9 @@ pub(crate) struct Build<'a> {
     pub(crate) delay: &'a [u8],
     /// Text box part ids by shape spid.
     pub(crate) stories: &'a HashMap<u32, u32>,
-    /// How the text box parts show their text, as the shapes around them say.
-    pub(crate) bodies: std::cell::RefCell<Vec<(u32, TextBody)>>,
+    /// Where the text box parts are: the shapes around them say how they show their text, and
+    /// WordArt adds its own. The first watermark goes in its settings.
+    pub(crate) doc: std::cell::RefCell<&'a mut Document>,
 }
 
 /// The floating objects anchored by `PlcfSpa` (at `pair`), as (absolute anchor CP, object),
@@ -81,6 +83,7 @@ pub(crate) fn anchors(
     pair: Option<(u32, u32)>,
     cp_base: u32,
     shapes: &HashMap<u32, Node>,
+    header: bool,
     b: &Build,
     pics: &mut Pictures,
 ) -> Vec<(u32, InlineObject)> {
@@ -114,8 +117,16 @@ pub(crate) fn anchors(
         float.x = x;
         float.y = y;
         float.rot = rot;
+        float.z = sp.z;
         float.flip_h = sp.flip_h();
         float.flip_v = sp.flip_v();
+        if header
+            && let Some(mark) = watermark(sp, w, h)
+        {
+            // Drawn behind every page, so not as an object of its own.
+            b.doc.borrow_mut().settings.watermark.get_or_insert(mark);
+            continue;
+        }
         let obj = match node {
             Node::Shape(sp) => leaf(sp, w, h, float, b, pics),
             Node::Group(sp, members) => group(sp, members, w, h, float, b, pics),
@@ -127,6 +138,30 @@ pub(crate) fn anchors(
     }
     out.sort_by_key(|(cp, _)| *cp);
     out
+}
+
+/// Whether shape `sp` is WordArt: letters drawn as the shape says ([MS-ODRAW] §2.4.24).
+pub(crate) fn is_art(sp: &Sp) -> bool {
+    matches!(sp.spt, 24..=31 | 136..=175) && !sp.props.art.is_empty()
+}
+
+/// Word's text watermark (Design › Watermark), a WordArt shape of that name in a header, or one
+/// centred both ways; any other WordArt there is a logo or a title.
+pub(crate) fn watermark(sp: &Sp, w: f32, h: f32) -> Option<Watermark> {
+    let p = &sp.props;
+    let centred = p.posh == Some(2) && p.posv == Some(2);
+    if !is_art(sp) || sp.props.art.trim().is_empty() || !(centred || p.name.starts_with("PowerPlusWaterMarkObject")) {
+        return None;
+    }
+    let default = Watermark::default();
+    Some(Watermark {
+        text: p.art.chars().take(200).collect(),
+        font: if p.art_font.is_empty() { default.font } else { p.art_font.chars().take(100).collect() },
+        color: p.fill_color.unwrap_or(default.color),
+        diagonal: p.rot != 0.0,
+        semitransparent: p.fill_opacity.is_some_and(|o| o < 1.0),
+        size: (w > 0.0 && h > 0.0).then_some([w, h]),
+    })
 }
 
 /// Placement from a `Spa`'s flags (fHdr, bx, by, wr, wrk, fRcaSimple, fBelowText, fAnchorLock)
@@ -209,6 +244,34 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: Default::default(), ole: None });
     }
     let story = b.stories.get(&sp.spid).copied().filter(|_| sp.textbox || sp.spt == 202);
+    let mut figures = Vec::new();
+    if is_art(sp) && b.doc.borrow().parts.len() < crate::MAX_PARTS {
+        let width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
+        let outline = (p.line != Some(false)).then(|| TextOutline { color: Some(p.line_color.unwrap_or(Rgb::BLACK)), width, transparency: 0.0 });
+        let text: String = p.art.replace("\r\n", "\n").replace('\r', "\n").trim_end().chars().take(200).collect();
+        let art = craft_docx::WordArt {
+            text: &text,
+            font: (!p.art_font.is_empty()).then(|| p.art_font.chars().take(100).collect()),
+            bold: p.art_bold,
+            italic: p.art_italic,
+            color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
+            outline,
+            shadow: None,
+        };
+        return Some(InlineObject::Shape {
+            kind: ShapeKind::TextBox,
+            w,
+            h,
+            fill: None,
+            stroke: None,
+            stroke_width: width,
+            float,
+            story: Some(art.add(&mut b.doc.borrow_mut(), w, h)),
+            freeform: None,
+            effects: Default::default(),
+            extra: ShapeExtra { warp: craft_docx::mso_text_warp(sp.spt.into()), ..ShapeExtra::default() },
+        });
+    }
     let mut kind = match sp.spt {
         1 => ShapeKind::Rectangle,
         2 => ShapeKind::RoundedRectangle,
@@ -224,8 +287,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         20 | 32 => ShapeKind::Line,
         74 => ShapeKind::Heart,
         202 => ShapeKind::TextBox,
-        // A freeform's path is not read: better left out than drawn as a box.
-        0 => return None,
+        // Drawn point by point. Not read, better left out than drawn as a box.
+        0 => {
+            figures = p.path.figures()?;
+            ShapeKind::Freeform
+        }
         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
     };
     if story.is_some() && kind == ShapeKind::Rectangle {
@@ -243,10 +309,16 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
     let painted = craft_docx::Painted { outline: stroke.is_some(), fill: fill.is_some() };
     let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
     if let Some(id) = story {
-        b.bodies.borrow_mut().push((id, text_body(p, shape.area)));
+        if let Some(part) = b.doc.borrow_mut().parts.get_mut(&id) {
+            part.body = text_body(p, shape.area);
+        }
     }
-    let (freeform, preset) = shape.own.unzip();
-    if freeform.is_some() {
+    let (mut freeform, preset) = shape.own.unzip();
+    if sp.spt == 0 {
+        let [l, t, r, btm] = p.path.space.map(f64::from);
+        let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
+        freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));
+    } else if freeform.is_some() {
         kind = ShapeKind::Freeform;
     }
     Some(InlineObject::Shape {
@@ -343,13 +415,24 @@ fn group(sp: &Sp, members: &[Node], w: f32, h: f32, float: Float, b: &Build, pic
     let [l, t, r, btm] = sp.group_space.unwrap_or([0, 0, 0, 0]);
     let (cw, ch) = ((r as f64 - l as f64) as f32, (btm as f64 - t as f64) as f32);
     let (ch_w, ch_h) = if cw > 0.0 && ch > 0.0 { (cw, ch) } else { (w.max(1.0), h.max(1.0)) };
+    // WordArt's letters are sized in points, so with it the members are placed in the group's own box.
+    let (kx, ky) = if w > 0.0 && h > 0.0 && has_art(members) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+    let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
     let mut children = Vec::new();
     // Map: outer = x0 + inner × s; the top group's space starts at its FSPGR origin.
-    members_into(members, (-(l as f32), -(t as f32), 1.0, 1.0), 0, b, pics, &mut children);
+    members_into(members, (-(l as f32) * kx, -(t as f32) * ky, kx, ky), 0, b, pics, &mut children);
     if children.is_empty() {
         return None;
     }
     Some(InlineObject::Group { w, h, float, ch_w, ch_h, children, canvas: None })
+}
+
+/// Whether there is WordArt among `nodes` or in a group of them.
+fn has_art(nodes: &[Node]) -> bool {
+    nodes.iter().any(|n| match n {
+        Node::Shape(sp) => is_art(sp),
+        Node::Group(_, members) => has_art(members),
+    })
 }
 
 fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build, pics: &mut Pictures, out: &mut Vec<GroupChild>) {

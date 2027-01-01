@@ -360,8 +360,124 @@ pub(crate) struct Props {
     /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
     pub(crate) shadow: bool,
     pub(crate) solid_3d: bool,
-    /// `wzDescription`: the alternative text.
+    /// `wzDescription`: the alternative text, and `wzName`.
     pub(crate) alt: String,
+    pub(crate) name: String,
+    /// WordArt ([MS-ODRAW] §2.3.22): `gtextUNICODE`, `gtextFont` and whether its letters are bold
+    /// and italic.
+    pub(crate) art: String,
+    pub(crate) art_font: String,
+    pub(crate) art_bold: bool,
+    pub(crate) art_italic: bool,
+    /// `fillOpacity`, 0 to 1.
+    pub(crate) fill_opacity: Option<f32>,
+    pub(crate) path: Drawn,
+}
+
+/// A shape drawn point by point: its Geometry properties ([MS-ODRAW] §2.3.6).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Drawn {
+    /// `geoLeft`, `geoTop`, `geoRight`, `geoBottom`: the space its points are in.
+    pub(crate) space: [i32; 4],
+    /// `shapePath` (MSOSHAPEPATH): how the points are joined when nothing else says so.
+    pub(crate) join: u32,
+    pub(crate) points: Vec<[i32; 2]>,
+    /// `pSegmentInfo` (MSOPATHINFO): what each run of points is.
+    pub(crate) segments: Vec<u16>,
+}
+
+impl Default for Drawn {
+    fn default() -> Self {
+        Drawn { space: [0, 0, 21_600, 21_600], join: 1, points: Vec::new(), segments: Vec::new() }
+    }
+}
+
+/// The elements of an `IMsoArray` and their size (§2.2.51): count, count allocated, size, data.
+fn array(data: &[u8]) -> Option<(&[u8], usize)> {
+    let n = u16_at(data, 0)? as usize;
+    // 0xFFF0 stands for points of two 16-bit numbers.
+    let cb = match u16_at(data, 4)? {
+        0xFFF0 => 4,
+        cb => cb as usize,
+    };
+    let items = data.get(6..)?;
+    Some((items.get(..n * cb).unwrap_or(items), cb))
+}
+
+/// Whether property `pid` is an array. Its length is often given without the 6 bytes before the
+/// elements, which are there all the same.
+fn is_array(pid: u16) -> bool {
+    matches!(pid, 0x0145 | 0x0146 | 0x0151 | 0x0152 | 0x0155..=0x0158 | 0x0197 | 0x01CF | 0x0383)
+}
+
+impl Drawn {
+    fn read_points(&mut self, data: &[u8]) {
+        let Some((items, cb)) = array(data) else { return };
+        self.points = match cb {
+            4 => items.as_chunks::<4>().0.iter().map(|c| [[c[0], c[1]], [c[2], c[3]]].map(|v| i16::from_le_bytes(v).into())).collect(),
+            8 => items.as_chunks::<8>().0.iter().map(|c| [[c[0], c[1], c[2], c[3]], [c[4], c[5], c[6], c[7]]].map(i32::from_le_bytes)).collect(),
+            _ => Vec::new(),
+        };
+    }
+
+    fn read_segments(&mut self, data: &[u8]) {
+        if let Some((items, 2)) = array(data) {
+            self.segments = items.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        }
+    }
+
+    /// Its figures as path commands (`M`, `L`, `C`, `Z`), from the corner of their space, and
+    /// whether each is filled and has an outline. `None` with no points, or when a part of it is an
+    /// arc or comes from a formula: better left out than drawn wrong.
+    pub(crate) fn figures(&self) -> Option<Vec<(String, bool, bool)>> {
+        // Numbers this low name a formula.
+        if self.points.is_empty() || self.points.as_flattened().iter().any(|v| *v < i32::MIN + 0x1_0000) {
+            return None;
+        }
+        let mut points = self.points.iter();
+        let mut out = Vec::new();
+        let (mut d, mut fill, mut line) = (String::new(), true, true);
+        let mut add = |d: &mut String, op: char, n: usize| {
+            for (i, [x, y]) in points.by_ref().take(n).enumerate() {
+                if i == 0 {
+                    d.push(op);
+                }
+                let [x, y] = [i64::from(*x) - i64::from(self.space[0]), i64::from(*y) - i64::from(self.space[1])];
+                d.push_str(&format!(" {x} {y}"));
+            }
+        };
+        if self.segments.is_empty() {
+            let rest = self.points.len() - 1;
+            add(&mut d, 'M', 1);
+            add(&mut d, if matches!(self.join, 2 | 3) { 'C' } else { 'L' }, rest);
+            if matches!(self.join, 1 | 3) {
+                d.push('Z');
+            }
+        }
+        for &info in &self.segments {
+            let n = usize::from(info & 0x1FFF).max(1);
+            match info >> 13 {
+                0 => add(&mut d, 'L', n),
+                1 => add(&mut d, 'C', 3 * n),
+                2 => add(&mut d, 'M', 1),
+                3 => d.push('Z'),
+                4 => {
+                    out.push((std::mem::take(&mut d), fill, line));
+                    (fill, line) = (true, true);
+                }
+                _ => match (info >> 8) & 0x1F {
+                    10 => fill = false,
+                    11 => line = false,
+                    // How the points were put there (§2.4.20), for who edits them.
+                    12.. => {}
+                    _ => return None,
+                },
+            }
+        }
+        out.push((d, fill, line));
+        out.retain(|(d, ..)| !d.is_empty());
+        Some(out)
+    }
 }
 
 impl Props {
@@ -377,12 +493,31 @@ impl Props {
             if opid & 0x8000 != 0 {
                 let start = complex_at;
                 complex_at = complex_at.saturating_add(op as usize);
-                if pid == 0x0381 {
+                if is_array(pid) && op > 0 {
+                    let rest = body.get(start..).unwrap_or_default();
+                    if array(rest).is_some_and(|(items, _)| items.len() == op as usize) {
+                        complex_at = complex_at.saturating_add(6);
+                    }
+                    let data = rest.get(..complex_at - start).unwrap_or(rest);
+                    match pid {
+                        0x0145 => self.path.read_points(data),
+                        0x0146 => self.path.read_segments(data),
+                        _ => {}
+                    }
+                }
+                let text = match pid {
+                    0x00C0 => Some(&mut self.art),
+                    0x00C5 => Some(&mut self.art_font),
+                    0x0380 => Some(&mut self.name),
+                    0x0381 => Some(&mut self.alt),
+                    _ => None,
+                };
+                if let Some(text) = text {
                     let end = complex_at.min(body.len());
                     if let Some(data) = body.get(start..end) {
                         let units: Vec<u16> =
                             data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|u| *u != 0).take(4096).collect();
-                        self.alt = String::from_utf16_lossy(&units);
+                        *text = String::from_utf16_lossy(&units);
                     }
                 }
                 continue;
@@ -396,6 +531,11 @@ impl Props {
                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
                 0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
                 0x00BF => {}
+                // fItalic (bit 4) and fBold (bit 5) are valid when bits 20 and 21 are set.
+                0x00FF => {
+                    self.art_italic = op & (1 << 20 | 1 << 4) == 1 << 20 | 1 << 4;
+                    self.art_bold = op & (1 << 21 | 1 << 5) == 1 << 21 | 1 << 5;
+                }
                 0x0100..=0x0103 => {
                     // cropFromTop, cropFromBottom, cropFromLeft, cropFromRight.
                     let slot = [1, 3, 0, 2][(pid - 0x0100) as usize];
@@ -403,10 +543,13 @@ impl Props {
                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
                 }
                 0x0104 => self.pib = Some(op),
+                0x0140..=0x0143 => self.path.space[(pid - 0x0140) as usize] = op as i32,
+                0x0144 => self.path.join = op,
                 0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
                 0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
                 0x0180 => self.fill_type = op,
                 0x0181 => self.fill_color = color(op),
+                0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
                 0x01BF => {}
@@ -461,6 +604,8 @@ pub(crate) struct Sp {
     pub(crate) group_space: Option<[i32; 4]>,
     /// Has an `OfficeArtClientTextbox` (its text is in the text box story).
     pub(crate) textbox: bool,
+    /// Its place among the drawing's shapes, from 1: each is drawn over those before it.
+    pub(crate) z: u32,
 }
 
 impl Sp {
@@ -580,7 +725,9 @@ pub(crate) fn content(blob: &[u8]) -> Content<'_> {
             }
             // The top group: its first shape is the patriarch; the members are the drawing's shapes.
             if let Some(Node::Group(_, members)) = group(rec.body, 0, &mut budget) {
-                for n in members {
+                for (i, mut n) in members.into_iter().enumerate() {
+                    let (Node::Shape(sp) | Node::Group(sp, _)) = &mut n;
+                    sp.z = i as u32 + 1;
                     into.entry(n.sp().spid).or_insert(n);
                 }
             }

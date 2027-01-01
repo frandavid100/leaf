@@ -3,7 +3,7 @@
 
 use craft_wordmodel::fill::Fill;
 use craft_wordmodel::para::{Anchor, InlineObject, ShapeKind, Wrap};
-use craft_wordmodel::props::Rgb;
+use craft_wordmodel::props::{Rgb, TextColor};
 use proptest::prelude::*;
 
 use super::{StructSpec, grpprl, plc, read, struct_doc, structured_spec};
@@ -709,4 +709,78 @@ fn what_is_left_out_is_counted() {
     let expected =
         crate::Unread { shapes: 2, effects: 1, patterns: 1, embedded: 1, equations: 1, form_fields: 1, comments: 2, ..Default::default() };
     assert_eq!(found, expected);
+}
+
+#[test]
+fn a_shape_drawn_point_by_point_has_its_points() {
+    // Two 16-bit numbers a point, the array's length without the 6 bytes before them, as Word saves it.
+    let points: Vec<u8> = [[0i16, 0], [100, 0], [100, 100], [0, 100], [0, 50]].concat().iter().flat_map(|v| v.to_le_bytes()).collect();
+    let points = [[5u16, 5, 0xFFF0].map(u16::to_le_bytes).concat(), points].concat();
+    // Move, automatic line, line, curve, close, end.
+    let segments = [[6u16, 6, 2].as_slice(), &[0x4000, 0xAC00, 0x0001, 0x2001, 0x6001, 0x8000]].concat();
+    let segments: Vec<u8> = segments.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let alt: Vec<u8> = "Flag\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let mut body = Vec::new();
+    for (pid, op) in
+        [(0x0142u16, 100u32), (0x0143, 100), (0x0144, 4), (0x8145, points.len() as u32 - 6), (0x8146, segments.len() as u32), (0x8381, alt.len() as u32)]
+    {
+        body.extend([&pid.to_le_bytes()[..], &op.to_le_bytes()].concat());
+    }
+    body.extend([points, segments, alt].concat());
+    let shape = sp(&[fsp(0, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
+    let (rec, _) = officeart::record(&shape).unwrap();
+    let props = officeart::shape(rec.body, &mut 100).props;
+    assert_eq!(props.alt, "Flag", "what follows the points is found");
+
+    let text = "\u{8}\r";
+    let spec = StructSpec {
+        text,
+        extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
+        ..structured_spec(text, 2)
+    };
+    let file = struct_doc(&spec);
+    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
+    let doc = read(&file).expect("opens");
+    let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
+        InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
+        _ => None,
+    });
+    let (f, w) = drawn.expect("drawn");
+    let path = &f.paths[0];
+    assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
+}
+
+#[test]
+fn word_art_keeps_its_letters_and_a_header_one_is_the_watermark() {
+    let art = |spid, name: &str, more: &[(u16, u32)]| {
+        sp(&[fsp(136, spid, 0xA00), fopt(more, &[(0x00C0, wz("Top secret")), (0x00C5, wz("Impact")), (0x0380, wz(name))])])
+    };
+    let title = art(1025, "WordArt 1", &[(0x0181, 0xFF), (0x01FF, 1 << 19)]);
+    let over = sp(&[fsp(1, 1026, 0xA00)]);
+    let text = "\u{8}\u{8}\r";
+    let at = [spa(1026, [0, 0, 1440, 1440], spa_flags(1, 0, 3, false)), spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 3, false))].concat();
+    let spec = StructSpec {
+        text,
+        extra_pairs: vec![(40, plc(&[0, 1, 3], &at)), (50, art_content(&[], &[title, over]))],
+        ..structured_spec(text, 3)
+    };
+    let file = struct_doc(&spec);
+    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
+    let doc = read(&file).expect("opens");
+    let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
+    let [InlineObject::Shape { float: over, .. }, InlineObject::Shape { float, story: Some(story), fill: None, stroke: None, .. }] = &p.objects[..]
+    else {
+        panic!("{:?}", p.objects)
+    };
+    assert!(over.z > float.z, "the later shape of the drawing is drawn over the one before it");
+    let letters = doc.parts[story].blocks.first().and_then(|b| b.as_para()).expect("letters");
+    assert_eq!(letters.text, "Top secret");
+    let props = &letters.runs.first().expect("run").props;
+    assert_eq!((props.font.as_deref(), &props.color), (Some("Impact"), &Some(TextColor::Rgb(Rgb(255, 0, 0)))));
+
+    let mark = art(1027, "PowerPlusWaterMarkObject1", &[(0x0182, 0x8000)]);
+    let (rec, _) = officeart::record(&mark).unwrap();
+    let shape = officeart::shape(rec.body, &mut 100);
+    let mark = crate::drawing::watermark(&shape, 300.0, 100.0).expect("a watermark");
+    assert!(mark.text == "Top secret" && mark.semitransparent && !mark.diagonal && mark.size == Some([300.0, 100.0]));
 }

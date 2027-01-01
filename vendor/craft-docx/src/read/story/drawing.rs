@@ -343,12 +343,26 @@ impl Reader<'_> {
     fn graphic_items(&mut self, kind: GraphicKind, path: &str, w: f32, h: f32) -> Vec<GraphicItem> {
         match kind {
             GraphicKind::Chart => match self.graphic_part(path) {
-                Some(space) => crate::read::chart::chart_items(&space, &self.doc.settings.theme_colors, w, h),
+                Some(space) => {
+                    let mut items = crate::read::chart::chart_items(&space, &self.doc.settings.theme_colors, w, h);
+                    items.extend(self.drawn_over_chart(&space, path, w, h));
+                    items
+                }
                 None => Vec::new(),
             },
             GraphicKind::Diagram => self.diagram_drawing(path, w, h),
             GraphicKind::Ink => Vec::new(),
         }
+    }
+
+    /// What was drawn by hand over the chart part `space` at `path`.
+    fn drawn_over_chart(&mut self, space: &El, path: &str, w: f32, h: f32) -> Vec<GraphicItem> {
+        let Some(id) = space.child("c:userShapes").and_then(|u| u.attr("r:id")) else { return Vec::new() };
+        let part = crate::read::part_of(&self.pkg.rels(path), id, rt::CHART_DRAWING);
+        let Some((part, root)) = part.and_then(|p| Some((p.clone(), self.graphic_part(&p)?))) else { return Vec::new() };
+        let rels = self.pkg.rels(&part);
+        let theme = self.doc.settings.theme_colors.clone();
+        crate::read::chart::user_items(&root, &theme, w, h, &mut |id| self.media_for(&rels, id))
     }
 
     /// A picture: the first `a:blip` in `pic` and its crop.
