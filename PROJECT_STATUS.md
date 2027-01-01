@@ -1,6 +1,6 @@
 # Current state of Leaf
 
-## 01/01/2027 — drawings as in Word, for after beta.2
+## 01/01/2027 — drawings as in Word, in beta.3
 
 In DOC files, shapes drawn by hand (74 of the 5,000 real files) were rectangles and WordArt (112) was
 missing, Word's own watermarks among it (80); all are drawn now. In DOCX, the text boxes and pictures
@@ -10,7 +10,7 @@ A row whose first cell starts with another table goes to the next page with what
 text asks for it. Patch `patches/craft-libs-0.22-doc-drawings.patch`; tests: the vendored readers',
 the engine's and `tests/real_documents.rs`.
 
-## 01/01/2027 — comments and notes of DOC files, for after beta.2
+## 01/01/2027 — comments and notes of DOC files, in beta.3
 
 Opening a DOC file lost its comments, all of them, and the footnotes and endnotes that have a mark of
 their own instead of an automatic number; nothing said so. Both are kept now. In the 5,000 real DOC files,
@@ -21,7 +21,7 @@ Leaf saves finds no other loss. DOC files of Word 6 and 95 still give only their
 The fields of DOC files (dates, page numbers) keep their font and size. The text of `MACROBUTTON` fields,
 "Click here" in many templates, is shown in DOC and DOCX.
 
-## 01/01/2027 — text boxes with pictures keep their text, for after beta.2
+## 01/01/2027 — text boxes with pictures keep their text, in beta.3
 
 Two faults of the DOCX reader lost text, on screen and in the saved file, with no warning: a text box
 filled with a picture was read as the picture alone, and so was an older text box with a picture among
@@ -37,7 +37,7 @@ Turned text in a table row with a minimum height no longer makes the row grow, a
 farther. Lines that don't fit are cut at the cell's edge.
 A picture moved up from its paragraph over the text before it no longer leaves empty room above (1 document).
 
-## 1/1/2027 — margins, and objects behind the text, for after beta.2
+## 1/1/2027 — margins, and objects behind the text, in beta.3
 
 A negative top or bottom margin is exact: the header overlaps the text instead of pushing it. Leaf read it as
 a plain one and saved it so (14 of 5,000 documents); now it stays, 2186 has Word's 23 pages instead of 28,
@@ -54,7 +54,7 @@ installed. A table row whose first paragraph has Keep with next goes to the next
 being split, also the last one of its table, and the heading above goes with it: 19 documents have more
 page breaks where Word saved them.
 
-## 01/01/2027 — Leaf updates itself on a Mac, for after beta.2
+## 01/01/2027 — Leaf updates itself on a Mac, in beta.3
 
 The Mac package has [Sparkle](https://sparkle-project.org), which looks for new versions once a day
 and installs them (issue #376). `src/gnome/updates.rs` loads it and adds Check for Updates… to the
@@ -70,7 +70,7 @@ menu of the application; the windows are Sparkle's. Beta.2 and older have to be 
   a key of its own, refuses a wrong signature and keeps unsaved changes
   (`tools/check_macos_update.py`).
 
-## 01/01/2027 — memory and letters in tables and theses, for after beta.2
+## 01/01/2027 — memory and letters in tables and theses, in beta.3
 
 A letter in a long table, or in a document whose footnotes start again on each page, laid out the
 whole document. Now it lays out what changes: it is seen in 18 ms instead of 497 in a table of 87
@@ -79,13 +79,13 @@ of 205. Recovery copies are checked and listed without loading the document twic
 their first page without laying out the rest. Nothing changes in the interface nor in the pages.
 Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fourth-round-memory-that-stayed).
 
-## 1/1/2027 — what an older Word file loses, for after beta.2
+## 1/1/2027 — what an older Word file loses, in beta.3
 
 Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX
 (issue #412). The reader itself counts what it leaves out (`craft_doc_binary::unread`). It appears in
 957 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
 
-## 01/01/2027 — empty pages and room in real documents, for after beta.2
+## 01/01/2027 — empty pages and room in real documents, in beta.3
 
 Five faults in the engine, found by comparing Leaf's pages with the breaks Word saved. A heading
 that starts with a page break, or an empty heading that closes a section, no longer leaves an empty
@@ -95,7 +95,7 @@ the page no longer takes the room of the text: one document went from 340 pages 
 An object dropped past the foot of the paper stays where it is drawn. Nothing changes in the
 interface.
 
-## 31/12/2026 — memory of fonts that aren't used, for after beta.2
+## 31/12/2026 — memory of fonts that aren't used, in beta.3
 
 LibreOffice names a Chinese font (Noto Serif CJK) in the styles of every DOCX it saves. Leaf read
 its files whole, 54 MB, as soon as a paragraph had an accent, a curly quote or a page number. Now
@@ -103,14 +103,14 @@ it reads them only for Chinese, Japanese or Korean text. The change is in the en
 fonts installed, a blank document with a page number goes from 106 to 44 MB, and a two-page letter
 from 133 to 92 MB (Pss, Cairo). The pages look the same.
 
-## 31/12/2026 — pasted links and typing in the choosers, for after beta.2
+## 31/12/2026 — pasted links and typing in the choosers, in beta.3
 
 Links pasted from a web page or another program get the Hyperlink style, so they look like links;
 the formatting they bring still wins (issue #401, in the engine). The font and language choosers
 open with the keyboard in their search field, floating or below the page (issue #402). Escape in it
 does what it does in the rest of the panel: go back, or close.
 
-## 31/12/2026 — recent documents in Home, for after beta.2
+## 31/12/2026 — recent documents in Home, in beta.3
 
 After the documents to recover and the templates, Home shows the same ten documents as Open Recent,
 with their first page. Opening or saving a document keeps that page as a small image in the cache
@@ -119,7 +119,7 @@ With a password no image is kept, and one that existed is deleted when the passw
 the recent documents deletes them all. The groups only have titles when there is a history.
 In Flatpak, a file opened from Files leaves the list with its permission when the session ends.
 
-## 31/12/2026 — files that another program changes, after beta.2
+## 31/12/2026 — files that another program changes, in beta.3
 
 A document whose file another program changes shows a notice with Reload, in the same tab. Reload
 asks only if there are unsaved changes, and reads the whole file before letting go of the document.

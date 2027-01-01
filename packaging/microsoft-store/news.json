@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-beta.2",
-  "en": "Typing in long documents is much faster, and Leaf uses less memory.\nPages, charts and shapes look closer to Word in many documents.\nOlder Word files (.doc) keep much more of their formatting.\nExporting to PDF or saving a copy on a full disk no longer damages the file it was going to replace.",
-  "es": "Escribir en documentos largos es mucho más rápido, y Leaf usa menos memoria.\nLas páginas, los gráficos y las formas se parecen más a los de Word en muchos documentos.\nLos archivos antiguos de Word (.doc) conservan mucho más de su formato.\nExportar a PDF o guardar una copia con el disco lleno ya no estropea el archivo que se iba a reemplazar."
+  "version": "0.1.0-beta.3",
+  "en": "Saving no longer loses the text of some boxes with pictures, or the comments and some notes of older Word files (.doc), as beta 2 could.\nIf another program changes the open file, Leaf asks before writing over it.\nPages, tables and drawings look closer to Word in many documents.\nHome shows your recent documents, and long tables are faster.",
+  "es": "Guardar ya no pierde el texto de algunos cuadros con imágenes, ni los comentarios y algunas notas de los archivos antiguos de Word (.doc), como podía pasar en la beta 2.\nSi otro programa cambia el archivo abierto, Leaf pregunta antes de escribir encima.\nLas páginas, las tablas y los dibujos se parecen más a los de Word en muchos documentos.\nInicio muestra tus documentos recientes, y las tablas largas van más rápido."
 }
