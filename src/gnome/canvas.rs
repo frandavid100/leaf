@@ -6,7 +6,7 @@ pub(super) mod document_canvas {
     use super::*;
     use gtk::subclass::prelude::*;
     use wordcraft_doc::StoryRef;
-    use wordcraft_gnome::accessible_text::TextIndex;
+    use wordcraft_gnome::accessible_text::{Place, TextIndex};
 
     #[derive(Default)]
     struct State {
@@ -15,6 +15,14 @@ pub(super) mod document_canvas {
         caret: u32,
         selection: Option<(u32, u32)>,
         readonly: bool,
+        place: Place,
+        /// The letters' formatting the toolbar showed last, and for which text.
+        format: Option<(
+            u64,
+            wordcraft_doc::Pos,
+            wordcraft_doc::Pos,
+            [Option<bool>; 4],
+        )>,
     }
     mod imp {
         use super::*;
@@ -89,9 +97,30 @@ pub(super) mod document_canvas {
             }
             fn attributes(
                 &self,
-                _offset: u32,
+                offset: u32,
             ) -> Vec<(gtk::AccessibleTextRange, glib::GString, glib::GString)> {
-                Vec::new()
+                let state = self.state.borrow();
+                let ui = self.ui.borrow().upgrade();
+                let current = ui.as_ref().and_then(|ui| ui.current.try_borrow().ok());
+                let session = current
+                    .as_ref()
+                    .and_then(|current| current.as_ref())
+                    .map(|doc| &doc.session)
+                    // The text read may still be the one before the last change.
+                    .filter(|s| {
+                        state.identity == Some((s.document_id(), s.rev(), s.sel.focus.story))
+                    });
+                let found = session.and_then(|s| state.text.attributes(&s.doc, offset));
+                // GTK reads the first name without looking if there is one, so a list with
+                // nothing in it closes the program.
+                let (start, end, all) = found.unwrap_or_else(|| {
+                    let all = vec![("style", "normal".to_owned())];
+                    (offset, offset.saturating_add(1), all)
+                });
+                let range = gtk::AccessibleTextRange::new(start as usize, (end - start) as usize);
+                all.into_iter()
+                    .map(|(name, value)| (range, name.into(), value.into()))
+                    .collect()
             }
             fn default_attributes(&self) -> Vec<(glib::GString, glib::GString)> {
                 vec![(
@@ -153,7 +182,7 @@ pub(super) mod document_canvas {
             });
         }
         pub(in crate::gnome) fn sync(&self, ui: &Rc<Ui>) {
-            let (identity, next, caret, selection, readonly) = {
+            let (identity, next, caret, selection, readonly, place) = {
                 let Ok(current) = ui.current.try_borrow() else {
                     return;
                 };
@@ -174,7 +203,7 @@ pub(super) mod document_canvas {
                     .protection
                     .as_deref()
                     .is_some_and(|p| matches!(p, "readOnly" | "comments" | "forms"));
-                (identity, next, caret, selection, readonly)
+                (identity, next, caret, selection, readonly, Place::of(s))
             };
             let change = next
                 .as_ref()
@@ -184,13 +213,17 @@ pub(super) mod document_canvas {
             if let Some(c) = change.filter(|c| c.old_end > c.start) {
                 self.update_contents(gtk::AccessibleTextContentChange::Remove, c.start, c.old_end);
             }
-            let (caret_changed, selection_changed, readonly_changed) = {
+            let (caret_changed, selection_changed, readonly_changed, news) = {
                 let mut state = self.imp().state.borrow_mut();
+                let same = state.identity.is_some_and(|i| i.0 == identity.0);
+                let news = place.news(&state.place).filter(|_| same);
                 let changed = (
                     state.caret != caret,
                     state.selection != selection,
                     state.readonly != readonly,
+                    news,
                 );
+                state.place = place;
                 if let Some(next) = next {
                     state.text = next;
                 }
@@ -211,6 +244,69 @@ pub(super) mod document_canvas {
             }
             if readonly_changed {
                 self.update_property(&[gtk::accessible::Property::ReadOnly(readonly)]);
+            }
+            if let Some(news) = news {
+                self.say(&news);
+            }
+        }
+        /// Tell a screen reader what it can't know from the text.
+        fn say(&self, news: &str) {
+            // GTK's contexts for tests have no way to announce, and it calls it without looking.
+            // There may be no context at all, which the binding doesn't expect.
+            use glib::translate::{FromGlibPtrFull, ToGlibPtr};
+            let accessible: &gtk::Accessible = self.upcast_ref();
+            let context: Option<gtk::ATContext> = unsafe {
+                Option::from_glib_full(gtk::ffi::gtk_accessible_get_at_context(
+                    accessible.to_glib_none().0,
+                ))
+            };
+            let reader = context.is_some_and(|c| c.type_().name() == "GtkAtSpiContext");
+            if reader && self.has_focus() {
+                self.announce(news, gtk::AccessibleAnnouncementPriority::Medium);
+            }
+        }
+        /// Say that the bold, for example, is now on, when the same text had it off: nothing
+        /// else tells a screen reader that the shortcut did something.
+        pub(in crate::gnome) fn sync_format(&self, ui: &Rc<Ui>, letters: &serde_json::Value) {
+            let on = |name: &str| letters.get(name).and_then(|v| v.as_bool());
+            let underline = letters.get("underline").and_then(|v| v.as_str());
+            let now = [
+                on("bold"),
+                on("italic"),
+                underline.map(|line| line != "none"),
+                on("strike"),
+            ];
+            let key = ui.current.try_borrow().ok().and_then(|current| {
+                let s = &current.as_ref()?.session;
+                Some((s.document_id(), s.sel.anchor.clone(), s.sel.focus.clone()))
+            });
+            let Some((document, anchor, focus)) = key else {
+                return;
+            };
+            let next = (document, anchor, focus, now);
+            let old = self.imp().state.borrow_mut().format.replace(next.clone());
+            let Some(old) = old.filter(|o| (o.0, &o.1, &o.2) == (next.0, &next.1, &next.2)) else {
+                return;
+            };
+            let names = [
+                wordcraft_gnome::t!("Bold"),
+                wordcraft_gnome::t!("Italic"),
+                wordcraft_gnome::t!("Underline"),
+                wordcraft_gnome::t!("Strikethrough"),
+            ];
+            for ((name, old), now) in names.into_iter().zip(old.3).zip(now) {
+                let Some(now) = now.filter(|_| now != old) else {
+                    continue;
+                };
+                let state = if now {
+                    wordcraft_gnome::t!("On")
+                } else {
+                    wordcraft_gnome::t!("Off")
+                };
+                self.say(&wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("{label}: {value}"),
+                    &[("label", name.into()), ("value", state.into())],
+                ));
             }
         }
     }

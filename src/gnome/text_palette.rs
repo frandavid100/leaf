@@ -773,6 +773,7 @@ impl TextPalette {
 fn decoration_row(title: &str, name: &str, style: &str) -> gtk::Button {
     let button = style_menu_button(title);
     button.set_widget_name(name);
+    accessible_name(&button, title);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let label = gtk::Label::new(Some(title));
     label.set_xalign(0.);

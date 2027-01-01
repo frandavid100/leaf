@@ -5044,3 +5044,24 @@ msgstr "Password Protected"
 
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
+
+msgid "Table, rows: {rows}, columns: {columns}"
+msgstr "Table, rows: {rows}, columns: {columns}"
+
+msgid "Row {row}, column {column}"
+msgstr "Row {row}, column {column}"
+
+msgid "Outside the table"
+msgstr "Outside the table"
+
+msgid "Selected cells: {count}"
+msgstr "Selected cells: {count}"
+
+msgid "Heading level {level}"
+msgstr "Heading level {level}"
+
+msgid "On"
+msgstr "On"
+
+msgid "Off"
+msgstr "Off"
