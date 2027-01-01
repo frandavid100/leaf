@@ -637,7 +637,7 @@ msgstr ""
 msgid "Choose Suggest in the document menu to keep your changes for review"
 msgstr ""
 
-#: src/gnome/templates.rs:949 src/gnome/templates.rs:969
+#: src/gnome/templates.rs:953 src/gnome/templates.rs:973
 msgid "Choose Templates Folder"
 msgstr ""
 
@@ -957,7 +957,7 @@ msgstr ""
 msgid "Could Not Export PDF"
 msgstr ""
 
-#: src/gnome/templates.rs:460 src/gnome/templates.rs:647 src/gnome/templates.rs:830
+#: src/gnome/templates.rs:460 src/gnome/templates.rs:651 src/gnome/templates.rs:834
 msgid "Could Not Load Recovery List"
 msgstr ""
 
@@ -969,7 +969,7 @@ msgstr ""
 msgid "Could Not Open Save Dialog: {e}"
 msgstr ""
 
-#: src/gnome/templates.rs:796
+#: src/gnome/templates.rs:800
 msgid "Could Not Open Template"
 msgstr ""
 
@@ -1113,7 +1113,7 @@ msgstr ""
 msgid "Custom Widths"
 msgstr ""
 
-#: src/gnome/templates.rs:945
+#: src/gnome/templates.rs:949
 msgid "Custom template folders are unavailable in the sandbox. Use the system Templates folder."
 msgstr ""
 
@@ -2921,7 +2921,7 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:756 src/gnome/workspace.rs:349
+#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:760 src/gnome/workspace.rs:349
 msgid "New Document"
 msgstr ""
 
@@ -3353,7 +3353,7 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: src/gnome/templates.rs:856
+#: src/gnome/templates.rs:860
 msgid "Password Protected"
 msgstr ""
 
@@ -3553,7 +3553,7 @@ msgstr ""
 msgid "Recoverable"
 msgstr ""
 
-#: src/gnome/templates.rs:561 src/gnome/templates.rs:754 src/gnome/workspace.rs:750
+#: src/gnome/templates.rs:561 src/gnome/templates.rs:758 src/gnome/workspace.rs:755
 msgid "Recovered Document"
 msgstr ""
 
@@ -3989,7 +3989,7 @@ msgstr ""
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:63 src/gnome/notices.rs:126 src/gnome/workspace.rs:774
+#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:63 src/gnome/notices.rs:126 src/gnome/workspace.rs:783
 msgid "Save a Copy…"
 msgstr ""
 
@@ -4189,7 +4189,7 @@ msgstr ""
 msgid "Select an image in the document to edit it."
 msgstr ""
 
-#: src/captions.rs:701
+#: src/captions.rs:744
 msgid "Select an image or place the cursor in a table to insert a caption."
 msgstr ""
 
@@ -4729,7 +4729,7 @@ msgstr ""
 msgid "Templates (.dotx)"
 msgstr ""
 
-#: src/gnome/templates.rs:930
+#: src/gnome/templates.rs:934
 msgid "Templates Folder"
 msgstr ""
 
@@ -5089,7 +5089,7 @@ msgstr ""
 msgid "The style will use the formatting of the current selection."
 msgstr ""
 
-#: src/references.rs:441
+#: src/references.rs:458
 msgid "The table of contents could not be found."
 msgstr ""
 
@@ -5325,7 +5325,7 @@ msgstr ""
 msgid "UPPERCASE"
 msgstr ""
 
-#: src/gnome/templates.rs:935 src/gnome/templates.rs:1014
+#: src/gnome/templates.rs:939 src/gnome/templates.rs:1018
 msgid "Unavailable"
 msgstr ""
 
@@ -5369,7 +5369,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:808
+#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:817
 msgid "Unsaved Changes"
 msgstr ""
 
@@ -5413,7 +5413,7 @@ msgstr ""
 msgid "Use 1 to 12 columns with spacing between 0 and 105.83 mm."
 msgstr ""
 
-#: src/gnome/templates.rs:953
+#: src/gnome/templates.rs:957
 msgid "Use System Templates Folder"
 msgstr ""
 
@@ -5585,7 +5585,7 @@ msgstr ""
 msgid "Your changes are kept as suggestions"
 msgstr ""
 
-#: src/gnome/workspace.rs:771
+#: src/gnome/workspace.rs:780
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 
@@ -5613,7 +5613,7 @@ msgstr ""
 msgid "Zoom Out (Ctrl+-)"
 msgstr ""
 
-#: src/gnome/templates.rs:970
+#: src/gnome/templates.rs:974
 msgid "_Use Folder"
 msgstr ""
 
