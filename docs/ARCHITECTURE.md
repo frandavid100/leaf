@@ -73,6 +73,7 @@ session while inspecting it.
 | Recent documents, word count | [recent.rs](../src/gnome/recent.rs), [word_count.rs](../src/gnome/word_count.rs) | GTK's recent list, limited to Leaf's own entries; [statistics.rs](../src/statistics.rs) and `tools/everyday47-key-test.sh`. |
 | Resuming and reopening | [places.rs](../src/places.rs), [reopen.rs](../src/gnome/reopen.rs) | Caret places live in Leaf's state folder, not in the documents. `tools/finding48-pointer-test.sh`. |
 | Dates, symbols, PDF pages | [dates.rs](../src/dates.rs), [insert_text.rs](../src/gnome/insert_text.rs), [pdf_export.rs](../src/pdf_export.rs) | Leaf writes Spanish dates itself: the engine has no Spanish names. `tests/insert_and_export.rs`, `tools/insert48-key-test.sh`. |
+| Equations | [equation_text.rs](../src/equation_text.rs), [equations.rs](../src/equations.rs), [equations.rs](../src/gnome/equations.rs) | [How it works](EQUATIONS.md). `tests/equations.rs`, `tools/equations378-key-test.sh`. |
 | Corrections while typing | [autocorrect.rs](../src/autocorrect.rs), [word_lists.rs](../src/gnome/word_lists.rs) | The engine corrects; Leaf switches its groups, passes the person's own entries and chooses «» in Spanish. `tests/typing_keys.rs`, `tests/writing_help.rs`. |
 | Files, formats, passwords | [file_actions.rs](../src/gnome/file_actions.rs), [passwords.rs](../src/gnome/passwords.rs) | [saving.rs](../src/saving.rs) writes copies in other formats; [save_name.rs](../src/save_name.rs) never replaces a file. `tests/other_formats.rs`, `tools/files48-key-test.sh`, `tools/versions48-key-test.sh`. |
 | Comparing versions | [comparison.rs](../src/comparison.rs), [comparison.rs](../src/gnome/comparison.rs) | The engine's `review.compare` on a disposable session; the current text passes through a private temporary folder. |
@@ -245,9 +246,8 @@ handles. Shared autoscroll updates the target using current page geometry.
 placed a floating image on the requested page, restoring the original snapshot
 if the pinned engine cannot honor it. No engine/layout fork is introduced.
 
-`src/equations.rs` and `src/gnome/equations.rs` expose basic UnicodeMath through
-public equation commands. Imported math must survive a linear round-trip before
-editing is enabled. The Alpha29 diagnostic and pointer driver exercise these
+[Equations](EQUATIONS.md) are written in UnicodeMath or LaTeX. An imported one can be
+changed only if its text, read again, gives the same equation. The Alpha29 diagnostic and pointer driver exercise these
 controls in English/Spanish and normal/HiDPI, including the installed Flatpak.
 See [candidates](CANDIDATES.md) for the separate human approval/publication step.
 

@@ -1,5 +1,11 @@
 # Current state of Leaf
 
+## 01/01/2027 — equations in LaTeX, for 0.2 (not in main before 0.1)
+
+The equation window takes LaTeX as well as UnicodeMath, shows the equation while it is written and offers
+54 structures and 92 signs (#378). The 35 equations of the real documents, none of which could be changed
+before, can be changed and saved without losing anything. [How it works and limits](docs/EQUATIONS.md).
+
 ## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without

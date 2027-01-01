@@ -1,5 +1,10 @@
 # Leaf roadmap
 
+## 01/01/2027 — equations in LaTeX, for 0.2
+
+Done in its own branch, which doesn't enter main before 0.1 is out (#378).
+[How it works and limits](docs/EQUATIONS.md).
+
 
 ## 28/12/2026 — GNOME's design, in alpha.49
 

@@ -1425,7 +1425,7 @@ msgstr ""
 msgid "Discard recovery of “{name}”"
 msgstr ""
 
-#: src/gnome/equations.rs:377
+#: src/gnome/equations.rs:349
 msgid "Display on Its Own Line"
 msgstr ""
 
@@ -1761,7 +1761,7 @@ msgstr ""
 msgid "Equal"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:337 src/gnome/menus.rs:928 src/navigation.rs:323
+#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:309 src/gnome/menus.rs:928 src/navigation.rs:323
 msgid "Equation"
 msgstr ""
 
@@ -2029,11 +2029,11 @@ msgstr ""
 msgid "Footnotes and endnotes"
 msgstr ""
 
-#: src/gnome/equations.rs:181
+#: src/gnome/equations.rs:153
 msgid "For example: (a+b)/(c+d), x^2, x_1, √(x)"
 msgstr ""
 
-#: src/gnome/equations.rs:184
+#: src/gnome/equations.rs:156
 msgid "For example: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
 msgstr ""
 
@@ -2921,7 +2921,7 @@ msgstr ""
 msgid "Marker Template"
 msgstr ""
 
-#: src/gnome/equations.rs:371 src/gnome/equations.rs:407
+#: src/gnome/equations.rs:343 src/gnome/equations.rs:379
 msgid "Mathematical Expression"
 msgstr ""
 
@@ -3261,7 +3261,7 @@ msgstr ""
 msgid "Not saved to a file"
 msgstr ""
 
-#: src/gnome/equations.rs:414
+#: src/gnome/equations.rs:386
 msgid "Notation"
 msgstr ""
 
@@ -3641,7 +3641,7 @@ msgstr ""
 msgid "Possible spelling mistake"
 msgstr ""
 
-#: src/equation_palette.rs:138 src/gnome/diagnostics/equations378.rs:161
+#: src/equation_palette.rs:138 src/gnome/diagnostics/equations378.rs:174
 msgid "Power"
 msgstr ""
 
@@ -3661,7 +3661,7 @@ msgstr ""
 msgid "Preserve Capitalization"
 msgstr ""
 
-#: src/gnome/equations.rs:343
+#: src/gnome/equations.rs:315
 msgid "Preview"
 msgstr ""
 
@@ -4817,7 +4817,7 @@ msgstr ""
 msgid "Sum with Lower Limit"
 msgstr ""
 
-#: src/equation_palette.rs:161 src/gnome/diagnostics/equations378.rs:104
+#: src/equation_palette.rs:161 src/gnome/diagnostics/equations378.rs:115
 msgid "Summation"
 msgstr ""
 
@@ -5393,7 +5393,7 @@ msgstr ""
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
-#: src/gnome/equations.rs:136
+#: src/gnome/equations.rs:108
 msgid "This cannot be written in the other notation as it is."
 msgstr ""
 
@@ -5409,7 +5409,7 @@ msgstr ""
 msgid "This document is read-only."
 msgstr ""
 
-#: src/equations.rs:262 src/gnome/equations.rs:350
+#: src/equations.rs:299 src/gnome/equations.rs:322
 msgid "This equation has something that the editor cannot write, so it can only be kept as it is."
 msgstr ""
 
@@ -5449,7 +5449,7 @@ msgstr ""
 msgid "This name cannot be used for a file."
 msgstr ""
 
-#: src/gnome/equations.rs:428
+#: src/gnome/equations.rs:400
 msgid "This notation cannot say all that this equation has."
 msgstr ""
 

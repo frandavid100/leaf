@@ -22,7 +22,7 @@ impl Addition {
     }
 }
 
-/// A black drawing on white, as ink on nothing: the style sheet turns it light in the dark style.
+/// A drawing on white, as ink on nothing: the style sheet turns it light in the dark style.
 /// It measures what it does in points, whatever the density of the screen.
 pub(super) fn ink(image: PageImage, density: i32) -> Option<gdk::Paintable> {
     let (width, height) = (image.width as i32, image.height as i32);
@@ -31,7 +31,10 @@ pub(super) fn ink(image: PageImage, density: i32) -> Option<gdk::Paintable> {
         .as_chunks::<4>()
         .0
         .iter()
-        .flat_map(|[r, g, b, _]| [0, 0, 0, 255 - (*r).min(*g).min(*b)])
+        .flat_map(|[r, g, b, _]| {
+            let paper = (*r).min(*g).min(*b);
+            [r - paper, g - paper, b - paper, 255 - paper]
+        })
         .collect();
     let texture = gdk::MemoryTexture::new(
         width,
@@ -52,16 +55,19 @@ pub(super) fn ink(image: PageImage, density: i32) -> Option<gdk::Paintable> {
     snapshot.to_paintable(Some(&size))
 }
 
-fn drawing(latex: &str, scale: f32, density: i32) -> gtk::Picture {
+fn drawing(latex: &str, scale: f32, density: i32) -> gtk::Box {
     let picture = gtk::Picture::new();
     let image = equations::draw(latex, Notation::Latex, true, scale * density as f32);
     picture.set_paintable(image.ok().and_then(|image| ink(image, density)).as_ref());
     picture.set_can_shrink(false);
     picture.set_content_fit(gtk::ContentFit::ScaleDown);
-    picture.set_halign(gtk::Align::Center);
     picture.set_valign(gtk::Align::Center);
     picture.add_css_class("equation-ink");
-    picture
+    // Alone, a picture asks for the height it would have as wide as its cell.
+    let cell = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    cell.set_halign(gtk::Align::Center);
+    cell.append(&picture);
+    cell
 }
 
 fn choice(
@@ -112,7 +118,7 @@ fn menu(group: &Group, density: i32, add: &Rc<dyn Fn(&Addition)>) -> gtk::Popove
                     unicode: item.unicode.into(),
                 };
                 let picture = drawing(item.latex, 1.4, density);
-                picture.set_size_request(68, 60);
+                picture.set_size_request(-1, 56);
                 flow.append(&choice(
                     picture.upcast_ref(),
                     item.name,

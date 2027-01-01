@@ -400,3 +400,14 @@ fn what_is_typed_tells_its_notation() {
     assert_eq!(equations::named_sign("x\\beta+1"), Some((1, 6, 'β')));
     assert_eq!(equations::named_sign("x\\alpha"), None, "half written");
 }
+
+#[test]
+fn a_colored_letter_keeps_its_color_when_the_rest_changes() {
+    let mut s = Session::new(Document::from_text(""));
+    equations::apply(&mut s, "\\textcolor{red}{x}+1", Latex, false).unwrap();
+    let text = equations::target(&s).unwrap().latex.unwrap();
+    assert_eq!(text, "x+1");
+    equations::apply(&mut s, "x+2", Latex, false).unwrap();
+    let changed = format!("{:?}", equations::target(&s).unwrap());
+    assert!(changed.contains("color: Some"), "{changed}");
+}
