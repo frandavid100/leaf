@@ -9,13 +9,16 @@ and the light/dark halves of the blade split along it; the veins start on the
 midrib. The symbolic icon is redrawn as a portrait sheet with two text lines and
 the same quill, so it no longer resembles the generic edit symbol.
 
+January 2027 revision, approved by David: the same drawing 12% larger (#422). It takes 112 of the
+128 units of height, like GNOME's portrait icons; it took 100 and looked small beside them.
+
 - `hicolor/scalable/apps/io.github.frandavid100.leaf.svg`: exact approved 128×128
   full-color source, transparent, no embedded fonts, rasters or external resources.
 - `hicolor/symbolic/apps/io.github.frandavid100.leaf-symbolic.svg`: exact approved
   16×16 monochrome companion, recolored by the native icon theme.
 - `devel/io.github.frandavid100.leaf.Devel.svg`: the same drawing with the yellow and
   black stripes of GNOME's test versions, only for the test package.
-- `packaging/windows/leaf.ico`: rasterized from the approved full-color source;
+- `packaging/windows/leaf.ico` and `packaging/microsoft-store/Assets`: rasterized from the approved full-color source;
   updating this source does not publish a new Windows package.
 
 Source names now match the installed application ID, so development builds and

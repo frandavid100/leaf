@@ -25,7 +25,7 @@ PARTS = {
     "word/document.xml": f"<w:document {W}><w:body><w:p><w:r><w:t>one two three</w:t></w:r></w:p>"
     "</w:body></w:document>",
 }
-LEFT, RIGHT, DOWN, BACKSPACE, ESCAPE = 123, 124, 125, 51, 53
+LEFT, RIGHT, DOWN, BACKSPACE, ESCAPE, RETURN = 123, 124, 125, 51, 53, 36
 ONE, TWO, SLASH = 18, 19, 44
 failed = []
 

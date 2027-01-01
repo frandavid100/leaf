@@ -136,6 +136,16 @@ unsafe fn new_updater() -> Id {
     }
 }
 
+/// Put Leaf in front of other applications. `activate`, which replaces this since macOS 14, left
+/// them there in the tests of Leaf's sister app Petal.
+pub(super) fn come_forward() {
+    // SAFETY: as in `start`; GTK has made the application, and calls this in the main thread.
+    unsafe {
+        let app = send!(objc_getClass(c"NSApplication".as_ptr()), c"sharedApplication" => Id);
+        send!(app, c"activateIgnoringOtherApps:", 1 => i8 => ());
+    }
+}
+
 /// Below About, where the applications of a Mac have it.
 unsafe fn add_entry(title: &CStr, updater: Id) {
     unsafe {

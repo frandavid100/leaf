@@ -14,6 +14,17 @@ on reopening (#428). Layout, from the pages Word saved: turned text in merged ce
 minimum height, a hanging paragraph joins the box before it, and an empty paragraph that only closes a
 section ignores its page break before. Tests: the engine's.
 
+## 01/01/2027 — the save question and the language on a Mac, after beta.3
+
+- On a Mac the window that asks about unsaved changes comes to the front first
+  (`windows::bring_to_ask`), also before other applications. Before, when quitting from behind, the
+  keys could go elsewhere. Other systems are not touched.
+- The texts of the interface follow the language that System Settings keeps for Leaf alone because
+  libintl reads it. New documents (language, paper) and the units (inches or centimetres) only read
+  the variables of Linux, which Finder doesn't set: every Mac got American English and Letter.
+  `regional_defaults` now asks macOS when those variables are missing, and the news in About too.
+- `tools/check_macos_open.py` checks both with the packaged app. Nobody has tried them on a real Mac.
+
 ## 01/01/2027 — drawings as in Word, in beta.3
 
 In DOC files, shapes drawn by hand (74 of the 5,000 real files) were rectangles and WordArt (112) was
