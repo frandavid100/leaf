@@ -1,8 +1,8 @@
 # Leaf for Windows — experimental
 
-[Download 0.1.0-beta.2-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.2-windows.1), published and verified on 31 December 2026. Windows 10/11 x86_64 is the target;
+[Download 0.1.0-beta.3-windows.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.3-windows.1), published and verified on 1 January 2027. Windows 10/11 x86_64 is the target;
 automated checks ran on Windows Server 2022 x64. The installer is about 40 MB and
-the ZIP about 60 MB. This is based on Linux beta.2 and is an occasional release.
+the ZIP about 60 MB. This is based on Linux beta.3 and is an occasional release.
 
 ## Use
 
@@ -63,15 +63,15 @@ are recorded in BUILD.json, with licenses and source links in the package.
 
 ## Latest verified release
 
-It uses the same application source as the Linux beta.2 package.
+It uses the same application source as the Linux beta.3 package.
 
-- Executable source/tag: `bca5c01271070856e3083517934c4ab09528d481`.
-- [Build, 432 Windows/434 Linux Rust tests, portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/52608984478).
-- 78 native DLLs; relocated and installed checks use the bundled runtime.
-- Installer: 40,415,716 bytes; SHA-256 `7f88f30392c2f24da91e6dba4687961862ef1afe8fb6bc6673a72535302d1cb8`.
-- Portable ZIP: 60,206,914 bytes; SHA-256 `51697f4fe09620fb5c0d2a526d2709cfa7d885bf4c2913d9a7fa119a7c73fea4`.
+- Executable source: `055df17851406204e4da71a7a852a10dbff327c2`, the tag of the Linux beta.3.
+- [Build and 475 Windows/478 Linux Rust tests](https://github.com/frandavid100/leaf/actions/runs/53101427131),
+  [portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/53108501265).
+- Installer: 41,010,869 bytes; SHA-256 `9f370f749151f3e659609fd9b8b1836626be8377c0dc89fb2b7113ff3497e0ab`.
+- Portable ZIP: 63,156,631 bytes; SHA-256 `dfa1448a16e757a6b80d4fe9e10605f51c1e17400b679192bd6c5f5e5ba6cd0c`.
 
-The downloaded public files match GitHub's digests and `SHA256SUMS`; `BUILD.txt`
+The sizes and checksums are GitHub's; `BUILD.txt`
 identifies the source and successful workflow above.
 These are automated checks, not a report of personal Windows testing.
 

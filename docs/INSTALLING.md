@@ -10,18 +10,18 @@ testing Leaf. For the experimental Windows installer and portable ZIP, see
 
 ## Experimental Ubuntu deb
 
-For Ubuntu 26.10 amd64, an optional native deb package is available with beta.2.
+For Ubuntu 26.10 amd64, an optional native deb package is available with beta.3.
 See [Ubuntu installation and validation](UBUNTU.md).
 
 ## Experimental AppImage
 
-An [AppImage of beta.2](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.2-appimage.1) is available for x86_64. It includes GTK and libadwaita
+An [AppImage of beta.3](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.3-appimage.1) is available for x86_64. It includes GTK and libadwaita
 and needs glibc 2.39 or newer (Ubuntu 24.04, Fedora 40, Debian 13 or newer) and FUSE.
 Make the file executable and open it:
 
 ```sh
-chmod +x Leaf-0.1.0-beta.2-x86_64.AppImage
-./Leaf-0.1.0-beta.2-x86_64.AppImage
+chmod +x Leaf-0.1.0-beta.3-x86_64.AppImage
+./Leaf-0.1.0-beta.3-x86_64.AppImage
 ```
 
 If it reports a FUSE problem, install your distribution's FUSE package or add

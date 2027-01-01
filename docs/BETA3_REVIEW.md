@@ -1,4 +1,4 @@
-# Beta.3: nothing known is lost on saving without a notice
+# Beta.3: text, comments and notes that beta.2 could lose are kept
 
 Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
 
@@ -30,12 +30,21 @@ Leaf saves finds no other loss, leaving aside garbled characters in 5 damaged fi
 ## Memory
 
 Before publishing, the memory with the same documents is measured against beta.2: an average more than
-5 % higher blocks the release. The result is added here after publishing.
+5 % higher blocks the release. With the 13 documents of posy-ui's `tools/consumo`, opened three times
+each without a graphics card, beta.3 takes 137 MB on average and beta.2, 189: 27 % less. No document takes more.
+
+## Long sessions
+
+500 of the real DOCX, with 34,376 random edits, and 50 stopped without warning while writing: no crash,
+and every edited document recovered. One text is lost on reopening, that of a footnote pasted inside
+another footnote ([#428](https://github.com/frandavid100/leaf/issues/428)).
 
 ## Limits
 
 - Many tables of `.doc` files appear, and are saved, without the lines of their cells: Leaf doesn't
   read the borders that single cells carry in that format. Beta.2 did the same.
+- Numbers and bullets of `.doc` files that come only from a paragraph's style aren't shown or saved (190 of 5,000
+  files), and highlighter colors are wrong (367). Beta.2 did the same.
 - Some complex documents have a page more or less than in Word, and 3D charts are drawn flat.
 - Nothing was tried in Microsoft Word, or on a computer with a graphics card.
 - The Windows, Mac, ARM, Ubuntu and AppImage packages are built and tested after publishing.
