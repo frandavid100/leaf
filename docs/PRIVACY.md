@@ -7,9 +7,12 @@ advertising and no usage statistics.
   recovery copies, preferences and imported dictionaries on your computer.
 - **Your name** is only used if you write it in Preferences. It is then stored in your
   comments and tracked changes, so people you send a document to can see it.
-- **The Internet** is only used when you ask Leaf to download a missing font. The
+- **The Internet** is used when you ask Leaf to download a missing font. The
   font comes from GitHub, which receives your IP address, as with any download:
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- **On a Mac**, Leaf also asks GitHub once a day whether there is a new version, and
+  downloads it if you accept. GitHub receives your IP address and Leaf's version, and
+  nothing about you or your documents.
 - **The store** you install Leaf from may count downloads and collect error reports
   under its own privacy policy.
 
@@ -27,9 +30,12 @@ estadísticas de uso.
   en tu ordenador copias de recuperación, preferencias y diccionarios importados.
 - **Tu nombre** solo se usa si lo escribes en Preferencias. Entonces se guarda en tus
   comentarios y cambios controlados, y lo ve quien reciba el documento.
-- **Internet** solo se usa cuando le pides a Leaf que descargue una letra que falta. La
+- **Internet** se usa cuando le pides a Leaf que descargue una letra que falta. La
   letra viene de GitHub, que recibe tu dirección IP, como en cualquier descarga:
   [política de privacidad de GitHub](https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement).
+- **En un Mac**, Leaf también pregunta a GitHub una vez al día si hay una versión nueva, y
+  la descarga si aceptas. GitHub recibe tu dirección IP y la versión de Leaf, y nada sobre
+  ti ni sobre tus documentos.
 - **La tienda** desde la que instales Leaf puede contar descargas y recoger informes de
   errores según su propia política de privacidad.
 

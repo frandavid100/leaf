@@ -1,5 +1,21 @@
 # Current state of Leaf
 
+## 01/01/2027 — Leaf updates itself on a Mac, for after beta.2
+
+The Mac package has [Sparkle](https://sparkle-project.org), which looks for new versions once a day
+and installs them (issue #376). `src/gnome/updates.rs` loads it and adds Check for Updates… to the
+menu of the application; the windows are Sparkle's. Beta.2 and older have to be replaced by hand.
+
+- `macos.yml` with `publish` signs the package and writes `appcast.xml` in the `mac-updates` branch,
+  which is what the installed copies read (`tools/macos_updates.py`). If only its `feed` job fails,
+  repeat that job. Without it nobody is offered the version.
+- The private key is the repository secret `SPARKLE_KEY`, and only the jobs in Linux have it. The
+  package isn't signed by Apple, so **if the key is lost or changed, the installed copies can't be
+  updated again**. Neither can they if the branch or the repository moves.
+- `CFBundleVersion` grows with the version (`build_number`). Each Mac build updates an older copy with
+  a key of its own, refuses a wrong signature and keeps unsaved changes
+  (`tools/check_macos_update.py`).
+
 ## 31/12/2026 — memory of fonts that aren't used, for after beta.2
 
 LibreOffice names a Chinese font (Noto Serif CJK) in the styles of every DOCX it saves. Leaf read

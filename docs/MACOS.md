@@ -15,8 +15,15 @@ on Macs with an Intel processor.
    **System Settings → Privacy & Security** and choose **Open Anyway** for Leaf.
 
 The release also has a ZIP with the same app. Nothing else needs to be installed.
-New versions do not arrive by themselves: download them from the
-[releases page](https://github.com/frandavid100/leaf/releases).
+
+## New versions
+
+Up to 0.1.0-beta.2, new versions do not arrive by themselves: download the next one from the
+[releases page](https://github.com/frandavid100/leaf/releases) and replace Leaf with it.
+
+After that one, Leaf looks for new versions once a day and offers to install them. To look at any
+time, choose **Check for Updates…** in the Leaf menu, at the top of the screen. Leaf has to be in
+your Applications folder, not in the `.dmg`.
 
 ## Keys
 
@@ -26,7 +33,7 @@ Replace is Shift+Command+H and full screen, Control+Command+F.
 
 ## Limits
 
-Each version is built and tried on a GitHub Mac: writing, formatting and saving a document with
+Each version is built and tried on a GitHub Mac: updating an older copy, writing, formatting and saving a document with
 the keyboard, opening documents as Finder does, the application menu, and quitting with unsaved
 changes. File dialogs, fonts,
 copying from other applications and printing are unverified.
