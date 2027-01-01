@@ -1905,7 +1905,7 @@ msgstr ""
 msgid "First Section"
 msgstr ""
 
-#: src/gnome/ruler.rs:413
+#: src/gnome/ruler.rs:409
 msgid "First line indent"
 msgstr ""
 
@@ -2697,7 +2697,7 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-#: src/gnome/ruler.rs:412
+#: src/gnome/ruler.rs:408
 msgid "Leading indent"
 msgstr ""
 
@@ -2965,7 +2965,7 @@ msgstr ""
 msgid "Missing; fallback information unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1034 src/gnome/adaptive.rs:1190 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:234 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
+#: src/gnome/adaptive.rs:205 src/gnome/adaptive.rs:279 src/gnome/adaptive.rs:1034 src/gnome/adaptive.rs:1190 src/gnome/color_chooser.rs:28 src/gnome/format_bar.rs:685 src/gnome/format_bar.rs:856 src/gnome/list_options.rs:617 src/gnome/paragraph.rs:512 src/gnome/paragraph.rs:582 src/gnome/paragraph.rs:589 src/gnome/paragraph.rs:606 src/gnome/paragraph.rs:613 src/gnome/paragraph.rs:1157 src/gnome/paragraph_options.rs:112 src/gnome/paragraph_options.rs:142 src/gnome/paragraph_options.rs:216 src/gnome/paragraph_options.rs:635 src/gnome/paragraph_options.rs:905 src/gnome/selection_view.rs:231 src/gnome/table_borders.rs:177 src/gnome/table_borders.rs:181 src/gnome/table_margins.rs:37 src/gnome/tables.rs:379 src/gnome/text_controls.rs:624 src/gnome/text_palette.rs:672
 msgid "Mixed"
 msgstr ""
 
@@ -4109,15 +4109,15 @@ msgstr ""
 msgid "Rows and Columns"
 msgstr ""
 
-#: src/gnome/ruler.rs:640 src/gnome/ruler.rs:641
+#: src/gnome/ruler.rs:636 src/gnome/ruler.rs:637
 msgid "Ruler"
 msgstr ""
 
-#: src/gnome/ruler.rs:642
+#: src/gnome/ruler.rs:638
 msgid "Ruler. Drag indents or tab stops; click to add a left tab. Arrow keys adjust the selected marker, Up/Down choose a marker, Insert adds a tab, and Delete removes it."
 msgstr ""
 
-#: src/gnome/ruler.rs:418
+#: src/gnome/ruler.rs:414
 msgid "Ruler: {marker}, {value} pt, page {page}"
 msgstr ""
 
@@ -4861,7 +4861,7 @@ msgstr ""
 msgid "Tab Stops"
 msgstr ""
 
-#: src/gnome/ruler.rs:415
+#: src/gnome/ruler.rs:411
 msgid "Tab stop"
 msgstr ""
 
@@ -5525,7 +5525,7 @@ msgstr ""
 msgid "Tracked moves and formatting changes"
 msgstr ""
 
-#: src/gnome/ruler.rs:414
+#: src/gnome/ruler.rs:410
 msgid "Trailing indent"
 msgstr ""
 
@@ -5733,7 +5733,7 @@ msgstr ""
 msgid "Vertical Upwards"
 msgstr ""
 
-#: src/gnome/ruler.rs:651
+#: src/gnome/ruler.rs:647
 msgid "Vertical ruler"
 msgstr ""
 

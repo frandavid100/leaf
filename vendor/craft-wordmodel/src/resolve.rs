@@ -222,6 +222,7 @@ pub struct ResolvedPara {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame: Option<crate::props::TextFrame>,
     pub suppress_hyphens: bool,
+    pub box_shadow: bool,
     pub suppress_line_numbers: bool,
     /// Asian typography (see `ParaProps`): East Asian line-breaking rules.
     pub kinsoku: bool,
@@ -312,6 +313,7 @@ impl ResolvedPara {
                 f
             }),
             suppress_hyphens: p.suppress_hyphens.unwrap_or(false),
+            box_shadow: p.box_shadow.unwrap_or(false),
             suppress_line_numbers: p.suppress_line_numbers.unwrap_or(false),
             kinsoku: p.kinsoku.unwrap_or(true),
             word_wrap: p.word_wrap.unwrap_or(true),

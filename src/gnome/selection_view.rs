@@ -55,10 +55,7 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
         .map(|c| c.frame_time())
         .unwrap_or(0);
     let animate = ui.document_box.is_mapped()
-        && ui
-            .document_box
-            .settings()
-            .property::<bool>("gtk-enable-animations")
+        && motion::animates(&ui.document_box)
         && snapshot.highlights.is_empty()
         && ui.drag_anchor.borrow().is_none();
     ui.caret_motion

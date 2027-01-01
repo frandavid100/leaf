@@ -1,0 +1,1403 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -384,6 +384,7 @@
+         },
+         inset: (inset != TEXT_BOX_INSET).then_some(inset),
+         auto_fit: p.fit_text,
++        no_wrap: p.no_wrap,
+         area,
+         ..TextBody::default()
+     }
+@@ -499,11 +500,11 @@
+ 
+     #[test]
+     fn a_shape_says_where_its_text_goes() {
+-        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, ..Default::default() };
++        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, no_wrap: true, ..Default::default() };
+         let body = text_body(&p, Some([1, 2, 3, 4]));
+         let inset = body.inset.expect("margins of its own");
+         assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
+-        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.area == Some([1, 2, 3, 4]));
++        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.no_wrap && body.area == Some([1, 2, 3, 4]));
+         assert_eq!(text_body(&Props::default(), None), TextBody::default());
+     }
+ 
+--- a/craft-doc-binary/src/fmt.rs
++++ b/craft-doc-binary/src/fmt.rs
+@@ -2,8 +2,8 @@
+ 
+ use craft_wordmodel::Rgb;
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
+-    VertAlign,
++    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextAlignment, TextColor, TextFrame,
++    Underline, VertAlign,
+ };
+ use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
+ 
+@@ -30,6 +30,9 @@
+ const C_FTC_BI: u16 = 0x4A5E; // complex-script font index (sprmCFtcBi)
+ const C_HIGHLIGHT: u16 = 0x2A0C;
+ const C_EMBOSS: u16 = 0x0858;
++const C_OUTLINE: u16 = 0x0838;
++const C_SHADOW: u16 = 0x0839;
++const C_IMPRINT: u16 = 0x0854;
+ const C_RTL: u16 = 0x085A;
+ const C_BOLD_BI: u16 = 0x085C;
+ const C_ITALIC_BI: u16 = 0x085D;
+@@ -219,9 +222,20 @@
+     Border { style: brc_style(kind), width: brc_width(kind, width), color, space: f32::from(tail & 0x1F) }
+ }
+ 
++/// Whether a border operand of either form says that its box casts a shadow (`fShadow`);
++/// nothing for a side with no border.
++pub(crate) fn brc_shadow(op: &[u8]) -> Option<bool> {
++    let (kind, tail) = match op {
++        [_, kind, _, tail] => (*kind, *tail),
++        [8, _, _, _, _, _, kind, tail, ..] => (*kind, *tail),
++        _ => return None,
++    };
++    (!matches!(kind, 0 | 0xFF)).then_some(tail & 0x20 != 0)
++}
++
+ /// Put a decoded border on the side its sprm names (`between` = the border between this
+ /// paragraph and the next).
+-fn set_border(p: &mut ParaProps, op: u16, b: Border) {
++fn set_border(p: &mut ParaProps, op: u16, b: Border, shadow: Option<bool>) {
+     let borders = p.borders.get_or_insert_with(Borders::default);
+     let slot = match op {
+         P_BRC_TOP80 | P_BRC_TOP => &mut borders.top,
+@@ -231,6 +245,7 @@
+         _ => &mut borders.between,
+     };
+     *slot = Some(b);
++    p.box_shadow = shadow.or(p.box_shadow);
+ }
+ 
+ fn u16_of(p: &Prl) -> Option<u16> {
+@@ -359,6 +374,9 @@
+             }
+         }
+         C_EMBOSS => set(&mut p.emboss, sprm::toggle(prl), base.emboss.unwrap_or(false)),
++        C_OUTLINE => set(&mut p.outline, sprm::toggle(prl), base.outline.unwrap_or(false)),
++        C_SHADOW => set(&mut p.shadow, sprm::toggle(prl), base.shadow.unwrap_or(false)),
++        C_IMPRINT => set(&mut p.engrave, sprm::toggle(prl), base.engrave.unwrap_or(false)),
+         C_BOLD_BI => set(&mut p.bold_cs, sprm::toggle(prl), base.bold_cs.unwrap_or(false)),
+         C_ITALIC_BI => set(&mut p.italic_cs, sprm::toggle(prl), base.italic_cs.unwrap_or(false)),
+         C_NO_PROOF => p.no_proof = flag(prl).or(p.no_proof),
+@@ -669,6 +687,11 @@
+         P_BEFORE_AUTO => p.space_before_auto = flag(prl).or(p.space_before_auto),
+         P_AFTER_AUTO => p.space_after_auto = flag(prl).or(p.space_after_auto),
+         P_CONTEXTUAL_SPACING => p.contextual_spacing = flag(prl).or(p.contextual_spacing),
++        P_TEXT_ALIGN => {
++            if let Some(a) = u16_of(prl).and_then(|i| TEXT_ALIGN.get(usize::from(i))) {
++                p.text_alignment = Some(*a);
++            }
++        }
+         P_NO_LINE_NUMB => p.suppress_line_numbers = flag(prl).or(p.suppress_line_numbers),
+         P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
+         P_BIDI => p.bidi = flag(prl).or(p.bidi),
+@@ -683,12 +706,12 @@
+         }
+         P_BRC_TOP80 | P_BRC_LEFT80 | P_BRC_BOTTOM80 | P_BRC_RIGHT80 | P_BRC_BETWEEN80 => {
+             if let Some(b) = brc80(prl.operand) {
+-                set_border(p, prl.op, b);
++                set_border(p, prl.op, b, brc_shadow(prl.operand));
+             }
+         }
+         P_BRC_TOP | P_BRC_LEFT | P_BRC_BOTTOM | P_BRC_RIGHT | P_BRC_BETWEEN => {
+             if let Some(b) = brc(prl.operand) {
+-                set_border(p, prl.op, b);
++                set_border(p, prl.op, b, brc_shadow(prl.operand));
+             }
+         }
+         _ => {}
+@@ -855,6 +878,10 @@
+ }
+ 
+ pub(crate) const P_ILVL: u16 = 0x260A;
++/// `sprmPWAlignFont`: where the letters of a line stand, in the order of its values.
++pub(crate) const P_TEXT_ALIGN: u16 = 0x4439;
++pub(crate) const TEXT_ALIGN: [TextAlignment; 5] =
++    [TextAlignment::Top, TextAlignment::Center, TextAlignment::Baseline, TextAlignment::Bottom, TextAlignment::Auto];
+ pub(crate) const P_ILFO: u16 = 0x460B;
+ 
+ /// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -46,7 +46,7 @@
+ 
+ use std::sync::Arc;
+ 
+-use craft_wordmodel::link::{hyperlink_target, macro_button_text};
++use craft_wordmodel::link::{hyperlink_field, hyperlink_target, macro_button_text};
+ use craft_wordmodel::para::InlineObject;
+ use craft_wordmodel::para::NoteKind;
+ use craft_wordmodel::para::Paragraph;
+@@ -1094,14 +1094,14 @@
+                 pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+                 let done = std::mem::take(&mut pb);
+                 out.push(ParaOut {
+-                    para: Paragraph {
++                    para: Box::new(Paragraph {
+                         text: done.text,
+                         runs: done.runs,
+                         props: done.props,
+                         mark: done.mark,
+                         objects: done.objects,
+                         ..Default::default()
+-                    },
++                    }),
+                     end_cp: cp.saturating_add(1),
+                     row,
+                 });
+@@ -1263,7 +1263,7 @@
+     if tail {
+         let done = pb;
+         out.push(ParaOut {
+-            para: Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() },
++            para: Box::new(Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() }),
+             end_cp: cp_end,
+             row: None,
+         });
+@@ -1499,13 +1499,13 @@
+     if f.form.is_empty() {
+         work.field(&instr);
+     }
+-    if let Some(target) = hyperlink_target(&instr) {
+-        let cost = target.len() as u64;
++    if let Some((target, tip)) = hyperlink_field(&instr) {
++        let cost = (target.len() + tip.as_ref().map_or(0, |t| t.len())) as u64;
+         let mut chars = result.text.chars();
+         for (len, props) in result.runs {
+             let mut linked = props;
+             if work.charge(cost, Cost::LinkTarget) {
+-                linked.link = Some(target.clone());
++                (linked.link, linked.link_tooltip) = (Some(target.clone()), tip.clone());
+             }
+             let mut left = len;
+             let Some(first) = chars.next() else { break };
+--- a/craft-doc-binary/src/list.rs
++++ b/craft-doc-binary/src/list.rs
+@@ -35,7 +35,7 @@
+     xst: Vec<u16>,
+ }
+ 
+-/// A bullet level's character: a symbol-font character (0xF000 to 0xF0FF, the font's own code
++/// The character of a bullet level that names no font: a symbol-font character (0xF000 to 0xF0FF, the font's own code
+ /// in the low byte) with the common Symbol/Wingdings glyphs mapped to their Unicode equivalents
+ /// so every font renders them; any other character is itself.
+ fn bullet_char(c: u16) -> char {
+@@ -254,15 +254,22 @@
+ 
+ /// Turn a stored LVL into a model level.
+ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
++    let mut chr = CharProps::default();
++    let base = chr.clone();
++    for prl in sprm::iter(&l.chpx) {
++        if prl.sgc() == 2 {
++            fmt::apply_char(&mut chr, &prl, &base, fonts);
++        }
++    }
+     // Number text: characters listed in rgbxchNums are level placeholders (their value is
+-    // the zero-based level); bullet chars carry 0xF000 flag bits to strip.
++    // the zero-based level). A bullet's character is its font's own (0xF000 and up), as in DOCX.
+     let mut text = String::new();
+     for (i, &c) in l.xst.iter().enumerate() {
+         if l.rgbxch_nums.contains(&(i as u8 + 1)) && c <= 8 {
+             text.push('%');
+             text.push((b'1' + c as u8) as char);
+         } else {
+-            text.push(bullet_char(c));
++            text.push(char::from_u32(u32::from(c)).filter(|_| chr.font.is_some()).unwrap_or_else(|| bullet_char(c)));
+         }
+     }
+     // Only a bullet without a character gets one; any other level without text shows nothing.
+@@ -279,13 +286,6 @@
+     let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
+     let indent = props.indent_left.unwrap_or(0.0).clamp(0.0, 1000.0);
+     let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(0.0);
+-    let mut chr = CharProps::default();
+-    let base = chr.clone();
+-    for prl in sprm::iter(&l.chpx) {
+-        if prl.sgc() == 2 {
+-            fmt::apply_char(&mut chr, &prl, &base, fonts);
+-        }
+-    }
+     Level {
+         start: l.start.max(1),
+         format: num_format(l.nfc),
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -341,6 +341,8 @@
+     pub(crate) text_flow: u32,
+     /// `fFitShapeToText`: the shape is as tall as its text.
+     pub(crate) fit_text: bool,
++    /// `WrapText` ([MS-ODRAW] §2.3.21.5) is `msowrapNone`.
++    pub(crate) no_wrap: bool,
+     /// `lineDashing` (MSOLINEDASHING).
+     pub(crate) dash: u32,
+     /// The arrowhead at a line's start and end (MSOLINEEND), and their widths and lengths
+@@ -557,6 +559,7 @@
+             match pid {
+                 0x0004 => self.rot = fixed(op),
+                 0x0081..=0x0084 => self.text_inset[(pid - 0x0081) as usize] = Some(op),
++                0x0085 => self.no_wrap = op == 2,
+                 0x0087 => self.text_anchor = op,
+                 0x0088 => self.text_flow = op,
+                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
+--- a/craft-doc-binary/src/sections.rs
++++ b/craft-doc-binary/src/sections.rs
+@@ -2,7 +2,7 @@
+ //! the `Plcfhdd` stories of the header subdocument ([MS-DOC] §2.8.25, §2.9.244).
+ 
+ use craft_wordmodel::props::{BorderStyle, Borders, PropChange};
+-use craft_wordmodel::section::{SectionProps, SectionStart};
++use craft_wordmodel::section::{PageBorderPages, PageBorderPlace, SectionProps, SectionStart};
+ 
+ use crate::fib::{Fib, pair};
+ use crate::rmark::{self, PropRMark, Revisions};
+@@ -13,6 +13,8 @@
+ 
+ // Section sprms ([MS-DOC] §2.6.4).
+ const S_BKC: u16 = 0x3009;
++/// sprmSFProtected: the section stays open to editing when the document is protected for forms.
++const S_UNLOCKED: u16 = 0x3006;
+ const S_TITLE_PAGE: u16 = 0x300A; // sprmSFTitlePage
+ const S_CCOLUMNS: u16 = 0x500B;
+ /// The space between columns, and a column's own width and space where they differ.
+@@ -22,8 +24,10 @@
+ const S_DXA_COL_SPACING: u16 = 0xF204;
+ const S_LINE_BETWEEN: u16 = 0x3019;
+ /// Page borders (top, left, bottom, right), by palette and exact.
+-const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
+-const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
++pub(crate) const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
++pub(crate) const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
++/// sprmSPgbProp: on which pages the page borders are, and from where they are measured.
++pub(crate) const S_PGB_PROP: u16 = 0x522F;
+ const S_NFC_PGN: u16 = 0x300E; // sprmSNfcPgn
+ const S_PGN_RESTART: u16 = 0x3011; // sprmSFPgnRestart
+ const S_PGN_START97: u16 = 0x501C; // sprmSPgnStart97
+@@ -69,6 +73,8 @@
+         let sed_at = (n + 1) * 4 + i * 12;
+         let fc_sepx = plc.get(sed_at + 2..sed_at + 6).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).unwrap_or(0xFFFF_FFFF);
+         let mut props = SectionProps::default();
++        // Measured from the text unless the section says otherwise.
++        props.page_border_place.from_text = true;
+         // [MS-DOC] 2.6.4: restart and start are independent, defaulting to false and 0.
+         // Resolve them after the group; a start can precede its restart flag.
+         let mut restart = false;
+@@ -128,6 +134,9 @@
+             props.columns.widths.clear();
+         }
+         props.page_borders = props.page_borders.filter(|b| *b != Borders::default());
++        if props.page_borders.is_none() {
++            props.page_border_place = PageBorderPlace::default();
++        }
+         let infer_orient = |p: &mut SectionProps, explicit: bool| {
+             if !explicit {
+                 if p.page_w < p.page_h {
+@@ -174,6 +183,7 @@
+                 _ => SectionStart::NextPage,
+             };
+         }
++        S_UNLOCKED => s.form_prot = prl.operand.first().is_some_and(|&v| v != 0).then_some(false),
+         S_TITLE_PAGE => s.title_page = prl.operand.first().is_some_and(|&v| v != 0),
+         S_CCOLUMNS => {
+             if let Some(c) = s16(prl) {
+@@ -205,8 +215,22 @@
+                 }
+             }
+         }
++        S_PGB_PROP => {
++            let bits = prl.operand.first().copied().unwrap_or(0);
++            s.page_border_place = PageBorderPlace {
++                from_text: bits >> 5 != 1,
++                pages: match bits & 7 {
++                    1 => PageBorderPages::First,
++                    2 => PageBorderPages::NotFirst,
++                    _ => PageBorderPages::All,
++                },
++                behind: bits >> 3 & 3 == 1,
++                ..s.page_border_place
++            };
++        }
+         op if S_BRC_80.contains(&op) || S_BRC.contains(&op) => {
+             let border = if S_BRC.contains(&op) { crate::fmt::brc(prl.operand) } else { crate::fmt::brc80(prl.operand) };
++            s.page_border_place.shadow = crate::fmt::brc_shadow(prl.operand).unwrap_or(s.page_border_place.shadow);
+             let borders = s.page_borders.get_or_insert_default();
+             let border = border.filter(|b| b.style != BorderStyle::None);
+             match S_BRC.iter().position(|o| *o == op).or_else(|| S_BRC_80.iter().position(|o| *o == op)) {
+--- a/craft-doc-binary/src/table.rs
++++ b/craft-doc-binary/src/table.rs
+@@ -62,6 +62,10 @@
+ const T_CELL_WIDTH: u16 = 0xD635;
+ const T_CELL_SPACING: u16 = 0xD633;
+ const T_TEXT_FLOW: u16 = 0x7629;
++/// sprmTFAutofit: the columns fit what the cells hold. A table without it has fixed ones.
++pub(crate) const T_AUTOFIT: u16 = 0x3615;
++/// sprmTTableWidth: the table's preferred width.
++pub(crate) const T_TABLE_WIDTH: u16 = 0xF614;
+ const T_FIT_TEXT: u16 = 0xF636;
+ const T_NO_WRAP: u16 = 0xD639;
+ const T_HIDE_MARK: u16 = 0xD642;
+@@ -129,6 +133,11 @@
+     valign: Vec<(u8, VAlign)>,
+     /// Each cell's [`LOOK_BITS`].
+     looks: Vec<(u8, u16)>,
++    /// The table's columns fit what its cells hold.
++    autofit: bool,
++    /// The table's preferred width, in points or as a percentage.
++    table_width: Option<f32>,
++    table_width_pct: Option<f32>,
+     /// The space between cells, in twips.
+     spacing: Option<u32>,
+     fmt_rev: Option<u32>,
+@@ -306,6 +315,14 @@
+                 let columns = columns.get_or_insert_with(|| r.edges.windows(2).map(|w| w[1] - w[0]).collect());
+                 change_columns(columns, &prl);
+             }
++            T_AUTOFIT => r.autofit = prl.operand.first() == Some(&1),
++            T_TABLE_WIDTH => {
++                if let [fts, w0, w1, ..] = *prl.operand {
++                    let width = f32::from(u16::from_le_bytes([w0, w1]));
++                    r.table_width = (fts == 3 && width > 0.0).then_some((width / 20.0).min(1584.0));
++                    r.table_width_pct = (fts == 2 && width > 0.0).then_some((width / 50.0).min(600.0));
++                }
++            }
+             T_TABLE_HEADER => r.header = prl.operand.first().copied().unwrap_or(0) != 0,
+             // Word 97's own mark for it (0x3403), alone, doesn't keep a row whole: Word splits it.
+             T_CANT_SPLIT => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
+@@ -498,7 +515,7 @@
+ 
+ /// A finished paragraph plus the bookkeeping the block assembly needs.
+ pub(crate) struct ParaOut {
+-    pub(crate) para: Paragraph,
++    pub(crate) para: Box<Paragraph>,
+     /// CP just past the terminating mark.
+     pub(crate) end_cp: u32,
+     /// Table context from the mark's PAPX; `None` for a paragraph outside a table.
+@@ -784,7 +801,7 @@
+                 props = TableProps::default();
+                 open = false;
+             }
+-            out.push(para_block(p.para));
++            out.push(para_block(*p.para));
+             continue;
+         };
+         if !open {
+@@ -825,6 +842,7 @@
+             props.cell_margins = info.margins;
+             props.cell_spacing = info.spacing.map(|width| CellSpacing { width, kind: CellSpacingKind::Dxa });
+             props.float = info.float;
++            (props.fixed, props.width, props.width_pct) = (!info.autofit, info.table_width, info.table_width_pct);
+         }
+         if info.cell_mark {
+             // A row-end (TTP) mark terminates the row. Word writes rows as N content
+@@ -843,7 +861,7 @@
+             // The mark ends the cell's last paragraph, which stays also when it is empty: a line of
+             // its own size below the text, or all an empty cell has.
+             if !row_end_only {
+-                cell.push(para_block(p.para));
++                cell.push(para_block(*p.para));
+                 flush_cell(&mut cells, &mut cell);
+             }
+             if info.ttp {
+@@ -879,7 +897,7 @@
+                 row_edges.push(info.edges.clone());
+             }
+         } else {
+-            cell.push(para_block(p.para));
++            cell.push(para_block(*p.para));
+         }
+     }
+     if open {
+@@ -1014,8 +1032,77 @@
+     edge_span(edges, i, i + 1)
+ }
+ 
+-/// How far (points) two rows' cell edges may differ and still be the same column boundary.
+-const EDGE_TOL: f32 = 0.5;
++/// How far (points) two rows' cell edges may differ and still be the same column boundary: the
++/// first that tells each row's own edges apart and leaves a grid of at most [`MAX_COLS`] columns.
++const EDGE_TOLS: [f32; 6] = [0.5, 0.15, 0.02, 1.0, 2.0, 4.0];
++
++/// The boundaries of the columns of a grid with every row's edges, those within `tol` of each
++/// other as one, and the boundaries each row's edges are. `None` when two of a row are the same.
++fn grid_bounds(row_edges: &[Vec<f32>], tol: f32) -> Option<(Vec<f32>, Vec<Vec<usize>>)> {
++    let mut all: Vec<f32> = row_edges.iter().flatten().copied().collect();
++    all.sort_by(f32::total_cmp);
++    let mut bounds: Vec<f32> = Vec::new();
++    for e in all {
++        if bounds.last().is_none_or(|&l| e - l > tol) {
++            bounds.push(e);
++        }
++    }
++    if bounds.len() > MAX_COLS + 1 {
++        return None;
++    }
++    let col_of = |e: f32| bounds.iter().position(|f| (f - e).abs() <= tol);
++    let cols_of_row = row_edges.iter().map(|edges| edges.iter().map(|&e| col_of(e)).collect::<Option<Vec<usize>>>());
++    let cols_of_row = cols_of_row.collect::<Option<Vec<_>>>()?;
++    cols_of_row.iter().all(|cols| cols.windows(2).all(|w| w[0] < w[1])).then_some((bounds, cols_of_row))
++}
++
++/// Put what the cells past the row's last edge hold in the last cell that has its place: Word has
++/// no columns for them, and they are empty but for text that a damaged row would lose.
++fn join_cells_past_the_edge(row: &mut Row, edges: &[f32]) {
++    let mut columns = 0;
++    let fitting = row.cells.iter().take_while(|c| {
++        columns += c.props.span.max(1) as usize;
++        columns < edges.len()
++    });
++    let fitting = fitting.count();
++    if fitting == 0 || fitting == row.cells.len() {
++        return;
++    }
++    let rest = row.cells.split_off(fitting);
++    let text = rest.into_iter().filter(|c| !c.blocks.iter().all(is_empty)).flat_map(|c| c.blocks);
++    if let Some(last) = row.cells.last_mut() {
++        last.blocks.extend(text);
++    }
++}
++
++/// Join the cells that have no width with the next one that has: Word shows their text there.
++fn join_cells_without_width(row: &mut Row, edges: &mut Vec<f32>) {
++    if row.cells.len() + 1 != edges.len() || row.cells.iter().any(|c| c.props.span > 1) {
++        return;
++    }
++    let mut at = 0;
++    while at + 1 < row.cells.len() {
++        if edges.get(at + 1) > edges.get(at) {
++            at += 1;
++            continue;
++        }
++        edges.remove(at);
++        let joined = row.cells.remove(at).blocks;
++        if joined.iter().all(is_empty) {
++            continue;
++        }
++        if let Some(next) = row.cells.get_mut(at) {
++            let own = std::mem::replace(&mut next.blocks, joined);
++            if !own.iter().all(is_empty) {
++                next.blocks.extend(own);
++            }
++        }
++    }
++}
++
++fn is_empty(b: &Arc<Block>) -> bool {
++    b.as_para().is_some_and(|p| p.text.trim().is_empty() && p.objects.is_empty())
++}
+ 
+ /// A row of a .doc table carries its own cell edges, while the model's rows share one grid. The
+ /// grid is every row's edges together (two wide cells under a row of four narrow ones, or rows
+@@ -1026,29 +1113,16 @@
+     if rows.is_empty() || rows.len() != row_edges.len() {
+         return None;
+     }
+-    if row_edges.iter().any(|e| e.len() < 2 || e.iter().any(|x| !x.is_finite()) || e.windows(2).any(|w| w[0] >= w[1])) {
+-        return None;
+-    }
+-    // The grid's boundaries: every row's edges, those within `EDGE_TOL` of each other as one.
+-    let mut all: Vec<f32> = row_edges.iter().flatten().copied().collect();
+-    all.sort_by(f32::total_cmp);
+-    let mut bounds: Vec<f32> = Vec::new();
+-    for e in all {
+-        if bounds.last().is_none_or(|&l| e - l > EDGE_TOL) {
+-            bounds.push(e);
+-        }
+-    }
+-    if bounds.len() > MAX_COLS + 1 {
++    if row_edges.iter().any(|e| e.len() < 2 || e.iter().any(|x| !x.is_finite()) || e.windows(2).any(|w| w[0] > w[1])) {
+         return None;
+     }
+-    let col_of = |e: f32| bounds.iter().position(|f| (f - e).abs() <= EDGE_TOL);
+-    let mut cols_of_row: Vec<Vec<usize>> = Vec::with_capacity(row_edges.len());
+-    for edges in row_edges {
+-        let cols = edges.iter().map(|&e| col_of(e)).collect::<Option<Vec<usize>>>()?;
+-        if !cols.windows(2).all(|w| w[0] < w[1]) {
+-            return None;
+-        }
+-        cols_of_row.push(cols);
++    let mut row_edges = row_edges.to_vec();
++    for (row, edges) in rows.iter_mut().zip(&mut row_edges) {
++        join_cells_without_width(row, edges);
++    }
++    let (bounds, cols_of_row) = EDGE_TOLS.iter().find_map(|&tol| grid_bounds(&row_edges, tol))?;
++    for (row, edges) in rows.iter_mut().zip(&row_edges) {
++        join_cells_past_the_edge(row, edges);
+     }
+     if cols_of_row.iter().all(|c| c.len() == bounds.len()) {
+         return None;
+@@ -1211,11 +1285,11 @@
+ mod align_tests {
+     use super::*;
+ 
+-    /// `n` two-cell rows, each with its own middle edge, two points apart.
+-    fn rows(n: usize) -> (Vec<Row>, Vec<Vec<f32>>) {
++    /// `n` two-cell rows, each with its own middle edge, `step` points apart.
++    fn rows(n: usize, step: f32) -> (Vec<Row>, Vec<Vec<f32>>) {
+         let cell = || Cell { props: CellProps { span: 1, ..Default::default() }, blocks: Vec::new(), controls: Default::default() };
+         let rows = (0..n).map(|_| Row { props: Default::default(), cells: vec![cell(), cell()], controls: Default::default() }).collect();
+-        let edges = (0..n).map(|i| vec![0.0, 10.0 + 2.0 * i as f32, 300.0]).collect();
++        let edges = (0..n).map(|i| vec![0.0, 10.0 + step * i as f32, 600.0]).collect();
+         (rows, edges)
+     }
+ 
+@@ -1223,10 +1297,36 @@
+     /// the grid and every row's spans stay as they were.
+     #[test]
+     fn a_grid_wider_than_the_column_cap_is_declined() {
+-        let (mut within, edges) = rows(20);
++        let (mut within, edges) = rows(20, 2.0);
+         assert_eq!(align_rows(&mut within, &edges).map(|g| g.len()), Some(21), "20 middle edges and the two outer ones: 21 columns");
+-        let (mut too_wide, edges) = rows(MAX_COLS);
++        let (mut too_wide, edges) = rows(MAX_COLS, 8.0);
+         assert!(align_rows(&mut too_wide, &edges).is_none());
+         assert!(too_wide.iter().all(|r| r.cells.iter().all(|c| c.props.span == 1) && r.props.grid_before == 0 && r.props.grid_after == 0));
+     }
++    /// Edges a few points apart are one boundary when the grid would otherwise have too many.
++    #[test]
++    fn close_edges_join_to_keep_a_grid_within_the_cap() {
++        let (mut close, edges) = rows(MAX_COLS, 2.0);
++        let grid = align_rows(&mut close, &edges).expect("a shared grid");
++        assert!(grid.len() <= MAX_COLS);
++        assert!(close.iter().all(|r| r.cells.iter().map(|c| c.props.span).sum::<u32>() as usize == grid.len()));
++    }
++
++    /// A cell past the row's last edge goes, and what it holds stays in the last cell; the other
++    /// rows keep their columns. A cell without a width joins the next.
++    #[test]
++    fn damaged_rows_leave_the_table_aligned() {
++        let (mut t, mut edges) = rows(3, 50.0);
++        let mut extra = t[1].cells[0].clone();
++        extra.blocks = vec![Arc::new(Block::Para(Paragraph::with_text("kept", Default::default())))];
++        t[1].cells.push(extra);
++        edges[2] = vec![0.0, 0.0, 600.0];
++        t[2].cells[0].blocks = t[1].cells[2].blocks.clone();
++        let grid = align_rows(&mut t, &edges).expect("a shared grid");
++        assert_eq!(t.iter().map(|r| r.cells.len()).collect::<Vec<_>>(), [2, 2, 1]);
++        assert!(t.iter().all(|r| r.cells.iter().map(|c| c.props.span).sum::<u32>() as usize == grid.len()));
++        for cell in [&t[1].cells[1], &t[2].cells[0]] {
++            assert_eq!(cell.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect::<Vec<_>>(), ["kept"]);
++        }
++    }
+ }
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -2717,8 +2717,8 @@
+     cell.push('x', craft_wordmodel::props::CharProps::default());
+     let para = |text: String, objects| craft_wordmodel::para::Paragraph { text, objects, ..Default::default() };
+     let mut out = vec![
+-        ParaOut { para: para(cell.text, cell.objects), end_cp: 2, row: row(false) },
+-        ParaOut { para: para(String::new(), Vec::new()), end_cp: 3, row: row(true) },
++        ParaOut { para: Box::new(para(cell.text, cell.objects)), end_cp: 2, row: row(false) },
++        ParaOut { para: Box::new(para(String::new(), Vec::new())), end_cp: 3, row: row(true) },
+     ];
+     walk.close_open(&mut super::ParaBuild::default(), &mut out);
+     let blocks = super::table::assemble(out);
+--- a/craft-doc-binary/src/write/grpprl.rs
++++ b/craft-doc-binary/src/write/grpprl.rs
+@@ -6,7 +6,9 @@
+ use craft_wordmodel::props::{
+     Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TextColor, Underline, VertAlign,
+ };
+-use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageVAlign, SectionProps, SectionStart};
++use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageBorderPages, PageVAlign, SectionProps, SectionStart};
++
++use crate::sections::{S_BRC, S_BRC_80, S_PGB_PROP};
+ 
+ /// A grpprl being built: Prls appended one by one.
+ #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+@@ -270,7 +272,7 @@
+     (pt * 20.0).round().clamp(-31_680.0, 31_680.0) as i16
+ }
+ 
+-/// A `COLORREF` (0x00BBGGRR, stored R, G, B, 0).
++/// A `COLORREF` (0x00BBgRR, stored R, G, B, 0).
+ pub(crate) fn colorref(c: Rgb) -> u32 {
+     u32::from_le_bytes([c.0, c.1, c.2, 0])
+ }
+@@ -522,6 +524,9 @@
+     if let Some(l) = p.outline_level {
+         g.u8(P_OUTLVL, l.min(9));
+     }
++    if let Some(at) = p.text_alignment.and_then(|a| crate::fmt::TEXT_ALIGN.iter().position(|x| *x == a)) {
++        g.u16(crate::fmt::P_TEXT_ALIGN, at as u16);
++    }
+     if let Some(n) = p.numbering {
+         g.u8(P_ILVL, n.level.min(8));
+         g.u16(P_ILFO, if n.num == 0 { 0 } else { ctx.lfo(n.num) });
+@@ -530,7 +535,7 @@
+         g.var(P_SHD, &shd(Some(c)));
+     }
+     if let Some(b) = &p.borders {
+-        para_borders(&mut g, b);
++        para_borders(&mut g, b, p.box_shadow == Some(true));
+     }
+     if let Some(tabs) = &p.tabs {
+         tab_stops(&mut g, tabs);
+@@ -539,16 +544,26 @@
+ }
+ 
+ /// The paragraph's borders: the Word 97 form (palette colour) and the exact one, side by side.
+-fn para_borders(g: &mut Grpprl, b: &Borders) {
++fn para_borders(g: &mut Grpprl, b: &Borders, shadow: bool) {
+     for (i, side) in [b.top, b.left, b.bottom, b.right, b.between].iter().enumerate() {
+         let Some(side) = side else { continue };
+         if let (Some(&op80), Some(&op)) = (P_BRC80.get(i), P_BRC.get(i)) {
+-            g.raw(op80, &brc80(side));
+-            g.var(op, &brc(side));
++            side_brc(g, (op80, op), side, shadow);
+         }
+     }
+ }
+ 
++/// One side of a box, in both forms; `shadow` is the flag after its space.
++fn side_brc(g: &mut Grpprl, (op80, op): (u16, u16), side: &Border, shadow: bool) {
++    let (mut old, mut new) = (brc80(side), brc(side));
++    if shadow && side.style != BorderStyle::None {
++        old[3] |= 0x20;
++        new[6] |= 0x20;
++    }
++    g.raw(op80, &old);
++    g.var(op, &new);
++}
++
+ /// A border's `brcType` ([MS-DOC] §2.9.22).
+ fn brc_type(s: BorderStyle) -> u8 {
+     match s {
+@@ -655,6 +670,7 @@
+ 
+ // Section sprms ([MS-DOC] §2.6.4).
+ const S_BKC: u16 = 0x3009;
++const S_UNLOCKED: u16 = 0x3006;
+ const S_TITLE_PAGE: u16 = 0x300A;
+ const S_CCOLUMNS: u16 = 0x500B;
+ const S_DXA_COLUMNS: u16 = 0x900C;
+@@ -735,6 +751,9 @@
+             SectionStart::OddPage => 4,
+         },
+     );
++    if s.form_prot == Some(false) {
++        g.u8(S_UNLOCKED, 1);
++    }
+     if s.title_page {
+         g.u8(S_TITLE_PAGE, 1);
+     }
+@@ -789,6 +808,19 @@
+     if s.rtl {
+         g.u8(S_BIDI, 1);
+     }
++    if let Some(b) = &s.page_borders {
++        for ((side, op80), op) in [b.top, b.left, b.bottom, b.right].iter().zip(S_BRC_80).zip(S_BRC) {
++            let Some(side) = side else { continue };
++            side_brc(&mut g, (op80, op), side, s.page_border_place.shadow);
++        }
++        let place = s.page_border_place;
++        let pages = match place.pages {
++            PageBorderPages::All => 0,
++            PageBorderPages::First => 1,
++            PageBorderPages::NotFirst => 2,
++        };
++        g.u16(S_PGB_PROP, pages | u16::from(place.behind) << 3 | u16::from(!place.from_text) << 5);
++    }
+     g
+ }
+ 
+--- a/craft-doc-binary/src/write/story.rs
++++ b/craft-doc-binary/src/write/story.rs
+@@ -340,7 +340,7 @@
+     /// a paragraph ending a main-text section takes a section mark).
+     pub(crate) fn paragraph(&mut self, p: &Paragraph, top: bool, cell: Option<(u16, &Grpprl)>) {
+         let mut objects = p.objects.iter();
+-        let mut link: Option<(String, usize)> = None;
++        let mut link: Option<((String, Option<std::sync::Arc<str>>), usize)> = None;
+         let mut at = 0usize;
+         for run in &p.runs {
+             let end = at.saturating_add(run.len).min(p.text.len());
+@@ -351,7 +351,8 @@
+             }
+             // A run's link becomes a HYPERLINK field around the runs that share it.
+             let mut props = run.props.clone();
+-            let target = props.link.take();
++            let tip = props.link_tooltip.take();
++            let target = props.link.take().map(|t| (t, tip));
+             if link.as_ref().map(|l| &l.0) != target.as_ref() {
+                 if let Some((_, chpx)) = link.take() {
+                     self.field_char(FIELD_END, end_flags(true, false, false, self.open_fields > 0), chpx);
+@@ -359,7 +360,7 @@
+                 if let Some(t) = &target {
+                     let chpx = self.chpx_of(&props, None);
+                     self.field_char(FIELD_BEGIN, FLT_HYPERLINK, chpx);
+-                    self.text(&format!(" {} ", hyperlink_instr(t)), chpx);
++                    self.text(&format!(" {} ", hyperlink_instr(&t.0, t.1.as_deref())), chpx);
+                     self.field_char(FIELD_SEP, 0, chpx);
+                     link = Some((t.clone(), chpx));
+                 }
+@@ -693,14 +694,18 @@
+ 
+ /// The field code of a link: `HYPERLINK "url"`, `HYPERLINK \l "bookmark"` for an internal
+ /// one, or both for a link into another document's bookmark. A quote or backslash in an
+-/// argument is escaped with a backslash, as field codes do.
+-fn hyperlink_instr(target: &str) -> String {
++/// argument is escaped with a backslash, as field codes do. `tip` is the text shown over it.
++fn hyperlink_instr(target: &str, tip: Option<&str>) -> String {
+     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+-    match target.split_once('#') {
++    let mut code = match target.split_once('#') {
+         Some(("", frag)) => format!("HYPERLINK \\l \"{}\"", q(frag)),
+         Some((url, frag)) if !frag.is_empty() && !url.contains("://") => format!("HYPERLINK \"{}\" \\l \"{}\"", q(url), q(frag)),
+         _ => format!("HYPERLINK \"{}\"", q(target)),
++    };
++    if let Some(tip) = tip {
++        code.push_str(&format!(" \\o \"{}\"", q(tip)));
+     }
++    code
+ }
+ 
+ #[cfg(test)]
+@@ -717,18 +722,20 @@
+ 
+     #[test]
+     fn hyperlink_codes() {
+-        assert_eq!(hyperlink_instr("https://example.org/a#b"), "HYPERLINK \"https://example.org/a#b\"");
+-        assert_eq!(hyperlink_instr("#Intro"), "HYPERLINK \\l \"Intro\"");
+-        assert_eq!(hyperlink_instr("other.doc#Part"), "HYPERLINK \"other.doc\" \\l \"Part\"");
+-        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#Intro")).as_deref(), Some("#Intro"));
++        assert_eq!(hyperlink_instr("https://example.org/a#b", None), "HYPERLINK \"https://example.org/a#b\"");
++        assert_eq!(hyperlink_instr("#Intro", None), "HYPERLINK \\l \"Intro\"");
++        assert_eq!(hyperlink_instr("other.doc#Part", None), "HYPERLINK \"other.doc\" \\l \"Part\"");
++        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#Intro", None)).as_deref(), Some("#Intro"));
+         assert_eq!(
+-            craft_wordmodel::link::hyperlink_target(&hyperlink_instr("https://example.org/?q=\"x\"")).as_deref(),
++            craft_wordmodel::link::hyperlink_target(&hyperlink_instr("https://example.org/?q=\"x\"", None)).as_deref(),
+             Some("https://example.org/?q=\"x\"")
+         );
+         assert_eq!(
+-            craft_wordmodel::link::hyperlink_target(&hyperlink_instr(r"file:///C:\docs\report.doc")).as_deref(),
++            craft_wordmodel::link::hyperlink_target(&hyperlink_instr(r"file:///C:\docs\report.doc", None)).as_deref(),
+             Some(r"file:///C:\docs\report.doc")
+         );
+-        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#a\"b")).as_deref(), Some("#a\"b"));
++        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#a\"b", None)).as_deref(), Some("#a\"b"));
++        let tip = craft_wordmodel::link::hyperlink_field(&hyperlink_instr("#a", Some("Go to \"1\"")));
++        assert_eq!(tip, Some(("#a".into(), Some("Go to \"1\"".into()))));
+     }
+ }
+--- a/craft-doc-binary/src/write/tables.rs
++++ b/craft-doc-binary/src/write/tables.rs
+@@ -7,6 +7,8 @@
+ 
+ use super::grpprl::{Grpprl, brc, brc80, shd, twips};
+ 
++use crate::table::{T_AUTOFIT, T_TABLE_WIDTH};
++
+ const T_JC90: u16 = 0x5400;
+ const T_JC: u16 = 0x548A;
+ const T_DXA_LEFT: u16 = 0x9601;
+@@ -20,7 +22,6 @@
+ const T_DEF_TABLE_SHD: [u16; 3] = [0xD612, 0xD616, 0xD60C];
+ const T_TABLE_BORDERS: u16 = 0xD613;
+ const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
+-const T_TABLE_WIDTH: u16 = 0xF614;
+ const T_VERT_MERGE: u16 = 0xD62B;
+ const T_VERT_ALIGN: u16 = 0xD62C;
+ const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
+@@ -82,6 +83,10 @@
+         g.raw(T_TABLE_WIDTH, &op);
+     }
+ 
++    if !tp.fixed {
++        g.u8(T_AUTOFIT, 1);
++    }
++
+     // Row height and flags.
+     if let Some(h) = row.props.height {
+         let tw = twips(h.max(0.0));
+--- a/craft-doc-binary/src/write/tests.rs
++++ b/craft-doc-binary/src/write/tests.rs
+@@ -62,6 +62,7 @@
+     fmt(&mut p, 36, 39, &|c| {
+         c.strike = Some(true);
+         c.small_caps = Some(true);
++        (c.outline, c.shadow, c.engrave) = (Some(true), Some(true), Some(true));
+     });
+     let r = round(&doc_of(vec![p.clone()]));
+     let q = r.body[0].as_para().unwrap();
+@@ -72,6 +73,7 @@
+     assert_eq!(at(12).underline, Some(Underline::Double));
+     assert_eq!(at(18).color, Some(TextColor::Rgb(craft_wordmodel::Rgb(0xC0, 0x10, 0x20))));
+     assert_eq!(at(22).size, Some(18.5));
++    assert_eq!((at(36).outline, at(36).shadow, at(36).engrave), (Some(true), Some(true), Some(true)));
+     assert_eq!(at(26).font.as_deref(), Some("Georgia"));
+     assert_eq!(at(36).strike, Some(true));
+     assert_eq!(at(36).small_caps, Some(true));
+@@ -90,6 +92,8 @@
+     p.props.line_spacing = Some(LineSpacing::Multiple(1.5));
+     p.props.keep_next = Some(true);
+     p.props.page_break_before = Some(true);
++    p.props.box_shadow = Some(true);
++    p.props.text_alignment = Some(craft_wordmodel::props::TextAlignment::Center);
+     p.props.tabs = Some(vec![TabStop { pos: 72.0, align: TabAlign::Right, leader: TabLeader::Dot }]);
+     p.props.borders = Some(Borders {
+         bottom: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(craft_wordmodel::Rgb(0, 0, 255)), space: 1.0 }),
+@@ -100,6 +104,8 @@
+     let r = round(&doc_of(vec![p.clone(), exact]));
+     let q = &r.body[0].as_para().unwrap().props;
+     assert_eq!(q.align, Some(Align::Center));
++    assert_eq!(q.box_shadow, Some(true));
++    assert_eq!(q.text_alignment, p.props.text_alignment);
+     assert_eq!(q.indent_left, Some(36.0));
+     assert_eq!(q.indent_right, Some(18.0));
+     assert_eq!(q.indent_first, Some(-9.0));
+@@ -858,3 +864,27 @@
+         assert_eq!(reopened.last_section.page_num_format, craft_wordmodel::section::NumFormat::UpperLetter);
+     }
+ }
++
++/// Page borders keep their lines, the pages they are on and where they are measured from.
++#[test]
++fn page_borders_round_trip() {
++    use craft_wordmodel::section::{PageBorderPages, PageBorderPlace};
++    let line = Border { style: BorderStyle::Double, width: 1.5, color: Some(craft_wordmodel::Rgb(0, 0, 255)), space: 24.0 };
++    for (from_text, pages) in [(false, PageBorderPages::All), (true, PageBorderPages::First), (false, PageBorderPages::NotFirst)] {
++        let mut d = doc_of(vec![para("x")]);
++        d.last_section.page_borders = Some(Borders { top: Some(line), right: Some(line), ..Default::default() });
++        d.last_section.page_border_place = PageBorderPlace { from_text, pages, shadow: from_text, behind: from_text };
++        let s = round(&d).last_section;
++        assert_eq!((s.page_borders, s.page_border_place), (d.last_section.page_borders, d.last_section.page_border_place));
++    }
++}
++
++/// A section left open to editing in a form stays open; the others say nothing.
++#[test]
++fn a_section_open_in_a_form_stays_open() {
++    for prot in [Some(false), None] {
++        let mut d = doc_of(vec![para("x")]);
++        d.last_section.form_prot = prot;
++        assert_eq!(round(&d).last_section.form_prot, prot);
++    }
++}
+--- a/craft-docx/src/read/meta.rs
++++ b/craft-docx/src/read/meta.rs
+@@ -63,6 +63,8 @@
+                     }
+                 }
+                 "w:evenAndOddHeaders" => s.even_odd_headers = on_off(k),
++                "w:bordersDoNotSurroundHeader" => s.page_borders_below_header = on_off(k),
++                "w:bordersDoNotSurroundFooter" => s.page_borders_above_footer = on_off(k),
+                 "w:drawingGridHorizontalSpacing" | "w:drawingGridVerticalSpacing" => {
+                     if let Some(v) = tw(k, "w:val").filter(|v| *v > 0.0) {
+                         let v = v.clamp(0.5, 1584.0);
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -10,7 +10,7 @@
+ };
+ use craft_wordmodel::section::{
+     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
+-    PageVAlign, SectionProps, SectionStart,
++    PageBorderPages, PageBorderPlace, PageVAlign, SectionProps, SectionStart,
+ };
+ 
+ use super::MAX_FONT_NAME;
+@@ -466,7 +466,7 @@
+                         }
+                     }
+                 }
+-                "w:pBdr" => p.borders = Some(self.borders(k)),
++                "w:pBdr" => (p.borders, p.box_shadow) = (Some(self.borders(k)), Some(box_shadow(k))),
+                 "w:shd" => (p.shading, p.no_shading) = self.shd(k),
+                 "w:tabs" => {
+                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
+@@ -993,7 +993,19 @@
+                     _ => PageVAlign::Top,
+                 }
+             }
+-            "w:pgBorders" => s.page_borders = Some(pc.borders(k)),
++            "w:pgBorders" => {
++                s.page_borders = Some(pc.borders(k));
++                s.page_border_place = PageBorderPlace {
++                    from_text: k.attr("w:offsetFrom") != Some("page"),
++                    pages: match k.attr("w:display") {
++                        Some("firstPage") => PageBorderPages::First,
++                        Some("notFirstPage") => PageBorderPages::NotFirst,
++                        _ => PageBorderPages::All,
++                    },
++                    shadow: box_shadow(k),
++                    behind: k.attr("w:zOrder") == Some("back"),
++                };
++            }
+             "w:docGrid" => {
+                 let mut g = DocGrid::default();
+                 if let Some(t) = k.attr("w:type").and_then(DocGridType::from_ooxml) {
+@@ -1013,6 +1025,11 @@
+     (s, refs)
+ }
+ 
++/// Whether the box `e` (`w:pBdr`, `w:pgBorders`) casts a shadow: its sides say it.
++fn box_shadow(e: &El) -> bool {
++    e.els().any(|side| side.attr("w:shadow").is_some_and(|v| matches!(v, "1" | "true" | "on")))
++}
++
+ /// `w:footnotePr` / `w:endnotePr` (ECMA-376 §17.11): placement, number format (only kept when
+ /// `fmt`: the document's goes to its own setting), start and restart. A start out of range is
+ /// clamped; unknown values are left unset.
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -722,6 +722,7 @@
+             }
+             part.body.inset = (inset != craft_wordmodel::TEXT_BOX_INSET).then_some(inset);
+             part.body.auto_fit = bp.child("a:spAutoFit").is_some();
++            part.body.no_wrap = bp.attr("wrap") == Some("none");
+         }
+         // The shape style's text colour (`a:fontRef`, often `lt1`: white on the accent fill).
+         if let Some(id) = story
+--- a/craft-docx/src/read/story/fields.rs
++++ b/craft-docx/src/read/story/fields.rs
+@@ -1,5 +1,5 @@
+ use super::{CharProps, FieldState, InlineObject, Item, MAX_FIELD_DEPTH, PB, Phase, Reader, StoryCtx};
+-use craft_wordmodel::link::{hyperlink_target, macro_button_text};
++use craft_wordmodel::link::{hyperlink_field, hyperlink_target, macro_button_text};
+ 
+ /// Enclosed characters (`eq \o\ac(○,字)`), with their style from the code's font sizes: Word
+ /// enlarges the symbol (bigger than the text, which keeps the field's size) or shrinks the text
+@@ -113,9 +113,11 @@
+         // A `HYPERLINK` field is a link, as a `w:hyperlink` is: its result stays ordinary content
+         // carrying the link, so a tab in it reaches its tab stop and the `PAGEREF` in a table of
+         // contents entry (Word for the web writes them this way) stays a field of its own (#2174).
+-        if !nested_in_instr && let Some(target) = hyperlink_target(&f.instr) {
++        if !nested_in_instr && let Some((target, tip)) = hyperlink_field(&f.instr) {
+             for (it, mut p) in f.buf {
+-                p.link.get_or_insert_with(|| target.clone());
++                if p.link.is_none() {
++                    (p.link, p.link_tooltip) = (Some(target.clone()), tip.clone());
++                }
+                 match it {
+                     Item::Text(t) => self.emit_text(sc, pb, &t, &p),
+                     Item::Obj(o) => self.emit_obj(sc, pb, *o, &p),
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -430,6 +430,7 @@
+                 // Resize shape to fit text (DrawingML's `a:spAutoFit`).
+                 let fit = vml_style(tb.attr("style").unwrap_or(""), "mso-fit-shape-to-text").or_else(|| vml_style(style, "mso-fit-shape-to-text"));
+                 part.body.auto_fit = fit.is_some_and(|v| v.eq_ignore_ascii_case("t") || v.eq_ignore_ascii_case("true"));
++                part.body.no_wrap = vml_style(style, "mso-wrap-style").is_some_and(|v| v.eq_ignore_ascii_case("none"));
+                 // Where the text sits between the box's top and bottom (DrawingML's `anchor`).
+                 if let Some(a) = vml_style(tb.attr("style").unwrap_or(""), "v-text-anchor").or_else(|| vml_style(style, "v-text-anchor")) {
+                     let al = a.trim().to_ascii_lowercase();
+--- a/craft-docx/src/write/props.rs
++++ b/craft-docx/src/write/props.rs
+@@ -182,7 +182,7 @@
+         w.empty("w:u", &attrs);
+     }
+     if let Some(b) = &c.border {
+-        border_el(w, "w:bdr", b);
++        border_el(w, "w:bdr", b, false);
+     }
+     shd(w, c.shading, c.no_shading);
+     if let Some(v) = c.vert_align {
+@@ -312,38 +312,39 @@
+     }
+ }
+ 
+-fn border_el(w: &mut W, name: &str, b: &Border) {
++fn border_el(w: &mut W, name: &str, b: &Border, shadow: bool) {
+     let sz = n(round(b.width.clamp(0.0, 12.0) * 8.0));
+     let space = n(round(b.space.clamp(0.0, 31.0)));
+     let color = b.color.map(|c| c.hex()).unwrap_or_else(|| "auto".into());
+     let style = if b.style == BorderStyle::None { "nil" } else { b.style.ooxml() };
+-    w.empty(name, &[("w:val", style), ("w:sz", &sz), ("w:space", &space), ("w:color", &color)]);
++    let attrs = [("w:val", style), ("w:sz", &*sz), ("w:space", &*space), ("w:color", &*color), ("w:shadow", "1")];
++    w.empty(name, attrs.get(..if shadow { 5 } else { 4 }).unwrap_or(&attrs));
+ }
+ 
+ /// Borders element. `inner` names the between/insideH element (`w:between` for paragraphs,
+ /// `w:insideH` for tables/cells; `None` for page borders).
+-pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)]) {
++pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)], shadow: bool) {
+     w.open(tag, extra);
+     if let Some(x) = &b.top {
+-        border_el(w, "w:top", x);
++        border_el(w, "w:top", x, shadow);
+     }
+     if let Some(x) = &b.left {
+-        border_el(w, "w:left", x);
++        border_el(w, "w:left", x, shadow);
+     }
+     if let Some(x) = &b.bottom {
+-        border_el(w, "w:bottom", x);
++        border_el(w, "w:bottom", x, shadow);
+     }
+     if let Some(x) = &b.right {
+-        border_el(w, "w:right", x);
++        border_el(w, "w:right", x, shadow);
+     }
+     if let Some(name) = inner {
+         if let Some(x) = &b.between {
+-            border_el(w, name, x);
++            border_el(w, name, x, shadow);
+         }
+         if name == "w:insideH"
+             && let Some(x) = &b.inside_v
+         {
+-            border_el(w, "w:insideV", x);
++            border_el(w, "w:insideV", x, shadow);
+         }
+     }
+     w.close(tag);
+@@ -375,7 +376,7 @@
+     }
+     toggle(w, "w:suppressLineNumbers", p.suppress_line_numbers);
+     if let Some(b) = &p.borders {
+-        borders(w, "w:pBdr", b, Some("w:between"), &[]);
++        borders(w, "w:pBdr", b, Some("w:between"), &[], p.box_shadow == Some(true));
+     }
+     shd(w, p.shading, p.no_shading);
+     write_tabs(w, p);
+@@ -629,7 +630,7 @@
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
+     }
+     if let Some(s) = t.shading {
+         w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+@@ -711,7 +712,7 @@
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
+     }
+     if let Some(s) = t.shading {
+         w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+@@ -795,7 +796,7 @@
+         VMerge::None => {}
+     }
+     if let Some(b) = &c.borders {
+-        borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tcBorders", b, Some("w:insideH"), &[], false);
+     }
+     shd(w, c.shading, c.no_shading);
+     if c.no_wrap {
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -288,6 +288,9 @@
+         if body.anchor != craft_wordmodel::props::VAlign::Top {
+             attrs.push(("anchor", craft_wordmodel::props::anchor_ooxml(body.anchor)));
+         }
++        if body.no_wrap {
++            attrs.push(("wrap", "none"));
++        }
+         // Internal margins, when the box has its own.
+         let inset = body.inset.map(|i| i.map(|v| v.min(craft_wordmodel::MAX_TEXT_BOX_INSET).to_string()));
+         if let Some(inset) = &inset {
+@@ -896,3 +899,39 @@
+         assert_eq!(cur.as_para().unwrap().props_at(0).del, Some(7));
+     }
+ }
++
++#[cfg(test)]
++mod text_box_tests {
++    use craft_wordmodel::connector::ShapeExtra;
++    use craft_wordmodel::para::{InlineObject, ShapeKind};
++    use craft_wordmodel::{Document, PartKind, Pos, StoryRef, para_block, para::Paragraph};
++
++    /// A box saved as wrapping broke its words in two when Word opened the file: it is as wide as
++    /// its text in Word's fonts.
++    #[test]
++    fn a_text_box_keeps_whether_its_text_wraps() {
++        for no_wrap in [true, false] {
++            let mut doc = Document::from_text("x");
++            let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
++            doc.parts.get_mut(&id).unwrap().body.no_wrap = no_wrap;
++            let shape = InlineObject::Shape {
++                kind: ShapeKind::TextBox,
++                w: 78.0,
++                h: 14.0,
++                fill: None,
++                stroke: None,
++                stroke_width: 0.0,
++                float: Default::default(),
++                story: Some(id),
++                freeform: None,
++                effects: Default::default(),
++                extra: ShapeExtra::default(),
++            };
++            let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
++            doc.insert_object(&at, shape, &Default::default()).unwrap();
++            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
++            let boxes: Vec<_> = back.parts.values().filter(|p| p.kind == PartKind::TextBox).map(|p| p.body.no_wrap).collect();
++            assert_eq!(boxes, [no_wrap]);
++        }
++    }
++}
+--- a/craft-docx/src/write/story/section.rs
++++ b/craft-docx/src/write/story/section.rs
+@@ -1,3 +1,5 @@
++use craft_wordmodel::section::PageBorderPages;
++
+ use super::{LineNumberRestart, NoteProps, PartRels, SectionProps, SectionStart, W, Writer, borders, n, open_change, twips};
+ 
+ impl Writer<'_> {
+@@ -89,7 +91,17 @@
+         );
+         paper_source(w, s);
+         if let Some(b) = &s.page_borders {
+-            borders(w, "w:pgBorders", b, None, &[("w:offsetFrom", "text")]);
++            let place = s.page_border_place;
++            let mut attrs = vec![("w:offsetFrom", if place.from_text { "text" } else { "page" })];
++            match place.pages {
++                PageBorderPages::All => {}
++                PageBorderPages::First => attrs.insert(0, ("w:display", "firstPage")),
++                PageBorderPages::NotFirst => attrs.insert(0, ("w:display", "notFirstPage")),
++            }
++            if place.behind {
++                attrs.insert(0, ("w:zOrder", "back"));
++            }
++            borders(w, "w:pgBorders", b, None, &attrs, place.shadow);
+         }
+         if let Some(l) = &s.line_numbers {
+             let restart = match l.restart {
+@@ -231,3 +243,22 @@
+         .find(|s| s.kind == craft_wordmodel::styles::StyleKind::Character && s.name.eq_ignore_ascii_case("annotation reference"))
+         .map_or("CommentReference", |s| s.id.as_str())
+ }
++
++#[cfg(test)]
++mod tests {
++    use craft_wordmodel::props::{Border, Borders};
++    use craft_wordmodel::section::{PageBorderPages, PageBorderPlace};
++
++    /// Saved as measured from the text, borders around the paper moved when Word opened the file.
++    #[test]
++    fn page_borders_keep_their_place_and_their_pages() {
++        for (from_text, pages) in [(false, PageBorderPages::First), (true, PageBorderPages::All), (false, PageBorderPages::NotFirst)] {
++            let mut doc = craft_wordmodel::Document::from_text("x");
++            doc.last_section.page_borders = Some(Borders::box_(Border { space: 24.0, ..Border::single(0.5) }));
++            doc.last_section.page_border_place = PageBorderPlace { from_text, pages, shadow: from_text, behind: from_text };
++            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
++            assert_eq!(back.last_section.page_borders, doc.last_section.page_borders);
++            assert_eq!(back.last_section.page_border_place, doc.last_section.page_border_place);
++        }
++    }
++}
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -126,7 +126,7 @@
+         w.empty("w:tblInd", &[("w:w", &crate::units::twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        props::borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        props::borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
+     }
+     if let Some(m) = &t.cell_margins {
+         props::margins(w, "w:tblCellMar", m);
+@@ -215,7 +215,7 @@
+             if has_tc {
+                 w.open("w:tcPr", &[]);
+                 if let Some(bs) = borders {
+-                    props::borders(w, "w:tcBorders", &bs, Some("w:insideH"), &[]);
++                    props::borders(w, "w:tcBorders", &bs, Some("w:insideH"), &[], false);
+                 }
+                 if let Some(c) = f.fill {
+                     w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &c.hex())]);
+--- a/craft-wordmodel/src/link.rs
++++ b/craft-wordmodel/src/link.rs
+@@ -64,6 +64,15 @@
+ /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
+ /// or `#bookmark`. None for any other field, or one with no target.
+ pub fn hyperlink_target(instr: &str) -> Option<String> {
++    Some(hyperlink_field(instr)?.0)
++}
++
++/// Longest ScreenTip kept, in bytes: every run of the link carries it.
++const MAX_TOOLTIP: usize = 4096;
++
++/// Where a `HYPERLINK` field code leads, as [`hyperlink_target`] gives it, and the text Word shows
++/// over the link (its `\o` switch).
++pub fn hyperlink_field(instr: &str) -> Option<(String, Option<std::sync::Arc<str>>)> {
+     // Only a `HYPERLINK` code is split up (a field's code may run to megabytes).
+     if !instr.trim_start().get(..9).is_some_and(|k| k.eq_ignore_ascii_case("HYPERLINK")) {
+         return None;
+@@ -74,7 +83,7 @@
+         return None;
+     }
+     let is_switch = |(a, quoted): &&(String, bool)| !quoted && a.starts_with('\\');
+-    let (mut url, mut anchor) = (None, None);
++    let (mut url, mut anchor, mut tip) = (None, None, None);
+     while let Some(arg @ (a, _)) = args.next() {
+         if !is_switch(&arg) {
+             url = url.or(Some(a.as_str()));
+@@ -87,17 +96,21 @@
+             && let Some((v, _)) = value
+         {
+             anchor = Some(v.as_str());
++        } else if a.eq_ignore_ascii_case("\\o") {
++            tip = value.map(|(v, _)| v.as_str());
+         }
+     }
+     let url = url.map(str::trim).filter(|u| !u.is_empty());
+     let anchor = anchor.map(|a| a.trim().trim_start_matches('#')).filter(|a| !a.is_empty());
+-    match (url, anchor) {
++    let target = match (url, anchor) {
+         // `\l` replaces a fragment the address already has, as in Word.
+         (Some(u), Some(a)) => Some(format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base))),
+         (Some(u), None) => Some(u.to_string()),
+         (None, Some(a)) => Some(format!("#{a}")),
+         (None, None) => None,
+-    }
++    }?;
++    let tip = tip.and_then(|t| t.get(..t.floor_char_boundary(MAX_TOOLTIP))).filter(|t| !t.trim().is_empty());
++    Some((target, tip.map(Into::into)))
+ }
+ 
+ /// A field code's words: the field's name, its switches and its arguments, each with whether
+@@ -183,6 +196,10 @@
+         ] {
+             assert_eq!(hyperlink_target(code).as_deref(), want, "{code:?}");
+         }
++        let tip = |code: &str| hyperlink_field(code).and_then(|(_, tip)| tip);
++        assert_eq!(tip(r#"HYPERLINK \l "bm" \o "Go to \"1\"" \t "_blank""#).as_deref(), Some(r#"Go to "1""#));
++        assert_eq!(tip(r#"HYPERLINK \l "bm" \o"#), None);
++        assert!(tip(&format!(r#"HYPERLINK \l "bm" \o "{}""#, "é".repeat(5000))).is_some_and(|t| t.len() <= MAX_TOOLTIP));
+     }
+ 
+     #[test]
+--- a/craft-wordmodel/src/parts.rs
++++ b/craft-wordmodel/src/parts.rs
+@@ -86,6 +86,10 @@
+     /// Resize shape to fit text (`a:spAutoFit`, VML `mso-fit-shape-to-text`): Word grows the
+     /// box to its text, so none of the text is cut.
+     pub auto_fit: bool,
++    /// Wrap text in shape is off (`wps:bodyPr wrap="none"`, VML `mso-wrap-style:none`): kept so
++    /// Word still shows each paragraph on one line; lines are laid out in the box's own width.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub no_wrap: bool,
+     /// The colour the shape's style gives its text (`wps:style/a:fontRef`): what automatic text
+     /// colour means inside this box, instead of black. Text whose colour comes from its runs,
+     /// styles or the document defaults keeps it (Word, observed with synthetic documents).
+--- a/craft-wordmodel/src/props/para_props.rs
++++ b/craft-wordmodel/src/props/para_props.rs
+@@ -520,6 +520,9 @@
+     pub shading: Option<Rgb>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub borders: Option<Borders>,
++    /// The box of `borders` casts a shadow to the right and below (`w:shadow` on its sides).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub box_shadow: Option<bool>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub suppress_hyphens: Option<bool>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+@@ -613,7 +616,7 @@
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+-        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, suppress_hyphens, suppress_line_numbers, suppress_overlap,
++        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, box_shadow, suppress_hyphens, suppress_line_numbers, suppress_overlap,
+             drop_cap, drop_cap_margin, drop_cap_distance, drop_cap_font, frame, snap_to_grid);
+     }
+ 
+--- a/craft-wordmodel/src/resolve.rs
++++ b/craft-wordmodel/src/resolve.rs
+@@ -222,6 +222,7 @@
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub frame: Option<crate::props::TextFrame>,
+     pub suppress_hyphens: bool,
++    pub box_shadow: bool,
+     pub suppress_line_numbers: bool,
+     /// Asian typography (see `ParaProps`): East Asian line-breaking rules.
+     pub kinsoku: bool,
+@@ -312,6 +313,7 @@
+                 f
+             }),
+             suppress_hyphens: p.suppress_hyphens.unwrap_or(false),
++            box_shadow: p.box_shadow.unwrap_or(false),
+             suppress_line_numbers: p.suppress_line_numbers.unwrap_or(false),
+             kinsoku: p.kinsoku.unwrap_or(true),
+             word_wrap: p.word_wrap.unwrap_or(true),
+--- a/craft-wordmodel/src/section.rs
++++ b/craft-wordmodel/src/section.rs
+@@ -756,6 +756,36 @@
+     }
+ }
+ 
++/// How a section's page borders stand (`w:pgBorders`, ECMA-376 §17.6.10).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
++#[serde(default, rename_all = "camelCase")]
++pub struct PageBorderPlace {
++    /// Their space is measured from the text, not from the edge of the paper.
++    pub from_text: bool,
++    /// The section's pages that have them.
++    pub pages: PageBorderPages,
++    /// They cast a shadow to the right and below (`w:shadow` on the sides).
++    pub shadow: bool,
++    /// They are drawn behind the page's objects (`w:zOrder="back"`).
++    pub behind: bool,
++}
++
++impl PageBorderPlace {
++    fn is_default(&self) -> bool {
++        *self == Self::default()
++    }
++}
++
++/// The pages of a section that have its page borders (`w:display`).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum PageBorderPages {
++    #[default]
++    All,
++    First,
++    NotFirst,
++}
++
+ /// Page setup and section-level settings.
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ #[serde(default, rename_all = "camelCase")]
+@@ -802,6 +832,9 @@
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub form_prot: Option<bool>,
+     pub page_borders: Option<Borders>,
++    /// Where and on which pages `page_borders` stand.
++    #[serde(skip_serializing_if = "PageBorderPlace::is_default")]
++    pub page_border_place: PageBorderPlace,
+     /// Text direction / bidi section.
+     pub rtl: bool,
+     /// Which way the section's text runs (`w:textDirection`, ECMA-376 §17.6.20): vertical
+@@ -865,6 +898,7 @@
+             valign: PageVAlign::Top,
+             form_prot: None,
+             page_borders: None,
++            page_border_place: PageBorderPlace::default(),
+             rtl: false,
+             text_direction: crate::props::TextDirection::Horizontal,
+             text_direction_set: false,
+--- a/craft-wordmodel/src/settings.rs
++++ b/craft-wordmodel/src/settings.rs
+@@ -81,6 +81,12 @@
+     /// Default tab stop interval, points.
+     pub default_tab: f32,
+     pub even_odd_headers: bool,
++    /// Page borders measured from the text leave the header out, and the footer
++    /// (`w:bordersDoNotSurroundHeader`, `w:bordersDoNotSurroundFooter`).
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub page_borders_below_header: bool,
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub page_borders_above_footer: bool,
+     pub mirror_margins: bool,
+     /// The gutter (`w:gutter` of a section's page margins) is added to the top margin instead of
+     /// the left one (`w:gutterAtTop`; Page Setup › Gutter position › Top). A document-wide
+@@ -321,6 +327,8 @@
+             track_moves: true,
+             default_tab: 36.0,
+             even_odd_headers: false,
++            page_borders_below_header: false,
++            page_borders_above_footer: false,
+             mirror_margins: false,
+             gutter_at_top: false,
+             auto_hyphenation: false,

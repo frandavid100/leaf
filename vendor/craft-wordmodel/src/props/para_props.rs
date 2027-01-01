@@ -520,6 +520,9 @@ pub struct ParaProps {
     pub shading: Option<Rgb>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub borders: Option<Borders>,
+    /// The box of `borders` casts a shadow to the right and below (`w:shadow` on its sides).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub box_shadow: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suppress_hyphens: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -613,7 +616,7 @@ impl ParaProps {
     }
 
     fn overlay_pagination(&mut self, patch: &ParaProps) {
-        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, suppress_hyphens, suppress_line_numbers, suppress_overlap,
+        overlay_fields!(self, patch; keep_next, keep_lines, page_break_before, widow_control, outline_level, numbering, box_shadow, suppress_hyphens, suppress_line_numbers, suppress_overlap,
             drop_cap, drop_cap_margin, drop_cap_distance, drop_cap_font, frame, snap_to_grid);
     }
 

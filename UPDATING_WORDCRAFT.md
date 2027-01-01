@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `ade1e239e387e92521c00bf0c38810f3f5c65b3e` of
+- Engine/doc/render: `65ccf110fe7b2c77b19f9235e6c98abdf1d2843b` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -104,6 +104,9 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Stacking of floating objects | Own | The objects of a page are drawn in the order of the file whatever their paragraphs, and those of a table cell over the cells after it. | `tests/real_documents.rs`; engine: `crates/layout/src/placed.rs` |
 | Boxes, turned merges and sections that only close | Own, not proposed upstream yet | A hanging paragraph joins the box before it; turned text in a vertical merge doesn't make its last row taller than the minimum it states; an empty paragraph that only closes a section ignores its page break before; a nested cell split with its outer row keeps its bottom margin. | The engine's layout tests |
 | The tab after a list label | Own, not proposed upstream yet | The text after a number or bullet goes to the next left tab stop, never to a right, centre or decimal one. | The engine's layout tests |
+| Where page borders go, and shadows of boxes | Own, not proposed upstream yet; it goes with the borders and links patch in `vendor/`: change both together | Page borders are drawn on the pages and from the place (text or paper) their section says, around the header and footer unless the document says otherwise. A paragraph's box can have a shadow. | The engine's layout tests |
+| Text over links, and boxes that don't wrap | Own, not proposed upstream yet; it goes with the same patch | A hyperlink keeps the text Word shows over it until it leads elsewhere (`CharProps::set_link`), and a text box whether its text wraps. | `crates/engine/src/tests/paste_links.rs` |
+| Floating tables among shaded or contextually spaced paragraphs | Own, not proposed upstream yet | The shading of a paragraph beside a floating table leaves the table's place, where it painted over the cells; and the table is measured from where the next paragraph starts, its contextual spacing counted. | `crates/layout/src/tests.rs`, `a_floating_table_stays_clear_of_the_shading_and_spacing_around_it`. |
 | Notes pasted outside the text | Own, not proposed upstream yet | A note reference pasted into a note, a header or a text box is left out (Leaf #428); a note's own mark goes back into its note. | `crates/engine/src/cmd/references/tests.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
