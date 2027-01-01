@@ -751,12 +751,12 @@ fn the_page_has_its_background_colour() {
 
 #[test]
 fn what_is_left_out_is_counted() {
-    // A freeform, one with neither line nor fill, a rectangle with a shadow and a pattern, one
+    // A freeform, one with neither line nor fill, a solid with a pattern, one
     // that is only white, and WordArt.
     let shapes = [
         sp(&[fsp(0, 1025, 0xA00)]),
         sp(&[fsp(0, 1026, 0xA00), fopt(&[(0x01BF, 1 << 20), (0x01FF, 1 << 19)], &[])]),
-        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x023F, 1 << 17 | 1 << 1)], &[])]),
+        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x02BF, 1 << 19 | 1 << 3)], &[])]),
         sp(&[fsp(1, 1028, 0xA00), fopt(&[(0x0180, 0), (0x023F, 1 << 17)], &[])]),
         sp(&[fsp(136, 1029, 0xA00)]),
     ];
@@ -774,6 +774,41 @@ fn what_is_left_out_is_counted() {
     let expected =
         crate::Unread { shapes: 2, effects: 1, patterns: 1, embedded: 1, equations: 1, form_fields: 1, comments: 2, ..Default::default() };
     assert_eq!(found, expected);
+}
+
+/// A shadow falls where the file says, in its colour or a shade of the line's, and isn't a loss.
+#[test]
+fn a_shape_casts_its_shadow() {
+    let on = (0x023F, 1 << 17 | 1 << 1);
+    let shapes = [
+        sp(&[fsp(1, 1025, 0xA00), fopt(&[(0x0201, 0x0000_00FF), (0x0204, 0x8000), (0x0205, 0), (0x0206, 25_400), (0x021C, 38_100), on], &[])]),
+        sp(&[fsp(1, 1026, 0xA00), fopt(&[(0x01C0, 0x00C8_6432), (0x0201, 0x1080_01F1), on], &[])]),
+        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0201, 0), (0x023F, 1 << 17)], &[])]),
+    ];
+    let spas: Vec<u8> = (1025..1028).flat_map(|spid| spa(spid, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false))).collect();
+    let text = "\u{8}\u{8}\u{8}\r";
+    let spec = StructSpec { text, extra_pairs: vec![(40, plc(&[0, 1, 2, 3], &spas)), (50, art_content(&[], &shapes))], ..structured_spec(text, 4) };
+    let file = struct_doc(&spec);
+    assert_eq!(crate::unread(&file, None).expect("opens"), crate::Unread::default());
+    let doc = read(&file).expect("opens");
+    let shadows: Vec<_> = doc.body[0]
+        .as_para()
+        .expect("paragraph")
+        .objects
+        .iter()
+        .map(|o| match o {
+            InlineObject::Shape { effects, .. } => effects.shadow,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let [Some(red), Some(shade), None] = shadows[..] else { panic!("{shadows:?}") };
+    assert_eq!((red.color, red.transparency), (Rgb(0xFF, 0, 0), 50.0));
+    let (dx, dy) = red.offset();
+    assert!(dx.abs() < 0.01 && dy > 0.0 && red.blur > 0.0, "{red:?}");
+    // Darker than the line, 2 pt each way.
+    assert!(shade.color.0 < 0x32 && shade.color.0 > 0, "{shade:?}");
+    let (dx, dy) = shade.offset();
+    assert!(dx > 0.0 && (dx - dy).abs() < 0.01 && shade.blur == 0.0, "{shade:?}");
 }
 
 #[test]
