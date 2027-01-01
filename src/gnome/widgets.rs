@@ -8,6 +8,19 @@ pub(super) fn clear_box(parent: &gtk::Box) {
     }
 }
 
+/// Change what a button shows when it was made with a text. GTK names the button after that
+/// label and keeps an empty list once it is gone; Ubuntu's GTK 4.14, the one in the AppImage,
+/// closes the program when a screen reader then asks for the button's keys (issue 437).
+pub(super) trait ReplaceLabel {
+    fn replace_label(&self, child: Option<&impl IsA<gtk::Widget>>);
+}
+impl ReplaceLabel for gtk::Button {
+    fn replace_label(&self, child: Option<&impl IsA<gtk::Widget>>) {
+        self.set_child(child);
+        self.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    }
+}
+
 /// Find a named native widget in a contained panel or diagnostic fixture.
 /// GTK looks for the pointer again whenever a tooltip is set, even to the same text, and
 /// waits for the display to answer. Controls that follow the cursor are refreshed on every

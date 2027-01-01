@@ -255,9 +255,9 @@ impl ParagraphPopover {
             "paragraph-symbolic"
         };
         if args["off"] == true && matches!(command, "para.bullets" | "para.numbering") {
-            b.set_child(Some(&list_choice_content(label, "list-remove")));
+            b.replace_label(Some(&list_choice_content(label, "list-remove")));
         } else {
-            b.set_child(Some(&property_content(label, icon).0));
+            b.replace_label(Some(&property_content(label, icon).0));
         }
         let weak = Rc::downgrade(self);
         b.connect_clicked(move |_| {
@@ -433,14 +433,14 @@ impl ParagraphPopover {
                 _ => "paragraph-symbolic",
             };
             let (content, _) = property_content(title, icon);
-            button.set_child(Some(&content));
+            button.replace_label(Some(&content));
         }
         button.set_tooltip_text(Some(title));
         accessible_name(&button, title);
         if page == "options" {
             let footer = gtk::Label::new(Some(title));
             footer.set_xalign(0.);
-            button.set_child(Some(&footer));
+            button.replace_label(Some(&footer));
             self.main
                 .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
             self.main.append(&button);
@@ -669,7 +669,7 @@ impl ParagraphPopover {
                 _ => "view-grid-symbolic",
             }));
             content.append(&text);
-            open.set_child(Some(&content));
+            open.replace_label(Some(&content));
             open.set_tooltip_text(Some(&label));
             accessible_name(&open, &label);
 
@@ -705,7 +705,7 @@ impl ParagraphPopover {
 
         let drop_cap = style_menu_button(wordcraft_gnome::t!("Drop Cap"));
         let (content, _) = property_content(wordcraft_gnome::t!("Drop Cap"), "drop-cap-symbolic");
-        drop_cap.set_child(Some(&content));
+        drop_cap.replace_label(Some(&content));
         drop_cap.set_widget_name("paragraph-drop-cap");
         accessible_name(&drop_cap, wordcraft_gnome::t!("Drop Cap"));
         let weak = Rc::downgrade(self);
@@ -890,7 +890,7 @@ impl ParagraphPopover {
                     (wordcraft_gnome::t!("Numbered List"), "numbering"),
                 ] {
                     let b = style_menu_button(title);
-                    b.set_child(Some(&list_choice_content(
+                    b.replace_label(Some(&list_choice_content(
                         title,
                         if target == "bullets" {
                             "view-list-bullet-symbolic"
@@ -1080,7 +1080,7 @@ impl ParagraphPopover {
                 ] {
                     let b = style_menu_button(label);
                     b.set_widget_name(&format!("paragraph-line-{value}"));
-                    b.set_child(Some(
+                    b.replace_label(Some(
                         &property_content(label, "format-justify-fill-symbolic").0,
                     ));
                     self.detail.append(&b);
@@ -1229,7 +1229,7 @@ impl ParagraphPopover {
                 ] {
                     let b = style_menu_button(label);
                     b.set_widget_name(&format!("paragraph-border-{kind}"));
-                    b.set_child(Some(&property_content(label, "view-grid-symbolic").0));
+                    b.replace_label(Some(&property_content(label, "view-grid-symbolic").0));
                     self.detail.append(&b);
                     let weak = Rc::downgrade(self);
                     let width = width.clone();
