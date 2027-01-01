@@ -377,3 +377,21 @@ Six of the files have only a picture left: the object was already missing in the
 Still left out: 37 patterns (7 files), 3 embedded files without a picture that can be read, 24 controls and
 form fields (3 files), 3D and textures (3 files) and 2 pictures. The 10,000 files again: no failure, the same
 pages, and the same differences after saving as before.
+
+## Drawings, WordArt and borders where Word puts them, 1/1/2027
+
+The 10,000 files once more: nothing new is lost on saving. What changes is how pages look. About 110 DOC pages,
+those that differ most from the same page in LibreOffice, were looked at one by one, and the faults found were
+then counted in all the files: drawings anchored in a table cell (about 100), borders of a thin and a thick line
+(120), WordArt (35), tables in a text frame (15) and old logos that came out blank (9). 2,951 of
+3,354 DOC have the page count Word saved (2,946 before).
+
+The same look at the pages showed that the character styles of DOC text were never read. 2,630 of the 5,000 DOC
+use one (links in 2,321, footnote numbers, strong, emphasis, the author's own); they are kept now, also on saving.
+
+## Shapes of DOC files that older Word versions don't have, 1/1/2027
+
+11 DOC have 88 of them (type 100, with their points), which Leaf drew as boxes; one is a whole bar chart. The
+four files whose pages changed were compared with LibreOffice: the outlines are the same. The 10,000 files
+again: no failure and the same differences after saving as before. Not drawn yet: the glow and the soft edges
+of a shape drawn point by point.

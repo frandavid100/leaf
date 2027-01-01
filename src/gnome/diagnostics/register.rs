@@ -100,6 +100,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--design48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, design48_checks::run);
     }
+    if requested("--charts03-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, charts03_checks::run);
+    }
     if requested("--drawings48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, drawings48_checks::run);
     }

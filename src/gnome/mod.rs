@@ -134,6 +134,7 @@ use elements::*;
 use equations::*;
 mod reference_geometry;
 use reference_geometry::*;
+mod charts;
 mod comparison;
 mod disk_watch;
 mod document_drop;

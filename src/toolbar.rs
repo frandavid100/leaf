@@ -197,6 +197,7 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "element-shape-symbolic",
                 crate::t!("Text Box or Shape"),
             ),
+            ("chart", "element-chart-symbolic", crate::t!("Chart")),
             ("link", "insert-link-symbolic", crate::t!("Link…")),
             ("comment", "comment-symbolic", crate::t!("Comment…")),
             ("breaks", "element-break-symbolic", crate::t!("Break")),
@@ -608,9 +609,9 @@ pub fn tools(group: &str) -> Vec<Tool> {
 }
 /// The elements of a document. Each has one tool, to insert it and to change it, that is
 /// either in the toolbar or in the menu at its end, as the person chose.
-pub const ELEMENTS: [&str; 14] = [
-    "image", "table", "shape", "link", "comment", "breaks", "symbol", "note", "headers", "toc",
-    "bookmark", "equation", "data", "document",
+pub const ELEMENTS: [&str; 15] = [
+    "image", "table", "shape", "chart", "link", "comment", "breaks", "symbol", "note", "headers",
+    "toc", "bookmark", "equation", "data", "document",
 ];
 /// Where a tool is, as the person chose. Placement is presentation state and never changes
 /// document content.

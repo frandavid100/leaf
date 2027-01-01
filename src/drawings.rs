@@ -20,13 +20,15 @@ fn nothing() -> String {
     crate::t!("Select a shape or a text box").into()
 }
 
-/// The selected picture or shape. As before, a picture is also the one beside the caret.
+/// The selected picture, shape or chart. As before, a picture is also the one beside the caret.
 pub fn selected(s: &Session) -> Option<(Pos, InlineObject)> {
     if let Some((pos, _, _)) = crate::pictures::selected(s) {
         let object = s.doc.para_at(&pos)?.object_at(pos.off)?.clone();
         return Some((pos, object));
     }
-    shape(s).map(|(pos, object)| (pos, object.clone()))
+    shape(s)
+        .or_else(|| crate::charts::selected(s))
+        .map(|(pos, object)| (pos, object.clone()))
 }
 
 /// The selected shape or text box, when it is the whole selection.
@@ -65,6 +67,7 @@ pub fn at(
         };
         match object(&hit.pos()) {
             Some(InlineObject::Image { .. }) if reach == 0. => return Some(hit.pos()),
+            Some(chart) if reach == 0. && crate::charts::is_chart(chart) => return Some(hit.pos()),
             Some(InlineObject::Shape { .. }) => return Some(hit.pos()),
             _ => {}
         }
@@ -73,10 +76,13 @@ pub fn at(
 }
 
 pub fn select(s: &mut Session, pos: &Pos) -> Result<(), String> {
-    if !matches!(
-        s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)),
-        Some(InlineObject::Image { .. } | InlineObject::Shape { .. })
-    ) {
+    let object = s.doc.para_at(pos).and_then(|p| p.object_at(pos.off));
+    if !object.is_some_and(|object| {
+        matches!(
+            object,
+            InlineObject::Image { .. } | InlineObject::Shape { .. }
+        ) || crate::charts::is_chart(object)
+    }) {
         return Err(nothing());
     }
     let end = Pos {
@@ -153,6 +159,19 @@ pub fn can_fill(s: &Session) -> bool {
 }
 
 pub fn look(s: &Session) -> Option<Look> {
+    if let Some((_, chart)) = crate::charts::selected(s) {
+        // A chart only has a size and a place.
+        let (width, height, float) = chart.frame()?;
+        return Some(Look {
+            fill: None,
+            stroke: None,
+            stroke_width: 0.,
+            width,
+            height,
+            rotation: 0.,
+            wrap: float.wrap,
+        });
+    }
     let (_, object) = shape(s)?;
     let InlineObject::Shape {
         w,

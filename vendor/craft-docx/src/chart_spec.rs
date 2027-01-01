@@ -2,6 +2,8 @@
 //!
 //! [`chart_xml`] writes a `c:chartSpace` with the data as literals in the part itself
 //! (`c:strLit`, `c:numLit`): no embedded workbook (`c:externalData`) and no external references.
+//! [`chart_part`] writes what goes in a file: the data are also in a workbook beside the part
+//! ([`crate::chart_book`]), so that Word can change them.
 //! [`chart_items`] draws a chart through the same code that draws chart parts read from files.
 //! [`spec_of`] turns a chart part back into the model only when writing that model again gives
 //! the same markup, so a chart with anything the model leaves out stays as it was read.
@@ -26,18 +28,24 @@ const VAL_AX: &str = "500000002";
 /// The chart part for `spec`: a complete XML document, written as [`ChartSpec::sanitize`] leaves
 /// it (a value that isn't finite is a gap).
 pub fn chart_xml(spec: &ChartSpec) -> String {
-    chart_part(spec).0
+    write_chart(&bounded(spec), false)
 }
 
-/// [`chart_xml`], and whether the chart limits left series or points of `spec` out of it.
-pub(crate) fn chart_part(spec: &ChartSpec) -> (String, bool) {
+/// The id of the relationship of a chart part to its workbook.
+pub(crate) const BOOK_ID: &str = "rId1";
+
+/// The chart part for a file, with its workbook, whose relationship is [`BOOK_ID`], and whether
+/// the chart limits left series or points of `spec` out of it.
+pub(crate) fn chart_part(spec: &ChartSpec) -> (String, Option<Vec<u8>>, bool) {
     let kept = bounded(spec);
     let points = spec.series.iter().map(|s| s.values.len()).max().unwrap_or(0).max(spec.categories.len());
     let cut = kept.series.len() < spec.series.len() || kept.points() < points;
-    (write_chart(&kept), cut)
+    let book = crate::chart_book::workbook(&kept);
+    (write_chart(&kept, book.is_some()), book, cut)
 }
 
-fn write_chart(spec: &ChartSpec) -> String {
+/// `book`: the data are in a workbook too, and refer to it.
+fn write_chart(spec: &ChartSpec, book: bool) -> String {
     let mut w = W::new();
     w.open("c:chartSpace", &[("xmlns:c", NS_C), ("xmlns:a", NS_A), ("xmlns:r", NS_R)]);
     w.empty("c:roundedCorners", &[("val", "0")]);
@@ -61,7 +69,7 @@ fn write_chart(spec: &ChartSpec) -> String {
     w.empty("c:autoTitleDeleted", &[("val", if spec.title.is_some() { "0" } else { "1" })]);
     w.open("c:plotArea", &[]);
     w.empty("c:layout", &[]);
-    plot(&mut w, spec);
+    plot(&mut w, spec, book);
     w.close("c:plotArea");
     if let Some(pos) = spec.legend {
         w.open("c:legend", &[]);
@@ -87,6 +95,11 @@ fn write_chart(spec: &ChartSpec) -> String {
     w.empty("a:noFill", &[]);
     w.close("a:ln");
     w.close("c:spPr");
+    if book {
+        w.open("c:externalData", &[("r:id", BOOK_ID)]);
+        w.empty("c:autoUpdate", &[("val", "0")]);
+        w.close("c:externalData");
+    }
     w.close("c:chartSpace");
     w.s
 }
@@ -134,7 +147,7 @@ pub fn chart_items(spec: &ChartSpec, theme: &[Rgb], w: f32, h: f32) -> Vec<Graph
 }
 
 /// The chart type element and the series in it, then the axes.
-fn plot(w: &mut W, spec: &ChartSpec) {
+fn plot(w: &mut W, spec: &ChartSpec, book: bool) {
     let k = spec.kind;
     let el = match k {
         ChartType::Column | ChartType::ColumnStacked | ChartType::Bar | ChartType::BarStacked => "c:barChart",
@@ -159,7 +172,7 @@ fn plot(w: &mut W, spec: &ChartSpec) {
     w.empty("c:varyColors", &[("val", if k.is_round() { "1" } else { "0" })]);
     // Pie and doughnut charts show the first series; the others are kept for other types.
     for (i, s) in spec.series.iter().enumerate() {
-        series(w, spec, i, s);
+        series(w, spec, i, s, book);
     }
     if spec.data_labels {
         w.open("c:dLbls", &[]);
@@ -211,15 +224,21 @@ fn plot(w: &mut W, spec: &ChartSpec) {
 /// One `c:ser` (ECMA-376 element order: idx, order, tx, spPr, marker, invertIfNegative, dLbls,
 /// cat/xVal, val/yVal, smooth): the series' formatting (fill, line, markers, its own labels) sits
 /// in `c:spPr`, `c:marker` and `c:dLbls`; the values carry their number format.
-fn series(w: &mut W, spec: &ChartSpec, i: usize, s: &ChartSeries) {
+fn series(w: &mut W, spec: &ChartSpec, i: usize, s: &ChartSeries, book: bool) {
     let k = spec.kind;
+    let cells = |column: usize, n: usize| book.then(|| crate::chart_book::rows_ref(column, n));
+    let (cats, vals) = (cells(0, spec.categories.len()), cells(i + 1, s.values.len()));
+    let name = book.then(|| crate::chart_book::name_ref(i));
     let i = i.to_string();
     w.open("c:ser", &[]);
     w.empty("c:idx", &[("val", &i)]);
     w.empty("c:order", &[("val", &i)]);
     if !s.name.is_empty() {
         w.open("c:tx", &[]);
-        w.leaf("c:v", &[], &s.name);
+        match &name {
+            Some(f) => str_data(w, std::slice::from_ref(&s.name), Some(f)),
+            None => w.leaf("c:v", &[], &s.name),
+        }
         w.close("c:tx");
     }
     series_props(w, s);
@@ -243,26 +262,21 @@ fn series(w: &mut W, spec: &ChartSpec, i: usize, s: &ChartSeries) {
     }
     let code = s.fmt.as_deref().unwrap_or("General");
     if k == ChartType::Scatter {
-        let xs: Option<Vec<Option<f64>>> = spec
-            .categories
-            .iter()
-            .map(|c| if c.is_empty() { Some(None) } else { c.parse::<f64>().ok().filter(|v| v.is_finite()).map(Some) })
-            .collect();
         w.open("c:xVal", &[]);
-        match xs {
-            Some(xs) => num_lit(w, &xs, "General"),
-            None => str_lit(w, &spec.categories),
+        match crate::chart_book::numbers(spec) {
+            Some(xs) => num_data(w, &xs, "General", cats.as_deref()),
+            None => str_data(w, &spec.categories, cats.as_deref()),
         }
         w.close("c:xVal");
         w.open("c:yVal", &[]);
-        num_lit(w, &s.values, code);
+        num_data(w, &s.values, code, vals.as_deref());
         w.close("c:yVal");
     } else {
         w.open("c:cat", &[]);
-        str_lit(w, &spec.categories);
+        str_data(w, &spec.categories, cats.as_deref());
         w.close("c:cat");
         w.open("c:val", &[]);
-        num_lit(w, &s.values, code);
+        num_data(w, &s.values, code, vals.as_deref());
         w.close("c:val");
     }
     if matches!(k, ChartType::Line | ChartType::Scatter) {
@@ -329,19 +343,32 @@ fn emu(pt: f32) -> String {
     ((pt * 12700.0).round().max(0.0) as i64).to_string()
 }
 
-fn str_lit(w: &mut W, items: &[String]) {
-    w.open("c:strLit", &[]);
+/// Opens the element of the data: a reference to the cells `f` with what they held, or literals.
+/// Returns the elements to close.
+fn open_data(w: &mut W, f: Option<&str>, [reference, cache, literal]: [&'static str; 3]) -> Vec<&'static str> {
+    let Some(f) = f else {
+        w.open(literal, &[]);
+        return vec![literal];
+    };
+    w.open(reference, &[]);
+    w.leaf("c:f", &[], f);
+    w.open(cache, &[]);
+    vec![cache, reference]
+}
+
+fn str_data(w: &mut W, items: &[String], f: Option<&str>) {
+    let opened = open_data(w, f, ["c:strRef", "c:strCache", "c:strLit"]);
     w.empty("c:ptCount", &[("val", &items.len().to_string())]);
     for (i, s) in items.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
         w.open("c:pt", &[("idx", &i.to_string())]);
         w.leaf("c:v", &[], s);
         w.close("c:pt");
     }
-    w.close("c:strLit");
+    opened.into_iter().for_each(|e| w.close(e));
 }
 
-fn num_lit(w: &mut W, values: &[Option<f64>], code: &str) {
-    w.open("c:numLit", &[]);
+fn num_data(w: &mut W, values: &[Option<f64>], code: &str, f: Option<&str>) {
+    let opened = open_data(w, f, ["c:numRef", "c:numCache", "c:numLit"]);
     w.leaf("c:formatCode", &[], code);
     w.empty("c:ptCount", &[("val", &values.len().to_string())]);
     for (i, v) in values.iter().enumerate() {
@@ -351,7 +378,7 @@ fn num_lit(w: &mut W, values: &[Option<f64>], code: &str) {
             w.close("c:pt");
         }
     }
-    w.close("c:numLit");
+    opened.into_iter().for_each(|e| w.close(e));
 }
 
 /// A value as the shortest text that reads back as the same number.
@@ -494,7 +521,7 @@ pub(crate) fn spec_of(space: &El) -> Option<ChartSpec> {
             let ln = s.child("c:spPr").and_then(|p| p.child("a:ln"));
             let symbol = s.child("c:marker").and_then(|m| m.child("c:symbol")).and_then(|m| m.attr("val"));
             ChartSeries {
-                name: s.child("c:tx").and_then(|t| t.child("c:v")).map(|v| v.text()).unwrap_or_default(),
+                name: s.child("c:tx").and_then(|t| t.find("c:v")).map(|v| v.text()).unwrap_or_default(),
                 values: s
                     .child(if scatter { "c:yVal" } else { "c:val" })
                     .map(literal)
@@ -519,7 +546,7 @@ pub(crate) fn spec_of(space: &El) -> Option<ChartSpec> {
                 labels: s.child("c:dLbls").and_then(|d| d.child("c:showVal")).and_then(|v| v.attr("val")).map(|v| v == "1"),
                 fmt: s
                     .child(if scatter { "c:yVal" } else { "c:val" })
-                    .and_then(|v| v.els().find(|e| e.name == "c:numLit"))
+                    .and_then(points)
                     .and_then(|l| l.child("c:formatCode"))
                     .map(|f| f.text())
                     .filter(|f| *f != "General"),
@@ -545,6 +572,10 @@ pub(crate) fn spec_of(space: &El) -> Option<ChartSpec> {
         line: a.line,
     };
     let spec = ChartSpec { kind, categories, series, title, legend, data_labels, cat_axis: axis(cat_a), val_axis: axis(val_a) }.sanitized();
+    if space.child("c:externalData").is_some() {
+        let again = xml::parse(write_chart(&spec, true).as_bytes()).ok()?;
+        return same(space, &again, 0).then_some(spec);
+    }
     // Editable only when nothing would be lost: writing the model again gives the same part, as
     // this writer or the earlier one wrote it.
     let mut again = xml::parse(chart_xml(&spec).as_bytes()).ok()?;
@@ -576,9 +607,20 @@ fn as_previous_writer(part: &mut El) {
     }
 }
 
+/// The element with the points of a `c:cat`, `c:val` or the like: its literals, or what the cells
+/// it refers to held.
+fn points(e: &El) -> Option<&El> {
+    e.els().find_map(|c| match c.name.as_str() {
+        "c:strLit" | "c:numLit" => Some(c),
+        "c:strRef" => c.child("c:strCache"),
+        "c:numRef" => c.child("c:numCache"),
+        _ => None,
+    })
+}
+
 /// The points of a `c:strLit` / `c:numLit` (or a cache) as texts by index, `ptCount` long.
 fn literal(e: &El) -> Vec<String> {
-    let Some(lit) = e.els().find(|c| matches!(c.name.as_str(), "c:strLit" | "c:numLit")) else { return Vec::new() };
+    let Some(lit) = points(e) else { return Vec::new() };
     let n = lit
         .child("c:ptCount")
         .and_then(|c| c.attr("val"))
@@ -676,6 +718,34 @@ mod tests {
         }
         let plain = ChartSpec { legend: None, ..ChartSpec::sample(ChartType::Line) };
         assert_eq!(spec_of(&parse(&plain)), Some(plain));
+    }
+
+    #[test]
+    fn a_chart_in_a_file_has_a_workbook_with_its_data() {
+        for kind in ChartType::ALL {
+            let mut spec = ChartSpec::sample(kind);
+            spec.series[0].values[1] = None;
+            // Pies and doughnuts have one series.
+            if let Some(second) = spec.series.get_mut(1) {
+                second.fmt = Some("0.00".into());
+                second.name = String::new();
+            }
+            let spec = spec.sanitized();
+            let (x, book, cut) = chart_part(&spec);
+            assert!(!cut && !x.contains("Lit>"));
+            let space = xml::parse(x.as_bytes()).unwrap();
+            assert_eq!(spec_of(&space).as_ref(), Some(&spec), "{kind:?}");
+            // What is drawn does not depend on where the data are.
+            assert_eq!(crate::read::chart::chart_items(&space, &THEME_COLORS, 300.0, 200.0), chart_items(&spec, &THEME_COLORS, 300.0, 200.0));
+            // Data from other cells are another program's.
+            let moved = x.replace("Sheet1!$B$2", "Sheet1!$C$2");
+            assert_eq!(spec_of(&xml::parse(moved.as_bytes()).unwrap()), None);
+
+            let package = craft_opc::Package::open(&book.unwrap(), &craft_opc::Limits::new(100, 1 << 20, 1 << 20)).unwrap();
+            let sheet = String::from_utf8(package.get("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+            assert!(sheet.contains(&spec.categories[0]) && sheet.contains(&spec.series[0].name));
+            assert!(!sheet.contains("r=\"B3\"") && sheet.contains("r=\"B4\""), "a gap is an empty cell");
+        }
     }
 
     #[test]

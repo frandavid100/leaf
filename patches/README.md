@@ -327,6 +327,14 @@ change both together.
 - `leaf:laid` on `w:tblPr`, and `leaf:laid="0"` on the `w:tcPr` of the cells changed since, keep it
   when Leaf saves. It is in the namespace of `leaf:words`; Word may drop it.
 
+### New charts carry their data in a workbook
+
+[craft-libs-0.22-chart-workbook.patch](craft-libs-0.22-chart-workbook.patch) changes craft-docx and
+goes after all the others. A chart made in the program was saved with its data only in the chart part, which Word shows but does
+not let anyone change. The data are now also in a small workbook beside the part, as Word leaves
+them (`src/chart_book.rs`), and the part refers to its cells. Such a chart is still read back into
+the model only when the part is exactly what would be written, and so is one saved before this.
+
 ### Word documents in ODT
 
 [craft-libs-0.22-word-odt.patch](craft-libs-0.22-word-odt.patch) changes craft-flow and craft-odf.
@@ -470,8 +478,8 @@ text that doesn't turn with its shape: change them together.
 
 ### Embedded files, controls and shadows of DOC files
 
-[craft-libs-0.22-doc-objects.patch](craft-libs-0.22-doc-objects.patch) changes craft-doc-binary. **Apply it
-after all the others.**
+[craft-libs-0.22-doc-objects.patch](craft-libs-0.22-doc-objects.patch) changes craft-doc-binary, on top of
+all the above.
 
 - The file, equation or control that an `EMBED` or `CONTROL` field names in the `ObjectPool` is kept with its
   picture as a DOCX keeps it: the `w:object` and its parts (`ole.rs`). The storage goes whole, without the
@@ -479,6 +487,27 @@ after all the others.**
 - Form fields saved by Word 97, with texts of one byte a character (`form.rs`).
 - Shadows of shapes and WordArt, as craft-docx reads them from VML. Shadows of pictures stay out.
 - `unread` no longer counts what is kept, nor an object that the file itself lacks.
+
+### List numbers of DOC files and WordArt
+
+[craft-libs-0.22-list-numbers-and-wordart.patch](craft-libs-0.22-list-numbers-and-wordart.patch) changes
+craft-doc-binary, craft-docx and craft-wordmodel, on top of all
+the above; it goes with the engine commits on
+the text after a list number and on WordArt: change them together.
+
+- What follows a number made in Word 6 (`w:legacy`): its least distance and its width, in DOC and DOCX.
+- The tab stop a DOC list level gives its number (`number_tab`), which was lost.
+- The letters of old WordArt (VML and DOC) take nothing from the document's default style, such as an indent
+  that cut a word in two. One filled with a pattern has the colour between the pattern's two.
+- The character styles of DOC text (`sprmCIstd`: links, strong, emphasis, the author's own) were dropped
+  (`run_props`). The links of a contents table are plain in DOC too, as the DOCX reader already had it: that
+  rule is now `Document::unstyle_toc_links`.
+
+### Outlines of DOC shapes that older versions don't have
+
+[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary. **Apply it
+last.** Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
+drawn as a rectangle. It is now read as the shapes of no type are (`draw`).
 
 ## Historical: WordCraft 0.17.0
 

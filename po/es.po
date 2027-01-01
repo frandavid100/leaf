@@ -5026,6 +5026,108 @@ msgstr "Protegido con contraseña"
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
 
+msgid "Select a chart"
+msgstr "Selecciona un gráfico"
+
+msgid "Category {number}"
+msgstr "Categoría {number}"
+
+msgid "Series {number}"
+msgstr "Serie {number}"
+
+msgid "Insert Chart"
+msgstr "Insertar gráfico"
+
+msgid "Edit Chart"
+msgstr "Editar gráfico"
+
+msgid "Stacked Columns"
+msgstr "Columnas apiladas"
+
+msgid "Bars"
+msgstr "Barras"
+
+msgid "Stacked Bars"
+msgstr "Barras apiladas"
+
+msgid "Lines"
+msgstr "Líneas"
+
+msgid "Areas"
+msgstr "Áreas"
+
+msgid "Pie"
+msgstr "Circular"
+
+msgid "Doughnut"
+msgstr "Anillo"
+
+msgid "Scatter"
+msgstr "Dispersión"
+
+msgid "Edit Chart…"
+msgstr "Editar gráfico…"
+
+msgid "Size and Position…"
+msgstr "Tamaño y posición…"
+
+msgid "Delete Chart"
+msgstr "Eliminar gráfico"
+
+msgid "Name of series {column}"
+msgstr "Nombre de la serie {column}"
+
+msgid "Value {number} of series {column}"
+msgstr "Valor {number} de la serie {column}"
+
+msgid "Insert Row"
+msgstr "Insertar fila"
+
+msgid "Insert Column"
+msgstr "Insertar columna"
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Legend"
+msgstr "Leyenda"
+
+msgid "Show Values"
+msgstr "Mostrar los valores"
+
+msgid "This chart has too much data to edit here. You can change the rest."
+msgstr "Este gráfico tiene demasiados datos para editarlos aquí. Puedes cambiar lo demás."
+
+msgid "The marked cell is not a number."
+msgstr "La celda marcada no es un número."
+
+msgid "This type of chart shows only the first column of values."
+msgstr "Este tipo de gráfico solo muestra la primera columna de valores."
+
+msgid "The first column has the horizontal position of each point."
+msgstr "La primera columna tiene la posición horizontal de cada punto."
+
+msgid "You can paste cells from a spreadsheet. The last row and column are for new data."
+msgstr "Puedes pegar celdas de una hoja de cálculo. La última fila y la última columna son para datos nuevos."
+
+msgid "Chart"
+msgstr "Gráfico"
+
+msgid "Insert Chart…"
+msgstr "Insertar gráfico…"
+
+msgid "As in the Document"
+msgstr "Como en el documento"
+
+msgid "The data of this chart cannot be changed here. You can change the rest."
+msgstr "Los datos de este gráfico no se pueden cambiar aquí. Puedes cambiar lo demás."
+
+msgid "These data come from another file. If you change them, the chart will no longer follow that file."
+msgstr "Estos datos vienen de otro archivo. Si los cambias, el gráfico dejará de depender de ese archivo."
+
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr "Tabla, filas: {rows}, columnas: {columns}"
 

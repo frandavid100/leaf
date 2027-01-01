@@ -5045,6 +5045,108 @@ msgstr "Password Protected"
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
 
+msgid "Select a chart"
+msgstr "Select a chart"
+
+msgid "Category {number}"
+msgstr "Category {number}"
+
+msgid "Series {number}"
+msgstr "Series {number}"
+
+msgid "Insert Chart"
+msgstr "Insert Chart"
+
+msgid "Edit Chart"
+msgstr "Edit Chart"
+
+msgid "Stacked Columns"
+msgstr "Stacked Columns"
+
+msgid "Bars"
+msgstr "Bars"
+
+msgid "Stacked Bars"
+msgstr "Stacked Bars"
+
+msgid "Lines"
+msgstr "Lines"
+
+msgid "Areas"
+msgstr "Areas"
+
+msgid "Pie"
+msgstr "Pie"
+
+msgid "Doughnut"
+msgstr "Doughnut"
+
+msgid "Scatter"
+msgstr "Scatter"
+
+msgid "Edit Chart…"
+msgstr "Edit Chart…"
+
+msgid "Size and Position…"
+msgstr "Size and Position…"
+
+msgid "Delete Chart"
+msgstr "Delete Chart"
+
+msgid "Name of series {column}"
+msgstr "Name of series {column}"
+
+msgid "Value {number} of series {column}"
+msgstr "Value {number} of series {column}"
+
+msgid "Insert Row"
+msgstr "Insert Row"
+
+msgid "Insert Column"
+msgstr "Insert Column"
+
+msgid "Preview"
+msgstr "Preview"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Legend"
+msgstr "Legend"
+
+msgid "Show Values"
+msgstr "Show Values"
+
+msgid "This chart has too much data to edit here. You can change the rest."
+msgstr "This chart has too much data to edit here. You can change the rest."
+
+msgid "The marked cell is not a number."
+msgstr "The marked cell is not a number."
+
+msgid "This type of chart shows only the first column of values."
+msgstr "This type of chart shows only the first column of values."
+
+msgid "The first column has the horizontal position of each point."
+msgstr "The first column has the horizontal position of each point."
+
+msgid "You can paste cells from a spreadsheet. The last row and column are for new data."
+msgstr "You can paste cells from a spreadsheet. The last row and column are for new data."
+
+msgid "Chart"
+msgstr "Chart"
+
+msgid "Insert Chart…"
+msgstr "Insert Chart…"
+
+msgid "As in the Document"
+msgstr "As in the Document"
+
+msgid "The data of this chart cannot be changed here. You can change the rest."
+msgstr "The data of this chart cannot be changed here. You can change the rest."
+
+msgid "These data come from another file. If you change them, the chart will no longer follow that file."
+msgstr "These data come from another file. If you change them, the chart will no longer follow that file."
+
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr "Table, rows: {rows}, columns: {columns}"
 

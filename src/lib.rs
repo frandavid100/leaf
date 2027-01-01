@@ -338,6 +338,7 @@ pub mod search;
 
 pub mod navigation;
 
+pub mod charts;
 pub mod dictionaries;
 pub mod document_properties;
 pub mod drawings;

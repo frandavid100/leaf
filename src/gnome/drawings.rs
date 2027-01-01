@@ -107,18 +107,28 @@ fn number(
     row
 }
 
+/// The options of the selected shape, or the size and place of the selected chart.
 pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
-    let (old, fills) = match ui.current.borrow().as_ref() {
+    let (old, fills, is_shape) = match ui.current.borrow().as_ref() {
         Some(doc) => match drawings::look(&doc.session) {
-            Some(look) => (look, drawings::can_fill(&doc.session)),
+            Some(look) => (
+                look,
+                drawings::can_fill(&doc.session),
+                drawings::shape(&doc.session).is_some(),
+            ),
             None => return,
         },
         None => return,
     };
-    let dialog = preferences_dialog(wordcraft_gnome::t!("Shape Options"));
+    let title = if is_shape {
+        wordcraft_gnome::t!("Shape Options")
+    } else {
+        wordcraft_gnome::t!("Size and Position")
+    };
+    let dialog = preferences_dialog(title);
     dialog.set_search_enabled(false);
     dialog.set_widget_name("shape-options");
-    let page = panel_page(&dialog, wordcraft_gnome::t!("Shape Options"));
+    let page = panel_page(&dialog, title);
     let fill = fills.then(|| {
         ColorRows::new(
             &panel_group(&page, ""),
@@ -143,7 +153,15 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         (0.5, 72., 0.5),
         old.stroke_width,
     );
-    let group = panel_group(&page, wordcraft_gnome::t!("Size and Position"));
+    group.set_visible(is_shape);
+    let group = panel_group(
+        &page,
+        if is_shape {
+            wordcraft_gnome::t!("Size and Position")
+        } else {
+            ""
+        },
+    );
     let width = number(
         &group,
         &units::label(wordcraft_gnome::t!("Width")),
@@ -168,6 +186,7 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         (0., 359.9, 1.),
         old.rotation,
     );
+    rotation.set_visible(is_shape);
     let wraps = [
         (Wrap::Inline, wordcraft_gnome::t!("In Line with the Text")),
         (Wrap::Square, wordcraft_gnome::t!("Text Around It")),
@@ -206,8 +225,12 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                     Some(fill) => fill.value(),
                     None => old.fill.clone(),
                 },
-                stroke: stroke.value(),
-                stroke_width: value(&thickness, old.stroke_width, 1.),
+                stroke: if is_shape { stroke.value() } else { None },
+                stroke_width: if is_shape {
+                    value(&thickness, old.stroke_width, 1.)
+                } else {
+                    old.stroke_width
+                },
                 width: value(&width, old.width, units::points()),
                 height: value(&height, old.height, units::points()),
                 rotation: value(&rotation, old.rotation, 1.),

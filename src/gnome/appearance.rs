@@ -118,6 +118,11 @@ splitbutton.leaf-format-split > button { border-top-right-radius: 0; border-bott
       .format-popover .size-controls spinbutton { background: transparent; box-shadow: none; border: none; }
       .format-popover .size-controls spinbutton text { background: transparent; }
       .format-popover .size-controls button { background: transparent; box-shadow: none; border: none; }
+      .chart-preview { background: white; }
+      .chart-data entry { border-radius: 0; background: none; box-shadow: none; min-height: 30px; padding: 0 8px; border-right: 1px solid alpha(@window_fg_color, 0.1); border-bottom: 1px solid alpha(@window_fg_color, 0.1); }
+      .chart-data entry.chart-head { background: alpha(@window_fg_color, 0.05); font-weight: bold; }
+      .chart-data entry:focus-within { outline: 2px solid @accent_color; outline-offset: -2px; }
+      .chart-data entry.error { background: alpha(@error_color, 0.18); }
       .word-counter { border-radius: 99px; padding: 4px 14px; font-weight: normal; }
       .page-indicator, .zoom-value, .word-counter { font-feature-settings: 'tnum'; }
     ");

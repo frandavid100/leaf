@@ -165,6 +165,7 @@ pub(super) fn direct(group: &str, id: &str) -> bool {
                     | "fields"
                     | "breaks"
                     | "shape"
+                    | "chart"
                     | "note"
                     | "headers"
                     | "bookmark"

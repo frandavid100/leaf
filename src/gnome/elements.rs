@@ -197,6 +197,7 @@ impl ElementsPanel {
             "image" => wordcraft_gnome::t!("Image"),
             "toc" => wordcraft_gnome::t!("Table of Contents"),
             "shape" => wordcraft_gnome::t!("Text Box or Shape"),
+            "chart" => wordcraft_gnome::t!("Chart"),
             "note" => wordcraft_gnome::t!("Note"),
             "headers" => wordcraft_gnome::t!("Header and Footer"),
             "breaks" => wordcraft_gnome::t!("Break"),

@@ -254,7 +254,14 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             font: (!p.art_font.is_empty()).then(|| p.art_font.chars().take(100).collect()),
             bold: p.art_bold,
             italic: p.art_italic,
-            color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
+            color: (p.filled != Some(false)).then(|| {
+                let ink = p.fill_color.unwrap_or(Rgb::WHITE);
+                // A pattern: letters have one colour, halfway between its two, so that what is
+                // under them (a draft's text) still reads as it does through the pattern.
+                let back = if p.fill_type == 1 { p.fill_back.unwrap_or(Rgb::WHITE) } else { ink };
+                let mid = |a: u8, b: u8| u8::midpoint(a, b);
+                Rgb(mid(ink.0, back.0), mid(ink.1, back.1), mid(ink.2, back.2))
+            }),
             outline,
             shadow: shadow(p),
         };
@@ -292,6 +299,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             figures = p.path.figures()?;
             ShapeKind::Freeform
         }
+        // How Word keeps a shape older versions don't have, such as a six-pointed star.
+        100 => {
+            figures = p.path.figures().unwrap_or_default();
+            if figures.is_empty() { ShapeKind::Rectangle } else { ShapeKind::Freeform }
+        }
         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
     };
     if story.is_some() && kind == ShapeKind::Rectangle {
@@ -315,7 +327,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         }
     }
     let (mut freeform, preset) = shape.own.unzip();
-    if sp.spt == 0 {
+    if sp.spt == 0 || !figures.is_empty() {
         let [l, t, r, btm] = p.path.space.map(f64::from);
         let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
         freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));

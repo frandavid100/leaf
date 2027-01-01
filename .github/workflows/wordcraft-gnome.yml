@@ -393,7 +393,7 @@ jobs:
     - name: Verify WordCraft boundary for this performance audit
       if: ${{ matrix.group == 'documents' && (contains(github.event.head_commit.message, '[perf-candidate]') || contains(github.event.pull_request.title, '[perf-candidate]'))
         }}
-      run: git diff --exit-code b88e584cbb2d050862e3e4460e7cf1e024132f5c -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
+      run: git diff --exit-code eba27bccae2846cfeecd6cc53edfe7bc57a46f71 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
     - name: Verify alpha18 text, theme, navigation and table pointer controls
       run: |
         set -o pipefail
@@ -500,6 +500,13 @@ jobs:
         set -o pipefail
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/drawings48-key-test.sh 2>&1 | tee "drawings48-$language.log"
+        done
+    - name: Verify charts
+      if: ${{ matrix.group == 'text' }}
+      run: |
+        set -o pipefail
+        for language in en es; do
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/charts03-ui-test.sh 2>&1 | tee "charts03-$language.log"
         done
     - name: Verify forms and restricted documents
       if: ${{ matrix.group == 'text' }}
@@ -655,11 +662,11 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code b88e584cbb2d050862e3e4460e7cf1e024132f5c -- craft-i18n.rev vendor patches
+        git diff --exit-code eba27bccae2846cfeecd6cc53edfe7bc57a46f71 -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='b88e584cbb2d050862e3e4460e7cf1e024132f5c'
+        base='eba27bccae2846cfeecd6cc53edfe7bc57a46f71'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])

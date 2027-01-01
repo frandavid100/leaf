@@ -13,7 +13,7 @@ supported runtime. Other standard symbols are supplied by GTK/Adwaita.
 `font-size-symbolic.svg` and `text-color-symbolic.svg` are original 16-pixel
 symbols created for Leaf under the same terms.
 
-The six `element-*` symbols (shape, note, headers, break, contents and equation) are
+The seven `element-*` symbols (shape, chart, note, headers, break, contents and equation) are
 original 16-pixel symbols created for Leaf under the same terms, for the elements of the
 bottom toolbar.
 `drop-cap-symbolic.svg` is another one, made in the same way.

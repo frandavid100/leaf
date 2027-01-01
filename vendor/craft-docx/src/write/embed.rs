@@ -485,13 +485,20 @@ impl super::Writer<'_> {
     /// related from the story part through `rels`.
     pub(super) fn chart_graphic(&mut self, spec: &craft_wordmodel::chart::ChartSpec, rels: &mut PartRels) -> String {
         let name = self.embeds.fresh("word/charts/chart", ".xml");
-        let (xml, cut) = crate::chart_spec::chart_part(spec);
+        let (xml, book, cut) = crate::chart_spec::chart_part(spec);
         if cut && !self.embeds.chart_cut {
             self.embeds.chart_cut = true;
             log::warn!("docx: a chart has more series or points than a chart part holds; the rest are left out of the file");
         }
         let bytes = xml.into_bytes();
-        self.embeds.parts.push((name.clone(), bytes, crate::chart_spec::CHART_CT.to_string(), PartRels::default()));
+        let mut links = PartRels::default();
+        if let Some(book) = book {
+            let part = self.embeds.fresh("word/embeddings/Microsoft_Excel_Sheet", ".xlsx");
+            let id = links.add(crate::chart_book::BOOK_REL, &relative(&name, &part), false);
+            debug_assert_eq!(id, crate::chart_spec::BOOK_ID);
+            self.embeds.parts.push((part, book, crate::chart_book::BOOK_CT.to_string(), PartRels::default()));
+        }
+        self.embeds.parts.push((name.clone(), bytes, crate::chart_spec::CHART_CT.to_string(), links));
         let id = rels.add(crate::package::rt::CHART, &relative(STORY_PART, &name), false);
         let mut w = xml::W::default();
         w.open("a:graphic", &[("xmlns:a", "http://schemas.openxmlformats.org/drawingml/2006/main")]);

@@ -32,6 +32,9 @@ unsafe extern "C" {
         n: std::ffi::c_ulong,
     ) -> *mut c_char;
 }
+unsafe extern "C" {
+    fn localeconv() -> *const *const c_char;
+}
 static CATALOG: OnceLock<HashMap<&'static str, String>> = OnceLock::new();
 fn directory() -> std::path::PathBuf {
     if let Some(p) = std::env::var_os("LEAF_LOCALEDIR") {
@@ -61,6 +64,21 @@ pub fn init() {
         );
     });
     catalog();
+}
+/// What the person's region puts before the decimals of a number.
+pub fn decimal_separator() -> char {
+    static SEPARATOR: OnceLock<char> = OnceLock::new();
+    *SEPARATOR.get_or_init(|| {
+        // SAFETY: the first field of `lconv` is the decimal point, in every C library.
+        let text = unsafe {
+            let conventions = localeconv();
+            if conventions.is_null() || (*conventions).is_null() {
+                return '.';
+            }
+            CStr::from_ptr(*conventions).to_bytes()
+        };
+        if text == b"," { ',' } else { '.' }
+    })
 }
 /// The libraries of a Mac package come from Homebrew and look for their own translations in the
 /// folder where Homebrew keeps them, which other Macs lack: without this the application menu and

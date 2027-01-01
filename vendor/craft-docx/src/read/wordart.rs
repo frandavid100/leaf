@@ -4,7 +4,8 @@
 
 use craft_wordmodel::effects::{Glow, Shadow};
 use craft_wordmodel::para::Paragraph;
-use craft_wordmodel::props::{CharProps, Rgb, TextColor, VAlign};
+use craft_wordmodel::props::{CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
+use craft_wordmodel::styles::StyleSheet;
 use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
 use craft_wordmodel::{Document, PartKind, para_block};
 
@@ -134,14 +135,15 @@ impl WordArt<'_> {
     /// has neither fill nor outline of its own, as the letters are the art.
     pub fn add(self, doc: &mut Document, w: f32, h: f32) -> u32 {
         // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
-        // line to fit its width, as a line that wrapped would be cut off with the box.
+        // line to fit its width even in capitals (an em a letter), as a line that wrapped would be
+        // stretched over the box as two.
         let lines = self.text.lines().count().max(1) as f32;
         let longest = self.text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
         let props = CharProps {
             font: self.font,
             bold: self.bold.then_some(true),
             italic: self.italic.then_some(true),
-            size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+            size: Some(((h * 0.75 / lines).min(w / longest) * 2.0).floor().clamp(4.0, 400.0) / 2.0),
             // Letters with an outline and no fill colour named have VML's own, white.
             color: self.color.or(self.outline.is_some().then_some(Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
             // The letters have the outline and cast the shadow, as the box has neither.
@@ -149,13 +151,46 @@ impl WordArt<'_> {
                 .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
             ..CharProps::default()
         };
-        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(self.text, props))]);
+        let (para, chr) = plain_format(&doc.styles, props);
+        let mut text = Paragraph::with_text(self.text, chr);
+        text.props = para;
+        let id = doc.add_part(PartKind::TextBox, vec![para_block(text)]);
         if let Some(part) = doc.parts.get_mut(&id) {
             part.body.anchor = VAlign::Center;
             part.body.inset = Some([0; 4]);
         }
         id
     }
+}
+
+/// VML's letters aren't a paragraph of the document: what its default style would give them and
+/// moves or changes them (an indent narrows their line, and a word cut in two loses its end) is
+/// undone. Nothing is added for a default style without any of it.
+fn plain_format(styles: &StyleSheet, chr: CharProps) -> (ParaProps, CharProps) {
+    let (p, c) = (styles.resolve_para(&ParaProps::default()), styles.resolve_char(None, &CharProps::default()));
+    let zero = |v: f32| (v != 0.0).then_some(0.0);
+    let single = LineSpacing::Multiple(1.0);
+    let para = ParaProps {
+        indent_left: zero(p.indent_left),
+        indent_right: zero(p.indent_right),
+        indent_first: zero(p.indent_first),
+        space_before: zero(p.space_before),
+        space_after: zero(p.space_after),
+        line_spacing: (p.line_spacing != single).then_some(single),
+        ..ParaProps::default()
+    };
+    let off = |own: Option<bool>, style: bool| own.or(style.then_some(false));
+    let chr = CharProps {
+        bold: off(chr.bold, c.bold),
+        italic: off(chr.italic, c.italic),
+        caps: off(None, c.caps),
+        small_caps: off(None, c.small_caps),
+        spacing: zero(c.spacing),
+        scale: (c.scale != 100.0).then_some(100.0),
+        position: zero(c.position),
+        ..chr
+    };
+    (para, chr)
 }
 
 /// How the WordArt shape `spt` (`o:spt`, MSOSPT) bends its text, as a DrawingML warp.
@@ -207,3 +242,26 @@ const VML_TEXT_WARPS: [&str; 40] = [
     "textCanUp",
     "textCanDown",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    use craft_wordmodel::Block;
+
+    #[test]
+    fn vml_letters_take_nothing_from_the_default_style() {
+        let mut doc = Document::default();
+        let normal = Arc::make_mut(&mut doc.styles).get_mut("Normal").expect("the default style");
+        normal.para.indent_left = Some(54.0);
+        normal.para.space_after = Some(12.0);
+        normal.chr.spacing = Some(3.0);
+        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None };
+        let id = art.add(&mut doc, 200.0, 40.0);
+        let Some(Block::Para(p)) = doc.parts[&id].blocks.first().map(|b| &**b) else { panic!("no paragraph") };
+        let (para, chr) = (doc.styles.resolve_para(&p.props), doc.styles.resolve_char(None, &p.runs[0].props));
+        assert_eq!((para.indent_left, para.space_after, chr.spacing), (0.0, 0.0, 0.0));
+        assert_eq!(p.props.indent_right, None, "nothing is written that the style doesn't give");
+    }
+}

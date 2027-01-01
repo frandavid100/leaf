@@ -375,6 +375,10 @@ fn write_level(w: &mut W, i: usize, l: &Level, bullets: &[&BulletPicture]) {
     if let Some(id) = l.picture.as_ref().and_then(|p| bullets.iter().position(|b| *b == p)) {
         w.val("w:lvlPicBulletId", &id.to_string());
     }
+    if let Some([width, space]) = l.legacy.filter(|v| v.iter().all(|v| v.is_finite())) {
+        let of = |v: f32| crate::units::twips(v.clamp(0.0, 1584.0));
+        w.empty("w:legacy", &[("w:legacy", "1"), ("w:legacySpace", &of(space)), ("w:legacyIndent", &of(width))]);
+    }
     w.val("w:lvlJc", props::align_val(l.align));
     w.open("w:pPr", &[]);
     if let Some(t) = l.tab.filter(|t| t.is_finite()) {
