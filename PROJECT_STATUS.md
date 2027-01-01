@@ -3,8 +3,8 @@
 ## 01/01/2027 — the save question and the language on a Mac, after beta.3
 
 - On a Mac the window that asks about unsaved changes comes to the front first
-  (`windows::bring_to_ask`). Before, when quitting with another window in front, the keys could
-  stay without an owner. Other systems are not touched.
+  (`windows::bring_to_ask`), also before other applications. Before, when quitting from behind, the
+  keys could go elsewhere. Other systems are not touched.
 - The texts of the interface follow the language that System Settings keeps for Leaf alone because
   libintl reads it. New documents (language, paper) and the units (inches or centimetres) only read
   the variables of Linux, which Finder doesn't set: every Mac got American English and Letter.

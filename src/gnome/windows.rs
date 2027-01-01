@@ -315,10 +315,12 @@ pub(super) fn quit() {
     }
 }
 
-/// On a Mac the keys stay with the window in front, or with nobody when it closes, and not with
-/// the one that asks. Other systems move them by themselves.
-pub(super) fn bring_to_ask(window: &ApplicationWindow) {
-    if cfg!(target_os = "macos") {
-        window.present();
+/// On a Mac the keys stay with the window in front, be it Leaf's or another application's, and
+/// not with the one that asks. Other systems move them by themselves.
+pub(super) fn bring_to_ask(_window: &ApplicationWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        _window.present();
+        updates::come_forward();
     }
 }
