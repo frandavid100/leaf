@@ -64,6 +64,7 @@ jobs:
       - name: Check translations and native build
         run: |
           python3 tools/update_translations.py --check --compile
+          cargo test --locked --no-fail-fast
           cargo build --release --locked --features gui --bin wordcraft-gnome
       - name: Create, relocate, and smoke-test Apple Silicon app
         run: |
@@ -126,7 +127,7 @@ jobs:
 
           The bundle is ad-hoc signed but **not Apple notarized**. If macOS blocks it, open System Settings → Privacy & Security and select Open Anyway for Leaf. Do not bypass security warnings for untrusted downloads.
 
-          **What was checked:** on a GitHub Mac, the build, its Rust tests, the package and its libraries, and the packaged app itself: writing, formatting and saving a document with the keyboard, the application menu, quitting, and opening documents as Finder does. File dialogs, fonts, copying from other applications and printing remain unverified. Work on copies of your documents, and report issues on GitHub.
+          **What was checked:** on a GitHub Mac, the build, its Rust tests, the package and its libraries, and the packaged app itself: updating an older copy, writing, formatting and saving a document with the keyboard, the application menu, quitting, and opening documents as Finder does. File dialogs, fonts, copying from other applications and printing remain unverified. Work on copies of your documents, and report issues on GitHub.
 
           Linux and Windows releases are unaffected. GPL-3.0-or-later; third-party components retain their respective licenses.
           NOTES

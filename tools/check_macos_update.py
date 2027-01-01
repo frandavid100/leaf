@@ -122,10 +122,12 @@ def main():
     subprocess.run(["defaults", "delete", DOMAIN], check=False, capture_output=True)
     run("defaults", "write", DOMAIN, "AppleLanguages", "-array", "es")
     spanish = ["--env=LANG=es_ES.UTF-8", "--env=LC_ALL=es_ES.UTF-8", "--env=LANGUAGE=es"]
+    # Also for the copy that Sparkle opens: with OpenGL these Macs take long to draw.
+    run("launchctl", "setenv", "GSK_RENDERER", "cairo")
     try:
         # It looks for new versions by itself, and refuses one with a wrong signature.
         offer(bad)
-        run("open", "--stderr", folder / "messages", "--env", "GSK_RENDERER=cairo", *spanish, "-a", old, document)
+        run("open", "--stderr", folder / "messages", *spanish, "-a", old, document)
         time.sleep(30)
         click("Instalar actualización")
         time.sleep(15)
@@ -169,6 +171,7 @@ def main():
         time.sleep(15)
         keys.picture("updated")
     finally:
+        run("launchctl", "unsetenv", "GSK_RENDERER")
         if (folder / "messages").exists():
             print("MESSAGES", (folder / "messages").read_text()[-4000:], flush=True)
         subprocess.run(["pkill", "-x", "leaf-bin"], check=False)

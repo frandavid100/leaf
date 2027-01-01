@@ -102,15 +102,10 @@ extern "C" fn keyboard_leaves(_: Id, _: Id, _: Id, _: Id, _: Id) {
             let class = objc_getClass(c"NSApplication".as_ptr());
             let app = send!(class, c"sharedApplication" => Id);
             let key = send!(app, c"keyWindow" => Id);
-            let (active, modal) = (
-                send!(app, c"isActive" => i8) != 0,
-                send!(app, c"modalWindow" => Id),
-            );
-            eprintln!(
-                "DEBUG active {active} key {key:?} {} modal {modal:?}",
-                send!(key, c"isVisible" => i8)
-            );
-            active && modal.is_null() && send!(key, c"isVisible" => i8) == 0
+            // A `nil` window isn't visible either.
+            send!(app, c"isActive" => i8) != 0
+                && send!(app, c"modalWindow" => Id).is_null()
+                && send!(key, c"isVisible" => i8) == 0
         };
         let app = gio::Application::default().and_downcast::<Application>();
         let window = app
