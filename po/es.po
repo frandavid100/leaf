@@ -5235,3 +5235,24 @@ msgstr "Esta notación no puede expresar todo lo que tiene esta ecuación."
 
 msgid "Summation"
 msgstr "Sumatorio"
+
+msgid "Table, rows: {rows}, columns: {columns}"
+msgstr "Tabla, filas: {rows}, columnas: {columns}"
+
+msgid "Row {row}, column {column}"
+msgstr "Fila {row}, columna {column}"
+
+msgid "Outside the table"
+msgstr "Fuera de la tabla"
+
+msgid "Selected cells: {count}"
+msgstr "Celdas seleccionadas: {count}"
+
+msgid "Heading level {level}"
+msgstr "Título de nivel {level}"
+
+msgid "On"
+msgstr "Activado"
+
+msgid "Off"
+msgstr "Desactivado"

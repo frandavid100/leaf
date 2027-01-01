@@ -198,6 +198,7 @@ pub(super) fn refresh_overlay_layers(ui: &Rc<Ui>) {
 pub(super) fn refresh_format_controls(ui: &Rc<Ui>) {
     let _perf = perf_scope("leaf.refresh_format_controls");
     let state = selection_character(ui);
+    ui.document_box.sync_format(ui, &state);
     if let Some(doc) = ui.current.borrow().as_ref() {
         ui.undo_button.set_sensitive(doc.session.can_undo());
         ui.redo_button

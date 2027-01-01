@@ -682,6 +682,7 @@ pub(super) fn install_annotations(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc
     scroll.set_widget_name("comments-panel");
     scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     scroll.set_child(Some(&content));
+    accessible_name(&scroll, wordcraft_gnome::t!("Bookmarks and Comments"));
     ui.navigation_pages.add_named(&scroll, Some("annotations"));
     let panel = Rc::new(AnnotationPanel {
         ui: Rc::downgrade(ui),

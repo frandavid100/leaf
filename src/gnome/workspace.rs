@@ -454,6 +454,10 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
     page.add(&proofing);
     dialog.add(&page);
     toolbar_preferences::add(&dialog);
+    // The dialog itself has no children until it is shown.
+    if let Some(content) = dialog.child() {
+        icons::keep(&content, parent.scale_factor());
+    }
     dialog.present(Some(parent));
     dialog
 }
