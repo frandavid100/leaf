@@ -170,6 +170,45 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         .await;
         ready("bibliography").await;
 
+        // The citation at the caret is changed in the same dialog.
+        assert!(tools_change(&ui, |s| {
+            for off in 0..200 {
+                s.run(
+                    "caret.set",
+                    &serde_json::json!({"pos": {"block": 0, "off": off}}),
+                )
+                .map_err(|e| e.to_string())?;
+                if citations::at_caret(s).is_some() {
+                    return Ok(());
+                }
+            }
+            Err("no citation in the first paragraph".into())
+        }));
+        let edited = dialog(&window, "edit-citation").await;
+        let chosen: Vec<bool> = checks(&edited).iter().map(|c| c.is_active()).collect();
+        assert_eq!(chosen, [true, false]);
+        let mut pages = None;
+        insert48_checks::find_all(
+            &find_widget(&edited, "citation-sources").unwrap(),
+            &mut |widget| {
+                if let Some(entry) = widget
+                    .downcast_ref::<gtk::Entry>()
+                    .filter(|e| WidgetExt::is_visible(*e))
+                {
+                    pages = Some(entry.clone());
+                }
+            },
+        );
+        pages
+            .expect("the pages of the chosen source")
+            .set_text("45");
+        ready("edit").await;
+        let paged = preview(&edited);
+        assert!(paged.contains("45"), "{paged}");
+        click(&edited, "citation-apply");
+        closed(&window).await;
+        assert!(body(&ui).contains(&paged), "{}", body(&ui));
+
         // The panel of the element: what can be done, and the style.
         let panel = ui.elements.borrow().as_ref().unwrap().clone();
         panel.show("cite");

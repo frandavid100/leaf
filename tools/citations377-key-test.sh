@@ -19,7 +19,7 @@ wait_for() {
 }
 "${command[@]}" --citations377-ui-test > "$log" 2>&1 &
 pid=$!
-for step in form article several bibliography panel numbered sources; do
+for step in form article several bibliography edit panel numbered sources; do
   wait_for "CITATIONS377_READY $step$"; shot "citations-$step"
 done
 wait_for CITATIONS377_UI_OK
