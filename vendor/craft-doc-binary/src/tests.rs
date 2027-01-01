@@ -11,6 +11,7 @@ mod drawing;
 mod encrypted;
 mod formatting;
 mod metadata;
+mod ole;
 mod section_page_numbers;
 mod word6;
 
@@ -968,7 +969,7 @@ fn paragraph_props_and_heading_style() {
     let heading = doc.styles.styles.iter().find(|s| s.name == "Heading 1").expect("style");
     assert_eq!(heading.para.align, Some(craft_wordmodel::props::Align::Center));
     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
-    assert_eq!(p0.props.style.as_deref(), Some("Heading 1"));
+    assert_eq!(p0.props.style.as_deref(), Some("Heading1"));
     assert_eq!(heading.para.outline_level, Some(0));
     let p1 = doc.body.get(1).and_then(|b| b.as_para()).expect("para");
     assert_eq!(p1.props.indent_left, Some(36.0)); // 720 twips = 36pt
@@ -3898,7 +3899,7 @@ fn a_long_hyperlink_over_a_long_result_is_one_linked_run() {
         instr: format!("HYPERLINK \"http://{target}\""),
         sep: Some(result),
         hide_from: None,
-        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
+        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(), object: super::FieldObject::None,
     };
     let work = super::Work::new(u64::MAX);
     super::finish_field(&mut super::ParaBuild::default(), f, &work);
@@ -3918,7 +3919,7 @@ fn hyperlink_target_copies_are_charged_to_the_work_budget() {
         instr: format!("HYPERLINK \"{}\"", "u".repeat(100)),
         sep: Some(result),
         hide_from: None,
-        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
+        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(), object: super::FieldObject::None,
     };
     let mut pb = super::ParaBuild::default();
     let budget = super::Work::new(10_000);
@@ -4058,7 +4059,7 @@ fn field_results_keep_their_text_and_runs() {
     {
         result.push(c, p);
     }
-    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() };
+    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new(), object: super::FieldObject::None };
     let mut pb = super::ParaBuild::default();
     super::finish_field(&mut pb, f, &super::Work::new(u64::MAX));
     assert_eq!(pb.text, "a\u{e9}\u{20ac}bc");

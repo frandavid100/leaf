@@ -329,7 +329,7 @@ msgstr ""
 msgid "Automatic Color"
 msgstr ""
 
-#: src/gnome/menus.rs:748 src/gnome/navigation.rs:1051 src/navigation.rs:331 src/toolbar.rs:341
+#: src/gnome/menus.rs:748 src/gnome/navigation.rs:1051 src/navigation.rs:329 src/toolbar.rs:341
 msgid "Automatic Fields"
 msgstr ""
 
@@ -545,7 +545,7 @@ msgstr ""
 msgid "Capitalize the first word of a sentence"
 msgstr ""
 
-#: src/navigation.rs:329
+#: src/navigation.rs:327
 msgid "Caption"
 msgstr ""
 
@@ -725,7 +725,7 @@ msgstr ""
 msgid "Choose a font family"
 msgstr ""
 
-#: src/navigation.rs:594
+#: src/navigation.rs:592
 msgid "Choose a heading outside a table."
 msgstr ""
 
@@ -1765,7 +1765,7 @@ msgstr ""
 msgid "Enclosed Characters"
 msgstr ""
 
-#: src/navigation.rs:315
+#: src/navigation.rs:313
 msgid "Endnote"
 msgstr ""
 
@@ -1833,7 +1833,7 @@ msgstr ""
 msgid "Equal"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:977 src/navigation.rs:323
+#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:977 src/navigation.rs:321
 msgid "Equation"
 msgstr ""
 
@@ -2069,7 +2069,7 @@ msgstr ""
 msgid "Footers"
 msgstr ""
 
-#: src/gnome/menus.rs:974 src/navigation.rs:313 src/toolbar.rs:334
+#: src/gnome/menus.rs:974 src/navigation.rs:311 src/toolbar.rs:334
 msgid "Footnote"
 msgstr ""
 
@@ -2265,7 +2265,7 @@ msgstr ""
 msgid "Headings"
 msgstr ""
 
-#: src/navigation.rs:576
+#: src/navigation.rs:574
 msgid "Headings inside tables cannot be moved as sections."
 msgstr ""
 
@@ -2353,7 +2353,7 @@ msgstr ""
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/accessibility_check.rs:155 src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:208 src/gnome/elements.rs:221 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:309 src/toolbar.rs:193
+#: src/accessibility_check.rs:155 src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:208 src/gnome/elements.rs:221 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:307 src/toolbar.rs:193
 msgid "Image"
 msgstr ""
 
@@ -2949,7 +2949,7 @@ msgstr ""
 msgid "Line height multiplier"
 msgstr ""
 
-#: src/gnome/links.rs:59 src/gnome/menus.rs:973 src/navigation.rs:388
+#: src/gnome/links.rs:59 src/gnome/menus.rs:973 src/navigation.rs:386
 msgid "Link"
 msgstr ""
 
@@ -4509,7 +4509,7 @@ msgstr ""
 msgid "Section {number} of {count}"
 msgstr ""
 
-#: src/navigation.rs:612
+#: src/navigation.rs:610
 msgid "Sections cannot move across page-section breaks or while tracking changes. The document has been kept unchanged."
 msgstr ""
 
@@ -5109,7 +5109,7 @@ msgstr ""
 msgid "Table Width"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:209 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:327 src/toolbar.rs:217
+#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:209 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:325 src/toolbar.rs:217
 msgid "Table of Contents"
 msgstr ""
 
@@ -5121,7 +5121,7 @@ msgstr ""
 msgid "Table to Text"
 msgstr ""
 
-#: src/navigation.rs:296
+#: src/navigation.rs:294
 msgid "Table {number}"
 msgstr ""
 
@@ -5577,7 +5577,7 @@ msgstr ""
 msgid "There is already a file with this name."
 msgstr ""
 
-#: src/navigation.rs:500 src/tables.rs:57
+#: src/navigation.rs:498 src/tables.rs:57
 msgid "There is no table at this position"
 msgstr ""
 

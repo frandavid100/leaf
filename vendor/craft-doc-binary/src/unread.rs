@@ -9,7 +9,7 @@ pub struct Unread {
     pub pictures: usize,
     /// Freely drawn shapes, and the text of WordArt.
     pub shapes: usize,
-    /// Shadows, 3D and fills of several colours or with a picture.
+    /// Shadows of pictures, 3D and fills of several colours or with a picture.
     pub effects: usize,
     /// Fills with a pattern.
     pub patterns: usize,
@@ -40,7 +40,8 @@ impl Unread {
         if matches!(sp.spt, 24..=31 | 136..=175) && !crate::drawing::is_art(sp) {
             self.shapes += 1;
         }
-        if p.shadow || p.solid_3d {
+        // A picture's shadow, which the model has no place for.
+        if (p.shadow && p.pib.is_some()) || p.solid_3d {
             self.effects += 1;
         }
         if p.pib.is_none() && p.filled != Some(false) {

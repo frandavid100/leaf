@@ -90,6 +90,10 @@ pub struct TextBody {
     /// Word still shows each paragraph on one line; lines are laid out in the box's own width.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub no_wrap: bool,
+    /// Do not rotate text (`wps:bodyPr upright="1"`; a VML or `.doc` shape's text never turns):
+    /// the text stays upright when the shape is turned or flipped.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub upright: bool,
     /// The colour the shape's style gives its text (`wps:style/a:fontRef`): what automatic text
     /// colour means inside this box, instead of black. Text whose colour comes from its runs,
     /// styles or the document defaults keeps it (Word, observed with synthetic documents).

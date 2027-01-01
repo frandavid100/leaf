@@ -4,10 +4,13 @@ set -euo pipefail
 root=$(realpath deb-dependencies)
 mkdir -p "$root/lists/partial" "$root/cache/partial"
 test -s "$root/status"
-cat > "$root/sources.list" <<'EOF'
-deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://mirrors.edge.kernel.org/ubuntu stonking main universe
-deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://mirrors.edge.kernel.org/ubuntu stonking-updates main universe
-deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://mirrors.edge.kernel.org/ubuntu stonking-security main universe
+# Ubuntu's own server first, a mirror if it doesn't answer. Both are checked with Ubuntu's key.
+printf '%s\tpriority:%s\n' https://archive.ubuntu.com/ubuntu 1 \
+  https://mirrors.edge.kernel.org/ubuntu 2 > "$root/mirrors.list"
+cat > "$root/sources.list" <<EOF
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] mirror+file:$root/mirrors.list stonking main universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] mirror+file:$root/mirrors.list stonking-updates main universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] mirror+file:$root/mirrors.list stonking-security main universe
 EOF
 opts=(
   -o "Dir::State::status=$root/status"

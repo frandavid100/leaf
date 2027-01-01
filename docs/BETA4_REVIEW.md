@@ -24,7 +24,15 @@ shadow of boxes (about 45). How they were found: [REAL_DOCUMENTS](REAL_DOCUMENTS
 ## Memory
 
 Before publishing, the memory with the same documents is measured against beta.3: an average more than
-5 % higher blocks the release. The result is added here after publishing.
+5 % higher blocks the release. With the 13 documents of posy-ui's `tools/consumo`, opened five times
+each without a graphics card, beta.4 takes 140.5 MB on average and beta.3, 137.4: 2.2 % more. Every document
+takes 2 to 6 MB more, a blank page too. The cause is being looked for with issue
+[#414](https://github.com/frandavid100/leaf/issues/414).
+
+## Real documents and long sessions
+
+The 10,000 real documents open, save and reopen without a failure, and 1,459 of 1,542 DOCX have Word's number
+of pages. 500 long sessions, with 33,392 random edits, lost no text.
 
 ## Limits
 

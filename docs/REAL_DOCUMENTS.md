@@ -322,7 +322,7 @@ the figures of the [website](../site/README.md).
 
 What the counts of DOC files above don't include, in beta.3: many tables appear and are saved without the
 lines of their cells; numbers and bullets that come only from a paragraph's style are missing (190 files), and so
-are the right highlighter colors (367). The text is kept.
+are the right highlighter colors (367). The text is kept. Beta.4 corrects the three (see below).
 
 Of the 5,000 DOC, 838 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), shadows, 3D and gradients (91), patterns (7), equations (4)
@@ -358,3 +358,22 @@ change the document is kept now: where page borders are measured from and the pa
 the text shown over links (259), shadows of boxes (about 45) and text boxes that don't wrap (16). Still not
 kept: diagonal borders of cells (2 documents use them), and patterns of shading, saved as the plain colour
 they look like (about 135).
+
+## Styles and turned drawings of DOC files, 1/1/2027
+
+The 10,000 files again, after the fixes of that morning: nothing new is lost, and the DOC files that change
+something when saved and opened again go from 201 to 70, 53 of them only an empty field written more simply.
+The styles of Word keep their own names (137 files lost them), and the pieces of a group turned on their side,
+text in shapes turned or upside down, and numbers after the end of a section are where Word puts them.
+
+## Embedded files, controls and shadows of DOC files, 1/1/2027
+
+What Leaf says it can't keep of the 5,000 DOC goes from 423 files to 18. Embedded files (601 in 306 files),
+equations of older editors (74), controls and Word 97's form fields (672) and shadows (779) are in the
+DOCX that Leaf saves, as Word itself writes them. The bytes of each embedded file, and what each control
+stores, were compared with the original's: all the same. LibreOffice opens them as objects and controls.
+Six of the files have only a picture left: the object was already missing in them.
+
+Still left out: 37 patterns (7 files), 3 embedded files without a picture that can be read, 24 controls and
+form fields (3 files), 3D and textures (3 files) and 2 pictures. The 10,000 files again: no failure, the same
+pages, and the same differences after saving as before.

@@ -1,7 +1,7 @@
 # Leaf for Mac — experimental
 
-[Download 0.1.0-beta.3-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.3-macos.1),
-published on 1 January 2027. It is the same application as the Linux beta.3. Mac releases
+[Download 0.1.0-beta.4-macos.1](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.4-macos.1),
+published on 1 January 2027. It is the same application as the Linux beta.4. Mac releases
 are occasional, so a newer Linux version may exist.
 
 You need a Mac with an Apple chip (M1 or later) and macOS 15 or later. It does not run
