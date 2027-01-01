@@ -21,6 +21,14 @@ pub(super) fn history_button(redo: bool) -> (adw::SplitButton, gtk::Button, gtk:
         .unwrap()
         .downcast::<gtk::MenuButton>()
         .unwrap();
+    accessible_name(
+        &body,
+        if redo {
+            wordcraft_gnome::t!("Redo")
+        } else {
+            wordcraft_gnome::t!("Undo")
+        },
+    );
     (split, body, more)
 }
 pub(super) struct HistoryControls {

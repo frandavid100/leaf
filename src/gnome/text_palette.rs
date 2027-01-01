@@ -158,7 +158,7 @@ impl TextPalette {
             value.set_max_width_chars(28);
             content.append(&value);
             // Lower property rows have no navigation arrow.
-            open.set_child(Some(&content));
+            open.replace_label(Some(&content));
             open.set_widget_name(name);
             let row = gtk::Box::new(gtk::Orientation::Vertical, 0);
             row.set_widget_name(if name == "text-ink" {
@@ -773,6 +773,7 @@ impl TextPalette {
 fn decoration_row(title: &str, name: &str, style: &str) -> gtk::Button {
     let button = style_menu_button(title);
     button.set_widget_name(name);
+    accessible_name(&button, title);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let label = gtk::Label::new(Some(title));
     label.set_xalign(0.);
@@ -846,6 +847,6 @@ fn decoration_row(title: &str, name: &str, style: &str) -> gtk::Button {
     let selected = gtk::Image::from_icon_name("object-select-symbolic");
     selected.set_visible(false);
     row.append(&selected);
-    button.set_child(Some(&row));
+    button.replace_label(Some(&row));
     button
 }

@@ -5146,3 +5146,24 @@ msgstr "The data of this chart cannot be changed here. You can change the rest."
 
 msgid "These data come from another file. If you change them, the chart will no longer follow that file."
 msgstr "These data come from another file. If you change them, the chart will no longer follow that file."
+
+msgid "Table, rows: {rows}, columns: {columns}"
+msgstr "Table, rows: {rows}, columns: {columns}"
+
+msgid "Row {row}, column {column}"
+msgstr "Row {row}, column {column}"
+
+msgid "Outside the table"
+msgstr "Outside the table"
+
+msgid "Selected cells: {count}"
+msgstr "Selected cells: {count}"
+
+msgid "Heading level {level}"
+msgstr "Heading level {level}"
+
+msgid "On"
+msgstr "On"
+
+msgid "Off"
+msgstr "Off"
