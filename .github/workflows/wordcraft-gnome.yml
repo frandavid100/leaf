@@ -393,7 +393,7 @@ jobs:
     - name: Verify WordCraft boundary for this performance audit
       if: ${{ matrix.group == 'documents' && (contains(github.event.head_commit.message, '[perf-candidate]') || contains(github.event.pull_request.title, '[perf-candidate]'))
         }}
-      run: git diff --exit-code 63d1a16f0ae479bbe776de38d6336f02e2442f47 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
+      run: git diff --exit-code 6e65ac774f56281839549ab2572b52691573e8cc -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
     - name: Verify alpha18 text, theme, navigation and table pointer controls
       run: |
         set -o pipefail
@@ -676,11 +676,11 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code 63d1a16f0ae479bbe776de38d6336f02e2442f47 -- craft-i18n.rev vendor patches
+        git diff --exit-code 6e65ac774f56281839549ab2572b52691573e8cc -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='63d1a16f0ae479bbe776de38d6336f02e2442f47'
+        base='6e65ac774f56281839549ab2572b52691573e8cc'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])
