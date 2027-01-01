@@ -123,7 +123,8 @@ impl OutlinePanel {
         let Some(ui) = self.ui.upgrade().filter(|u| !u.closed.get()) else {
             return;
         };
-        self.rendered_identity.set(document_identity(&ui));
+        let identity = document_identity(&ui);
+        let same = self.rendered_identity.replace(identity) == identity;
         let (headings, mut bookmarks, mut sections, focus, elements) = {
             let value = ui.current.borrow();
             let Some(d) = value.as_ref() else {
@@ -206,6 +207,23 @@ impl OutlinePanel {
                 }
             }
         }
+        // The rows are made again: who had the focus in one of them keeps it. GTK would give
+        // it meanwhile to whatever is next, and a screen reader would say so.
+        let focused = self
+            .list
+            .focus_child()
+            .filter(|_| {
+                self.list
+                    .state_flags()
+                    .contains(gtk::StateFlags::FOCUS_WITHIN)
+            })
+            .filter(|_| self.anchor.borrow().is_none())
+            .map(|row| row.widget_name());
+        if focused.is_some()
+            && let Some(root) = self.list.root()
+        {
+            root.set_focus(None::<&gtk::Widget>);
+        }
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
@@ -250,6 +268,11 @@ impl OutlinePanel {
             }
             let row = gtk::ListBoxRow::new();
             row.set_widget_name(&format!("outline-heading-{i}"));
+            // Without a name of its own it is read with those of its buttons.
+            accessible_name(&row, &h.text);
+            if has_children {
+                row.update_state(&[gtk::accessible::State::Expanded(Some(!collapsed))]);
+            }
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 2);
             content.set_margin_start(6 + i32::from(h.level.min(8)) * 12);
             content.set_margin_end(8);
@@ -366,6 +389,7 @@ impl OutlinePanel {
                     changed
                 });
                 row.add_controller(target);
+                let previous_peer = headings[..i].iter().rposition(|o| o.level <= h.level);
                 let next_peer = headings
                     .iter()
                     .enumerate()
@@ -399,8 +423,8 @@ impl OutlinePanel {
                     (
                         "move-up",
                         wordcraft_gnome::t!("Move Section Up"),
-                        i.saturating_sub(1),
-                        i > 0,
+                        previous_peer.unwrap_or(0),
+                        previous_peer.is_some(),
                     ),
                     (
                         "move-down",
@@ -420,17 +444,19 @@ impl OutlinePanel {
                                 .upgrade()
                                 .filter(|u| document_identity(u) == identity)
                             {
-                                tools_change(&ui, |s| {
+                                if tools_change(&ui, |s| {
                                     wordcraft_gnome::navigation::move_section(s, i, destination)
-                                });
-                                panel.refresh();
+                                }) {
+                                    panel.refresh();
+                                }
                             }
                         }
                     });
                     actions.add_action(&action);
                     model.append(Some(label), Some(&format!("heading.{name}")));
                 }
-                menu.insert_action_group("heading", Some(&actions));
+                // On the row, so that the keyboard can use them without the menu.
+                row.insert_action_group("heading", Some(&actions));
                 menu.set_menu_model(Some(&model));
                 content.append(&menu);
             }
@@ -626,6 +652,42 @@ impl OutlinePanel {
         }
         self.sync_caret();
         self.restore_branch();
+        if let Some(name) = focused {
+            // After a change, the caret says which row matters now.
+            let row = self.list.selected_row().filter(|_| !same);
+            let row = row
+                .map(|row| row.upcast())
+                .or_else(|| find_widget(&self.list, &name));
+            row.unwrap_or_else(|| self.list.clone().upcast())
+                .grab_focus();
+        }
+    }
+    /// Move the section of the focused row, with the actions of its menu.
+    pub(super) fn move_focused(&self, action: &str) {
+        let Some(row) = self.list.focus_child() else {
+            return;
+        };
+        let before = self.rendered_identity.get();
+        let _ = row.activate_action(&format!("heading.{action}"), None);
+        if self.rendered_identity.get() == before {
+            return;
+        }
+        let place = self.list.selected_row().and_then(|row| {
+            let name = row.widget_name();
+            name.strip_prefix("outline-heading-")?.parse::<usize>().ok()
+        });
+        if let Some(place) = place {
+            announce(
+                &self.list,
+                &wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("{current} of {total}"),
+                    &[
+                        ("current", (place + 1).to_string()),
+                        ("total", self.headings.borrow().len().to_string()),
+                    ],
+                ),
+            );
+        }
     }
     fn toggle_branch(self: &Rc<Self>, key: &str, row: &gtk::ListBoxRow, focus: bool) {
         let ui = self.ui.upgrade().unwrap();
@@ -1130,6 +1192,35 @@ pub(super) fn install_outline(
             }
         }
     });
+    let presses = gtk::EventControllerKey::new();
+    let weak = Rc::downgrade(&s);
+    presses.connect_key_pressed(move |_, key, _, state| {
+        let Some(s) = weak.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
+        let held = state & gtk::accelerator_get_default_mod_mask();
+        let plain = held.difference(gdk::ModifierType::SHIFT_MASK);
+        match key {
+            gdk::Key::Up | gdk::Key::KP_Up if held == gdk::ModifierType::ALT_MASK => {
+                s.move_focused("move-up")
+            }
+            gdk::Key::Down | gdk::Key::KP_Down if held == gdk::ModifierType::ALT_MASK => {
+                s.move_focused("move-down")
+            }
+            // Ctrl+Z is the document's, and the focus isn't there.
+            gdk::Key::z | gdk::Key::Z if plain == keys::COMMAND => {
+                let Some(ui) = s.ui.upgrade() else {
+                    return glib::Propagation::Proceed;
+                };
+                let redo = held.contains(gdk::ModifierType::SHIFT_MASK);
+                apply_user_edit(&ui, if redo { Edit::Redo } else { Edit::Undo });
+                s.ensure_fresh();
+            }
+            _ => return glib::Propagation::Proceed,
+        }
+        glib::Propagation::Stop
+    });
+    s.list.add_controller(presses);
     let weak = Rc::downgrade(&s);
     titles.connect_toggled(move |b| {
         if b.is_active() {
