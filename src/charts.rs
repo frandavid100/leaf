@@ -125,6 +125,7 @@ impl Chart {
         &mut self,
         table: &[Vec<String>],
         origins: &[Option<usize>],
+        separator: char,
     ) -> Result<(), (usize, usize)> {
         let cell = |row: usize, column: usize| {
             table
@@ -144,7 +145,7 @@ impl Chart {
                 continue;
             }
             let values = (1..=last)
-                .map(|row| number(cell(row, column)).map_err(|()| (row, column)))
+                .map(|row| number(cell(row, column), separator).map_err(|()| (row, column)))
                 .collect::<Result<_, _>>()?;
             series.push(Series {
                 name: cell(0, column).chars().take(MAX_TEXT).collect(),
@@ -165,25 +166,47 @@ impl Chart {
     }
 }
 
-/// A number as a person writes it, with a decimal point or comma. Nothing is no value.
-pub fn number(text: &str) -> Result<Option<f64>, ()> {
+/// A number as a person writes it or a spreadsheet shows it, with a decimal point or comma.
+/// `separator` is the decimal one of the person's region. Nothing is no value.
+pub fn number(text: &str, separator: char) -> Result<Option<f64>, ()> {
     let text: String = text
         .chars()
-        .filter(|c| !c.is_whitespace())
+        .filter(|c| !c.is_whitespace() && !"%€$£'’".contains(*c))
         .map(|c| if c == '−' { '-' } else { c })
         .collect();
     if text.is_empty() {
         return Ok(None);
     }
-    // The last separator is the decimal one when both are there; the others group thousands.
-    let plain = match (text.rfind('.'), text.rfind(',')) {
-        (Some(point), Some(comma)) if comma > point => text.replace('.', "").replace(',', "."),
-        (Some(_), Some(_)) => text.replace(',', ""),
-        (None, Some(_)) if text.matches(',').count() == 1 => text.replace(',', "."),
-        (None, Some(_)) => text.replace(',', ""),
-        (Some(_), None) if text.matches('.').count() > 1 => text.replace('.', ""),
-        _ => text,
-    };
+    let marks: Vec<(usize, char)> = text
+        .char_indices()
+        .filter(|(_, c)| matches!(c, '.' | ','))
+        .collect();
+    // Only one of them groups thousands.
+    if let Some(&(_, last)) = marks.last() {
+        let (same, other): (Vec<_>, Vec<_>) =
+            marks.iter().copied().partition(|(_, mark)| *mark == last);
+        if same.len() > 1 && !other.is_empty() {
+            return Err(());
+        }
+    }
+    let decimal = marks.last().copied().filter(|(at, mark)| {
+        let others = marks.iter().filter(|(_, c)| c == mark).count();
+        let (before, after) = (text[..*at].trim_start_matches(['-', '+']), &text[at + 1..]);
+        // "1.234" is a thousand and more where the decimals go after a comma; "0.234" is not.
+        let group = *mark != separator
+            && marks.len() == 1
+            && after.len() == 3
+            && (1..=3).contains(&before.len())
+            && !before.starts_with('0');
+        others == 1 && !group
+    });
+    let plain: String = text
+        .char_indices()
+        .filter_map(|(at, c)| match c {
+            '.' | ',' => decimal.is_some_and(|(d, _)| d == at).then_some('.'),
+            _ => Some(c),
+        })
+        .collect();
     // Rust would also read "inf" and "nan".
     if !plain.chars().any(|c| c.is_ascii_digit()) {
         return Err(());

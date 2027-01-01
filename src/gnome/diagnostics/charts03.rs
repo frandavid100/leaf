@@ -39,6 +39,20 @@ async fn dialog(window: &ApplicationWindow) -> adw::Dialog {
     pause(500).await;
     dialog
 }
+/// A menu closes when one of its entries is pressed.
+fn close_menus(window: &ApplicationWindow) {
+    fn walk(widget: &gtk::Widget) {
+        if let Some(menu) = widget.downcast_ref::<gtk::Popover>() {
+            menu.popdown();
+        }
+        let mut child = widget.first_child();
+        while let Some(widget) = child {
+            walk(&widget);
+            child = widget.next_sibling();
+        }
+    }
+    walk(window.upcast_ref());
+}
 /// Let the script take a picture of the window.
 async fn shot(name: &str) {
     eprintln!("CHARTS03_SHOT {name}");
@@ -50,14 +64,25 @@ async fn shot(name: &str) {
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Application) {
     let (ui, window) = (ui.clone(), window.clone());
     glib::spawn_future_local(async move {
-        let line = "Once upon a time there was a small printing house near the river. ";
+        // The pictures are for a person who reads Spanish.
+        let shots = std::env::var_os("LEAF48_SHOTS").is_some();
+        let say = |english: &'static str, spanish: &'static str| {
+            if shots { spanish } else { english }
+        };
+        let line = say(
+            "Once upon a time there was a small printing house near the river. ",
+            "Las ventas de la librería han crecido durante todo el año, sobre todo en verano. ",
+        );
         let text = vec![line.repeat(4); 4].join("\n");
         opened(
             &ui,
             Session::new(wordcraft_doc::Document::from_text(&text)),
-            "Charts",
+            say("Charts", "Ventas"),
         );
         window.set_title(Some("Leaf Charts03"));
+        if shots {
+            window.set_default_size(1180, 880);
+        }
         window.present();
         pause(500).await;
 
@@ -72,29 +97,47 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         cell(1, 1).set_text("many");
         assert!(!apply.is_sensitive() && cell(1, 1).has_css_class("error"));
         shot("chart-wrong").await;
-        cell(1, 1).set_text("6,5");
+        cell(1, 1).set_text("6.5");
         assert!(apply.is_sensitive() && !cell(1, 1).has_css_class("error"));
         // Writing in the last row and column makes room for more.
-        cell(0, 3).set_text("More");
+        cell(0, 3).set_text(say("More", "Revistas"));
         cell(1, 3).set_text("3");
-        cell(5, 0).set_text("Later");
+        cell(5, 0).set_text(say("Later", "Otoño"));
         cell(5, 1).set_text("7");
         assert!(find_widget(&open, "chart-cell-6-4").is_some());
-        named::<adw::EntryRow>(&open, "chart-title").set_text("Sales");
+        named::<adw::EntryRow>(&open, "chart-title").set_text(say("Sales", "Ventas"));
+        if shots {
+            let names = ["Enero", "Febrero", "Marzo", "Abril"];
+            for (row, name) in names.iter().enumerate() {
+                cell(row + 1, 0).set_text(name);
+            }
+            cell(5, 0).set_text("Mayo");
+            cell(0, 1).set_text("Novela");
+            cell(0, 2).set_text("Poesía");
+            for (row, value) in ["3", "3,5", "4", "3,8", "4,6"].iter().enumerate() {
+                cell(row + 1, 3).set_text(value);
+            }
+            cell(5, 2).set_text("3,9");
+            pause(500).await;
+            shot("chart-data").await;
+        }
         pause(400).await;
         apply.emit_clicked();
         until("the chart", || current(&ui).is_some()).await;
         let chart = current(&ui).unwrap();
-        assert_eq!(chart.title.as_deref(), Some("Sales"));
+        assert_eq!(chart.title.as_deref(), Some(say("Sales", "Ventas")));
         assert_eq!((chart.series.len(), chart.categories.len()), (3, 5));
         assert_eq!(chart.series[0].values[0], Some(6.5));
-        assert_eq!(chart.series[2].values, [Some(3.), None, None, None, None]);
+        if !shots {
+            assert_eq!(chart.series[2].values, [Some(3.), None, None, None, None]);
+        }
         pause(700).await;
         shot("chart-in-page").await;
 
         act(&window, "elements-chart");
         pause(900).await;
         shot("chart-menu").await;
+        close_menus(&window);
         act(&window, "chart-edit");
         let open = dialog(&window).await;
         named::<adw::ComboRow>(&open, "chart-type").set_selected(

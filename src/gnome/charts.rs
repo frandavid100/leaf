@@ -408,7 +408,7 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
     picture.add_css_class("chart-preview");
     picture.set_content_fit(gtk::ContentFit::Contain);
     picture.set_can_shrink(true);
-    picture.set_height_request(220);
+    picture.set_height_request(190);
     picture.set_overflow(gtk::Overflow::Hidden);
     accessible_name(&picture, wordcraft_gnome::t!("Preview"));
     content.append(&picture);
@@ -430,6 +430,7 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
     title.set_title(wordcraft_gnome::t!("Title"));
     title.set_widget_name("chart-title");
     title.set_text(old.title.as_deref().unwrap_or_default());
+    let untouched = title.text();
     group.add(&title);
     let places = [
         (None, wordcraft_gnome::t!("None")),
@@ -455,8 +456,6 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
     labels.set_widget_name("chart-labels");
     labels.set_active(old.labels);
     group.add(&labels);
-    content.append(&group);
-
     let data = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let heading = gtk::Label::new(Some(wordcraft_gnome::t!("Data")));
     heading.set_xalign(0.);
@@ -481,11 +480,13 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
         scroll.set_overflow(gtk::Overflow::Hidden);
         scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
         scroll.set_propagate_natural_height(true);
+        scroll.set_min_content_height(160);
         scroll.set_max_content_height(300);
         scroll.set_child(Some(&sheet.grid));
         data.append(&scroll);
     }
     content.append(&data);
+    content.append(&group);
     let clamp = adw::Clamp::new();
     clamp.set_maximum_size(720);
     clamp.set_child(Some(&content));
@@ -506,8 +507,8 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
             let mut chart = old.clone();
             chart.kind = charts::TYPES[kind.selected() as usize % charts::TYPES.len()];
             let text = title.text();
-            // Spaces around an untouched title stay as they were.
-            if text != old.title.as_deref().unwrap_or_default() {
+            // An untouched title keeps its spaces and lines.
+            if text != untouched {
                 chart.title = Some(text.trim().to_owned()).filter(|text| !text.is_empty());
             }
             chart.legend = places[legend.selected() as usize % places.len()].0;
@@ -528,7 +529,7 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
                     same.push(vec![String::new(); width]);
                 }
                 if table != same {
-                    chart.set_table(&table, &sheet.origins.borrow())?;
+                    chart.set_table(&table, &sheet.origins.borrow(), separator)?;
                 }
             }
             Ok(chart)
