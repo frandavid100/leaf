@@ -227,3 +227,37 @@ What is left for each letter is spread over laying out its paragraph, drawing th
 line and GTK's own frame; none of them alone would make up the difference with Writer.
 
 The 10,000 documents of [REAL_DOCUMENTS](REAL_DOCUMENTS.md) have the same pages with both engines.
+
+### Fourth round: memory that stayed
+
+1 January 2027, after beta.2, same machine without a graphics card. Memory of the process's own
+data (`Pss_Anon`), before and after:
+
+| Document | at most while typing | at rest after typing | processor per letter |
+| --- | --- | --- | --- |
+| Table, 87 pages | 258 → 166 MB | 205 → 137 MB | 128 → 33 ms |
+| Thesis, with notes and contents | 154 → 147 MB | 115 → 106 MB | 60 → 27 ms |
+| Novel | 145 → 114 MB | 101 → 97 MB | 20 → 14 ms |
+| Word manual | 91 → 74 MB | 73 → 64 MB | 17 → 11 ms |
+| Home, four documents to recover | 141 → 73 MB | 54 → 35 MB | |
+
+- Each letter in a table laid out all its rows. The engine now keeps the place of the rows that
+  start pages and the size of the others (`kept_rows`), and undo steps share unchanged cells.
+- Footnotes that start again on each page made every letter lay out the document twice.
+- A recovery copy was read back whole to check it. Now it is compared a block, or a row, at a time.
+- Refreshing the contents and references in each pause laid out a copy of the document. It now
+  uses the page numbers already shown (`Session::share_pages`).
+- Listing the documents to recover, and drawing each one, read it three times. The list keeps none,
+  and the preview lays out the beginning only (`keep_beginning`), unless the first page shows page
+  totals or headings from further on.
+- Free memory also goes back after writing a recovery copy and after drawing those previews.
+
+The first pause after opening a document with contents written by another program still rebuilds
+them once, which is the thesis's peak.
+
+Two things needed no change. Without a graphics card nothing is painted while nothing changes. And
+the shadows of the header and the toolbars stay after partial redraws with Cairo, in GTK 4.14.5
+and 4.24.1 on X11; Wayland was not tried.
+
+The 10,000 documents have the same pages with both engines, but for one that shows the time. Typing
+in 625 of them gives the pages of laying them out anew.

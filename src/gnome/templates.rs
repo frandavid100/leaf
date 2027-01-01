@@ -639,6 +639,10 @@ impl Gallery {
                             }
                             drop(g);
                         }
+                        // Each one was a whole document.
+                        if let Some(ui) = weak.upgrade().and_then(|g| g.valid_ui()) {
+                            release_memory_later(&ui);
+                        }
                     });
                     gallery.previews.replace(Some(task));
                 }

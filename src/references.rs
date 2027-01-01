@@ -244,6 +244,7 @@ pub fn derived_probe(s: &Session) -> Option<Session> {
     probe.page_hint = s.page_hint;
     probe.path = s.path.clone();
     probe.pending = s.pending.clone();
+    s.share_pages(&mut probe);
     Some(probe)
 }
 
@@ -266,6 +267,15 @@ pub fn apply_derived(s: &mut Session, probe: Session) {
     s.dirty = dirty;
 }
 
+/// Whether a paragraph has a field that refreshing leaves as it is.
+fn keeps_a_field(p: &wordcraft_doc::Paragraph) -> bool {
+    p.objects.iter().any(|o| match o {
+        InlineObject::Field { instr, .. } => !refreshed_field(instr, false),
+        InlineObject::FieldStart { instr, .. } => !refreshed_field(instr, true),
+        _ => false,
+    })
+}
+
 fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
     let snapshot = s.edit_snapshot();
     let before = s.doc.clone();
@@ -283,6 +293,10 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
     let mut locks = Vec::new();
     for story in &stories {
         for path in s.doc.para_paths(*story) {
+            // The others stay shared with the document this is a copy of.
+            if !s.doc.para(*story, &path).is_some_and(keeps_a_field) {
+                continue;
+            }
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
                 let ranged = matches!(o, InlineObject::FieldStart { .. });
@@ -323,6 +337,9 @@ fn refresh_derived_inner(s: &mut Session) -> Result<bool, String> {
     let mut locks = locks.into_iter();
     for story in &stories {
         for path in s.doc.para_paths(*story) {
+            if !s.doc.para(*story, &path).is_some_and(keeps_a_field) {
+                continue;
+            }
             let p = s.doc.para_mut(*story, &path).map_err(|e| e.to_string())?;
             for o in &mut p.objects {
                 let ranged = matches!(o, InlineObject::FieldStart { .. });

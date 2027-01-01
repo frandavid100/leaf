@@ -187,11 +187,126 @@ pub fn preview(path: &Path) -> Result<std::sync::Arc<crate::PageImage>, String> 
 /// Render the complete first page at twice the gallery's logical card density.
 /// Layout stays in the canonical Session; GTK controls the final allocation.
 pub fn page_preview(session: &mut Session) -> Result<crate::PageImage, String> {
+    let whole = session.doc.clone();
+    if keep_beginning(&mut session.doc) {
+        session.touch();
+        // With a page after it, the first is as full as it gets.
+        if session.layout().pages.len() < 2 {
+            session.doc = whole;
+            session.touch();
+        }
+    }
     let layout = session.layout();
     let page = layout.pages.first().ok_or("The document is empty")?;
     // A little less, or rounding gives some papers, such as Letter, one pixel more.
     let scale = crate::viewer_layout::thumbnail_scale(page.w) * 1.9999;
     crate::render_page_premultiplied(session, 0, scale)
+}
+
+/// Leaves out what is well past the first page, which takes most of the time and memory of laying
+/// out a long document. Returns whether it did: not when the page may show something of the rest.
+fn keep_beginning(doc: &mut wordcraft_doc::Document) -> bool {
+    use std::sync::Arc;
+    use wordcraft_doc::{Block, InlineObject, Paragraph, StoryRef};
+    // Several pages of ordinary text; an empty line counts too.
+    const ENOUGH: usize = 20_000;
+    const LINE: usize = 50;
+    fn size(blocks: &[Arc<Block>]) -> usize {
+        blocks.iter().map(|b| block_size(b)).sum()
+    }
+    fn block_size(block: &Block) -> usize {
+        match block {
+            Block::Para(p) => p.text.len() + LINE,
+            Block::Table(t) => t.rows.iter().map(row_size).sum(),
+        }
+    }
+    fn row_size(row: &wordcraft_doc::Row) -> usize {
+        row.cells.iter().map(|c| size(&c.blocks)).max().unwrap_or(0) + LINE
+    }
+    // Page totals, and the headings that headers repeat.
+    let looks_ahead = |p: &Paragraph| {
+        p.objects.iter().any(|o| {
+            let (InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. }) = o
+            else {
+                return false;
+            };
+            let instr = instr.to_ascii_uppercase();
+            ["NUMPAGES", "SECTIONPAGES", "STYLEREF"]
+                .iter()
+                .any(|name| instr.contains(name))
+        })
+    };
+    let stories =
+        std::iter::once(StoryRef::Body).chain(doc.parts.keys().copied().map(StoryRef::Part));
+    for story in stories {
+        let paths = doc.para_paths(story);
+        if paths
+            .iter()
+            .any(|path| doc.para(story, path).is_some_and(looks_ahead))
+        {
+            return false;
+        }
+    }
+    let mut seen = 0;
+    for i in 0..doc.body.len() {
+        let before = seen;
+        seen += block_size(&doc.body[i]);
+        if seen < ENOUGH {
+            continue;
+        }
+        let mut cut = i + 1 < doc.body.len();
+        let section = doc
+            .sections()
+            .into_iter()
+            .find(|(end, _)| *end >= i)
+            .map(|(_, s)| s.clone());
+        doc.body.truncate(i + 1);
+        if let Some(section) = section {
+            doc.last_section = section;
+        }
+        match doc.body.last_mut().map(Arc::make_mut) {
+            Some(Block::Table(t)) => {
+                let mut seen = before;
+                let rows = t.rows.iter().take_while(|row| {
+                    let more = seen < ENOUGH;
+                    seen += row_size(row);
+                    more
+                });
+                let rows = rows.count();
+                cut |= rows < t.rows.len();
+                t.rows.truncate(rows);
+            }
+            // Its section is the document's last one now.
+            Some(Block::Para(p)) => p.section = None,
+            None => {}
+        }
+        return cut;
+    }
+    false
+}
+
+#[cfg(test)]
+#[test]
+fn a_long_document_s_preview_is_its_first_page_without_laying_out_the_rest() {
+    use std::sync::Arc;
+    use wordcraft_doc::{Block, Cell, Document, Table};
+    let text = "A line of the text that fills the pages of this document.\n".repeat(900);
+    let mut rows = Table::new(600, 2, 400.0);
+    for (i, row) in rows.rows.iter_mut().enumerate() {
+        row.cells[0] = Cell::with_text(&format!("Row {i}"));
+    }
+    let mut table = Document::from_text("Title");
+    table.body.push(Arc::new(Block::Table(rows)));
+    for doc in [Document::from_text(&text), table] {
+        let mut whole = Session::new(doc.clone());
+        let pages = whole.layout().pages.len();
+        let scale = crate::viewer_layout::thumbnail_scale(whole.layout().pages[0].w) * 1.9999;
+        let expected = crate::render_page_premultiplied(&mut whole, 0, scale).unwrap();
+        let mut session = Session::new(doc);
+        let preview = page_preview(&mut session).unwrap();
+        assert!(preview.rgba == expected.rgba);
+        assert!(session.layout().pages.len() * 2 < pages, "of {pages} pages");
+    }
 }
 
 #[cfg(test)]

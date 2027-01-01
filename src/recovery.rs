@@ -47,12 +47,16 @@ pub fn inventory(root: &Path) -> Result<Inventory, String> {
 /// without overwriting live work or discarding the retained recovery record.
 pub fn restore(root: &Path, id: &str) -> Result<Session, String> {
     let mut session = ready(root)?;
+    load(&mut session, id)?;
+    Ok(session)
+}
+
+fn load(session: &mut Session, id: &str) -> Result<(), String> {
     let before = session.document_id();
     session
         .run("file.recover", &serde_json::json!({"restore":id}))
         .map_err(|e| e.to_string())?;
-    wait(&mut session, |s| s.document_id() != before)?;
-    Ok(session)
+    wait(session, |s| s.document_id() != before)
 }
 
 /// Discard only a listed, unlocked record through the engine's public command.
@@ -132,14 +136,14 @@ pub fn preview(root: &Path, id: &str, saved_at: &str) -> Result<crate::PageImage
         std::fs::copy(entry.path(), destination.join(entry.file_name()))
             .map_err(|e| e.to_string())?;
     }
-    let inventory = inventory(&temporary.0)?;
-    if !inventory
-        .documents
+    let mut session = ready(&temporary.0)?;
+    if !session
+        .recovery_documents()
         .iter()
         .any(|d| d.id == id && d.saved_at == saved_at)
     {
         return Err("Recovery record changed".into());
     }
-    let mut session = restore(&temporary.0, id)?;
+    load(&mut session, id)?;
     crate::templates::page_preview(&mut session)
 }
