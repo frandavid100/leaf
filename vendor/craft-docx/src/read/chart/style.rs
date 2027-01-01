@@ -60,7 +60,7 @@ impl Style {
     }
 
     /// This style with a run's properties (`a:rPr`, `a:defRPr`) over it.
-    fn run(&self, r: &El, theme: &[Rgb]) -> Style {
+    pub(super) fn run(&self, r: &El, theme: &[Rgb]) -> Style {
         let mut s = self.clone();
         if let Some(v) = r.attr("sz").and_then(int) {
             s.size = (v as f32 / 100.0).clamp(4.0, 72.0);

@@ -37,7 +37,7 @@ impl Unread {
             }
             return;
         }
-        if matches!(sp.spt, 24..=31 | 136..=175) {
+        if matches!(sp.spt, 24..=31 | 136..=175) && !crate::drawing::is_art(sp) {
             self.shapes += 1;
         }
         if p.shadow || p.solid_3d {

@@ -67,6 +67,23 @@ pub fn preset_geom(prst: &str, adj: &[Option<i64>], w: f32, h: f32, painted: Pai
     (!f.paths.is_empty()).then_some((f, area))
 }
 
+/// The geometry of a shape drawn point by point, on a `w` × `h` frame (points): `paths` as
+/// `craft_drawingml::custgeom::parse_path` reads them, in a `space` of its own stretched over the
+/// frame, each with what it lets be painted. `None` when they have no points.
+pub fn drawn_geom(paths: &[(String, Painted)], space: (f64, f64), w: f32, h: f32, painted: Painted) -> Option<Freeform> {
+    let scale = |frame: f32, of: f64| if of > 0.0 { frame as f64 / of } else { 1.0 };
+    let by = (scale(w, space.0), scale(h, space.1));
+    let mut out = Vec::new();
+    for (d, own) in paths {
+        if out.len() >= MAX_PATHS {
+            break;
+        }
+        add_path(&mut out, d, by, *own, painted);
+    }
+    let f = Freeform { w, h, paths: out, alpha: 1.0, ink: None, order: None }.sanitized();
+    (!f.paths.is_empty()).then_some(f)
+}
+
 /// Add the subpaths of path `d` (as `craft_drawingml::custgeom::parse_path` reads it), scaled by
 /// `sx`, `sy`, to a shape painted as `shape` says; `own` is what the path itself allows. They are
 /// filled as one figure, in which a subpath inside another is a hole. A subpath left open is

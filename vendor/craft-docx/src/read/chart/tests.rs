@@ -2281,3 +2281,23 @@ fn hostile_places_and_sizes_never_panic() {
         }
     }
 }
+
+/// A text box drawn by hand over a chart: its place is a share of the chart, and the turn of its
+/// shape and the one of its text cancel out.
+#[test]
+fn what_is_drawn_over_a_chart_is_placed_by_shares_of_it() {
+    let text = |rot: &str, vert: &str| {
+        let xml = format!(
+            r#"<c:userShapes xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><cdr:relSizeAnchor><cdr:from><cdr:x>0.5</cdr:x><cdr:y>0.25</cdr:y></cdr:from><cdr:to><cdr:x>1</cdr:x><cdr:y>0.75</cdr:y></cdr:to><cdr:sp><cdr:spPr><a:xfrm rot="{rot}"/><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></cdr:spPr><cdr:txBody><a:bodyPr vert="{vert}"/><a:p><a:r><a:rPr sz="800" b="1"/><a:t>Source: </a:t></a:r><a:r><a:t>2011</a:t></a:r></a:p></cdr:txBody></cdr:sp></cdr:relSizeAnchor></c:userShapes>"#
+        );
+        let items = user_items(&crate::xml::parse(xml.as_bytes()).unwrap(), &THEME_COLORS, 400.0, 200.0, &mut |_| None);
+        let [GraphicItem::Shape { rect, fill, .. }, GraphicItem::Text { rect: line, text, size, bold, angle, .. }] = &items[..] else { panic!("{items:?}") };
+        assert_eq!((*rect, *fill), ([200.0, 50.0, 200.0, 100.0], Some(Rgb(255, 0, 0))));
+        assert_eq!((text.as_str(), *size, *bold), ("Source: 2011", 8.0, true));
+        (*line, *angle)
+    };
+    let (line, angle) = text("0", "horz");
+    assert!(angle == 0.0 && line[0] > 200.0 && line[1] > 50.0 && line[1] + line[3] < 100.0, "{line:?}");
+    assert_eq!(text("5400000", "vert270"), (line, angle));
+    assert_eq!(text("0", "vert270").1, 270.0);
+}

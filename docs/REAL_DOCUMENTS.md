@@ -96,8 +96,8 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
 - **Number of pages.** Since 01/01/2027, 1,459 of 1,542 DOCX have Word's.
 - **Charts.** 74 DOCX have charts that Leaf draws. Since 30/12/2026 their letters, titles, labels,
   legends and axes follow the file, columns with a line over them show both, and 3D charts are drawn
-  flat instead of as an empty box; all 74 were looked at beside LibreOffice. Pattern and gradient fills
-  and shapes drawn on a chart are missing.
+  flat instead of as an empty box; all 74 were looked at beside LibreOffice. What is drawn by hand over a
+  chart (12 DOCX) is shown since 01/01/2027. Pattern and gradient fills are missing.
 - **Ink.** Only 5 documents have drawings made by hand in Word, 15 in all. Each is kept on saving
   and drawn at the size of the picture Word keeps of it, pen included; before, dots vanished and a
   signature was slightly shrunk (3641). Ink without that picture would show an empty box; none of
@@ -316,9 +316,10 @@ the same in every one as on 30/12/2026, after the charts: 1,457 of 1,542 DOCX ha
 pages, and 8 of the 5,000 lose something (effects 6, embedded files 2). Only dates that update
 themselves changed, in 14 documents. The figures of the [website](../site/README.md) are these.
 
-Of the 5,000 DOC, 957 have something that Leaf doesn't read: form fields (489, whose text stays),
-embedded files (306, whose picture stays), freely drawn shapes (156), shadows, 3D and gradients (91),
-patterns (6), equations (4) and pictures that can't be read (2). The original is never
+Of the 5,000 DOC, 838 have something that Leaf doesn't read: form fields (489, whose text stays),
+embedded files (306, whose picture stays), shadows, 3D and gradients (91), patterns (7), equations (4)
+and pictures that can't be read (2). Freely drawn shapes, WordArt and watermarks were missing from 156
+and are all read now. The original is never
 written over: Leaf saves a DOCX. Leaf says so on opening, with the button that DOCX already had (issue
 #412). None of them is a Word 6.0/95 file, so what it says of those has not been tried with a real
 one, and files with a password say nothing.
@@ -326,3 +327,7 @@ one, and files with a password say nothing.
 Opening without a failure doesn't show that nothing is missing, so the words of each file were compared
 with those of the DOCX that Leaf saves. Text boxes with a picture inside (2 DOCX), comments (12 DOC) and
 notes with a mark of their own (13 DOC) were lost with no warning; they are kept now.
+
+Repeated again the same day with the drawings of DOC files, what is drawn over a chart and the order in
+which objects cover one another: 10,000 without a failure, 1,459 of 1,542 DOCX with Word's number of
+pages, and the same differences after saving as before.

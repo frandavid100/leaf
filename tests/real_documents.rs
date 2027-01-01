@@ -5,7 +5,10 @@ use std::path::PathBuf;
 use wordcraft_doc::{Document, Pos, StoryRef, para::InlineObject, props::Rgb};
 use wordcraft_engine::{
     Session,
-    layout::display::{Draw, page_display},
+    layout::{
+        Placed,
+        display::{Draw, page_display},
+    },
 };
 use wordcraft_gnome::{open_document, references, saving, selection};
 
@@ -998,4 +1001,31 @@ fn an_older_picture_keeps_its_outline() {
         picture(r##"stroked="t" strokecolor="#FF0000" strokeweight="2.25pt""##),
         Some((Rgb(0xFF, 0, 0), 28_575))
     );
+}
+
+#[test]
+fn objects_of_different_paragraphs_are_drawn_in_the_order_of_the_file() {
+    let shape = r#"<wps:wsp><wps:cNvSpPr/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp>"#;
+    let names = r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape""#;
+    let drawn = |orders: [u32; 2]| {
+        let body = orders
+            .map(|z| {
+                let object = anchor("wordprocessingShape", z, shape);
+                format!("<w:p {names}>{object}</w:p>")
+            })
+            .concat();
+        let path = docx("stacked.docx", &body, "", "");
+        let mut s = open_document(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let layout = s.layout();
+        let items = layout.pages[0].items.iter();
+        items
+            .filter_map(|it| match it {
+                Placed::Object { path, .. } => Some(path.0[0]),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn([2000, 3000]), [0, 1]);
+    assert_eq!(drawn([3000, 2000]), [1, 0]);
 }

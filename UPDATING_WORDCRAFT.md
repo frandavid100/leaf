@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `429d0dfe689c3a28ec8f7e2587e2a204ed3bb659` of
+- Engine/doc/render: `7dc7276aaa542d229c7080679daf1f7e523f09a4` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -77,7 +77,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Slightly raised floating tables | Own, not proposed upstream yet | A floating table set up by less than a line moves the text it meets below it. | The engine's layout tests |
 | Far East fonts | Own, not proposed upstream yet | Text of MS Gothic, SimSun and the like is 1.3 em tall, and Segoe UI Symbol's has its own height, as in Word, so a line with a check box is taller. | The engine's layout tests |
 | Note marks at the end of a line | Own, not proposed upstream yet | A footnote's mark stays on the line of the word before it. | The engine's layout tests |
-| Rows kept with the next | Own, not proposed upstream yet | A table row whose first paragraph has Keep with next isn't split where the page ends: it starts the next page with what it is kept with, also when it is the table's last one and when a heading leads to it. | The engine's layout tests |
+| Rows kept with the next | Own, not proposed upstream yet | A table row whose first paragraph has Keep with next isn't split where the page ends: it starts the next page with what it is kept with, also when it is the table's last one and when a heading leads to it, and when its first cell starts with another table, whose first paragraph decides. | The engine's layout tests |
 | Space above footnotes | Own, not proposed upstream yet | The last paragraph above the footnotes keeps its space after only in Word 2013 mode, as Word does. | The engine's layout tests |
 | Room for cell borders | Own, not proposed upstream yet | Every cell of a row leaves the room of the row's thickest border, so forms with labels beside boxed fields are as tall as in Word. | The engine's layout tests |
 | Continuous sections on other paper | Own, not proposed upstream yet | A continuous section whose paper has another size or lies the other way starts a page, so wide tables aren't cut. | The engine's layout tests |
@@ -100,6 +100,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Pattern fills and 3D looks | Own; it goes with the pattern fills patch in `vendor/`: change both together | Shapes are filled with Word's preset patterns, in PDF files too. The bevels of pictures and shapes are kept for saving and not drawn. | `tests/image_properties.rs`, `tests/real_documents.rs`, the engine's render and PDF tests |
 | Blank page before a section, and the non-breaking hyphen | Own, not proposed yet | An empty paragraph that only closes a section, after a page break, no longer starts a page of its own. A non-breaking hyphen is drawn with the hyphen of its font when the font has none. | The engine's layout tests |
 | Layout and drawing of only what a letter changes | Own, not proposed upstream yet | After an edit the layout starts at a checkpoint before it and stops where a page begins as it did; pages are shared (`crates/layout/src/reuse.rs`). `PageDraws` and `render_part` draw only what differs. A laid-out letter takes less than half the memory. | The engine's layout and render tests, `examples/page_updates.rs` |
+| Stacking of floating objects | Own | The objects of a page are drawn in the order of the file whatever their paragraphs, and those of a table cell over the cells after it. | `tests/real_documents.rs`; engine: `crates/layout/src/placed.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
 | Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header, and leaves room for its footnotes; a page break inside a table row takes the header rows along, and nothing is kept beside that row. | The engine's tests |

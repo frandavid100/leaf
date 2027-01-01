@@ -23,6 +23,7 @@ mod parse;
 mod plot;
 mod polar;
 mod style;
+mod user;
 
 #[cfg(test)]
 use canvas::SWATCH;
@@ -33,6 +34,7 @@ use format::{civil, excel_stamp, format_value};
 pub(crate) use model::Axis;
 use model::{AxisLook, BubbleOpts, DataTable, Grouping, Kind, Legend, Pos, Series};
 pub(crate) use parse::chart_axes;
+pub(crate) use user::user_items;
 #[cfg(test)]
 use parse::{axis, category_text, labels, numbers};
 use parse::{read_series, title_of};

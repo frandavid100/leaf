@@ -3,8 +3,10 @@
 //! percentages 1000ths of a percent.
 
 use craft_wordmodel::effects::{Glow, Shadow};
-use craft_wordmodel::props::Rgb;
-use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline};
+use craft_wordmodel::para::Paragraph;
+use craft_wordmodel::props::{CharProps, Rgb, TextColor, VAlign};
+use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
+use craft_wordmodel::{Document, PartKind, para_block};
 
 use crate::units::{int, measure};
 use crate::xml::El;
@@ -113,3 +115,95 @@ fn color(e: &El, theme: &[Rgb]) -> Option<(Rgb, f32)> {
     }
     Some((rgb, transparency))
 }
+
+/// The WordArt of files before Word 2010 (VML, Word 97-2003): a shape whose text is drawn as its
+/// outline says.
+#[derive(Default)]
+pub struct WordArt<'a> {
+    pub text: &'a str,
+    pub font: Option<String>,
+    pub bold: bool,
+    pub italic: bool,
+    pub color: Option<Rgb>,
+    pub outline: Option<TextOutline>,
+    pub shadow: Option<Shadow>,
+}
+
+impl WordArt<'_> {
+    /// Add it to `doc` as the text of a `w` × `h` text box (points), whose part this gives. The box
+    /// has neither fill nor outline of its own, as the letters are the art.
+    pub fn add(self, doc: &mut Document, w: f32, h: f32) -> u32 {
+        // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
+        // line to fit its width, as a line that wrapped would be cut off with the box.
+        let lines = self.text.lines().count().max(1) as f32;
+        let longest = self.text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
+        let props = CharProps {
+            font: self.font,
+            bold: self.bold.then_some(true),
+            italic: self.italic.then_some(true),
+            size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+            // Letters with an outline and no fill colour named have VML's own, white.
+            color: self.color.or(self.outline.is_some().then_some(Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
+            // The letters have the outline and cast the shadow, as the box has neither.
+            text_effects: (self.outline.is_some() || self.shadow.is_some())
+                .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
+            ..CharProps::default()
+        };
+        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(self.text, props))]);
+        if let Some(part) = doc.parts.get_mut(&id) {
+            part.body.anchor = VAlign::Center;
+            part.body.inset = Some([0; 4]);
+        }
+        id
+    }
+}
+
+/// How the WordArt shape `spt` (`o:spt`, MSOSPT) bends its text, as a DrawingML warp.
+pub fn mso_text_warp(spt: u32) -> Option<TextWarp> {
+    TextWarp::new(VML_TEXT_WARPS.get(spt.checked_sub(136)? as usize)?)
+}
+
+/// The DrawingML text warps of VML's WordArt shapes, `o:spt` 136 (plain text) to 175 (can down), in
+/// order: the same shapes under their DrawingML names (`ST_TextShapeType`).
+const VML_TEXT_WARPS: [&str; 40] = [
+    "textPlain",
+    "textStop",
+    "textTriangle",
+    "textTriangleInverted",
+    "textChevron",
+    "textChevronInverted",
+    "textRingInside",
+    "textRingOutside",
+    "textArchUp",
+    "textArchDown",
+    "textCircle",
+    "textButton",
+    "textArchUpPour",
+    "textArchDownPour",
+    "textCirclePour",
+    "textButtonPour",
+    "textCurveUp",
+    "textCurveDown",
+    "textCascadeUp",
+    "textCascadeDown",
+    "textWave1",
+    "textWave2",
+    "textDoubleWave1",
+    "textWave4",
+    "textInflate",
+    "textDeflate",
+    "textInflateBottom",
+    "textDeflateBottom",
+    "textInflateTop",
+    "textDeflateTop",
+    "textDeflateInflate",
+    "textDeflateInflateDeflate",
+    "textFadeRight",
+    "textFadeLeft",
+    "textFadeUp",
+    "textFadeDown",
+    "textSlantUp",
+    "textSlantDown",
+    "textCanUp",
+    "textCanDown",
+];

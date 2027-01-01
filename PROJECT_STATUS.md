@@ -1,5 +1,15 @@
 # Current state of Leaf
 
+## 01/01/2027 — drawings as in Word, for after beta.2
+
+In DOC files, shapes drawn by hand (74 of the 5,000 real files) were rectangles and WordArt (112) was
+missing, Word's own watermarks among it (80); all are drawn now. In DOCX, the text boxes and pictures
+somebody drew over a chart are shown (12 files), and objects anchored in different paragraphs (93) or in a
+table cell (79) are stacked in the order the file says: text in front of a picture was hidden under it.
+A row whose first cell starts with another table goes to the next page with what follows when that table's
+text asks for it. Patch `patches/craft-libs-0.22-doc-drawings.patch`; tests: the vendored readers',
+the engine's and `tests/real_documents.rs`.
+
 ## 01/01/2027 — comments and notes of DOC files, for after beta.2
 
 Opening a DOC file lost its comments, all of them, and the footnotes and endnotes that have a mark of

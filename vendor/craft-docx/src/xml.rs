@@ -65,6 +65,8 @@ const LEAF_NS: &str = "https://github.com/frandavid100/leaf/ns/docx/1.0";
 const OTHER_NAMESPACES: &[(&str, &str)] = &[
     // Only in a part that uses it: see [`W::into_bytes`].
     ("leaf", LEAF_NS),
+    // What is drawn by hand over a chart.
+    ("cdr", "http://schemas.openxmlformats.org/drawingml/2006/chartDrawing"),
     // A locked canvas, read into a drawing group (wordcraft#5060).
     ("lc", "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"),
     ("b", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),

@@ -397,6 +397,16 @@ ODT has no such margin and gets its size. An object that the text wraps around c
 (`Float::behind`), which was lost too; it goes with the engine's `Float::is_under`. The letters of older
 WordArt have the outline of their shape, and inside a group they are sized to the group's own box. Older pictures have their outline (`stroked`).
 
+### Drawings of DOC files, and what is drawn over a chart
+
+[craft-libs-0.22-doc-drawings.patch](craft-libs-0.22-doc-drawings.patch) changes craft-doc-binary and
+craft-docx, on top of all the others. Shapes drawn point by point (`msosptNotPrimitive`) have their
+outline instead of a rectangle; WordArt is read as its letters, and the one of Word's Watermark command as
+the document's watermark; each object keeps its place above or below the others. Both readers share the
+code that builds them (`drawn_geom`, `WordArt`). The length of some arrays of a shape's properties leaves
+out their header, which lost the properties after them. Text boxes, lines and pictures drawn by hand over
+a chart (`c:userShapes`) are drawn with it; they were only kept on saving.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at
