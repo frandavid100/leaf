@@ -352,6 +352,7 @@ pub mod proofing_defaults;
 
 pub mod accessible_text;
 pub mod annotations;
+pub mod assistant;
 pub mod links;
 pub mod printing;
 pub mod private_folder;
