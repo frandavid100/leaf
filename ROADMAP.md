@@ -71,7 +71,7 @@ The deferrals of public screenshots, Weblate and occasional Windows builds are k
 ## Latest verified release: 0.1.0-beta.4
 
 [Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.4). Closed issues: none.
-Still open: #348, #377, #378, #379, #384, #393, #403, #404, #405, #413, #415, #437.
+Still open: #348, #377, #378, #379, #384, #393, #403, #404, #405, #415.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
