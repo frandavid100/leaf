@@ -23,6 +23,10 @@ pub(super) struct PictureDrag {
     valid: bool,
     destination: Option<Pos>,
     image: Option<gtk::cairo::ImageSurface>,
+    /// The others selected with it, which move as far on the same page.
+    others: Vec<PictureRect>,
+    /// Whether it is one of several: a press without moving selects only this one.
+    several: bool,
 }
 
 fn edges_at(rect: PictureRect, px: f32, py: f32, reach: f32) -> Option<(i8, i8)> {
@@ -72,6 +76,21 @@ fn grab_at(object: &InlineObject, rect: PictureRect, px: f32, py: f32, reach: f3
     }
 }
 
+/// Whether a press inside a group is on the text of one of its boxes, which it goes to.
+fn group_text_at(
+    s: &Session,
+    layout: &wordcraft_engine::layout::DocLayout,
+    pos: &Pos,
+    object: &InlineObject,
+    page: usize,
+    point: (f32, f32),
+    edges: (i8, i8),
+) -> bool {
+    edges == (0, 0)
+        && matches!(object, InlineObject::Group { .. })
+        && drawings::at(s, layout, page, point, drawings::BORDER).as_ref() != Some(pos)
+}
+
 pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     let mut current = ui.current.borrow_mut();
     let Some(doc) = current.as_mut() else {
@@ -90,8 +109,36 @@ pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     let px = (x - frame.x() as f64) as f32 / z;
     let py = (y - frame.y() as f64) as f32 / z;
     let rect = (hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h);
-    let Some(edges) = grab_at(&object, rect, px, py, 7. / z) else {
+    let several = drawings::several(&doc.session);
+    let Some(mut edges) = grab_at(&object, rect, px, py, 7. / z) else {
         return false;
+    };
+    if several {
+        edges = (0, 0);
+    }
+    let layout = doc.session.layout();
+    if !several
+        && group_text_at(
+            &doc.session,
+            &layout,
+            &pos,
+            &object,
+            hit.page,
+            (px, py),
+            edges,
+        )
+    {
+        return false;
+    }
+    let others = if several {
+        let picked = drawings::picked(&doc.session);
+        let hits = picked.iter().filter(|p| **p != pos);
+        let hits = hits.filter_map(|p| layout.object(p, hit.page));
+        hits.filter(|h| h.page == hit.page && h.floating())
+            .map(|h| (h.rect.x, h.rect.y, h.rect.w, h.rect.h))
+            .collect()
+    } else {
+        Vec::new()
     };
     let inline = drawings::is_inline(&object);
     // Crop the already rendered document representation once, retaining image crop/effects.
@@ -157,6 +204,8 @@ pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
         valid: true,
         destination: None,
         image,
+        others,
+        several,
     }));
     true
 }
@@ -235,7 +284,13 @@ pub(super) fn picture_drag_at(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
             let nx = (px - drag.grab.0 * w).clamp(0., (pw - w).max(0.));
             let ny = (py - drag.grab.1 * h).clamp(0., (ph - h).max(0.));
             let to = doc.session.layout().hit(page, px, py, drag.pos.story);
-            if let Some(to) = to {
+            if drag.several {
+                // They keep their places with each other, so they stay on their page.
+                drag.valid = page == drag.page && !drag.inline;
+                if drag.valid {
+                    drag.preview = (nx, ny, w, h);
+                }
+            } else if let Some(to) = to {
                 drag.target_page = page;
                 drag.preview = (nx, ny, w, h);
                 drag.destination = Some(to);
@@ -273,6 +328,9 @@ pub(super) fn picture_drag_finish(ui: &Rc<Ui>) -> bool {
     if drag.moved && drag.valid && document_identity(ui) == Some(drag.document) {
         let (x, y, w, h) = drag.preview;
         tools_change(ui, |s| {
+            if drag.several {
+                return drawings::move_by(s, x - drag.rect.0, y - drag.rect.1);
+            }
             drawings::select(s, &drag.pos)?;
             if drag.edges == (0, 0) {
                 pictures::drop_at(s, drag.target_page, drag.destination.as_ref(), x, y)?;
@@ -286,6 +344,10 @@ pub(super) fn picture_drag_finish(ui: &Rc<Ui>) -> bool {
             }
             Ok(())
         });
+    } else if drag.several && !drag.moved {
+        if let Some(doc) = ui.current.borrow_mut().as_mut() {
+            let _ = drawings::select(&mut doc.session, &drag.pos);
+        }
     }
     refresh_selection(ui);
     true
@@ -301,6 +363,22 @@ pub(super) fn picture_drag_cancel(ui: &Rc<Ui>) -> bool {
     active
 }
 
+/// The frames on a page of those selected with the first one, when there are several.
+fn other_frames(ui: &Rc<Ui>, page: usize) -> Option<Vec<PictureRect>> {
+    let mut current = ui.current.try_borrow_mut().ok()?;
+    let session = &mut current.as_mut()?.session;
+    if !drawings::several(session) {
+        return None;
+    }
+    let (layout, picked) = (session.layout(), drawings::picked(session));
+    let hits = picked.iter().skip(1).filter_map(|p| layout.object(p, page));
+    let hits = hits.filter(|hit| hit.page == page);
+    Some(
+        hits.map(|h| (h.rect.x, h.rect.y, h.rect.w, h.rect.h))
+            .collect(),
+    )
+}
+
 pub(super) fn paint_picture_frame(ui: &Rc<Ui>, cr: &gtk::cairo::Context, page: usize, zoom: f64) {
     let drag = ui.picture_drag.borrow();
     let preview = drag.as_ref().filter(|d| d.target_page == page && d.moved);
@@ -311,6 +389,28 @@ pub(super) fn paint_picture_frame(ui: &Rc<Ui>, cr: &gtk::cairo::Context, page: u
         let hit = d.session.layout().object(&pos, d.session.page_hint)?;
         (hit.page == page).then_some((hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h))
     });
+    let (bg, _) = selection_colors(&ui.document_box, true);
+    let outline = |(x, y, w, h): PictureRect| {
+        cr.set_source_rgba(bg.red() as f64, bg.green() as f64, bg.blue() as f64, 0.95);
+        cr.set_line_width(1.5);
+        let [x, y, w, h] = [x, y, w, h].map(|v| f64::from(v) * zoom);
+        cr.rectangle(x, y, w, h);
+        let _ = cr.stroke();
+    };
+    let several = match preview {
+        Some(drag) => {
+            let (dx, dy) = (drag.preview.0 - drag.rect.0, drag.preview.1 - drag.rect.1);
+            for (x, y, w, h) in &drag.others {
+                outline((x + dx, y + dy, *w, *h));
+            }
+            drag.several
+        }
+        None => {
+            let others = other_frames(ui, page);
+            others.iter().flatten().for_each(|rect| outline(*rect));
+            others.is_some()
+        }
+    };
     let Some((x, y, w, h)) = rect else { return };
     let (x, y, w, h) = (
         x as f64 * zoom,
@@ -330,11 +430,15 @@ pub(super) fn paint_picture_frame(ui: &Rc<Ui>, cr: &gtk::cairo::Context, page: u
         }
         let _ = cr.restore();
     }
-    let (bg, _) = selection_colors(&ui.document_box, true);
     cr.set_source_rgba(bg.red() as f64, bg.green() as f64, bg.blue() as f64, 0.95);
     cr.set_line_width(1.5);
     cr.rectangle(x, y, w, h);
     let _ = cr.stroke();
+    if several {
+        // They move together, but each one is resized on its own.
+        let _ = cr.restore();
+        return;
+    }
     for (hx, hy) in [
         (x, y),
         (x + w / 2., y),
@@ -362,13 +466,15 @@ pub(super) fn picture_hover(ui: &Rc<Ui>, x: f64, y: f64) -> Option<&'static str>
                 .get(hit.page)?
                 .compute_bounds(&ui.document_box)?;
             let z = d.page_zoom(hit.page);
-            if let Some(edges) = grab_at(
-                &object,
-                (hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h),
-                (x - r.x() as f64) as f32 / z,
-                (y - r.y() as f64) as f32 / z,
-                7. / z,
-            ) {
+            let point = ((x - r.x() as f64) as f32 / z, (y - r.y() as f64) as f32 / z);
+            let rect = (hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h);
+            if let Some(edges) = grab_at(&object, rect, point.0, point.1, 7. / z)
+                .filter(|_| !drawings::several(&d.session))
+                .filter(|edges| {
+                    let (s, page) = (&d.session, hit.page);
+                    !group_text_at(s, &layout, &pos, &object, page, point, *edges)
+                })
+            {
                 return Some(if edges == (0, 0) {
                     "grab"
                 } else {
@@ -387,8 +493,13 @@ pub(super) fn picture_hover(ui: &Rc<Ui>, x: f64, y: f64) -> Option<&'static str>
             ((x - r.x() as f64) / z) as f32,
             ((y - r.y() as f64) / z) as f32,
         );
-        if drawings::at(&d.session, &layout, page, (px, py), drawings::BORDER).is_some() {
-            return Some("pointer");
+        if let Some(pos) = drawings::at(&d.session, &layout, page, (px, py), drawings::BORDER) {
+            let several = drawings::several(&d.session);
+            return Some(if several && drawings::picked(&d.session).contains(&pos) {
+                "grab"
+            } else {
+                "pointer"
+            });
         }
     }
     None

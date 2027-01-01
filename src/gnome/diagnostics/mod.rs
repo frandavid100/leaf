@@ -29,6 +29,7 @@
 //! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
+//! | `arrange03` | Several images and shapes selected, moved, ordered and grouped |
 //! | `drawings48` | Text boxes and shapes with the pointer |
 //! | `forms53` | Filling in a protected form and lifting its protection |
 //! | `losses62` | The notice of what a file has and Leaf does not keep |
@@ -236,6 +237,8 @@ pub(super) use dialog_checks::*;
 pub(super) mod alpha42_checks;
 #[path = "alpha43.rs"]
 pub(super) mod alpha43_checks;
+#[path = "arrange03.rs"]
+pub(super) mod arrange03_checks;
 #[path = "capture_ready.rs"]
 pub(super) mod capture_ready;
 #[path = "cells265.rs"]

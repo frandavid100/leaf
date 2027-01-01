@@ -288,6 +288,14 @@ impl ElementsPanel {
         }
         let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
         action_rows(&list, &self.pop, &element_page(ui, page), "elements-action");
+        if let Some(slot) = find_widget(&list, "object-order-slot").and_downcast::<gtk::Box>() {
+            let row = drawings::order_row(ui);
+            row.set_hexpand(true);
+            // Under the text of the other entries.
+            row.set_margin_start(10);
+            slot.append(&row);
+            drawings::sync_arrange(ui, &slot);
+        }
         self.actions.append(&list);
     }
     fn toc_page(self: &Rc<Self>, ui: &Rc<Ui>) {
@@ -512,6 +520,12 @@ fn action_rows(
                 root.append(&label);
             }
             action_rows(root, pop, &section, prefix);
+            continue;
+        }
+        if let Some(name) = text(n, "custom") {
+            let slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            slot.set_widget_name(&name);
+            root.append(&slot);
             continue;
         }
         let label = text(n, "label").unwrap_or_default();

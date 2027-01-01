@@ -316,6 +316,70 @@ pub(super) fn select_picture_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     drawing_at_canvas(ui, x, y).is_some_and(|(page, pos)| select_drawing(ui, page, &pos))
 }
 
+/// With an object selected, Shift or Ctrl and a press on another selects both, and on one of
+/// several leaves it out.
+pub(super) fn toggle_drawing_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
+    use wordcraft_gnome::drawings;
+    let Some((page, pos)) = drawing_at_canvas(ui, x, y) else {
+        return false;
+    };
+    let mut value = ui.current.borrow_mut();
+    let Some(doc) = value.as_mut() else {
+        return false;
+    };
+    if drawings::picked(&doc.session).is_empty() {
+        return false;
+    }
+    doc.session.page_hint = page;
+    if let Err(error) = drawings::toggle(&mut doc.session, &pos) {
+        ui.toasts.add_toast(toast(&error));
+    }
+    true
+}
+
+/// Whether the drag gesture takes a press: it is on one of several objects selected together, or
+/// it adds one to them.
+pub(super) fn selects_together_at(ui: &Rc<Ui>, x: f64, y: f64, held: gdk::ModifierType) -> bool {
+    use wordcraft_gnome::drawings;
+    let picked = {
+        let current = ui.current.borrow();
+        let session = current.as_ref().map(|d| &d.session);
+        session.map(drawings::picked).unwrap_or_default()
+    };
+    let adds = held.intersects(gdk::ModifierType::SHIFT_MASK | keys::COMMAND);
+    (adds && !picked.is_empty() || picked.len() > 1)
+        && drawing_at_canvas(ui, x, y).is_some_and(|(_, pos)| adds || picked.contains(&pos))
+}
+
+/// Whether the object under a point is one of several selected together. It becomes the first.
+pub(super) fn several_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
+    use wordcraft_gnome::drawings;
+    let several = |ui: &Ui| {
+        let current = ui.current.borrow();
+        current
+            .as_ref()
+            .is_some_and(|d| drawings::several(&d.session))
+    };
+    if !several(ui) {
+        return false;
+    }
+    let Some((_, pos)) = drawing_at_canvas(ui, x, y) else {
+        return false;
+    };
+    let mut value = ui.current.borrow_mut();
+    let Some(doc) = value.as_mut() else {
+        return false;
+    };
+    let mut objects = drawings::picked(&doc.session);
+    let Some(at) = objects.iter().position(|p| *p == pos) else {
+        return false;
+    };
+    at == 0 || {
+        objects.swap(0, at);
+        drawings::pick(&mut doc.session, &objects).is_ok()
+    }
+}
+
 /// Select the shape under a point, so one press both selects and drags it.
 pub(super) fn select_shape_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     use wordcraft_doc::para::InlineObject;
@@ -326,7 +390,7 @@ pub(super) fn select_shape_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
         let paragraph = doc.session.doc.para_at(&pos);
         matches!(
             paragraph.and_then(|p| p.object_at(pos.off)),
-            Some(InlineObject::Shape { .. })
+            Some(InlineObject::Shape { .. } | InlineObject::Group { .. })
         )
     });
     shape && select_drawing(ui, page, &pos)

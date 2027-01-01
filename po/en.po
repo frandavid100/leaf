@@ -5045,6 +5045,41 @@ msgstr "Password Protected"
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
 
+msgid "Bring to Front"
+msgstr "Bring to Front"
+
+msgid "Bring Forward"
+msgstr "Bring Forward"
+
+msgid "Send Backward"
+msgstr "Send Backward"
+
+msgid "Send to Back"
+msgstr "Send to Back"
+
+msgid "Group"
+msgstr "Group"
+
+msgid "Ungroup"
+msgstr "Ungroup"
+
+msgid "Delete Group"
+msgstr "Delete Group"
+
+msgid "Move"
+msgstr "Move"
+
+msgid "To group images and shapes, hold Shift and click each one."
+msgstr "To group images and shapes, hold Shift and click each one."
+
+msgid "Images and shapes inside a table cannot be grouped."
+msgstr "Images and shapes inside a table cannot be grouped."
+
+msgid "An image in line with the text cannot be grouped. Choose another text wrapping for it first."
+msgstr "An image in line with the text cannot be grouped. Choose another text wrapping for it first."
+
+msgid "Only images and shapes on the same page can be grouped."
+msgstr "Only images and shapes on the same page can be grouped."
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr "Table, rows: {rows}, columns: {columns}"
 
