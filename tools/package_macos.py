@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -17,12 +18,16 @@ import urllib.request
 
 import macos_updates as updates
 
+import release_metadata
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = subprocess.check_output(
     [str(ROOT / "target/release/wordcraft-gnome"), "--version"], text=True
 ).strip().removeprefix("Leaf ")
-assert VERSION.startswith(("0.1.0-alpha.", "0.1.0-beta.")), VERSION
+assert re.fullmatch(release_metadata.VERSION, VERSION), VERSION
 PREVIEW = VERSION + "-macos.1"
+STAGE = ("the Mac package is experimental" if release_metadata.is_final(VERSION)
+         else "this version is not final")
 DIST = ROOT / "dist/macos"
 APP = DIST / "Leaf.app"
 MACOS = APP / "Contents/MacOS"
@@ -244,7 +249,7 @@ run("codesign", "--verify", "--deep", "--strict", APP)
     Leaf looks for new versions once a day and offers to install them.
     Only CLI-level checks have run. The main window, documents, printing, clipboard
     and fonts still require testing on a real personal Mac.
-    Use COPIES of important documents; the editor is beta software.
+    Use COPIES of important documents; {STAGE}.
     Report problems: https://github.com/frandavid100/leaf/issues
     License: GPL-3.0-or-later. GTK/libadwaita: LGPL, WordCraft: see sources.
 """))

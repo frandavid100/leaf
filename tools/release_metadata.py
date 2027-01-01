@@ -16,10 +16,18 @@ LANG = '{http://www.w3.org/XML/1998/namespace}lang'
 META = 'data/io.github.frandavid100.leaf.metainfo.xml.in'
 
 
+# 0.1.0-alpha.N, 0.1.0-beta.N, 0.1.0-rc.N (the release candidates), 0.1.0 and its fixes, 0.1.N.
+VERSION = r'0\.1\.(?:0-(alpha|beta|rc)\.([1-9][0-9]*)|(0|[1-9][0-9]*))'
+
+
 def version_order(version):
-    """Every beta comes after every alpha, whatever their numbers."""
-    stage, number = re.fullmatch(r'0\.1\.0-(alpha|beta)\.([1-9][0-9]*)', version).groups()
-    return stage, int(number)
+    """Alphas, betas and release candidates come in that order, and before every final version."""
+    stage, number, patch = re.fullmatch(VERSION, version).groups()
+    return (stage or 'stable', int(number or patch))
+
+
+def is_final(version):
+    return version_order(version)[0] == 'stable'
 
 
 def load_news(path=None):
@@ -27,12 +35,13 @@ def load_news(path=None):
     seen = set()
     for entry in entries:
         version = entry['version']
-        if not re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', version) or version in seen:
+        if not re.fullmatch(VERSION, version) or version in seen:
             raise ValueError(f'Invalid or duplicate release version: {version}')
         seen.add(version)
         datetime.date.fromisoformat(entry['date'])
-        if entry['type'] != 'development':
-            raise ValueError(f'{version}: expected development status')
+        expected = 'stable' if is_final(version) else 'development'
+        if entry['type'] != expected:
+            raise ValueError(f'{version}: expected {expected} status')
         if entry['url'] != f'https://github.com/frandavid100/leaf/releases/tag/v{version}':
             raise ValueError(f'{version}: release URL must match version')
         for language in ('en', 'es'):
@@ -85,9 +94,15 @@ def generate(entries, template):
     if releases is None:
         releases = ET.SubElement(root, 'releases')
     managed = {entry['version'] for entry in entries}
-    older = [entry for entry in releases if entry.get('version') not in managed]
+    older = [entry for entry in releases if entry.get('version').replace('~', '-') not in managed]
     releases[:] = [release_element(entry) for entry in entries] + older
+    # AppStream takes 0.1.0-rc.1 for newer than 0.1.0, and 0.1.0~rc.1 for older.
+    for release in releases:
+        release.set('version', release.get('version').replace('~', '-'))
     releases[:] = sorted(releases, key=lambda e: version_order(e.get('version')), reverse=True)
+    if is_final(releases[0].get('version')):
+        for release in releases:
+            release.set('version', release.get('version').replace('-', '~'))
     ET.indent(root, space='  ')
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode') + '\n'
 

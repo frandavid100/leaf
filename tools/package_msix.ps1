@@ -26,10 +26,11 @@ $stage = (Get-ChildItem "$work/unpacked" -Directory | Select-Object -First 1).Fu
 $leaf = (Get-Content "$stage/BUILD.json" -Raw | ConvertFrom-Json).version
 
 # The Store needs four numbers, the first one not 0 and the last one 0, that always grow.
-# 0.1.0-alpha.49-windows.1 becomes 1.0.491.0 and 0.1.0-beta.1-windows.1 becomes 1.0.10011.0.
-if ($leaf -notmatch '^0\.1\.0-(alpha|beta)\.(\d+)-windows\.(\d)$') { throw "Choose a Store version for $leaf" }
+# 0.1.0-alpha.49-windows.1 becomes 1.0.491.0, 0.1.0-beta.1-windows.1 1.0.10011.0,
+# 0.1.0-rc.1-windows.1 1.0.20011.0, 0.1.0-windows.1 1.0.30001.0 and 0.1.1-windows.1 1.0.30011.0.
+if ($leaf -notmatch '^0\.1\.(?:0-(alpha|beta|rc)\.)?(\d{1,3})-windows\.(\d)$') { throw "Choose a Store version for $leaf" }
 $number = [int]$Matches[2] * 10 + [int]$Matches[3]
-if ($Matches[1] -eq 'beta') { $number += 10000 }
+$number += @{ 'alpha' = 0; 'beta' = 10000; 'rc' = 20000; '' = 30000 }["$($Matches[1])"]
 $version = "1.0.$number.0"
 
 $manifest = Get-Content "$source/AppxManifest.xml.in" -Raw
