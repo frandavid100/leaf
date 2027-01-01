@@ -211,6 +211,9 @@ impl PicturePopover {
             }
         }
         self.syncing.set(false);
+        if let Some(ui) = self.ui.upgrade().filter(|_| target.is_some()) {
+            drawings::sync_arrange(&ui, &self.context);
+        }
         self.target.replace(target);
     }
     fn number_edit(
@@ -930,6 +933,8 @@ pub(super) fn install_picture_controls(
                 wrap_row.upcast(),
                 row("image-spacing"),
                 subject_menu::switch_row(&move_with_text, "picture-menu-move"),
+                drawings::order_row(ui).upcast(),
+                drawings::group_button(ui).upcast(),
             ]),
         ),
         (

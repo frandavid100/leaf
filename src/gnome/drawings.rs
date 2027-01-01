@@ -22,6 +22,135 @@ pub(super) const EDIT: [(fn() -> &'static str, &str); 4] = [
     (|| wordcraft_gnome::t!("Delete Shape"), "shape-delete"),
 ];
 
+/// Where an object goes among the others, as in [`drawings::ORDERS`]: its name and action.
+const ORDER: [(fn() -> &'static str, &str); 4] = [
+    (|| wordcraft_gnome::t!("Bring to Front"), "order-front"),
+    (|| wordcraft_gnome::t!("Bring Forward"), "order-forward"),
+    (|| wordcraft_gnome::t!("Send Backward"), "order-backward"),
+    (|| wordcraft_gnome::t!("Send to Back"), "order-back"),
+];
+
+fn arrange_state(ui: &Ui) -> drawings::Arrange {
+    let mut current = ui.current.borrow_mut();
+    current
+        .as_mut()
+        .map(|doc| drawings::arrange_state(&mut doc.session))
+        .unwrap_or_default()
+}
+
+/// Its four places side by side, for the menus of images and shapes.
+pub(super) fn order_row(ui: &Rc<Ui>) -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    row.set_widget_name("object-order");
+    let title = gtk::Label::new(Some(wordcraft_gnome::t!("Order")));
+    title.set_xalign(0.);
+    title.set_hexpand(true);
+    row.append(&title);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    buttons.add_css_class("linked");
+    for (to, (label, action)) in drawings::ORDERS.into_iter().zip(ORDER) {
+        let button = gtk::Button::from_icon_name(&format!("object-{action}-symbolic"));
+        button.set_widget_name(&format!("object-{action}"));
+        button.set_valign(gtk::Align::Center);
+        button.set_tooltip_text(Some(label()));
+        accessible_name(&button, label());
+        let (weak, owner) = (Rc::downgrade(ui), row.downgrade());
+        button.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) {
+                // The menu stays open, to go on step by step.
+                tools_change(&ui, |s| drawings::order(s, to));
+                if let Some(row) = owner.upgrade() {
+                    sync_arrange(&ui, &row);
+                }
+            }
+        });
+        buttons.append(&button);
+    }
+    row.append(&buttons);
+    row
+}
+
+pub(super) fn group_button(ui: &Rc<Ui>) -> gtk::Button {
+    let button = style_menu_button(wordcraft_gnome::t!("Group"));
+    button.set_widget_name("object-group");
+    let weak = Rc::downgrade(ui);
+    button.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) {
+            tools_change(&ui, drawings::group);
+        }
+    });
+    button
+}
+
+/// What can be done now with the selected objects, in a menu that has these controls.
+pub(super) fn sync_arrange(ui: &Ui, menu: &impl IsA<gtk::Widget>) {
+    let state = arrange_state(ui);
+    for (_, action) in ORDER {
+        if let Some(button) = find_widget(menu, &format!("object-{action}")) {
+            button.set_sensitive(if matches!(action, "order-front" | "order-forward") {
+                state.up
+            } else {
+                state.down
+            });
+        }
+    }
+    if let Some(button) = find_widget(menu, "object-group") {
+        button.set_sensitive(state.group);
+        button.follow_tooltip((!state.group).then_some(wordcraft_gnome::t!(
+            "To group images and shapes, hold Shift and click each one."
+        )));
+    }
+}
+
+/// Group and Ungroup, for every menu that offers them, and whether each can be used.
+pub(super) fn group_items(ui: &Ui) -> [(&'static str, &'static str, bool); 2] {
+    let state = arrange_state(ui);
+    [
+        (wordcraft_gnome::t!("Group"), "object-group", state.group),
+        (
+            wordcraft_gnome::t!("Ungroup"),
+            "object-ungroup",
+            state.ungroup,
+        ),
+    ]
+}
+
+fn arrange(ui: &Rc<Ui>, action: &str) {
+    tools_change(ui, |s| match action {
+        "object-group" => drawings::group(s),
+        "object-ungroup" => drawings::ungroup(s),
+        _ => drawings::order(s, action.trim_start_matches("order-")),
+    });
+}
+
+/// The order of an object and its group, in the menu of the right button.
+pub(super) fn arrange_items(
+    menu: &gio::Menu,
+    group: &gio::SimpleActionGroup,
+    pop: &gtk::PopoverMenu,
+    ui: &Rc<Ui>,
+) {
+    let state = arrange_state(ui);
+    let order = gio::Menu::new();
+    for (label, action) in ORDER {
+        let enabled = if matches!(action, "order-front" | "order-forward") {
+            state.up
+        } else {
+            state.down
+        };
+        context_item(&order, group, pop, ui, label(), action, enabled, |ui| {
+            arrange(ui, action)
+        });
+    }
+    menu.append_submenu(Some(wordcraft_gnome::t!("Order")), &order);
+    // The one that applies: what is a group already is taken apart.
+    let [join, part] = group_items(ui);
+    let (label, action, enabled) = if state.ungroup { part } else { join };
+    context_item(menu, group, pop, ui, label, action, enabled, move |ui| {
+        arrange(ui, action)
+    });
+}
+
 pub(super) fn shapes_menu() -> gio::Menu {
     let shapes = gio::Menu::new();
     menu_item(
@@ -251,7 +380,27 @@ pub(super) fn context_items(
     ui: &Rc<Ui>,
     parent: &ApplicationWindow,
 ) {
+    arrange_items(menu, group, pop, ui);
+    let (options, grouped) = {
+        let current = ui.current.borrow();
+        let session = current.as_ref().map(|doc| &doc.session);
+        let one = session.filter(|s| !drawings::several(s));
+        (
+            one.is_some_and(|s| drawings::look(s).is_some()),
+            one.is_some_and(|s| drawings::look(s).is_none()),
+        )
+    };
     for (label, action) in EDIT {
+        // Turning and the options are about one shape.
+        let several = !options && !grouped;
+        if (action == "shape-options" && !options) || (several && action != "shape-delete") {
+            continue;
+        }
+        let label = match action {
+            "shape-delete" if grouped => || wordcraft_gnome::t!("Delete Group"),
+            "shape-delete" if several => || wordcraft_gnome::t!("Delete"),
+            _ => label,
+        };
         let parent = parent.downgrade();
         context_item(menu, group, pop, ui, label(), action, true, move |ui| {
             if let Some(parent) = parent.upgrade() {
@@ -266,6 +415,13 @@ pub(super) fn install(host: &Rc<Workspace>) {
         window_action(host, action, move |h| {
             if let Some(ui) = selected_ui(h) {
                 edit(&ui, &h.window, action);
+            }
+        });
+    }
+    for action in ["object-group", "object-ungroup"] {
+        window_action(host, action, move |h| {
+            if let Some(ui) = selected_ui(h) {
+                arrange(&ui, action);
             }
         });
     }

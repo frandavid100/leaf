@@ -38,6 +38,8 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
             });
         text || cells
     };
+    // One of several objects selected together: the menu is about them all.
+    let keep = keep || several_at_canvas(ui, x, y);
     let drawing = if keep {
         ui.current
             .borrow()
@@ -55,7 +57,10 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
         }
     }
     refresh_selection(ui);
-    let shape = |d: &Current| wordcraft_gnome::drawings::shape(&d.session).is_some();
+    let shape = |d: &Current| {
+        wordcraft_gnome::drawings::shape(&d.session).is_some()
+            || wordcraft_gnome::drawings::several(&d.session)
+    };
     Some(if ui.current.borrow().as_ref().is_some_and(shape) {
         DocumentContext::Shape
     } else if drawing {
@@ -487,6 +492,7 @@ pub(super) fn show_document_context(
                 true,
                 |u| context_picture_editor(u),
             );
+            drawings::arrange_items(&specific, &group, &pop, ui);
             let p = parent.downgrade();
             context_item(
                 &specific,
@@ -666,7 +672,9 @@ pub(super) fn show_document_context(
 }
 pub(super) fn show_table_context_at(ui: &Rc<Ui>, parent: &ApplicationWindow, x: i32, y: i32) {
     let kind = ui.current.borrow().as_ref().map(|d| {
-        if wordcraft_gnome::drawings::shape(&d.session).is_some() {
+        if wordcraft_gnome::drawings::shape(&d.session).is_some()
+            || wordcraft_gnome::drawings::several(&d.session)
+        {
             DocumentContext::Shape
         } else if pictures::selected(&d.session).is_some() {
             DocumentContext::Picture

@@ -5025,3 +5025,39 @@ msgstr "Protegido con contraseña"
 
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
+
+msgid "Bring to Front"
+msgstr "Traer al frente"
+
+msgid "Bring Forward"
+msgstr "Traer adelante"
+
+msgid "Send Backward"
+msgstr "Enviar atrás"
+
+msgid "Send to Back"
+msgstr "Enviar al fondo"
+
+msgid "Group"
+msgstr "Agrupar"
+
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+msgid "Delete Group"
+msgstr "Eliminar grupo"
+
+msgid "Move"
+msgstr "Mover"
+
+msgid "To group images and shapes, hold Shift and click each one."
+msgstr "Para agrupar imágenes y formas, mantén pulsada la tecla Mayús y haz clic en cada una."
+
+msgid "Images and shapes inside a table cannot be grouped."
+msgstr "No se pueden agrupar imágenes y formas que están dentro de una tabla."
+
+msgid "An image in line with the text cannot be grouped. Choose another text wrapping for it first."
+msgstr "Una imagen en línea con el texto no se puede agrupar. Elige antes otro ajuste del texto para ella."
+
+msgid "Only images and shapes on the same page can be grouped."
+msgstr "Solo se pueden agrupar imágenes y formas que están en la misma página."

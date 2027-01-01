@@ -1,5 +1,15 @@
 # Current state of Leaf
 
+## 01/01/2027 — order and groups of pictures and shapes, for 0.3
+
+Floating pictures, shapes and groups go in front of or behind each other (Order, in their menus), and
+several selected with Shift+click are moved, deleted or grouped together; Ungroup separates them. Tried on
+the 1,772 of the 5,000 real DOCX with floating objects, with `examples/arrange_documents.rs`: nothing is lost
+in DOCX or ODT. Grouping can change how the text goes around the objects, and in about 50 documents
+something moved with it. Not done: copying several at once, grouping inside tables, and, in headers, an order
+between objects of different paragraphs. Two engine changes; tests: `tests/arrange.rs`, the engine's and
+`tools/arrange03-key-test.sh`.
+
 ## 01/01/2027 — page borders, text over links and table rows, in beta.4
 
 Saving a DOCX moved its page borders in Word (about 110 of the 5,000 real files) and lost the text shown over

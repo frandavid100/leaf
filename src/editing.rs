@@ -108,6 +108,10 @@ pub fn apply(session: &mut Session, edit: Edit) -> Result<bool, String> {
         })?;
         return Ok(session.rev() != rev);
     }
+    if matches!(command, "text.delete" | "text.backspace") && crate::drawings::several(session) {
+        crate::drawings::delete(session)?;
+        return Ok(session.rev() != rev);
+    }
     if matches!(command, "text.delete" | "text.backspace")
         && let Some((start, end)) = whole_paragraphs(session)
     {

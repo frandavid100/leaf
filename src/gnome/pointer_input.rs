@@ -124,6 +124,9 @@ pub(super) fn install_pointer_and_view_input(
                     gesture.set_state(gtk::EventSequenceState::Claimed);
                     return;
                 }
+                if count == 1 && selects_together_at(&ui, x, y, gesture.current_event_state()) {
+                    return;
+                }
                 if count == 1
                     && picture_hover(&ui, x, y).is_some_and(|cursor| cursor.ends_with("resize"))
                 {
@@ -298,6 +301,17 @@ pub(super) fn install_pointer_and_view_input(
                     let extend = gesture
                         .current_event_state()
                         .contains(gdk::ModifierType::SHIFT_MASK);
+                    if gesture
+                        .current_event_state()
+                        .intersects(gdk::ModifierType::SHIFT_MASK | keys::COMMAND)
+                        && toggle_drawing_at_canvas(&ui, x, y)
+                    {
+                        gesture.set_state(gtk::EventSequenceState::Claimed);
+                        ui.document_box.grab_focus();
+                        refresh_selection(&ui);
+                        return;
+                    }
+                    several_at_canvas(&ui, x, y);
                     if picture_drag_begin(&ui, x, y)
                         || !extend
                             && select_shape_at_canvas(&ui, x, y)

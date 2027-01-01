@@ -495,6 +495,7 @@ jobs:
         set -o pipefail
         for language in en es; do
           XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/drawings48-key-test.sh 2>&1 | tee "drawings48-$language.log"
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 120s bash tools/arrange03-key-test.sh 2>&1 | tee "arrange03-$language.log"
         done
     - name: Verify forms and restricted documents
       if: ${{ matrix.group == 'text' }}

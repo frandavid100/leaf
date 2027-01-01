@@ -198,10 +198,7 @@ pub fn geometry(session: &mut Session) -> SelectionGeometry {
     let lay = session.layout();
     let selection = session.sel.clone();
     let mut out = SelectionGeometry::default();
-    use wordcraft_doc::para::InlineObject;
-    if let Some((pos, InlineObject::Image { .. } | InlineObject::Shape { .. })) =
-        wordcraft_engine::cmd::objects::object_selection(session)
-    {
+    for pos in crate::drawings::picked(session) {
         if let Some(hit) = lay.object(&pos, session.page_hint) {
             let r = hit.bounds();
             out.highlights.push(Rect {
@@ -211,8 +208,10 @@ pub fn geometry(session: &mut Session) -> SelectionGeometry {
                 width: r.w as f64,
                 height: r.h as f64,
             });
-            return out;
         }
+    }
+    if !out.highlights.is_empty() {
+        return out;
     }
     if let Some(range) = session.cell_range() {
         let cells = session

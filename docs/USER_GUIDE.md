@@ -47,6 +47,9 @@ to show the bars.
   Columns. The alignment buttons of the toolbar also move the selected image.
 - The pin in a format panel keeps it open. In a narrow window, panels open at the bottom.
 - Right-click the text, a table or a picture for its own commands.
+- **Order**, in the menu of a floating picture or a shape, puts it in front of the others or behind
+  them. Shift+click selects several, to move or delete them together, or to **Group** them into one;
+  **Ungroup** separates them again. Pictures in line with the text have to be floating first.
 - Undo and Redo are also in the header; their arrows open the history.
 - Measurements are in centimetres, or in inches where they are usual.
 

@@ -52,6 +52,10 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Cuadro de texto o forma, en la barra inferior o en su desplegable, añade cuadros, flechas, líneas, rectángulos y
   elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
+- Orden, en el menú de una imagen flotante o de una forma, la pone delante o detrás de las demás.
+  Con Mayús y clic se seleccionan varias, para moverlas o borrarlas a la vez, o para juntarlas con
+  Agrupar; Desagrupar las vuelve a separar. Las imágenes en línea con el texto tienen que ser
+  flotantes antes.
 - Tabla › Datos ordena y calcula sumas y medias, y Tabla › Tabla la convierte en texto. Con
   texto seleccionado, el mismo menú hace lo contrario.
 - Configurar página › Fondo de página pone color o una marca de agua. El desplegable de zoom ofrece la página

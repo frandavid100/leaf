@@ -603,6 +603,7 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
         }
         menu.append_section(title, &list);
     };
+    let grouping = (page == "shape").then(|| drawings::group_items(ui));
     let current = ui.current.borrow();
     let Some(session) = current.as_ref().map(|doc| &doc.session) else {
         return menu;
@@ -610,10 +611,23 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
     match page {
         "shape" => {
             menu.append_section(None, &drawings::shapes_menu());
+            let order = gio::MenuItem::new(None, None);
+            order.set_attribute_value("custom", Some(&"object-order-slot".to_variant()));
+            let list = gio::Menu::new();
+            list.append_item(&order);
+            menu.append_section(None, &list);
+            section(None, &grouping.unwrap_or_default());
             let selected = wordcraft_gnome::drawings::shape(session).is_some();
+            let options = wordcraft_gnome::drawings::look(session).is_some();
             section(
                 None,
-                &drawings::EDIT.map(|(label, action)| (label(), action, selected)),
+                &drawings::EDIT.map(|(label, action)| {
+                    (
+                        label(),
+                        action,
+                        selected && (options || action != "shape-options"),
+                    )
+                }),
             );
         }
         "note" => {
