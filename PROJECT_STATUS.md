@@ -8,6 +8,31 @@ engine. Checked in the 5,000 real DOCX with `examples/table_styles_audit.rs`: th
 be edited took a new style, were saved and opened again with nothing else changed, and undo brought back
 the document. The slowest took 7 ms. Tests: `tests/table_styles.rs`, `--gnome145-ui-test`.
 
+## 01/01/2027 — what a screen reader is told, after beta.4
+
+- `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and
+  reads bookmarks and the ends of comments and fields as nothing, and a field, an equation or a phonetic guide
+  by its text. The list of attributes must never be empty: GTK 4.14 reads its first name without looking.
+- The canvas announces headings, the table and its row and column, several selected cells, and bold, italic,
+  underline and strikethrough when a shortcut changes them. `say` only announces with GTK's AT-SPI context:
+  the one for tests has no function for it, and GTK calls it all the same.
+- The page panel is one stop for Tab, at the current page, and the arrows go through it. A scrolled area
+  must have a name, or `can_focus` off when nothing inside can be used; `focusable` off leaves Tab stuck in it.
+- `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
+  `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
+
+## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
+
+- Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's
+  icon cache can take an icon that a loading thread is freeing. `icons.rs` holds a reference to the icons
+  of a window before it is shown, so a thread never frees one that will be asked for again. Code that
+  shows a window or dialog with dozens of icons should call `icons::keep` first; the children of an
+  `AdwDialog` are in `dialog.child()` until then. The fault is still in GTK's main branch.
+- With a screen reader, the menus of the toolbar closed Leaf in the AppImage and in the deb on Ubuntu
+  24.04 (#437). A button made with a text that then shows something else keeps an empty "labelled by"
+  list, and Ubuntu's patch for GTK 4.14 reads its first item. Use `replace_label` instead of `set_child`
+  in those buttons; `--gnome145-ui-test` with `GTK_A11Y=test` checks the whole window.
+
 ## 01/01/2027 — page borders, text over links and table rows, in beta.4
 
 Saving a DOCX moved its page borders in Word (about 110 of the 5,000 real files) and lost the text shown over
@@ -719,10 +744,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-beta.3
+## Latest verified release: 0.1.0-beta.4
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.3). Closed issues: none.
-Still open: #348, #377, #378, #379, #384, #393, #403, #404, #405, #413, #414, #415, #422, #428.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.4). Closed issues: none.
+Still open: #348, #377, #378, #379, #384, #393, #403, #404, #405, #413, #415, #437.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 

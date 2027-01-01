@@ -3,8 +3,10 @@
 use std::{collections::BTreeMap, sync::Arc};
 use unicode_segmentation::UnicodeSegmentation;
 use wordcraft_doc::{
-    Document, Path, Pos, StoryRef,
+    Align, CharProps, Document, ParaProps, Path, Pos, StoryRef,
     para::{InlineObject, OBJ},
+    props::Underline,
+    resolve::ResolvedChar,
 };
 use wordcraft_engine::Session;
 
@@ -17,52 +19,197 @@ struct Paragraph {
     byte: usize,
     start: u32,
     len: u32,
-    // Images read as words: their character in the paragraph and how many are read instead.
+    // Objects read as words: their character in the paragraph and how many are read instead,
+    // none for the ends of a bookmark or a comment.
     images: Vec<(u32, u32)>,
 }
 impl Paragraph {
     /// Where the paragraph's character `n` starts in the text that is read.
     fn read_offset(&self, n: u32) -> u32 {
-        n + self
+        let (marks, read) = self
             .images
             .iter()
             .take_while(|(at, _)| *at < n)
-            .map(|(_, len)| len - 1)
-            .sum::<u32>()
+            .fold((0, 0), |(marks, read), (_, len)| (marks + 1, read + len));
+        n + read - marks
     }
     /// The paragraph's character at `read`, and the image's range when it is one.
     fn character(&self, read: u32) -> (u32, Option<(u32, u32)>) {
-        let mut extra = 0;
+        // What was read for the objects before, and how many they were.
+        let (mut words, mut marks) = (0, 0);
         for (at, len) in &self.images {
-            let start = at + extra;
+            let start = at + words - marks;
             if read < start {
                 break;
             }
             if read < start + len {
                 return (*at, Some((start, start + len)));
             }
-            extra += len - 1;
+            words += len;
+            marks += 1;
         }
-        (read - extra, None)
+        (read + marks - words, None)
     }
 }
 
-/// What is read in the place of an image. A decorative one keeps its silent object mark.
-fn image_text(object: &InlineObject) -> Option<String> {
-    if !matches!(object, InlineObject::Image { .. }) || object.is_decorative() {
-        return None;
-    }
-    let description = object
-        .alt_text()
-        .split(|c: char| c.is_whitespace() || c.is_control())
+/// The words of a text, in one line.
+fn one_line(text: &str) -> String {
+    text.split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
-        .join(" ");
+        .join(" ")
+}
+
+/// What is read in the place of an object: what it shows, a description, or nothing for the
+/// marks that aren't seen. Anything else, as a decorative image, keeps its object mark.
+fn object_text(object: &InlineObject) -> Option<String> {
+    match object {
+        InlineObject::Image { .. } if !object.is_decorative() => {}
+        InlineObject::BookmarkStart { .. }
+        | InlineObject::BookmarkEnd { .. }
+        | InlineObject::CommentStart { .. }
+        | InlineObject::CommentEnd { .. }
+        | InlineObject::PermStart { .. }
+        | InlineObject::PermEnd { .. }
+        | InlineObject::ControlStart { .. }
+        | InlineObject::ControlEnd
+        | InlineObject::FieldStart { .. }
+        | InlineObject::FieldEnd => return Some(String::new()),
+        InlineObject::PositionalTab { .. } => return Some("\t".into()),
+        InlineObject::Field { .. }
+        | InlineObject::Equation { .. }
+        | InlineObject::Ruby { .. }
+        | InlineObject::Opaque { .. } => {
+            return Some(one_line(object.plain_text())).filter(|text| !text.is_empty());
+        }
+        _ => return None,
+    }
+    let description = one_line(object.alt_text());
     Some(if description.is_empty() {
         format!("[{}]", crate::t!("Image without a description"))
     } else {
         format!("[{}: {description}]", crate::t!("Image"))
     })
+}
+
+/// Formatting as assistive technology reads it: names and values.
+pub type Attributes = Vec<(&'static str, String)>;
+
+fn character_attributes(c: &ResolvedChar) -> Attributes {
+    let or = |on: bool, yes: &str, no: &str| (if on { yes } else { no }).to_owned();
+    vec![
+        ("family-name", c.font.clone()),
+        ("size", format!("{}pt", c.size)),
+        ("weight", or(c.bold, "700", "400")),
+        ("style", or(c.italic, "italic", "normal")),
+        (
+            "underline",
+            match c.underline {
+                Underline::None => "none",
+                Underline::Double => "double",
+                _ => "single",
+            }
+            .to_owned(),
+        ),
+        (
+            "strikethrough",
+            or(c.strike || c.double_strike, "true", "false"),
+        ),
+    ]
+}
+
+fn paragraph_attributes(doc: &Document, props: &ParaProps) -> Attributes {
+    let id = props.style.as_deref().unwrap_or("Normal");
+    let name = doc.styles.get(id).map_or(id, |s| s.name.as_str());
+    let align = match doc.styles.resolve_para(props).align {
+        Align::Left => "left",
+        Align::Center => "center",
+        Align::Right => "right",
+        Align::Justify | Align::Distribute => "fill",
+    };
+    vec![
+        ("paragraph-style", name.to_owned()),
+        ("justification", align.to_owned()),
+    ]
+}
+
+/// Where the caret is, for what a screen reader can't know from the text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    paragraph: Option<Path>,
+    /// The paragraph's heading level, 0 for the document's title.
+    heading: Option<u8>,
+    /// The table, its rows and columns, and the caret's row and column, from 1.
+    cell: Option<(Path, [usize; 4])>,
+    selected_cells: usize,
+}
+impl Place {
+    pub fn of(s: &Session) -> Self {
+        let caret = &s.sel.focus;
+        let heading = s.doc.para_at(caret).and_then(|p| {
+            let level = s.doc.styles.resolve_para(&p.props).outline_level;
+            level
+                .filter(|level| *level < 9)
+                .map(|level| level + 1)
+                .or((p.props.style.as_deref() == Some("Title")).then_some(0))
+        });
+        let cell = caret.path.cell().and_then(|(path, row, cell)| {
+            let table = s.doc.table(caret.story, &path)?;
+            let columns = |row: &wordcraft_doc::Row| row.cells.iter().map(|c| c.span()).sum();
+            let columns = table.rows.iter().map(columns).max().unwrap_or(0);
+            let column = table.grid_col(row, cell) + 1;
+            Some((path, [table.rows.len(), columns, row + 1, column]))
+        });
+        Self {
+            paragraph: Some(caret.path.clone()),
+            heading,
+            cell,
+            selected_cells: s
+                .cell_range()
+                .map_or(0, |_| wordcraft_engine::cmd::table::selected_cells(s).len()),
+        }
+    }
+    /// What to say on arriving here from `old`.
+    pub fn news(&self, old: &Self) -> Option<String> {
+        use crate::{i18n::interpolate, t};
+        let mut news = Vec::new();
+        match (&self.cell, &old.cell) {
+            (Some((table, [rows, columns, row, column])), before) => {
+                if before.as_ref().is_none_or(|(path, _)| path != table) {
+                    news.push(interpolate(
+                        t!("Table, rows: {rows}, columns: {columns}"),
+                        &[("rows", rows.to_string()), ("columns", columns.to_string())],
+                    ));
+                }
+                let moved = before
+                    .as_ref()
+                    .is_none_or(|(path, at)| path != table || at[2..] != [*row, *column]);
+                if moved && self.selected_cells < 2 {
+                    news.push(interpolate(
+                        t!("Row {row}, column {column}"),
+                        &[("row", row.to_string()), ("column", column.to_string())],
+                    ));
+                }
+            }
+            (None, Some(_)) => news.push(t!("Outside the table").into()),
+            (None, None) => {}
+        }
+        if self.selected_cells > 1 && self.selected_cells != old.selected_cells {
+            news.push(interpolate(
+                t!("Selected cells: {count}"),
+                &[("count", self.selected_cells.to_string())],
+            ));
+        }
+        if let Some(level) = self.heading
+            && (self.heading != old.heading || self.paragraph != old.paragraph)
+        {
+            news.push(match level {
+                0 => t!("Title").into(),
+                _ => interpolate(t!("Heading level {level}"), &[("level", level.to_string())]),
+            });
+        }
+        (!news.is_empty()).then(|| news.join(". "))
+    }
 }
 
 /// Characters from one of `TextIndex::marks` to the next.
@@ -129,7 +276,7 @@ impl TextIndex {
             let walked = if plain { "" } else { p.text.as_str() };
             for (at, (off, ch)) in walked.char_indices().enumerate() {
                 if ch == OBJ
-                    && let Some(text) = p.object_at(off).and_then(image_text)
+                    && let Some(text) = p.object_at(off).and_then(object_text)
                 {
                     let len = text.chars().count() as u32;
                     images.push((at as u32, len));
@@ -297,7 +444,7 @@ impl TextIndex {
         }));
         // An image is a word of its own, whatever its description says.
         let p = self.paragraph_at(start)?;
-        for (at, len) in &p.images {
+        for (at, len) in p.images.iter().filter(|(_, len)| *len > 0) {
             let a = p.read_offset(*at);
             starts.retain(|n| *n <= a || *n >= a + len);
             starts.extend([a, a + len]);
@@ -342,6 +489,41 @@ impl TextIndex {
         let a = self.offset(&ends.anchor)?;
         let b = self.offset(&ends.focus)?;
         (a != b).then_some((a.min(b), a.max(b)))
+    }
+    /// The formatting of the text at `offset`, by AT-SPI's names, and how far it goes. The last
+    /// run of a paragraph has its separator too, so that only the end of the text has no length.
+    pub fn attributes(&self, doc: &Document, offset: u32) -> Option<(u32, u32, Attributes)> {
+        let (from, until) = self.paragraph(offset)?;
+        let read = self.paragraph_at(offset)?;
+        let p = doc.para(self.story, &read.path)?;
+        let style = p.props.style.as_deref();
+        let common = paragraph_attributes(doc, &p.props);
+        let all = |props: &CharProps| {
+            let mut all = character_attributes(&doc.styles.resolve_char(style, props));
+            all.extend(common.iter().cloned());
+            all
+        };
+        let mut found: Option<(u32, u32, Attributes)> = None;
+        let (mut byte, mut chars) = (0, 0);
+        for (range, props) in p.run_ranges() {
+            chars += p.text.get(byte..range.end)?.chars().count() as u32;
+            byte = range.end;
+            let end = (from + read.read_offset(chars)).min(until);
+            let start = found.as_ref().map_or(from, |f| f.1);
+            if end <= start {
+                continue;
+            }
+            let here = all(props);
+            match &mut found {
+                Some(f) if f.2 == here => f.1 = end,
+                // The run before has the offset.
+                Some(f) if f.1 > offset => return found,
+                _ => found = Some((start, end, here)),
+            }
+        }
+        let mut found = found.unwrap_or_else(|| (from, until, all(&p.mark)));
+        found.1 = until;
+        Some(found)
     }
     /// Smallest single replacement in character units. Deletion is notified
     /// while the old snapshot is readable, insertion after installing the new one.
@@ -442,5 +624,93 @@ mod tests {
             off: 0,
         };
         assert_eq!(read.contents(read.offset(&end).unwrap(), 99), Some("fin"));
+    }
+    fn at(paragraph: usize, off: usize) -> Pos {
+        Pos {
+            story: StoryRef::Body,
+            path: Path::top(paragraph),
+            off,
+        }
+    }
+    #[test]
+    fn bookmarks_are_not_read() {
+        let mut doc = Document::from_text("uno dos\nfin");
+        let p = doc.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        let name = String::from("aquí");
+        let end = InlineObject::BookmarkEnd { name: name.clone() };
+        p.insert_object(7, end, &Default::default()).unwrap();
+        let start = InlineObject::BookmarkStart { name };
+        p.insert_object(4, start, &Default::default()).unwrap();
+        let read = TextIndex::new(&doc, StoryRef::Body);
+        assert_eq!(read.text(), "uno dos\nfin");
+        // Before and after the mark is the same place in what is read.
+        let mark = OBJ.len_utf8();
+        assert_eq!(read.offset(&at(0, 4)), Some(4));
+        assert_eq!(read.offset(&at(0, 4 + mark)), Some(4));
+        assert_eq!(read.offset(&at(0, 5 + mark)), Some(5));
+        assert_eq!(read.offset(&at(0, 7 + 2 * mark)), Some(7));
+        assert_eq!(read.offset(&at(1, 1)), Some(9));
+        assert_eq!(read.position(3), Some(at(0, 3)));
+        assert_eq!(read.position(5), Some(at(0, 5 + mark)));
+        assert_eq!(read.position(9), Some(at(1, 1)));
+        assert_eq!(read.word(5), Some((4, 8)));
+        assert_eq!(read.character(4), Some((4, 5)));
+    }
+    #[test]
+    fn formatting_goes_through_the_whole_text() {
+        let mut doc = Document::from_text("uno dos\n\nfin");
+        let p = doc.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        let bold = CharProps {
+            bold: Some(true),
+            ..Default::default()
+        };
+        p.insert_text(4, "más ", &bold).unwrap();
+        p.props.style = Some("Title".into());
+        let read = TextIndex::new(&doc, StoryRef::Body);
+        let weight = |offset| {
+            let (a, b, all) = read.attributes(&doc, offset).unwrap();
+            let value = |name| all.iter().find(|(n, _)| *n == name).unwrap().1.clone();
+            (a, b, value("weight"), value("paragraph-style"))
+        };
+        let run = |a, b, weight: &str, style: &str| (a, b, weight.into(), style.into());
+        assert_eq!(weight(0), run(0, 4, "400", "Title"));
+        assert_eq!(weight(4), run(4, 8, "700", "Title"));
+        assert_eq!(weight(8), run(8, 12, "400", "Title"));
+        assert_eq!(weight(11), run(8, 12, "400", "Title"));
+        assert_eq!(weight(12), run(12, 13, "400", "Normal"));
+        // A screen reader goes from run to run: each one must go on.
+        let mut offset = 0;
+        while offset < read.len() {
+            let (from, to, _) = read.attributes(&doc, offset).unwrap();
+            assert!(from <= offset && to > offset);
+            offset = to;
+        }
+        assert!(read.attributes(&doc, read.len()).is_some());
+        assert!(index("").attributes(&Document::from_text(""), 0).is_some());
+    }
+    #[test]
+    fn the_place_of_the_caret_is_told_when_it_changes() {
+        let place = |heading, cell| Place {
+            paragraph: Some(Path::top(0)),
+            heading,
+            cell,
+            selected_cells: 0,
+        };
+        let plain = place(None, None);
+        let cell = |row, column| place(None, Some((Path::top(1), [3, 2, row, column])));
+        assert_eq!(plain.news(&plain), None);
+        let heading = place(Some(1), None);
+        assert_eq!(heading.news(&plain).as_deref(), Some("Heading level 1"));
+        assert_eq!(heading.news(&heading), None);
+        assert_eq!(
+            cell(1, 1).news(&plain).as_deref(),
+            Some("Table, rows: 3, columns: 2. Row 1, column 1")
+        );
+        let next = cell(1, 2).news(&cell(1, 1));
+        assert_eq!(next.as_deref(), Some("Row 1, column 2"));
+        assert_eq!(
+            plain.news(&cell(1, 2)).as_deref(),
+            Some("Outside the table")
+        );
     }
 }

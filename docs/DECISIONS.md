@@ -12,6 +12,12 @@
   is saved with another name.
 - The page of the menu is built the first time it is opened, so it costs nothing until then.
 
+## Published and verified automatically: 0.1.0-beta.4
+
+The candidate's exact bytes are published after passing every native and
+installation check. Source, tag and thirteen public files are verified before
+closing none. [Identity and limits](LATEST_RELEASE.md).
+
 ## Published and verified automatically: 0.1.0-beta.3
 
 The candidate's exact bytes are published after passing every native and

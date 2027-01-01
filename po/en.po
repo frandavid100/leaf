@@ -5152,3 +5152,24 @@ msgstr "Tables with this style go back to the plain grid."
 
 msgid "All Lines"
 msgstr "All Lines"
+
+msgid "Table, rows: {rows}, columns: {columns}"
+msgstr "Table, rows: {rows}, columns: {columns}"
+
+msgid "Row {row}, column {column}"
+msgstr "Row {row}, column {column}"
+
+msgid "Outside the table"
+msgstr "Outside the table"
+
+msgid "Selected cells: {count}"
+msgstr "Selected cells: {count}"
+
+msgid "Heading level {level}"
+msgstr "Heading level {level}"
+
+msgid "On"
+msgstr "On"
+
+msgid "Off"
+msgstr "Off"
