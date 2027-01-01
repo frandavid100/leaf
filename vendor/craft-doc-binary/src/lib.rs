@@ -46,7 +46,7 @@ pub use write::write;
 
 use std::sync::Arc;
 
-use craft_wordmodel::link::{hyperlink_target, macro_button_text};
+use craft_wordmodel::link::{hyperlink_field, hyperlink_target, macro_button_text};
 use craft_wordmodel::para::InlineObject;
 use craft_wordmodel::para::NoteKind;
 use craft_wordmodel::para::Paragraph;
@@ -1094,14 +1094,14 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
                 let done = std::mem::take(&mut pb);
                 out.push(ParaOut {
-                    para: Paragraph {
+                    para: Box::new(Paragraph {
                         text: done.text,
                         runs: done.runs,
                         props: done.props,
                         mark: done.mark,
                         objects: done.objects,
                         ..Default::default()
-                    },
+                    }),
                     end_cp: cp.saturating_add(1),
                     row,
                 });
@@ -1263,7 +1263,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
     if tail {
         let done = pb;
         out.push(ParaOut {
-            para: Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() },
+            para: Box::new(Paragraph { text: done.text, runs: done.runs, props: done.props, mark: done.mark, objects: done.objects, ..Default::default() }),
             end_cp: cp_end,
             row: None,
         });
@@ -1499,13 +1499,13 @@ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     if f.form.is_empty() {
         work.field(&instr);
     }
-    if let Some(target) = hyperlink_target(&instr) {
-        let cost = target.len() as u64;
+    if let Some((target, tip)) = hyperlink_field(&instr) {
+        let cost = (target.len() + tip.as_ref().map_or(0, |t| t.len())) as u64;
         let mut chars = result.text.chars();
         for (len, props) in result.runs {
             let mut linked = props;
             if work.charge(cost, Cost::LinkTarget) {
-                linked.link = Some(target.clone());
+                (linked.link, linked.link_tooltip) = (Some(target.clone()), tip.clone());
             }
             let mut left = len;
             let Some(first) = chars.next() else { break };

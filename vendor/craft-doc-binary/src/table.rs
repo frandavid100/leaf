@@ -62,6 +62,10 @@ const T_CANT_SPLIT: u16 = 0x3466;
 const T_CELL_WIDTH: u16 = 0xD635;
 const T_CELL_SPACING: u16 = 0xD633;
 const T_TEXT_FLOW: u16 = 0x7629;
+/// sprmTFAutofit: the columns fit what the cells hold. A table without it has fixed ones.
+pub(crate) const T_AUTOFIT: u16 = 0x3615;
+/// sprmTTableWidth: the table's preferred width.
+pub(crate) const T_TABLE_WIDTH: u16 = 0xF614;
 const T_FIT_TEXT: u16 = 0xF636;
 const T_NO_WRAP: u16 = 0xD639;
 const T_HIDE_MARK: u16 = 0xD642;
@@ -129,6 +133,11 @@ pub(crate) struct RowInfo {
     valign: Vec<(u8, VAlign)>,
     /// Each cell's [`LOOK_BITS`].
     looks: Vec<(u8, u16)>,
+    /// The table's columns fit what its cells hold.
+    autofit: bool,
+    /// The table's preferred width, in points or as a percentage.
+    table_width: Option<f32>,
+    table_width_pct: Option<f32>,
     /// The space between cells, in twips.
     spacing: Option<u32>,
     fmt_rev: Option<u32>,
@@ -305,6 +314,14 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
             T_INSERT | T_DELETE | T_DXA_COL => {
                 let columns = columns.get_or_insert_with(|| r.edges.windows(2).map(|w| w[1] - w[0]).collect());
                 change_columns(columns, &prl);
+            }
+            T_AUTOFIT => r.autofit = prl.operand.first() == Some(&1),
+            T_TABLE_WIDTH => {
+                if let [fts, w0, w1, ..] = *prl.operand {
+                    let width = f32::from(u16::from_le_bytes([w0, w1]));
+                    r.table_width = (fts == 3 && width > 0.0).then_some((width / 20.0).min(1584.0));
+                    r.table_width_pct = (fts == 2 && width > 0.0).then_some((width / 50.0).min(600.0));
+                }
             }
             T_TABLE_HEADER => r.header = prl.operand.first().copied().unwrap_or(0) != 0,
             // Word 97's own mark for it (0x3403), alone, doesn't keep a row whole: Word splits it.
@@ -498,7 +515,7 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
 
 /// A finished paragraph plus the bookkeeping the block assembly needs.
 pub(crate) struct ParaOut {
-    pub(crate) para: Paragraph,
+    pub(crate) para: Box<Paragraph>,
     /// CP just past the terminating mark.
     pub(crate) end_cp: u32,
     /// Table context from the mark's PAPX; `None` for a paragraph outside a table.
@@ -784,7 +801,7 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
                 props = TableProps::default();
                 open = false;
             }
-            out.push(para_block(p.para));
+            out.push(para_block(*p.para));
             continue;
         };
         if !open {
@@ -825,6 +842,7 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
             props.cell_margins = info.margins;
             props.cell_spacing = info.spacing.map(|width| CellSpacing { width, kind: CellSpacingKind::Dxa });
             props.float = info.float;
+            (props.fixed, props.width, props.width_pct) = (!info.autofit, info.table_width, info.table_width_pct);
         }
         if info.cell_mark {
             // A row-end (TTP) mark terminates the row. Word writes rows as N content
@@ -843,7 +861,7 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
             // The mark ends the cell's last paragraph, which stays also when it is empty: a line of
             // its own size below the text, or all an empty cell has.
             if !row_end_only {
-                cell.push(para_block(p.para));
+                cell.push(para_block(*p.para));
                 flush_cell(&mut cells, &mut cell);
             }
             if info.ttp {
@@ -879,7 +897,7 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
                 row_edges.push(info.edges.clone());
             }
         } else {
-            cell.push(para_block(p.para));
+            cell.push(para_block(*p.para));
         }
     }
     if open {
@@ -1014,8 +1032,77 @@ fn edge_width(edges: &[f32], i: usize) -> Option<f32> {
     edge_span(edges, i, i + 1)
 }
 
-/// How far (points) two rows' cell edges may differ and still be the same column boundary.
-const EDGE_TOL: f32 = 0.5;
+/// How far (points) two rows' cell edges may differ and still be the same column boundary: the
+/// first that tells each row's own edges apart and leaves a grid of at most [`MAX_COLS`] columns.
+const EDGE_TOLS: [f32; 6] = [0.5, 0.15, 0.02, 1.0, 2.0, 4.0];
+
+/// The boundaries of the columns of a grid with every row's edges, those within `tol` of each
+/// other as one, and the boundaries each row's edges are. `None` when two of a row are the same.
+fn grid_bounds(row_edges: &[Vec<f32>], tol: f32) -> Option<(Vec<f32>, Vec<Vec<usize>>)> {
+    let mut all: Vec<f32> = row_edges.iter().flatten().copied().collect();
+    all.sort_by(f32::total_cmp);
+    let mut bounds: Vec<f32> = Vec::new();
+    for e in all {
+        if bounds.last().is_none_or(|&l| e - l > tol) {
+            bounds.push(e);
+        }
+    }
+    if bounds.len() > MAX_COLS + 1 {
+        return None;
+    }
+    let col_of = |e: f32| bounds.iter().position(|f| (f - e).abs() <= tol);
+    let cols_of_row = row_edges.iter().map(|edges| edges.iter().map(|&e| col_of(e)).collect::<Option<Vec<usize>>>());
+    let cols_of_row = cols_of_row.collect::<Option<Vec<_>>>()?;
+    cols_of_row.iter().all(|cols| cols.windows(2).all(|w| w[0] < w[1])).then_some((bounds, cols_of_row))
+}
+
+/// Put what the cells past the row's last edge hold in the last cell that has its place: Word has
+/// no columns for them, and they are empty but for text that a damaged row would lose.
+fn join_cells_past_the_edge(row: &mut Row, edges: &[f32]) {
+    let mut columns = 0;
+    let fitting = row.cells.iter().take_while(|c| {
+        columns += c.props.span.max(1) as usize;
+        columns < edges.len()
+    });
+    let fitting = fitting.count();
+    if fitting == 0 || fitting == row.cells.len() {
+        return;
+    }
+    let rest = row.cells.split_off(fitting);
+    let text = rest.into_iter().filter(|c| !c.blocks.iter().all(is_empty)).flat_map(|c| c.blocks);
+    if let Some(last) = row.cells.last_mut() {
+        last.blocks.extend(text);
+    }
+}
+
+/// Join the cells that have no width with the next one that has: Word shows their text there.
+fn join_cells_without_width(row: &mut Row, edges: &mut Vec<f32>) {
+    if row.cells.len() + 1 != edges.len() || row.cells.iter().any(|c| c.props.span > 1) {
+        return;
+    }
+    let mut at = 0;
+    while at + 1 < row.cells.len() {
+        if edges.get(at + 1) > edges.get(at) {
+            at += 1;
+            continue;
+        }
+        edges.remove(at);
+        let joined = row.cells.remove(at).blocks;
+        if joined.iter().all(is_empty) {
+            continue;
+        }
+        if let Some(next) = row.cells.get_mut(at) {
+            let own = std::mem::replace(&mut next.blocks, joined);
+            if !own.iter().all(is_empty) {
+                next.blocks.extend(own);
+            }
+        }
+    }
+}
+
+fn is_empty(b: &Arc<Block>) -> bool {
+    b.as_para().is_some_and(|p| p.text.trim().is_empty() && p.objects.is_empty())
+}
 
 /// A row of a .doc table carries its own cell edges, while the model's rows share one grid. The
 /// grid is every row's edges together (two wide cells under a row of four narrow ones, or rows
@@ -1026,29 +1113,16 @@ fn align_rows(rows: &mut [Row], row_edges: &[Vec<f32>]) -> Option<Vec<f32>> {
     if rows.is_empty() || rows.len() != row_edges.len() {
         return None;
     }
-    if row_edges.iter().any(|e| e.len() < 2 || e.iter().any(|x| !x.is_finite()) || e.windows(2).any(|w| w[0] >= w[1])) {
+    if row_edges.iter().any(|e| e.len() < 2 || e.iter().any(|x| !x.is_finite()) || e.windows(2).any(|w| w[0] > w[1])) {
         return None;
     }
-    // The grid's boundaries: every row's edges, those within `EDGE_TOL` of each other as one.
-    let mut all: Vec<f32> = row_edges.iter().flatten().copied().collect();
-    all.sort_by(f32::total_cmp);
-    let mut bounds: Vec<f32> = Vec::new();
-    for e in all {
-        if bounds.last().is_none_or(|&l| e - l > EDGE_TOL) {
-            bounds.push(e);
-        }
+    let mut row_edges = row_edges.to_vec();
+    for (row, edges) in rows.iter_mut().zip(&mut row_edges) {
+        join_cells_without_width(row, edges);
     }
-    if bounds.len() > MAX_COLS + 1 {
-        return None;
-    }
-    let col_of = |e: f32| bounds.iter().position(|f| (f - e).abs() <= EDGE_TOL);
-    let mut cols_of_row: Vec<Vec<usize>> = Vec::with_capacity(row_edges.len());
-    for edges in row_edges {
-        let cols = edges.iter().map(|&e| col_of(e)).collect::<Option<Vec<usize>>>()?;
-        if !cols.windows(2).all(|w| w[0] < w[1]) {
-            return None;
-        }
-        cols_of_row.push(cols);
+    let (bounds, cols_of_row) = EDGE_TOLS.iter().find_map(|&tol| grid_bounds(&row_edges, tol))?;
+    for (row, edges) in rows.iter_mut().zip(&row_edges) {
+        join_cells_past_the_edge(row, edges);
     }
     if cols_of_row.iter().all(|c| c.len() == bounds.len()) {
         return None;
@@ -1211,11 +1285,11 @@ fn i32_of(p: &Prl) -> Option<i32> {
 mod align_tests {
     use super::*;
 
-    /// `n` two-cell rows, each with its own middle edge, two points apart.
-    fn rows(n: usize) -> (Vec<Row>, Vec<Vec<f32>>) {
+    /// `n` two-cell rows, each with its own middle edge, `step` points apart.
+    fn rows(n: usize, step: f32) -> (Vec<Row>, Vec<Vec<f32>>) {
         let cell = || Cell { props: CellProps { span: 1, ..Default::default() }, blocks: Vec::new(), controls: Default::default() };
         let rows = (0..n).map(|_| Row { props: Default::default(), cells: vec![cell(), cell()], controls: Default::default() }).collect();
-        let edges = (0..n).map(|i| vec![0.0, 10.0 + 2.0 * i as f32, 300.0]).collect();
+        let edges = (0..n).map(|i| vec![0.0, 10.0 + step * i as f32, 600.0]).collect();
         (rows, edges)
     }
 
@@ -1223,10 +1297,36 @@ mod align_tests {
     /// the grid and every row's spans stay as they were.
     #[test]
     fn a_grid_wider_than_the_column_cap_is_declined() {
-        let (mut within, edges) = rows(20);
+        let (mut within, edges) = rows(20, 2.0);
         assert_eq!(align_rows(&mut within, &edges).map(|g| g.len()), Some(21), "20 middle edges and the two outer ones: 21 columns");
-        let (mut too_wide, edges) = rows(MAX_COLS);
+        let (mut too_wide, edges) = rows(MAX_COLS, 8.0);
         assert!(align_rows(&mut too_wide, &edges).is_none());
         assert!(too_wide.iter().all(|r| r.cells.iter().all(|c| c.props.span == 1) && r.props.grid_before == 0 && r.props.grid_after == 0));
+    }
+    /// Edges a few points apart are one boundary when the grid would otherwise have too many.
+    #[test]
+    fn close_edges_join_to_keep_a_grid_within_the_cap() {
+        let (mut close, edges) = rows(MAX_COLS, 2.0);
+        let grid = align_rows(&mut close, &edges).expect("a shared grid");
+        assert!(grid.len() <= MAX_COLS);
+        assert!(close.iter().all(|r| r.cells.iter().map(|c| c.props.span).sum::<u32>() as usize == grid.len()));
+    }
+
+    /// A cell past the row's last edge goes, and what it holds stays in the last cell; the other
+    /// rows keep their columns. A cell without a width joins the next.
+    #[test]
+    fn damaged_rows_leave_the_table_aligned() {
+        let (mut t, mut edges) = rows(3, 50.0);
+        let mut extra = t[1].cells[0].clone();
+        extra.blocks = vec![Arc::new(Block::Para(Paragraph::with_text("kept", Default::default())))];
+        t[1].cells.push(extra);
+        edges[2] = vec![0.0, 0.0, 600.0];
+        t[2].cells[0].blocks = t[1].cells[2].blocks.clone();
+        let grid = align_rows(&mut t, &edges).expect("a shared grid");
+        assert_eq!(t.iter().map(|r| r.cells.len()).collect::<Vec<_>>(), [2, 2, 1]);
+        assert!(t.iter().all(|r| r.cells.iter().map(|c| c.props.span).sum::<u32>() as usize == grid.len()));
+        for cell in [&t[1].cells[1], &t[2].cells[0]] {
+            assert_eq!(cell.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect::<Vec<_>>(), ["kept"]);
+        }
     }
 }

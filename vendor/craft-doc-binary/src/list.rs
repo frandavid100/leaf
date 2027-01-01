@@ -35,7 +35,7 @@ struct RawLvl {
     xst: Vec<u16>,
 }
 
-/// A bullet level's character: a symbol-font character (0xF000 to 0xF0FF, the font's own code
+/// The character of a bullet level that names no font: a symbol-font character (0xF000 to 0xF0FF, the font's own code
 /// in the low byte) with the common Symbol/Wingdings glyphs mapped to their Unicode equivalents
 /// so every font renders them; any other character is itself.
 fn bullet_char(c: u16) -> char {
@@ -254,15 +254,22 @@ fn skip_lfodatas(table: &[u8], mut off: usize, n: u8) -> usize {
 
 /// Turn a stored LVL into a model level.
 fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
+    let mut chr = CharProps::default();
+    let base = chr.clone();
+    for prl in sprm::iter(&l.chpx) {
+        if prl.sgc() == 2 {
+            fmt::apply_char(&mut chr, &prl, &base, fonts);
+        }
+    }
     // Number text: characters listed in rgbxchNums are level placeholders (their value is
-    // the zero-based level); bullet chars carry 0xF000 flag bits to strip.
+    // the zero-based level). A bullet's character is its font's own (0xF000 and up), as in DOCX.
     let mut text = String::new();
     for (i, &c) in l.xst.iter().enumerate() {
         if l.rgbxch_nums.contains(&(i as u8 + 1)) && c <= 8 {
             text.push('%');
             text.push((b'1' + c as u8) as char);
         } else {
-            text.push(bullet_char(c));
+            text.push(char::from_u32(u32::from(c)).filter(|_| chr.font.is_some()).unwrap_or_else(|| bullet_char(c)));
         }
     }
     // Only a bullet without a character gets one; any other level without text shows nothing.
@@ -279,13 +286,6 @@ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
     let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
     let indent = props.indent_left.unwrap_or(0.0).clamp(0.0, 1000.0);
     let hanging = props.indent_first.map(|f| (-f).clamp(0.0, 1000.0)).unwrap_or(0.0);
-    let mut chr = CharProps::default();
-    let base = chr.clone();
-    for prl in sprm::iter(&l.chpx) {
-        if prl.sgc() == 2 {
-            fmt::apply_char(&mut chr, &prl, &base, fonts);
-        }
-    }
     Level {
         start: l.start.max(1),
         format: num_format(l.nfc),

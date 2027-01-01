@@ -64,6 +64,15 @@ pub fn macro_button_text(instr: &str) -> Option<&str> {
 /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
 /// or `#bookmark`. None for any other field, or one with no target.
 pub fn hyperlink_target(instr: &str) -> Option<String> {
+    Some(hyperlink_field(instr)?.0)
+}
+
+/// Longest ScreenTip kept, in bytes: every run of the link carries it.
+const MAX_TOOLTIP: usize = 4096;
+
+/// Where a `HYPERLINK` field code leads, as [`hyperlink_target`] gives it, and the text Word shows
+/// over the link (its `\o` switch).
+pub fn hyperlink_field(instr: &str) -> Option<(String, Option<std::sync::Arc<str>>)> {
     // Only a `HYPERLINK` code is split up (a field's code may run to megabytes).
     if !instr.trim_start().get(..9).is_some_and(|k| k.eq_ignore_ascii_case("HYPERLINK")) {
         return None;
@@ -74,7 +83,7 @@ pub fn hyperlink_target(instr: &str) -> Option<String> {
         return None;
     }
     let is_switch = |(a, quoted): &&(String, bool)| !quoted && a.starts_with('\\');
-    let (mut url, mut anchor) = (None, None);
+    let (mut url, mut anchor, mut tip) = (None, None, None);
     while let Some(arg @ (a, _)) = args.next() {
         if !is_switch(&arg) {
             url = url.or(Some(a.as_str()));
@@ -87,17 +96,21 @@ pub fn hyperlink_target(instr: &str) -> Option<String> {
             && let Some((v, _)) = value
         {
             anchor = Some(v.as_str());
+        } else if a.eq_ignore_ascii_case("\\o") {
+            tip = value.map(|(v, _)| v.as_str());
         }
     }
     let url = url.map(str::trim).filter(|u| !u.is_empty());
     let anchor = anchor.map(|a| a.trim().trim_start_matches('#')).filter(|a| !a.is_empty());
-    match (url, anchor) {
+    let target = match (url, anchor) {
         // `\l` replaces a fragment the address already has, as in Word.
         (Some(u), Some(a)) => Some(format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base))),
         (Some(u), None) => Some(u.to_string()),
         (None, Some(a)) => Some(format!("#{a}")),
         (None, None) => None,
-    }
+    }?;
+    let tip = tip.and_then(|t| t.get(..t.floor_char_boundary(MAX_TOOLTIP))).filter(|t| !t.trim().is_empty());
+    Some((target, tip.map(Into::into)))
 }
 
 /// A field code's words: the field's name, its switches and its arguments, each with whether
@@ -183,6 +196,10 @@ mod tests {
         ] {
             assert_eq!(hyperlink_target(code).as_deref(), want, "{code:?}");
         }
+        let tip = |code: &str| hyperlink_field(code).and_then(|(_, tip)| tip);
+        assert_eq!(tip(r#"HYPERLINK \l "bm" \o "Go to \"1\"" \t "_blank""#).as_deref(), Some(r#"Go to "1""#));
+        assert_eq!(tip(r#"HYPERLINK \l "bm" \o"#), None);
+        assert!(tip(&format!(r#"HYPERLINK \l "bm" \o "{}""#, "é".repeat(5000))).is_some_and(|t| t.len() <= MAX_TOOLTIP));
     }
 
     #[test]

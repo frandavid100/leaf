@@ -10,7 +10,7 @@ use craft_wordmodel::props::{
 };
 use craft_wordmodel::section::{
     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
-    PageVAlign, SectionProps, SectionStart,
+    PageBorderPages, PageBorderPlace, PageVAlign, SectionProps, SectionStart,
 };
 
 use super::MAX_FONT_NAME;
@@ -466,7 +466,7 @@ impl PropCtx {
                         }
                     }
                 }
-                "w:pBdr" => p.borders = Some(self.borders(k)),
+                "w:pBdr" => (p.borders, p.box_shadow) = (Some(self.borders(k)), Some(box_shadow(k))),
                 "w:shd" => (p.shading, p.no_shading) = self.shd(k),
                 "w:tabs" => {
                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
@@ -993,7 +993,19 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
                     _ => PageVAlign::Top,
                 }
             }
-            "w:pgBorders" => s.page_borders = Some(pc.borders(k)),
+            "w:pgBorders" => {
+                s.page_borders = Some(pc.borders(k));
+                s.page_border_place = PageBorderPlace {
+                    from_text: k.attr("w:offsetFrom") != Some("page"),
+                    pages: match k.attr("w:display") {
+                        Some("firstPage") => PageBorderPages::First,
+                        Some("notFirstPage") => PageBorderPages::NotFirst,
+                        _ => PageBorderPages::All,
+                    },
+                    shadow: box_shadow(k),
+                    behind: k.attr("w:zOrder") == Some("back"),
+                };
+            }
             "w:docGrid" => {
                 let mut g = DocGrid::default();
                 if let Some(t) = k.attr("w:type").and_then(DocGridType::from_ooxml) {
@@ -1011,6 +1023,11 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
         }
     }
     (s, refs)
+}
+
+/// Whether the box `e` (`w:pBdr`, `w:pgBorders`) casts a shadow: its sides say it.
+fn box_shadow(e: &El) -> bool {
+    e.els().any(|side| side.attr("w:shadow").is_some_and(|v| matches!(v, "1" | "true" | "on")))
 }
 
 /// `w:footnotePr` / `w:endnotePr` (ECMA-376 §17.11): placement, number format (only kept when
