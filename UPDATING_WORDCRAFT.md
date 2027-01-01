@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `458a9c8e65fdeea2bb882026ba7a9fcd0354f1e4` of
+- Engine/doc/render: `9ea3fcfdbd9a2531f5f90570ae3764d45ecf4b33` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -108,6 +108,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Shadows without steps | Own, not proposed upstream yet | The shadow and glow of a picture or a shape fade in half-point steps with round corners, on screen and in PDF. See-through pictures, pointed shapes and WordArt letters are blurred by copies side by side. Soft edges fade the same way; a picture with one is drawn once, through a mask. | The engine's render tests |
 | East Asian fonts nobody writes in | Own, not proposed upstream yet | The East Asian font of a style is read only when a paragraph has Chinese, Japanese or Korean text, not for accents, curly quotes or page numbers. | The engine's layout tests |
 | Leaf #401 | Own, not proposed upstream yet | Links pasted from HTML or RTF get the Hyperlink style; the formatting they bring still wins. | `tests/clipboard217.rs` |
+| Pages left empty, and room for pictures | Own, not proposed yet | A kept heading that starts with a page break, and an empty heading that closes a section, leave no empty page. A picture that goes to the next page with its paragraph leaves no empty room behind. An object after a right tab stays on its line when it ends before the edge. A picture in the footer taller than half the page runs off it instead of taking the room of the text. | The engine's layout tests |
+| Objects past the foot of the paper | storytold/wordcraft#12626, as changed after review | A turned object, or one whose height is a share of the page, dropped past the foot of the paper stays put by its drawn bounds. Left out: the refusal of Move with Text, which in Leaf would only be an error where the switch already moves the picture up to fit. | The engine's object tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

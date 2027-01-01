@@ -6,6 +6,16 @@ Opening a DOC shows the button that says which parts Leaf neither shows nor keep
 (issue #412). The reader itself counts what it leaves out (`craft_doc_binary::unread`). It appears in
 965 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
 
+## 01/01/2027 — empty pages and room in real documents, for after beta.2
+
+Five faults in the engine, found by comparing Leaf's pages with the breaks Word saved. A heading
+that starts with a page break, or an empty heading that closes a section, no longer leaves an empty
+page (23 documents). A picture that goes to the next page with its paragraph leaves no empty room on
+the page before. Logos after a right tab stay on one line. A footer with a picture taller than half
+the page no longer takes the room of the text: one document went from 340 pages to Word's 24.
+An object dropped past the foot of the paper stays where it is drawn. Nothing changes in the
+interface.
+
 ## 31/12/2026 — memory of fonts that aren't used, for after beta.2
 
 LibreOffice names a Chinese font (Noto Serif CJK) in the styles of every DOCX it saves. Leaf read

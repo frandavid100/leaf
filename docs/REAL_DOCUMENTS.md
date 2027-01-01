@@ -92,8 +92,8 @@ Before: `e6e8f6d`, alpha.48's candidate. After: the change that adds this file.
   asks. Every preset shape is drawn as itself since 30/12/2026: before, about 35 kinds in some 65 DOCX
   and 103 DOC were the nearest one or a rectangle. In 30 DOCX whose older drawings count in very fine
   units, the pictures and texts of a cover or a diagram piled up in a corner (4964). Still wrong:
-  WordArt is not stretched to its frame (4755), and a floating picture can wrap the text of the page
-  before (1201). With these shapes 1,457 of 1,542 DOCX have Word's number of pages.
+  WordArt is not stretched to its frame (4755).
+- **Number of pages.** Since 01/01/2027, 1,459 of 1,542 DOCX have Word's.
 - **Charts.** 74 DOCX have charts that Leaf draws. Since 30/12/2026 their letters, titles, labels,
   legends and axes follow the file, columns with a line over them show both, and 3D charts are drawn
   flat instead of as an empty box; all 74 were looked at beside LibreOffice. Pattern and gradient fills
