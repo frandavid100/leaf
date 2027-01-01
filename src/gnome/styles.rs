@@ -529,6 +529,7 @@ pub(super) fn install_style_popover(ui: &Rc<Ui>, menu: &gtk::MenuButton) -> Rc<S
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some(wordcraft_gnome::t!("Search Styles")));
     search.set_widget_name("style-search");
+    accessible_name(&search, wordcraft_gnome::t!("Search Styles"));
     main.append(&search);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let scroll = gtk::ScrolledWindow::new();

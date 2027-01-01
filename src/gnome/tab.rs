@@ -142,6 +142,7 @@ pub(super) fn build_tab(
     let thumbnails_scroll = gtk::ScrolledWindow::new();
     thumbnails_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     thumbnails_scroll.set_vexpand(true);
+    accessible_name(&thumbnails_scroll, wordcraft_gnome::t!("Pages"));
     let thumbnail_column = gtk::Box::new(gtk::Orientation::Vertical, 0);
     thumbnail_column.append(&thumbnails_box);
     let empty_height = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -166,6 +167,7 @@ pub(super) fn build_tab(
     start_scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Automatic);
     start_scroll.set_propagate_natural_width(false);
     start_scroll.set_min_content_width(0);
+    accessible_name(&start_scroll, wordcraft_gnome::t!("Start"));
     start_scroll.set_child(Some(&template_slot));
     sidebar_pages.add_named(&start_scroll, Some("start"));
     let navigation_pages = gtk::Stack::new();
@@ -283,8 +285,8 @@ pub(super) fn build_tab(
     format_bar.set_margin_end(10);
     format_bar.set_margin_top(5);
     format_bar.set_margin_bottom(5);
-    let (undo_split, undo_button, _) = history_button(false);
-    let (redo_split, redo_button, _) = history_button(true);
+    let (undo_split, undo_button, undo_more) = history_button(false);
+    let (redo_split, redo_button, redo_more) = history_button(true);
     undo_button.update_property(&[gtk::accessible::Property::Label(wordcraft_gnome::t!(
         "Undo"
     ))]);
@@ -300,6 +302,36 @@ pub(super) fn build_tab(
     let history_tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     history_tools.append(&undo_split);
     history_tools.append(&redo_split);
+    // GTK stops Tab at a scrolled area with nothing to use inside, and it has no name.
+    let parts: [gtk::Widget; 4] = [
+        undo_button.clone().upcast(),
+        undo_more.upcast(),
+        redo_button.clone().upcast(),
+        redo_more.upcast(),
+    ];
+    let weak: Vec<_> = parts.iter().map(|part| part.downgrade()).collect();
+    let (header_part, tools) = (top_history.downgrade(), history_tools.downgrade());
+    let scroll_part = history_scroll.downgrade();
+    let follow = Rc::new(move || {
+        let (Some(header), Some(tools), Some(scroll)) = (
+            header_part.upgrade(),
+            tools.upgrade(),
+            scroll_part.upgrade(),
+        ) else {
+            return;
+        };
+        let usable = weak
+            .iter()
+            .filter_map(|part| part.upgrade())
+            .any(|part| part.get_sensitive());
+        scroll.set_can_focus(usable && tools.is_ancestor(&header));
+    });
+    follow();
+    for part in &parts {
+        let follow = follow.clone();
+        part.connect_sensitive_notify(move |_| follow());
+    }
+    history_tools.connect_parent_notify(move |_| follow());
     format_bar.append(&history_tools);
     let history_separator = gtk::Separator::new(gtk::Orientation::Vertical);
     format_bar.append(&history_separator);
