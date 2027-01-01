@@ -317,8 +317,8 @@ pages, and 8 of the 5,000 lose something (effects 6, embedded files 2). Only dat
 themselves changed, in 14 documents.
 
 Repeated the same day with the corrections of PR 424: 1,459 of 1,542 have Word's number of pages, and
-6 still lose something, always effects: the two embedded files stood in text boxes, which now keep them. The figures of the [website](../site/README.md) are these, and it says what
-beta.2 can still lose: take that sentence out when beta.3 is published.
+6 still lose something, always effects: the two embedded files stood in text boxes, which now keep them. They are
+the figures of the [website](../site/README.md).
 
 Of the 5,000 DOC, 838 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), shadows, 3D and gradients (91), patterns (7), equations (4)
