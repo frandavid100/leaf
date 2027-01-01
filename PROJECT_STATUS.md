@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 01/01/2027 — page border, for 0.3: NOT for main before 0.1
+
+Page Background has a third group: a line around every page, with its style, thickness and color. A new
+one stands as Word's, 24 points from the edge of the paper. Changing one that the file has only on some
+pages, sides or sections keeps it there. The engine closes the corners of double and triple ones. Logic:
+`src/page_background.rs`. Tests: `tests/page_design.rs`, `--design48-ui-test`.
+
 ## 01/01/2027 — lists of figures and of tables, for 0.3: NOT for main before 0.1
 
 The Table of Contents element also inserts a list of figures and one of tables, greyed while the document
