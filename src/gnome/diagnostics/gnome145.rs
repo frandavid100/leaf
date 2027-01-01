@@ -266,7 +266,7 @@ async fn page_groups(ui: &Rc<Ui>) {
             rows.push(match pages.iter().position(|p| *p == widget) {
                 Some(page) => (page + 1).to_string(),
                 None => {
-                    let content = widget.downcast::<gtk::MenuButton>().unwrap().child();
+                    let content = widget.downcast_ref::<gtk::MenuButton>().unwrap().child();
                     let label = content.unwrap().first_child().unwrap();
                     label.downcast::<gtk::Label>().unwrap().text().to_string()
                 }
