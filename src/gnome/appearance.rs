@@ -87,6 +87,8 @@ pub(super) fn install_css() {
       .start-discard:hover { background: mix(@window_bg_color, @window_fg_color, 0.1); }
       .thumbnail-blank { border-radius: 6px; background: alpha(@window_fg_color, 0.06); }
       .thumbnail-button { padding: 8px 12px; min-width: 0; min-height: 0; }
+      .page-group { margin: 8px 6px 4px 6px; }
+      .page-group > button { padding: 2px 8px; min-height: 24px; }
       .thumbnail-button.selected-thumb { background: alpha(@window_fg_color, 0.09); }
       /* A docked panel keeps the space that a popover leaves around its content. */
       scrolledwindow.format-popover > viewport { padding: 6px 12px; }

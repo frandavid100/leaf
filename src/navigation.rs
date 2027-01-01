@@ -118,6 +118,84 @@ pub fn headings(doc: &Document) -> Vec<Heading> {
         })
         .collect()
 }
+/// Pages that follow one another under the same heading, for the page thumbnails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageGroup {
+    /// First page, from zero. The group lasts until the next one.
+    pub page: usize,
+    pub heading: usize,
+    pub text: String,
+    /// Where `move_section` takes it to swap places with the one before or after.
+    pub up: Option<usize>,
+    pub down: Option<usize>,
+}
+
+/// Group the pages by the main headings, which are the highest level used more than once: a
+/// document often has a single Heading 1 for its title and its chapters below. Higher headings
+/// start a group too. A page belongs to the first of them that starts on it, or else to the one
+/// it continues. Nothing is stored in the document. Without two groups there is nothing to tell
+/// apart, and the list is empty.
+pub fn page_groups(session: &mut wordcraft_engine::Session) -> Vec<PageGroup> {
+    use wordcraft_engine::layout::Placed;
+    let all = headings(&session.doc);
+    let Some(main) = (0..9).find(|level| all.iter().filter(|h| h.level == *level).count() > 1)
+    else {
+        return Vec::new();
+    };
+    let starts: Vec<usize> = (0..all.len()).filter(|i| all[*i].level <= main).collect();
+    let layout = session.layout();
+    let mut groups: Vec<PageGroup> = Vec::new();
+    let mut last = None;
+    for (page, placed) in layout.pages.iter().enumerate() {
+        let on_page = || {
+            placed.items.iter().filter_map(|item| match item {
+                Placed::Lines {
+                    story: StoryRef::Body,
+                    path,
+                    l0: 0,
+                    ..
+                } => starts
+                    .binary_search_by(|i| all[*i].pos.path.cmp(path))
+                    .ok()
+                    .map(|at| starts[at]),
+                _ => None,
+            })
+        };
+        let first = on_page().min();
+        if let Some(heading) = first.or(last) {
+            if groups.last().is_none_or(|g| g.heading != heading) {
+                let (up, down) = section_swaps(&all, heading);
+                groups.push(PageGroup {
+                    page,
+                    heading,
+                    text: all[heading].text.clone(),
+                    up,
+                    down,
+                });
+            }
+        }
+        last = on_page().max().or(last);
+    }
+    if groups.len() < 2 {
+        groups.clear();
+    }
+    groups
+}
+
+/// The destinations that exchange a heading with its neighbours of the same level.
+fn section_swaps(all: &[Heading], i: usize) -> (Option<usize>, Option<usize>) {
+    let level = all[i].level;
+    let up = (0..i)
+        .rev()
+        .find(|j| all[*j].level <= level)
+        .filter(|j| all[*j].level == level);
+    let after = |i: usize| (i + 1..all.len()).find(|j| all[*j].level <= level);
+    let down = after(i)
+        .filter(|j| all[*j].level == level)
+        .map(|next| after(next).unwrap_or(all.len()));
+    (up, down)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +208,98 @@ mod tests {
             s.run("para.heading1", &json!({})).unwrap();
             assert_eq!(headings(&s.doc)[0].text, "Kilns and clay");
         }
+    }
+    /// One paragraph for each item: its heading level, 0 for body text, and whether it starts a
+    /// page.
+    fn paged(parts: &[(u8, bool, &str)]) -> Session {
+        let text = parts.iter().map(|p| p.2).collect::<Vec<_>>().join("\n");
+        let mut s = Session::new(Document::from_text(&text));
+        for (i, (level, new_page, _)) in parts.iter().enumerate() {
+            s.run("caret.set", &json!({"pos": Pos::body(i as u32, 0)}))
+                .unwrap();
+            if *level > 0 {
+                s.run(&format!("para.heading{level}"), &json!({})).unwrap();
+            }
+            if *new_page {
+                s.run("para.pageBreakBefore", &json!({}))
+                    .unwrap();
+            }
+        }
+        s
+    }
+    fn names(s: &mut Session) -> Vec<(usize, String)> {
+        page_groups(s)
+            .into_iter()
+            .map(|g| (g.page, g.text))
+            .collect()
+    }
+    fn named(list: &[(usize, &str)]) -> Vec<(usize, String)> {
+        list.iter().map(|(p, t)| (*p, (*t).to_owned())).collect()
+    }
+    #[test]
+    fn pages_are_grouped_by_the_main_headings() {
+        // A cover, chapters with sections, and a chapter that starts in the middle of a page.
+        let mut s = paged(&[
+            (0, false, "Cover"),
+            (1, true, "One"),
+            (2, true, "Inside"),
+            (1, false, "Two"),
+            (0, true, "More of two"),
+            (1, true, "Three"),
+        ]);
+        assert_eq!(s.layout().pages.len(), 5);
+        assert_eq!(
+            names(&mut s),
+            named(&[(1, "One"), (2, "Two"), (4, "Three")])
+        );
+    }
+    #[test]
+    fn a_single_title_leaves_the_groups_to_the_next_level() {
+        let mut s = paged(&[
+            (1, false, "Title"),
+            (2, true, "One"),
+            (2, false, "Short"),
+            (0, true, "More of short"),
+            (2, true, "Two"),
+        ]);
+        assert_eq!(
+            names(&mut s),
+            named(&[(0, "Title"), (1, "One"), (2, "Short"), (3, "Two")])
+        );
+    }
+    #[test]
+    fn pages_without_several_headings_have_no_groups() {
+        assert!(page_groups(&mut paged(&[(0, false, "One"), (0, true, "Two")])).is_empty());
+        assert!(page_groups(&mut paged(&[(1, false, "One"), (0, true, "Two")])).is_empty());
+        assert!(page_groups(&mut paged(&[(1, false, "One"), (1, false, "Two")])).is_empty());
+    }
+    #[test]
+    fn groups_exchange_places_with_their_neighbours() {
+        let mut s = paged(&[
+            (1, false, "Title"),
+            (2, true, "One"),
+            (3, false, "Inside"),
+            (2, true, "Two"),
+            (2, true, "Three"),
+        ]);
+        let groups = page_groups(&mut s);
+        let moves: Vec<_> = groups.iter().map(|g| (g.up, g.down)).collect();
+        assert_eq!(
+            moves,
+            [
+                (None, None),
+                (None, Some(4)),
+                (Some(1), Some(5)),
+                (Some(3), None)
+            ]
+        );
+        move_section(&mut s, groups[1].heading, groups[1].down.unwrap()).unwrap();
+        assert_eq!(
+            names(&mut s),
+            named(&[(0, "Title"), (1, "Two"), (2, "One"), (3, "Three")])
+        );
+        s.run("edit.undo", &json!({})).unwrap();
+        assert_eq!(page_groups(&mut s), groups);
     }
     #[test]
     fn active_heading_uses_body_boundaries_and_nearest_nested_section() {

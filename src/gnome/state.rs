@@ -29,6 +29,7 @@ pub(super) struct Current {
     pub(super) overlay_pages: HashSet<usize>,
     pub(super) overlay_header: Option<Region>,
     pub(super) thumbnail_fallback: Vec<(f64, f64)>,
+    pub(super) page_groups: page_groups::PageGroups,
     pub(super) active: usize,
     pub(super) status_active: Option<usize>,
 }

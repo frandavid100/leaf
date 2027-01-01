@@ -233,6 +233,69 @@ async fn page_stops(ui: &Rc<Ui>, window: &ApplicationWindow) {
     assert!(!list.child_focus(gtk::DirectionType::TabForward));
 }
 
+/// The pages are listed under the name of their part, and a part can change places.
+async fn page_groups(ui: &Rc<Ui>) {
+    opened(
+        ui,
+        Session::new(wordcraft_doc::Document::from_text("Cover\nOne\nTwo\nThree")),
+        "Pages in groups",
+    );
+    for para in 1..4 {
+        run_command(
+            ui,
+            "caret.set",
+            serde_json::json!({"pos": Pos::body(para, 0)}),
+        );
+        run_command(ui, "para.heading1", serde_json::json!({}));
+        run_command(ui, "para.pageBreakBefore", serde_json::json!({}));
+    }
+    settle().await;
+    settle().await;
+    // What the list has from top to bottom: a name, or the number of a page.
+    let listed = || {
+        let pages = ui.current.borrow().as_ref().unwrap().thumb_buttons.clone();
+        let mut rows = Vec::new();
+        let mut next = ui.thumbnails_box.first_child();
+        while let Some(widget) = next {
+            rows.push(match pages.iter().position(|p| *p == widget) {
+                Some(page) => (page + 1).to_string(),
+                None => widget.tooltip_text().unwrap().to_string(),
+            });
+            next = widget.next_sibling();
+        }
+        rows
+    };
+    assert_eq!(listed(), ["1", "One", "2", "Two", "3", "Three", "4"]);
+    let name = |i: usize| {
+        find_widget(&ui.thumbnails_box, &format!("page-group-{i}"))
+            .and_then(|w| w.downcast::<gtk::MenuButton>().ok())
+            .unwrap()
+    };
+    let act = |i: usize, action: &str| {
+        name(i).popup();
+        name(i)
+            .activate_action(&format!("group.{action}"), None)
+            .unwrap();
+        name(i).popdown();
+    };
+    act(0, "up");
+    assert_eq!(listed(), ["1", "One", "2", "Two", "3", "Three", "4"]);
+    act(0, "down");
+    settle().await;
+    assert_eq!(listed(), ["1", "Two", "2", "One", "3", "Three", "4"]);
+    act(2, "up");
+    settle().await;
+    assert_eq!(listed(), ["1", "Two", "2", "Three", "3", "One", "4"]);
+    // Without headings there are only pages.
+    run_command(ui, "edit.undo", serde_json::json!({}));
+    run_command(ui, "edit.undo", serde_json::json!({}));
+    run_command(ui, "edit.selectAll", serde_json::json!({}));
+    run_command(ui, "para.normal", serde_json::json!({}));
+    settle().await;
+    settle().await;
+    assert_eq!(listed(), ["1", "2", "3", "4"]);
+}
+
 /// Every element has one menu, to insert and to edit. What cannot be used now is greyed.
 async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     opened(

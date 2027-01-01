@@ -142,6 +142,7 @@ mod file_actions;
 mod icons;
 mod insert_text;
 mod page_background;
+mod page_groups;
 mod page_jump;
 mod passwords;
 mod picture_weight;
