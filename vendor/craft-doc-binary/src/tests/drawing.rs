@@ -683,3 +683,30 @@ fn a_dib_with_a_large_tail_is_charged_for_its_copy() {
     assert!(officeart::blip(&big, 64 << 20, &mut work).is_none());
     assert_eq!(work.left, dib_len - 1);
 }
+
+#[test]
+fn what_is_left_out_is_counted() {
+    // A freeform, one with neither line nor fill, a rectangle with a shadow and a pattern, one
+    // that is only white, and WordArt.
+    let shapes = [
+        sp(&[fsp(0, 1025, 0xA00)]),
+        sp(&[fsp(0, 1026, 0xA00), fopt(&[(0x01BF, 1 << 20), (0x01FF, 1 << 19)], &[])]),
+        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x023F, 1 << 17 | 1 << 1)], &[])]),
+        sp(&[fsp(1, 1028, 0xA00), fopt(&[(0x0180, 0), (0x023F, 1 << 17)], &[])]),
+        sp(&[fsp(136, 1029, 0xA00)]),
+    ];
+    let art = art_content(&[], &shapes);
+    let spas: Vec<u8> = (1025..1030).flat_map(|spid| spa(spid, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false))).collect();
+    let text = "\u{8}\u{8}\u{8}\u{8}\u{8}\u{13}EMBED Excel.Sheet.8\u{14}\u{15}\u{13} EMBED Equation.3 \u{14}\u{15}\u{13}FORMTEXT\u{14}Name\u{15}\u{13}PAGE\u{14}1\u{15}\r";
+    let comments = plc(&[0, 2, 9], &[0u8; 60]);
+    let ccp = text.chars().count() as u32;
+    let spec = StructSpec {
+        text,
+        extra_pairs: vec![(4, comments), (40, plc(&[0, 1, 2, 3, 4, 5], &spas)), (50, art)],
+        ..structured_spec(text, ccp)
+    };
+    let found = crate::unread(&struct_doc(&spec), None).expect("opens");
+    let expected =
+        crate::Unread { shapes: 2, effects: 1, patterns: 1, embedded: 1, equations: 1, form_fields: 1, comments: 2, ..Default::default() };
+    assert_eq!(found, expected);
+}

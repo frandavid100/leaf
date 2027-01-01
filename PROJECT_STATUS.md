@@ -1,5 +1,11 @@
 # Current state of Leaf
 
+## 1/1/2027 — what an older Word file loses, for after beta.2
+
+Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX
+(issue #412). The reader itself counts what it leaves out (`craft_doc_binary::unread`). It appears in
+965 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
+
 ## 01/01/2027 — empty pages and room in real documents, for after beta.2
 
 Five faults in the engine, found by comparing Leaf's pages with the breaks Word saved. A heading

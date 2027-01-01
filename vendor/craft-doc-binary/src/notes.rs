@@ -33,6 +33,13 @@ pub(crate) fn parse_notes(table: &[u8], fib: &crate::fib::Fib, ref_pair: usize, 
     out
 }
 
+/// How many comments the document has (`PlcfandRef`, whose `ATRDPre10` elements are 30 bytes). Their
+/// text and place aren't read.
+pub(crate) fn comments(table: &[u8], fib: &crate::fib::Fib) -> usize {
+    let refs = fib.pair(crate::fib::pair::PLCF_AND_REF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 30));
+    refs.map_or(0, |cps| cps.len().saturating_sub(1))
+}
+
 /// The CPs of a PLC (the trailing element is a limit and is kept so callers can pair
 /// range ends) plus the data-element size check. Returns the CPs only.
 fn plc_of(table: &[u8], fc: u32, lcb: u32, data_size: usize) -> Option<Vec<u32>> {

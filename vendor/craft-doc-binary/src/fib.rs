@@ -24,6 +24,8 @@ pub(crate) mod pair {
     pub(crate) const STSHF: usize = 1;
     pub(crate) const PLCF_FND_REF: usize = 2;
     pub(crate) const PLCF_FND_TXT: usize = 3;
+    /// `fcPlcfandRef`: where the comments are.
+    pub(crate) const PLCF_AND_REF: usize = 4;
     pub(crate) const PLCF_SED: usize = 6;
     pub(crate) const PLCF_HDD: usize = 11;
     pub(crate) const PLCF_BTE_CHPX: usize = 12;
