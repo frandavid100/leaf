@@ -1,6 +1,7 @@
 name: Leaf — Microsoft Store package
 # Wraps an already tested Windows build in an MSIX and tries it. It sends it to the Store
-# only when run by hand on main with `send`.
+# only when run by hand on main with `send`. To try a change to the package, run it by hand
+# on the branch with the `run_id` of a Windows build.
 on:
   workflow_dispatch:
     inputs:
@@ -11,12 +12,6 @@ on:
         description: Send it to the Store when every check passes
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - '.github/workflows/microsoft-store.yml'
-      - 'packaging/microsoft-store/**'
-      - 'tools/package_msix.ps1'
-      - 'tools/test_msix.ps1'
 
 permissions:
   contents: read
@@ -28,7 +23,6 @@ concurrency:
 
 jobs:
   access:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -41,7 +35,7 @@ jobs:
         run: python3 -I tools/send_to_store.py check
 
   package:
-    if: github.event_name != 'workflow_dispatch' || inputs.run_id
+    if: inputs.run_id
     runs-on: windows-2022
     timeout-minutes: 15
     defaults:

@@ -1,9 +1,14 @@
 # Current state of Leaf
 
-## 01/01/2027 — white pages with the dark style, for 0.2 (not in main before 0.1)
+## 01/01/2027 — citations and sources that Word wrote, after beta.4
 
-Preferences can keep the pages and their thumbnails white while the rest of the window is dark (#384). Off by
-default. What is drawn on the page must ask `appearance::dark_pages`, not the style of the window.
+Saving a document with Word's citations lost content without saying so. In one of the real files,
+"(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
+2007)", because every save with page numbers or an index wrote the citations again from their first
+source. The sources lost the fields that Leaf doesn't show (institution, website, kind of thesis…), and the
+bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
+now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
+`tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
 
 ## 01/01/2027 — what a screen reader is told, after beta.4
 

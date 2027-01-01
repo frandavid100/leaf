@@ -29,6 +29,10 @@ Consultar documentación oficial GNOME al cambiar patrones de interfaz.
 Seguir los comandos de [CONTRIBUTING](CONTRIBUTING.md): formato del paquete Leaf,
 pruebas Python, catálogos gettext y enlaces actuales; para cambios de código,
 cargo test --locked y build GUI release. La CI añade regresiones de interfaz.
+En una pull request la CI comprueba solo Linux, y cada push cancela la ejecución
+anterior. Si el cambio afecta a Windows, Mac, ARM o la Store, lanzar a mano en la
+rama `windows.yml`, `macos.yml`, `font-viewer-audit.yml`, `arm64.yml` o
+`microsoft-store.yml`, sin publicar ni enviar.
 Regenerar referencias gettext después de mover/formatear código, conservando
 mensajes y placeholders. No formatear vendor con los archivos del cliente.
 

@@ -105,6 +105,7 @@ session while inspecting it.
 | Printing | [printing.rs](../src/gnome/printing.rs) | [printing.rs](../src/printing.rs); [print harness](../tools/print_test.sh). |
 | Accessible text and focus | [canvas.rs](../src/gnome/canvas.rs), [accessibility.rs](../src/gnome/accessibility.rs) | [accessible_text.rs](../src/accessible_text.rs); [AT-SPI/Orca audit](../tools/accessibility_audit.py). |
 | Localization | [i18n.rs](../src/i18n.rs), [po](../po) | [update_translations.py](../tools/update_translations.py), [translation_source.py](../tools/translation_source.py). |
+| Dark pages | [appearance.rs](../src/gnome/appearance.rs) | Pages can stay white in a dark window (#384): what is drawn on them asks `dark_pages`, not the window's style. `--localization-ui-test`. |
 | CSS, widget composition | [appearance.rs](../src/gnome/appearance.rs), [tab.rs](../src/gnome/tab.rs) | Existing screenshots, narrow/wide/dark UI and focus regressions. |
 
 Shared widget lookup (`find_widget`) and box clearing live in

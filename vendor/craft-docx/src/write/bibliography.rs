@@ -1,4 +1,7 @@
 use super::{Document, W};
+use crate::bibliography::{NAMESPACE, Original, source};
+use crate::xml::El;
+use craft_wordmodel::Source;
 
 fn to_source_type(kind: &str) -> &str {
     match kind.to_ascii_lowercase().as_str() {
@@ -48,6 +51,11 @@ pub(crate) fn from_source_type(st: &str) -> String {
         "" => "book".into(),
         other => other.to_ascii_lowercase(),
     }
+}
+
+/// The type a `b:Source` element says.
+fn source_type(el: &El) -> String {
+    el.child("b:SourceType").map(El::text).unwrap_or_default()
 }
 
 /// The document's citation style, APA when it has none, and a style sheet file name made from
@@ -105,26 +113,89 @@ fn split_accessed_date(s: &str) -> (Option<&str>, Option<&str>, Option<&str>) {
     }
 }
 
+/// The fields of a source that the model holds, and so writes itself.
+const MODELLED: &[&str] = &[
+    "Tag",
+    "SourceType",
+    "Author",
+    "Editor",
+    "Translator",
+    "Title",
+    "Year",
+    "Month",
+    "Day",
+    "City",
+    "Publisher",
+    "JournalName",
+    "Edition",
+    "Volume",
+    "Issue",
+    "Pages",
+    "URL",
+    "Accessed",
+    "YearAccessed",
+    "MonthAccessed",
+    "DayAccessed",
+    "DOI",
+    "StandardNumber",
+];
+
+/// Whether `src` is still the source `el` holds. The engine's model has no translator.
+fn unchanged(src: &Source, el: &El) -> bool {
+    let mut read = source(el);
+    if src.translator.is_empty() {
+        read.translator.clear();
+    }
+    read == *src
+}
+
+/// What the original `el` says of a source that the model doesn't hold.
+fn write_unmodelled(w: &mut W, el: &El) {
+    for e in el.els().filter(|e| !MODELLED.contains(&e.local())) {
+        w.raw(&e.to_xml());
+    }
+}
+
+/// The contributors of the original `el` in roles the model doesn't hold (a book's author, an
+/// interviewer, a performer…), with the translator unless `src` has one.
+fn unmodelled_roles(src: &Source, el: Option<&El>) -> String {
+    let roles = el.into_iter().flat_map(|e| e.children("b:Author")).flat_map(El::els);
+    roles
+        .filter(|r| match r.local() {
+            "Author" | "Editor" | "NameList" | "Person" => false,
+            "Translator" => src.translator.is_empty(),
+            _ => true,
+        })
+        .map(El::to_xml)
+        .collect()
+}
+
 pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
     let (style_name, selected) = bib_style(doc);
+    let original = Original::of(doc);
+    let kept = original.sources();
     let mut w = W::new();
-    w.open(
-        "b:Sources",
-        &[
-            ("SelectedStyle", selected.as_str()),
-            ("StyleName", style_name),
-            ("xmlns:b", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),
-            ("xmlns", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),
-        ],
-    );
+    let mut attrs = original
+        .style_attrs(doc.settings.bib_style.as_deref())
+        .unwrap_or_else(|| vec![("SelectedStyle", selected.as_str()), ("StyleName", style_name)]);
+    attrs.extend([("xmlns:b", NAMESPACE), ("xmlns", NAMESPACE)]);
+    w.open("b:Sources", &attrs);
     for src in &doc.sources {
+        let was = kept.get(&src.tag).copied();
+        if let Some(el) = was.filter(|el| unchanged(src, el)) {
+            w.raw(&el.to_xml());
+            continue;
+        }
         w.open("b:Source", &[]);
         w.leaf("b:Tag", &[], &src.tag);
-        w.leaf("b:SourceType", &[], to_source_type(&src.kind));
+        // Two of Word's types are one here.
+        let kind = was.map(source_type).filter(|k| from_source_type(k) == src.kind);
+        w.leaf("b:SourceType", &[], kind.as_deref().unwrap_or_else(|| to_source_type(&src.kind)));
         // Author, Editor & Translator. A role holds a name list or a corporate name, not both (ECMA-376
         // `CT_NameOrCorporateType`), so a corporate author takes the author's place (#4848).
         let corporate = src.corporate.trim();
-        if !src.author.is_empty() || !corporate.is_empty() || !src.editor.is_empty() || !src.translator.is_empty() {
+        let roles = unmodelled_roles(src, was);
+        if !src.author.is_empty() || !corporate.is_empty() || !src.editor.is_empty() || !src.translator.is_empty() || !roles.is_empty() {
             w.open("b:Author", &[]);
             if !corporate.is_empty() {
                 w.open("b:Author", &[]);
@@ -145,6 +216,7 @@ pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
                 write_name_list(&mut w, &src.translator);
                 w.close("b:Translator");
             }
+            w.raw(&roles);
             w.close("b:Author");
         }
         if !src.title.is_empty() {
@@ -199,6 +271,9 @@ pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
         if !src.doi.is_empty() {
             w.leaf("b:DOI", &[], &src.doi);
             w.leaf("b:StandardNumber", &[], &src.doi);
+        }
+        if let Some(el) = was {
+            write_unmodelled(&mut w, el);
         }
         w.close("b:Source");
     }
