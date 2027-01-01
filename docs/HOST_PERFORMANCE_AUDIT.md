@@ -261,3 +261,30 @@ and 4.24.1 on X11; Wayland was not tried.
 
 The 10,000 documents have the same pages with both engines, but for one that shows the time. Typing
 in 625 of them gives the pages of laying them out anew.
+
+### Fifth round: pictures and the first pause
+
+1 January 2027, after beta.4, same machine without a graphics card. `Pss_Anon`, before and after:
+
+| Document | after paging through | the same, at rest | at most while typing | at rest after typing |
+| --- | --- | --- | --- | --- |
+| Brochure, 13 MB of pictures | 121 → 85 MB | 80 → 45 MB | 105 → 57 MB | 83 → 48 MB |
+| 30 photos of 12 megapixels, 62 MB | 120 → 112 MB | 109 → 102 MB | 172 → 113 MB | 111 → 105 MB |
+| Thesis with contents from LibreOffice | 81 → 75 MB | 81 → 75 MB | 127 → 101 MB | 94 → 87 MB |
+
+- Decoded pictures stayed until they filled 128 MB. Four seconds after the last change, only those
+  of the pages in view stay (`PageDraws::keep_only_pictures_of`). Going back to another page decodes
+  its pictures again, as the first time.
+- Freeing the first large picture raised the size from which glibc gives blocks back at once, and the
+  next ones left gaps. The size is now fixed at 2 MB (`memory::keep_little`). With 256 KB, as in
+  Petal, each letter took 0.3 ms more, because the line drawn for it went back to the system too.
+- The check of a recovery copy held all its pictures again. It now reads them one by one.
+- Rebuilding contents written by another program laid out every paragraph on a copy of the document.
+  The copy now starts with the paragraphs already laid out (`LayoutCache::shared`).
+
+A letter in 142 pages takes the same 5 ms, and opening takes the same time. In 2,233 real DOCX with
+fields, refreshing them gives the same document with and without shared paragraphs, and the pages of
+laying it out anew.
+
+What is left with many photos is the pictures as they are in the file, which Leaf keeps in memory
+once.

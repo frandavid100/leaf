@@ -3589,7 +3589,7 @@ msgstr ""
 msgid "Recovery did not finish in time."
 msgstr ""
 
-#: src/gnome/view.rs:704
+#: src/gnome/view.rs:714
 msgid "Recovery: {e}"
 msgstr ""
 
@@ -4897,7 +4897,7 @@ msgstr ""
 msgid "The document changed. Reopen the font list."
 msgstr ""
 
-#: src/gnome/view.rs:716
+#: src/gnome/view.rs:726
 msgid "The document contains no pages"
 msgstr ""
 
@@ -5061,11 +5061,11 @@ msgstr ""
 msgid "The next table has header rows that repeat on each page."
 msgstr ""
 
-#: src/lib.rs:303
+#: src/lib.rs:313
 msgid "The page could not be drawn"
 msgstr ""
 
-#: src/lib.rs:291
+#: src/lib.rs:301
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
@@ -5081,7 +5081,7 @@ msgstr ""
 msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
 msgstr ""
 
-#: src/lib.rs:165 src/lib.rs:286
+#: src/lib.rs:175 src/lib.rs:296
 msgid "The requested page does not exist"
 msgstr ""
 
@@ -5705,7 +5705,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:837
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:847
 msgid "{current} of {total}"
 msgstr ""
 

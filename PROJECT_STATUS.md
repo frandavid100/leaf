@@ -1,5 +1,14 @@
 # Current state of Leaf
 
+## 01/01/2027 — memory of pictures and contents, for after beta.4
+
+After going through a document with photos, Leaf gives back the decoded pictures that are no longer
+in view and the gaps large blocks leave: a brochure stays at 45 MB instead of 80. The recovery copy's
+pictures are checked one by one. The first pause after opening a thesis whose contents LibreOffice
+wrote keeps 84 MB instead of 127. Typing and opening take as long as before, and nothing changes in
+the interface nor in the pages.
+Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fifth-round-pictures-and-the-first-pause).
+
 ## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
 
 Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the
