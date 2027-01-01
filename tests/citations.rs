@@ -175,6 +175,9 @@ fn citations_come_back_from_an_odt_file() {
     citations::insert_bibliography(&mut s).unwrap();
     let read = reopened(&mut s, "odt");
     assert_eq!(text(&read).trim_end(), text(&s).trim_end());
+    assert_eq!(read.doc.sources, s.doc.sources);
+    let cited: Vec<usize> = citations::entries(&read).iter().map(|e| e.cited).collect();
+    assert_eq!(cited, [1, 1], "both sources of the one citation");
 }
 
 #[test]

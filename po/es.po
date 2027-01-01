@@ -5045,7 +5045,7 @@ msgid "Book Chapter"
 msgstr "Capítulo de libro"
 
 msgid "Journal Article"
-msgstr "Artículo de revista académica"
+msgstr "Artículo académico"
 
 msgid "Newspaper or Magazine Article"
 msgstr "Artículo de periódico o revista"

@@ -38,7 +38,7 @@ pub(super) fn install_citation_actions(host: &Rc<Workspace>) {
 /// The style of the document's citations, for the panel of the Citation element.
 pub(super) fn style_row(ui: &Rc<Ui>) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    row.set_margin_start(7);
+    row.set_margin_start(9);
     let label = gtk::Label::new(Some(wordcraft_gnome::t!("Style")));
     label.set_xalign(0.);
     label.set_hexpand(true);
