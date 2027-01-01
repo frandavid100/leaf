@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `65ccf110fe7b2c77b19f9235e6c98abdf1d2843b` of
+- Engine/doc/render: `a9666165112c61537a8fcc0ef1b661b2e1da5a5a` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -107,6 +107,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Where page borders go, and shadows of boxes | Own, not proposed upstream yet; it goes with the borders and links patch in `vendor/`: change both together | Page borders are drawn on the pages and from the place (text or paper) their section says, around the header and footer unless the document says otherwise. A paragraph's box can have a shadow. | The engine's layout tests |
 | Text over links, and boxes that don't wrap | Own, not proposed upstream yet; it goes with the same patch | A hyperlink keeps the text Word shows over it until it leads elsewhere (`CharProps::set_link`), and a text box whether its text wraps. | `crates/engine/src/tests/paste_links.rs` |
 | Floating tables among shaded or contextually spaced paragraphs | Own, not proposed upstream yet | The shading of a paragraph beside a floating table leaves the table's place, where it painted over the cells; and the table is measured from where the next paragraph starts, its contextual spacing counted. | `crates/layout/src/tests.rs`, `a_floating_table_stays_clear_of_the_shading_and_spacing_around_it`. |
+| Text that doesn't turn with its shape | Own, not proposed upstream yet; it goes with the styles and turned text patch in `vendor/`: change both together | `TextBody::upright`: the text of a turned or flipped shape stays level, in the room the turned shape takes. Text of a group's piece turned a quarter runs along its side. | `crates/layout/src/tests.rs`, `a_turned_shape_that_keeps_its_text_upright_shows_it_level`, `a_groups_text_box_on_its_side_turns_its_text` |
+| List items that only end a section, and boxes around words | Own, not proposed upstream yet | An empty paragraph that only ends a section takes no number (`StyleSheet::counted_list`, used for labels, contents, references and the navigation panel). A border around words makes their line taller. | The engine's document and layout tests |
 | Notes pasted outside the text | Own, not proposed upstream yet | A note reference pasted into a note, a header or a text box is left out (Leaf #428); a note's own mark goes back into its note. | `crates/engine/src/cmd/references/tests.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |

@@ -36,6 +36,7 @@ mod rmark;
 mod sections;
 mod sprm;
 mod stsh;
+mod style_ids;
 mod table;
 mod unread;
 mod word6;
@@ -376,7 +377,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     doc.styles = Arc::new(fmt::stylesheet(&raw_styles, &fonts, standard_fonts));
     doc.numbering = Arc::new(list::parse(&table, &fib, &fonts));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
-    let style_ids = fmt::style_ids(&raw_styles);
+    let style_ids = style_ids::ids(&raw_styles);
     let revs = rmark::Revisions::new(&table, &fib);
     let sects = sections::parse(&word, &table, &fib, &revs);
     let stories = sections::header_stories(&table, &fib);
@@ -584,7 +585,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     // The paragraph styles, built as for Word 97 files from their translated formatting.
     doc.styles = Arc::new(fmt::stylesheet(&content.styles, &content.fonts, stsh::StandardFonts::default()));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
-    let style_ids = fmt::style_ids(&content.styles);
+    let style_ids = style_ids::ids(&content.styles);
     // As for Word 97 files: the text read can't exceed twice the stream, nor `limits.max_chars`.
     let chars = CharBudget::new(word.len(), limits.max_chars);
     let work = Work::new(MAX_WORK);

@@ -322,6 +322,8 @@ pub(crate) struct Props {
     pub(crate) pib: Option<u32>,
     /// Rotation, degrees clockwise.
     pub(crate) rot: f32,
+    /// `metroBlob`: the shape as Word 2010 and later draw it, a package.
+    pub(crate) drawing: Vec<u8>,
     /// Crop fractions (left, top, right, bottom).
     pub(crate) crop: [f32; 4],
     /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
@@ -537,6 +539,9 @@ impl Props {
                         0x0197 => self.read_shades(data),
                         _ => {}
                     }
+                }
+                if pid == 0x03A9 {
+                    self.drawing = body.get(start..complex_at.min(body.len())).unwrap_or_default().to_vec();
                 }
                 let text = match pid {
                     0x00C0 => Some(&mut self.art),

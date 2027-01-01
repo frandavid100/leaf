@@ -291,6 +291,9 @@ impl Writer<'_> {
         if body.no_wrap {
             attrs.push(("wrap", "none"));
         }
+        if body.upright {
+            attrs.push(("upright", "1"));
+        }
         // Internal margins, when the box has its own.
         let inset = body.inset.map(|i| i.map(|v| v.min(craft_wordmodel::MAX_TEXT_BOX_INSET).to_string()));
         if let Some(inset) = &inset {
@@ -906,32 +909,57 @@ mod text_box_tests {
     use craft_wordmodel::para::{InlineObject, ShapeKind};
     use craft_wordmodel::{Document, PartKind, Pos, StoryRef, para_block, para::Paragraph};
 
+    fn saved(float: craft_wordmodel::para::Float, set: impl Fn(&mut craft_wordmodel::TextBody)) -> craft_wordmodel::TextBody {
+        let mut doc = Document::from_text("x");
+        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
+        set(&mut doc.parts.get_mut(&id).unwrap().body);
+        let shape = InlineObject::Shape {
+            kind: ShapeKind::TextBox,
+            w: 78.0,
+            h: 14.0,
+            fill: None,
+            stroke: None,
+            stroke_width: 0.0,
+            float,
+            story: Some(id),
+            freeform: None,
+            effects: Default::default(),
+            extra: ShapeExtra::default(),
+        };
+        let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
+        doc.insert_object(&at, shape, &Default::default()).unwrap();
+        let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
+        back.parts.values().find(|p| p.kind == PartKind::TextBox).unwrap().body
+    }
+
     /// A box saved as wrapping broke its words in two when Word opened the file: it is as wide as
     /// its text in Word's fonts.
     #[test]
     fn a_text_box_keeps_whether_its_text_wraps() {
         for no_wrap in [true, false] {
-            let mut doc = Document::from_text("x");
-            let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
-            doc.parts.get_mut(&id).unwrap().body.no_wrap = no_wrap;
-            let shape = InlineObject::Shape {
-                kind: ShapeKind::TextBox,
-                w: 78.0,
-                h: 14.0,
-                fill: None,
-                stroke: None,
-                stroke_width: 0.0,
-                float: Default::default(),
-                story: Some(id),
-                freeform: None,
-                effects: Default::default(),
-                extra: ShapeExtra::default(),
-            };
-            let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
-            doc.insert_object(&at, shape, &Default::default()).unwrap();
-            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
-            let boxes: Vec<_> = back.parts.values().filter(|p| p.kind == PartKind::TextBox).map(|p| p.body.no_wrap).collect();
-            assert_eq!(boxes, [no_wrap]);
+            assert_eq!(saved(Default::default(), |b| b.no_wrap = no_wrap).no_wrap, no_wrap);
         }
+    }
+
+    /// Text that stays upright in a flipped shape read upside down.
+    #[test]
+    fn a_turned_text_box_keeps_whether_its_text_turns() {
+        for upright in [true, false] {
+            let flipped = craft_wordmodel::para::Float { flip_v: true, ..Default::default() };
+            assert_eq!(saved(flipped, |b| b.upright = upright).upright, upright);
+        }
+    }
+
+    /// The drawing Word keeps beside an older form of a shape says whether its text turns; without
+    /// it the text stays upright.
+    #[test]
+    fn the_drawing_beside_an_older_shape_says_whether_its_text_turns() {
+        let package = |attr: &str| {
+            let xml = format!(r#"<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:bodyPr rot="0" {attr}/></wps:wsp>"#);
+            crate::package::zip_entries(&[("drs/e2oDoc.xml".into(), xml.into_bytes())]).unwrap()
+        };
+        assert!(crate::turns_its_text(&package("")));
+        assert!(!crate::turns_its_text(&package(r#"upright="1""#)));
+        assert!(!crate::turns_its_text(b"") && !crate::turns_its_text(b"PK\x03\x04 not a package"));
     }
 }

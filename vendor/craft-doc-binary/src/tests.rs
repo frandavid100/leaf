@@ -968,7 +968,7 @@ fn paragraph_props_and_heading_style() {
     let heading = doc.styles.styles.iter().find(|s| s.name == "Heading 1").expect("style");
     assert_eq!(heading.para.align, Some(craft_wordmodel::props::Align::Center));
     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
-    assert_eq!(p0.props.style.as_deref(), Some("Heading 1"));
+    assert_eq!(p0.props.style.as_deref(), Some("Heading1"));
     assert_eq!(heading.para.outline_level, Some(0));
     let p1 = doc.body.get(1).and_then(|b| b.as_para()).expect("para");
     assert_eq!(p1.props.indent_left, Some(36.0)); // 720 twips = 36pt
