@@ -363,8 +363,14 @@ pub(crate) struct Props {
     pub(crate) layout_in_cell: Option<bool>,
     /// Behind the document's text, for shapes that say so.
     pub(crate) behind: Option<bool>,
-    /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
+    /// `fShadow`, and how the shadow is: its `shadowColor` as the file gives it, its opacity (0 to
+    /// 1), how far it falls to the right and down, and its softness, in EMUs.
     pub(crate) shadow: bool,
+    pub(crate) shadow_color: Option<u32>,
+    pub(crate) shadow_opacity: Option<f32>,
+    pub(crate) shadow_offset: [Option<i32>; 2],
+    pub(crate) shadow_softness: u32,
+    /// `f3D`: it is drawn as a solid, which isn't read further.
     pub(crate) solid_3d: bool,
     /// `wzDescription`: the alternative text, and `wzName`.
     pub(crate) alt: String,
@@ -610,6 +616,10 @@ impl Props {
                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
                 0x01FF => {}
+                0x0201 => self.shadow_color = Some(op),
+                0x0204 => self.shadow_opacity = Some(fixed(op).clamp(0.0, 1.0)),
+                0x0205 | 0x0206 => self.shadow_offset[usize::from(pid - 0x0205)] = Some(op as i32),
+                0x021C => self.shadow_softness = op,
                 // fShadow (bit 1) is valid with fUsefShadow (bit 17), f3D (bit 3) with fUsef3D (bit 19).
                 0x023F if op & (1 << 17) != 0 => self.shadow = op & (1 << 1) != 0,
                 0x02BF if op & (1 << 19) != 0 => self.solid_3d = op & (1 << 3) != 0,
@@ -637,7 +647,7 @@ impl Props {
 
 /// An `OfficeArtCOLORREF` holding a literal RGB value (palette, scheme and system colour
 /// references are not resolved).
-fn color(v: u32) -> Option<Rgb> {
+pub(crate) fn color(v: u32) -> Option<Rgb> {
     let [r, g, b, flags] = v.to_le_bytes();
     // fPaletteIndex, fSchemeIndex, fSysIndex.
     if flags & 0x19 != 0 {

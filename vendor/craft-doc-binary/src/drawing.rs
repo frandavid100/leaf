@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use craft_wordmodel::connector::{ArrowKind, ArrowSize, ArrowStyle, ShapeExtra};
+use craft_wordmodel::effects::{Shadow, ShapeEffects};
 use craft_wordmodel::fill::Fill;
 use craft_wordmodel::line_dash::LineDash;
 use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
@@ -255,7 +256,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             italic: p.art_italic,
             color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
             outline,
-            shadow: None,
+            shadow: shadow(p),
         };
         return Some(InlineObject::Shape {
             kind: ShapeKind::TextBox,
@@ -334,13 +335,43 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         float: own,
         story,
         freeform,
-        effects: Default::default(),
+        effects: ShapeEffects { shadow: shadow(p), ..ShapeEffects::default() },
         extra: line_look(p, preset),
     };
     let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
     let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
     let children = [picture, shape].map(|obj| GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() }).into();
     Some(InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: None })
+}
+
+/// The shadow a shape casts ([MS-ODRAW] §2.3.13), away from it and as large as it: one that lies
+/// on the ground isn't told apart, and the second of a double or embossed one is left out, as in
+/// the VML of a DOCX.
+fn shadow(p: &Props) -> Option<Shadow> {
+    if !p.shadow {
+        return None;
+    }
+    // Word's default is 2 pt each way, in grey.
+    let [dx, dy] = p.shadow_offset.map(|v| v.map_or(2.0, |v| v as f32 / 12_700.0));
+    let line = (p.line != Some(false)).then(|| p.line_color.unwrap_or(Rgb::BLACK));
+    let color = match p.shadow_color.map(|v| (v, v.to_le_bytes())) {
+        // A darker (1) or lighter (2) shade of the fill (0xF0), or of the line if there is one (0xF1).
+        Some((_, [of @ (0xF0 | 0xF1), way @ (1 | 2), amount, 0x10])) => {
+            let from = line.filter(|_| of == 0xF1).or(p.fill_color).unwrap_or(Rgb::WHITE);
+            Some(craft_docx::mso_shade(from, way == 1, amount))
+        }
+        Some((v, _)) => crate::officeart::color(v),
+        None => None,
+    };
+    let shadow = Shadow {
+        color: color.unwrap_or(Rgb(0x80, 0x80, 0x80)),
+        transparency: 100.0 - p.shadow_opacity.unwrap_or(1.0) * 100.0,
+        blur: p.shadow_softness as f32 / 12_700.0,
+        distance: dx.hypot(dy),
+        angle: dy.atan2(dx).to_degrees(),
+        rot_with_shape: false,
+    };
+    Some(shadow.sanitized())
 }
 
 /// What fills a shape ([MS-ODRAW] §2.3.7): one colour or a gradient. Patterns show their colour.

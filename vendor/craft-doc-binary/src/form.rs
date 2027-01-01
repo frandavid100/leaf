@@ -12,20 +12,30 @@ const MAX_TEXT: usize = 255;
 const UNDEFINED: u16 = 25;
 
 /// A definition read piece by piece from its start.
-struct Cursor<'a>(&'a [u8]);
+struct Cursor<'a> {
+    left: &'a [u8],
+    /// Texts of one byte per character, counted in a byte: Word 97's.
+    narrow: bool,
+}
 
 impl Cursor<'_> {
     fn u16(&mut self) -> Option<u16> {
-        let (head, rest) = self.0.split_first_chunk::<2>()?;
-        self.0 = rest;
+        let (head, rest) = self.left.split_first_chunk::<2>()?;
+        self.left = rest;
         Some(u16::from_le_bytes(*head))
     }
 
-    /// A counted UTF-16 text, cut at [`MAX_TEXT`].
+    /// A counted text, cut at [`MAX_TEXT`].
     fn xst(&mut self) -> Option<String> {
+        if self.narrow {
+            let (len, rest) = self.left.split_first()?;
+            let (text, rest) = rest.split_at_checked(usize::from(*len))?;
+            self.left = rest;
+            return Some(text.iter().map(|b| craft_codepage::cp1252(*b)).collect());
+        }
         let units = usize::from(self.u16()?);
-        let (text, rest) = self.0.split_at_checked(units * 2)?;
-        self.0 = rest;
+        let (text, rest) = self.left.split_at_checked(units * 2)?;
+        self.left = rest;
         let units = text.as_chunks::<2>().0.iter().take(MAX_TEXT).map(|b| u16::from_le_bytes(*b));
         Some(char::decode_utf16(units).filter_map(Result::ok).collect())
     }
@@ -33,6 +43,11 @@ impl Cursor<'_> {
     /// The same with the zero that ends an `Xstz`.
     fn xstz(&mut self) -> Option<String> {
         let text = self.xst()?;
+        if self.narrow {
+            let (end, rest) = self.left.split_first()?;
+            self.left = rest;
+            return (*end == 0).then_some(text);
+        }
         self.u16()?;
         Some(text)
     }
@@ -47,19 +62,28 @@ pub(crate) fn ff_data(data: &[u8], fc: u32) -> Option<String> {
         return None;
     }
     let body = at.get(HEADER..size.min(at.len()))?;
-    let (version, body) = body.split_first_chunk::<4>()?;
-    if *version != [0xFF; 4] {
-        return None;
-    }
-    let mut c = Cursor(body);
+    // Word 97 writes no version, its texts in bytes, and the default and the text of every field
+    // (as real files have them).
+    let (version, unicode) = body.split_first_chunk::<4>()?;
+    let narrow = *version != [0xFF; 4];
+    let mut c = Cursor { left: if narrow { body } else { unicode }, narrow };
     let bits = c.u16()?;
     let (kind, state) = (bits & 3, bits >> 2 & 0x1F);
     let flag = |bit: u16| bits >> bit & 1 != 0;
     let max_len = c.u16()?;
     let half_points = c.u16()?;
+    // Word 97's drop-downs haven't been seen.
+    if narrow && kind > 1 {
+        return None;
+    }
+    let old_default = if narrow { c.u16()? } else { 0 };
     let name = c.xstz()?;
-    let text = if kind == 0 { c.xstz()? } else { String::new() };
-    let default = if kind == 0 { 0 } else { c.u16()? };
+    let text = if kind == 0 || narrow { c.xstz()? } else { String::new() };
+    let default = match kind {
+        0 => 0,
+        _ if narrow => old_default,
+        _ => c.u16()?,
+    };
     let format = c.xstz()?;
     let help = c.xstz()?;
     let status = c.xstz()?;
@@ -170,7 +194,8 @@ pub(crate) mod tests {
     /// A form field's data as Word stores it: `bits`, what follows the name, and the entries.
     pub(crate) fn nil_picf(bits: u16, half_points: u16, name: &str, after: &[u8], entries: &[&str]) -> Vec<u8> {
         let xstz = |s: &str| [xst(s), vec![0, 0]].concat();
-        let mut body = [vec![0xFF; 4], bits.to_le_bytes().to_vec(), vec![0, 0], half_points.to_le_bytes().to_vec(), xstz(name), after.to_vec()].concat();
+        let mut body =
+            [vec![0xFF; 4], bits.to_le_bytes().to_vec(), vec![0, 0], half_points.to_le_bytes().to_vec(), xstz(name), after.to_vec()].concat();
         for s in ["", "Help & \"more\"", "", "", ""] {
             body.extend(xstz(s));
         }
@@ -199,6 +224,26 @@ pub(crate) mod tests {
         let list = form(2 | 1 << 2 | 1 << 15, 0, &[0, 0], &["One", "Two <2>"]).expect("a list");
         assert_eq!(list.shown_text(), Some("Two <2>"));
         assert!(matches!(form(0, 0, &[xst("Write here"), vec![0, 0]].concat(), &[]), Some(LegacyForm::Text { .. })));
+    }
+
+    /// Word 97's own way: no version, texts of one byte a character, the default before the name.
+    #[test]
+    fn form_fields_of_word_97_are_read() {
+        let form = |bits: u16, default: u16, texts: [&str; 7]| {
+            let texts = texts.iter().flat_map(|t| [&[t.len() as u8], t.as_bytes(), &[0]].concat()).collect::<Vec<u8>>();
+            let body = [[bits, 9, 20, default].iter().flat_map(|u| u.to_le_bytes()).collect(), texts, vec![0]].concat();
+            let mut out = ((super::HEADER + body.len()) as u32).to_le_bytes().to_vec();
+            out.extend([0x44, 0]);
+            out.resize(super::HEADER, 0);
+            out.extend(body);
+            (0..out.len()).for_each(|end| drop(super::ff_data(&out[..end], 0)));
+            super::ff_data(&out, 0)
+        };
+        let tick = form(1 | 25 << 2, 1, ["Check6", "", "", "", "", "", ""]).and_then(|x| LegacyForm::parse(&x));
+        assert_eq!(tick, Some(LegacyForm::CheckBox { name: "Check6".into(), checked: true, size: None }));
+        let text = form(1 << 7, 0, ["Code", "caf\x0B", "", "Nine at most", "", "", ""]).expect("a text field");
+        assert!(text.contains("\"Code\"") && text.contains("Nine at most") && text.contains("maxLength"), "{text}");
+        assert_eq!(form(2, 0, ["List", "", "", "", "", "", ""]), None);
     }
 
     /// A cut definition, or a place with something else, gives none and doesn't panic.
