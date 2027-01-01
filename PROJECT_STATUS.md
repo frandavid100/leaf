@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
+
+Word saves them in a DOC with their points, and Leaf drew a box instead: stars, the bars of a bar chart, the
+frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn point by point, in DOC and
+DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
+one engine change; tests: the vendored reader's and the engine's.
+
 ## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
 
 Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
