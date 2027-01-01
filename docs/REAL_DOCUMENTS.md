@@ -349,3 +349,13 @@ their number (about 300), bookmarks that ended where another did (265), numbers 
 from the paragraph's style (190), cropped pictures shown whole (81), cells shaded black (31), and bullets
 where a list shows nothing (19). Leaf tells of something it doesn't read in 423 of the 5,000, not 838:
 embedded files (306), shadows and 3D (66), form fields (49), patterns (7), equations (4) and pictures (2).
+
+## Table styles, 1/1/2027, for 0.2
+
+`examples/table_styles_audit.rs` gives a design to every table of each file, saves it, opens it again and
+compares it with what was there, then undoes it. 3,238 of the 5,000 DOCX have tables. 219 are protected
+and refuse the change, as they should. In the rest, 21,635 tables took the style and nothing else changed.
+
+```sh
+cargo run --release --locked --example table_styles_audit -- FILES
+```

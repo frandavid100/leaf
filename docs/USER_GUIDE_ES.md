@@ -52,6 +52,9 @@ importantes en otro editor. [Instalación Flatpak](../packaging/INSTALL.md).
 - Cuadro de texto o forma, en la barra inferior o en su desplegable, añade cuadros, flechas, líneas, rectángulos y
   elipses. Se mueven y cambian de tamaño con el ratón; un cuadro de texto se agarra por el
   borde. Con el botón derecho se cambian el color, el contorno, el giro y el ajuste del texto.
+- Tabla › Estilo da a la tabla uno de los diseños de Word, con los colores del documento, y elige
+  qué destaca: el encabezado, los totales, la primera o la última columna y las filas alternas.
+  Personalizar estilo guarda un diseño propio; al cambiarlo, cambian todas las tablas que lo usan.
 - Tabla › Datos ordena y calcula sumas y medias, y Tabla › Tabla la convierte en texto. Con
   texto seleccionado, el mismo menú hace lo contrario.
 - Configurar página › Fondo de página pone color o una marca de agua. El desplegable de zoom ofrece la página

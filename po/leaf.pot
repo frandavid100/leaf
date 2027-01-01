@@ -157,11 +157,11 @@ msgstr ""
 msgid "Allow Row to Split Across Pages"
 msgstr ""
 
-#: src/gnome/table_styles.rs:153
+#: src/gnome/table_styles.rs:170
 msgid "Alternate Columns"
 msgstr ""
 
-#: src/gnome/table_styles.rs:150
+#: src/gnome/table_styles.rs:167
 msgid "Alternate Rows"
 msgstr ""
 
@@ -309,7 +309,7 @@ msgstr ""
 msgid "AutoFit Column by Double-Clicking"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:143 src/gnome/table_borders.rs:182 src/gnome/table_style_dialog.rs:307 src/gnome/table_style_dialog.rs:328 src/gnome/tables.rs:380
+#: src/gnome/paragraph_options.rs:143 src/gnome/table_borders.rs:182 src/gnome/tables.rs:380
 msgid "Automatic"
 msgstr ""
 
@@ -317,7 +317,7 @@ msgstr ""
 msgid "Automatic Capitals"
 msgstr ""
 
-#: src/gnome/text_palette.rs:182 src/gnome/text_palette.rs:548 src/gnome/text_palette.rs:623 src/gnome/text_palette.rs:674 src/gnome/text_palette.rs:743
+#: src/gnome/table_style_dialog.rs:311 src/gnome/table_style_dialog.rs:332 src/gnome/text_palette.rs:182 src/gnome/text_palette.rs:548 src/gnome/text_palette.rs:623 src/gnome/text_palette.rs:674 src/gnome/text_palette.rs:743
 msgid "Automatic Color"
 msgstr ""
 
@@ -337,7 +337,7 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:299 src/gnome/tables.rs:509
+#: src/gnome/table_style_dialog.rs:303 src/gnome/tables.rs:509
 msgid "Background Color"
 msgstr ""
 
@@ -397,7 +397,7 @@ msgstr ""
 msgid "Body Text"
 msgstr ""
 
-#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:308 src/gnome/table_style_dialog.rs:316 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
+#: src/gnome/accessibility.rs:106 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:308 src/gnome/table_style_dialog.rs:320 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
 msgid "Bold"
 msgstr ""
 
@@ -597,7 +597,7 @@ msgstr ""
 msgid "Change Table Style"
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:293
+#: src/gnome/table_style_dialog.rs:297
 msgid "Change the Look Of"
 msgstr ""
 
@@ -1153,7 +1153,7 @@ msgstr ""
 msgid "Customize List…"
 msgstr ""
 
-#: src/gnome/table_styles.rs:290
+#: src/gnome/table_styles.rs:312
 msgid "Customize Style…"
 msgstr ""
 
@@ -1229,7 +1229,7 @@ msgstr ""
 msgid "Default — {language}"
 msgstr ""
 
-#: src/gnome/context.rs:565 src/gnome/diagnostics/context.rs:226 src/gnome/table_style_dialog.rs:384 src/gnome/tables.rs:810 src/history.rs:350
+#: src/gnome/context.rs:565 src/gnome/diagnostics/context.rs:226 src/gnome/table_style_dialog.rs:388 src/gnome/tables.rs:810 src/history.rs:350
 msgid "Delete"
 msgstr ""
 
@@ -1281,7 +1281,7 @@ msgstr ""
 msgid "Delete Shape"
 msgstr ""
 
-#: src/gnome/styles.rs:421 src/gnome/table_style_dialog.rs:380
+#: src/gnome/styles.rs:421 src/gnome/table_style_dialog.rs:384
 msgid "Delete Style"
 msgstr ""
 
@@ -1637,7 +1637,7 @@ msgstr ""
 msgid "Emoji"
 msgstr ""
 
-#: src/gnome/table_styles.rs:254
+#: src/gnome/table_styles.rs:276
 msgid "Emphasized Rows and Columns"
 msgstr ""
 
@@ -1845,7 +1845,7 @@ msgstr ""
 msgid "Find your way through long documents with page thumbnails, headings and bookmarks."
 msgstr ""
 
-#: src/gnome/table_styles.rs:151
+#: src/gnome/table_styles.rs:168
 msgid "First Column"
 msgstr ""
 
@@ -2065,7 +2065,7 @@ msgstr ""
 msgid "Grammar Correction"
 msgstr ""
 
-#: src/gnome/table_styles.rs:217
+#: src/gnome/table_styles.rs:245
 msgid "Gray"
 msgstr ""
 
@@ -2097,7 +2097,7 @@ msgstr ""
 msgid "Header"
 msgstr ""
 
-#: src/gnome/table_styles.rs:148
+#: src/gnome/table_styles.rs:165
 msgid "Header Row"
 msgstr ""
 
@@ -2321,7 +2321,7 @@ msgstr ""
 msgid "In More Options"
 msgstr ""
 
-#: src/gnome/table_styles.rs:248
+#: src/gnome/table_styles.rs:211
 msgid "In This Document"
 msgstr ""
 
@@ -2541,7 +2541,7 @@ msgstr ""
 msgid "Italian"
 msgstr ""
 
-#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:311 src/gnome/table_style_dialog.rs:317 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
+#: src/gnome/accessibility.rs:107 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:311 src/gnome/table_style_dialog.rs:321 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
 msgid "Italic"
 msgstr ""
 
@@ -2637,7 +2637,7 @@ msgstr ""
 msgid "Large, pale text behind the content of every page."
 msgstr ""
 
-#: src/gnome/table_styles.rs:152
+#: src/gnome/table_styles.rs:169
 msgid "Last Column"
 msgstr ""
 
@@ -2761,7 +2761,7 @@ msgstr ""
 msgid "Line Break"
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:326
+#: src/gnome/table_style_dialog.rs:330
 msgid "Line Color"
 msgstr ""
 
@@ -2777,7 +2777,7 @@ msgstr ""
 msgid "Line Style"
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:331
+#: src/gnome/table_style_dialog.rs:335
 msgid "Line Width (Points)"
 msgstr ""
 
@@ -2789,7 +2789,7 @@ msgstr ""
 msgid "Line height multiplier"
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:321
+#: src/gnome/table_style_dialog.rs:325
 msgid "Lines"
 msgstr ""
 
@@ -3185,7 +3185,7 @@ msgstr ""
 msgid "Nonbreaking Space"
 msgstr ""
 
-#: src/gnome/list_options.rs:441 src/gnome/paragraph.rs:598 src/gnome/paragraph.rs:610 src/gnome/paragraph.rs:621 src/gnome/paragraph.rs:858 src/gnome/paragraph_options.rs:349 src/gnome/paragraph_options.rs:688 src/gnome/table_style_dialog.rs:301
+#: src/gnome/list_options.rs:441 src/gnome/paragraph.rs:598 src/gnome/paragraph.rs:610 src/gnome/paragraph.rs:621 src/gnome/paragraph.rs:858 src/gnome/paragraph_options.rs:349 src/gnome/paragraph_options.rs:688 src/gnome/table_style_dialog.rs:305
 msgid "None"
 msgstr ""
 
@@ -4697,7 +4697,7 @@ msgstr ""
 msgid "Style Deleted"
 msgstr ""
 
-#: src/gnome/styles.rs:458 src/gnome/table_style_dialog.rs:286
+#: src/gnome/styles.rs:458 src/gnome/table_style_dialog.rs:290
 msgid "Style Name"
 msgstr ""
 
@@ -4773,7 +4773,7 @@ msgstr ""
 msgid "Tab stop"
 msgstr ""
 
-#: src/gnome/context.rs:545 src/gnome/diagnostics/format136.rs:79 src/gnome/diagnostics/gnome145.rs:144 src/gnome/elements.rs:196 src/gnome/links.rs:113 src/gnome/references.rs:335 src/gnome/tables.rs:292 src/gnome/tables.rs:587 src/gnome/tables.rs:691 src/gnome/tables.rs:704 src/gnome/tables.rs:790 src/gnome/tables.rs:1017 src/toolbar.rs:194
+#: src/gnome/context.rs:545 src/gnome/diagnostics/format136.rs:79 src/gnome/diagnostics/gnome145.rs:145 src/gnome/elements.rs:196 src/gnome/links.rs:113 src/gnome/references.rs:335 src/gnome/tables.rs:292 src/gnome/tables.rs:587 src/gnome/tables.rs:691 src/gnome/tables.rs:704 src/gnome/tables.rs:790 src/gnome/tables.rs:1017 src/toolbar.rs:194
 msgid "Table"
 msgstr ""
 
@@ -4845,7 +4845,7 @@ msgstr ""
 msgid "Tables with captions can’t be joined."
 msgstr ""
 
-#: src/gnome/table_style_dialog.rs:381
+#: src/gnome/table_style_dialog.rs:385
 msgid "Tables with this style go back to the plain grid."
 msgstr ""
 
@@ -4905,7 +4905,7 @@ msgstr ""
 msgid "Text Box or Shape"
 msgstr ""
 
-#: src/gnome/adaptive.rs:487 src/gnome/diagnostics/format136.rs:69 src/gnome/table_style_dialog.rs:305 src/gnome/text_palette.rs:128 src/gnome/text_palette.rs:741 src/history.rs:228 src/toolbar.rs:134
+#: src/gnome/adaptive.rs:487 src/gnome/diagnostics/format136.rs:69 src/gnome/table_style_dialog.rs:309 src/gnome/text_palette.rs:128 src/gnome/text_palette.rs:741 src/history.rs:228 src/toolbar.rs:134
 msgid "Text Color"
 msgstr ""
 
@@ -5257,7 +5257,7 @@ msgstr ""
 msgid "The whole document can be changed now"
 msgstr ""
 
-#: src/gnome/table_styles.rs:220
+#: src/gnome/table_styles.rs:248
 msgid "Theme Color {number}"
 msgstr ""
 
@@ -5401,7 +5401,7 @@ msgstr ""
 msgid "Total Pages"
 msgstr ""
 
-#: src/gnome/table_styles.rs:149
+#: src/gnome/table_styles.rs:166
 msgid "Total Row"
 msgstr ""
 

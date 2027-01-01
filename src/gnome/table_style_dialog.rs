@@ -275,13 +275,17 @@ pub(super) fn show(ui: &Rc<Ui>) {
     let sample = Rc::new(RefCell::new(Vec::new()));
     let preview = gtk::DrawingArea::new();
     preview.set_content_width(210);
-    preview.set_content_height(120);
+    preview.set_content_height(105);
     preview.set_halign(gtk::Align::Center);
-    preview.set_margin_bottom(18);
+    preview.set_margin_top(6);
+    preview.set_margin_bottom(12);
     preview.add_css_class("table-style-paper");
     let cells = sample.clone();
     preview.set_draw_func(move |_, c, w, h| table_styles::draw(c, w, h, &cells.borrow()));
-    group.add(&preview);
+    // It stays in view while the settings scroll.
+    if let Some(bars) = dialog.child().and_downcast::<ToolbarView>() {
+        bars.add_top_bar(&preview);
+    }
     let name = adw::EntryRow::new();
     name.set_title(wordcraft_gnome::t!("Style Name"));
     name.set_widget_name("table-style-name");

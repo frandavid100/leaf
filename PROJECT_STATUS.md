@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 01/01/2027 — table styles, for 0.2
+
+Leaf showed and kept the style of a table, but couldn't change it. The table menu now has a gallery of
+Word's designs and a window to make, change and delete styles of one's own. Nothing changed in the
+engine. Checked in the 5,000 real DOCX with `examples/table_styles_audit.rs`: the 21,635 tables that can
+be edited took a new style, were saved and opened again with nothing else changed, and undo brought back
+the document. The slowest took 7 ms. Tests: `tests/table_styles.rs`, `--gnome145-ui-test`.
+
 ## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without

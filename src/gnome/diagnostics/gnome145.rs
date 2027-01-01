@@ -124,6 +124,7 @@ async fn placements(ui: &Rc<Ui>) {
 async fn submenus(ui: &Rc<Ui>) {
     let panel = ui.elements.borrow().as_ref().unwrap().clone();
     for (subject, row) in [
+        ("style", "table-style-customize"),
         ("rows", "table-menu-table.insertRowBelow"),
         ("data", "table-menu-calculate"),
         ("table", "table-properties"),
@@ -145,6 +146,86 @@ async fn submenus(ui: &Rc<Ui>) {
         panel.pop.popdown();
         settle().await;
     }
+}
+
+/// The gallery gives the table a design and a color, and a style of one's own joins it.
+async fn table_styles(ui: &Rc<Ui>) {
+    use wordcraft_gnome::table_styles::{self as styles, Choice, DESIGNS};
+    let panel = ui.elements.borrow().as_ref().unwrap().clone();
+    let press = |root: &gtk::Widget, name: &str| {
+        let button = find_widget(root, name).unwrap_or_else(|| panic!("{name}"));
+        button.downcast::<gtk::Button>().unwrap().emit_clicked();
+    };
+    let current = || {
+        let state = ui.current.borrow();
+        styles::current(&state.as_ref().unwrap().session).unwrap()
+    };
+    let root = panel.pop.clone().upcast::<gtk::Widget>();
+    let open = || {
+        panel.show("table");
+        press(&root, "table-subject-style");
+    };
+    open();
+    settle().await;
+    let design = DESIGNS
+        .iter()
+        .position(|d| d.word == "Grid Table 4")
+        .unwrap();
+    press(&root, &format!("table-style-{design}"));
+    assert_eq!(current(), Choice::Design(design, 1));
+    press(&root, "table-style-color-3");
+    assert_eq!(
+        current(),
+        Choice::Design(design, 3),
+        "a color changes the table"
+    );
+    let total = find_widget(&root, "table-style-part-totalRow")
+        .and_downcast::<gtk::CheckButton>()
+        .unwrap();
+    assert!(!total.is_active());
+    total.set_active(true);
+    let parts = || {
+        let state = ui.current.borrow();
+        styles::parts(&state.as_ref().unwrap().session).unwrap()
+    };
+    assert!(parts()[1]);
+    press(&root, "table-style-customize");
+    settle().await;
+    let window = ui.host.upgrade().unwrap().window.clone();
+    let dialog = window.visible_dialog().unwrap().upcast::<gtk::Widget>();
+    assert_eq!(dialog.widget_name(), "table-style-dialog");
+    let named = |name: &str| find_widget(&dialog, name).unwrap();
+    let part = named("table-style-part")
+        .downcast::<adw::ComboRow>()
+        .unwrap();
+    part.set_selected(1);
+    let bold = named("table-style-bold")
+        .downcast::<adw::SwitchRow>()
+        .unwrap();
+    assert!(bold.is_active(), "the header row of this design is bold");
+    bold.set_active(false);
+    let name = named("table-style-name")
+        .downcast::<adw::EntryRow>()
+        .unwrap();
+    name.set_text("Table Grid");
+    assert!(!named("table-style-dialog-apply").is_sensitive());
+    name.set_text("Garden");
+    press(&dialog, "table-style-dialog-apply");
+    settle().await;
+    assert!(matches!(current(), Choice::Style(_)));
+    open();
+    settle().await;
+    let own = find_widget(&root, "table-style-own-0")
+        .and_downcast::<gtk::ToggleButton>()
+        .unwrap();
+    assert!(own.is_mapped() && own.is_active());
+    assert_eq!(own.tooltip_text().as_deref(), Some("Garden"));
+    press(&root, "table-style-1");
+    press(&root, "table-style-own-0");
+    settle().await;
+    assert!(matches!(current(), Choice::Style(_)));
+    panel.pop.popdown();
+    settle().await;
 }
 
 fn notices(ui: &Rc<Ui>) {
@@ -365,6 +446,7 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     panel.pop.popdown();
     settle().await;
     submenus(ui).await;
+    table_styles(ui).await;
 }
 
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {

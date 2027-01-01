@@ -1,5 +1,6 @@
 //! Table styles: Word's designs, the document's own styles and the parts that stand out.
 use serde_json::{Value, json};
+use std::io::Read;
 use wordcraft_doc::{
     Document, Table,
     props::{Rgb, TextColor},
@@ -284,4 +285,32 @@ fn a_style_of_ones_own_starts_from_a_design_and_changes_every_table_that_has_it(
         styles::current(&s),
         Some(Choice::Design(design("Table Grid"), 0))
     );
+}
+
+#[test]
+fn an_odt_file_keeps_how_the_table_looks() {
+    let mut s = sample();
+    let choice = Choice::Design(design("Grid Table 4"), 1);
+    styles::apply(&mut s, &choice).unwrap();
+    let path = std::env::temp_dir().join(format!("leaf-style-{}.odt", std::process::id()));
+    saving::save(&mut s, &path).unwrap();
+    let doc = wordcraft_gnome::open_document(&path).unwrap().doc;
+    let mut content = String::new();
+    let mut package = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+    package
+        .by_name("content.xml")
+        .unwrap()
+        .read_to_string(&mut content)
+        .unwrap();
+    std::fs::remove_file(path).unwrap();
+    // Leaf finds the style again, and other programs the color of each cell.
+    assert_eq!(table(&doc).props, table(&s.doc).props);
+    let fills: Vec<_> = styles::sample(&s, &choice)
+        .iter()
+        .filter_map(|cell| cell.fill)
+        .collect();
+    assert!(fills.len() > 1);
+    for Rgb(r, g, b) in fills {
+        assert!(content.contains(&format!("fo:background-color=\"#{r:02x}{g:02x}{b:02x}\"")));
+    }
 }

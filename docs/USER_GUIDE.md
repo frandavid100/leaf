@@ -43,6 +43,9 @@ to show the bars.
 - Every element has one menu, to insert it and to change it: images, tables, shapes, links,
   comments, notes, headers and footers, breaks, contents, bookmarks, equations, symbols, dates and
   other documents. What cannot be used at the cursor is greyed out.
+- **Table › Style** gives the table one of Word's designs, in the document's colors, and sets what
+  stands out: the header, the totals, the first or last column and alternate rows. **Customize
+  Style** saves a design of your own; changing it changes every table that uses it.
 - The menus of **Image** and **Table** have a submenu for each subject, such as Size or Rows and
   Columns. The alignment buttons of the toolbar also move the selected image.
 - The pin in a format panel keeps it open. In a narrow window, panels open at the bottom.

@@ -32,13 +32,30 @@ pub(super) struct Gallery {
     shown: RefCell<Option<Shown>>,
 }
 
+/// A color as the page shows it, which in dark mode isn't the document's own.
 fn rgb(c: &gtk::cairo::Context, color: wordcraft_doc::Rgb) {
+    let color = wordcraft_render::RenderOptions {
+        dark: adw::StyleManager::default().is_dark(),
+        ..Default::default()
+    }
+    .ink(color);
     let part = |v: u8| f64::from(v) / 255.;
     c.set_source_rgb(part(color.0), part(color.1), part(color.2));
 }
 
 /// A table of a few cells on paper, with a dash for the text of each.
 pub(super) fn draw(c: &gtk::cairo::Context, width: i32, height: i32, cells: &[Sample]) {
+    let (right, bottom) = (f64::from(width) - 4., f64::from(height) - 4.);
+    let quarter = std::f64::consts::FRAC_PI_2;
+    for (i, (x, y)) in [(4., 4.), (right, 4.), (right, bottom), (4., bottom)]
+        .into_iter()
+        .enumerate()
+    {
+        let from = quarter * (i as f64 + 2.);
+        c.arc(x, y, 4., from, from + quarter);
+    }
+    rgb(c, wordcraft_doc::Rgb::WHITE);
+    let _ = c.fill();
     let (rows, columns) = SAMPLE;
     let (w, h) = (
         (f64::from(width) - 12.) / columns as f64,
@@ -101,7 +118,7 @@ impl Picture {
         let sample = Rc::new(RefCell::new(Vec::new()));
         let area = gtk::DrawingArea::new();
         area.set_content_width(84);
-        area.set_content_height(56);
+        area.set_content_height(48);
         area.add_css_class("table-style-paper");
         let cells = sample.clone();
         area.set_draw_func(move |_, c, w, h| draw(c, w, h, &cells.borrow()));
@@ -131,7 +148,7 @@ fn heading(text: &str) -> gtk::Label {
     label.add_css_class("dim-label");
     label.set_xalign(0.);
     label.set_margin_start(8);
-    label.set_margin_top(6);
+    label.set_margin_top(2);
     label
 }
 
@@ -188,6 +205,16 @@ impl Gallery {
             parts: RefCell::default(),
             shown: RefCell::default(),
         });
+        // The document's own styles go first: they are what its author uses.
+        gallery
+            .own
+            .append(&heading(wordcraft_gnome::t!("In This Document")));
+        gallery.own.append(&gallery.own_grid);
+        // A document with one style of its own shows it where the first design would be.
+        let pictures = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        pictures.set_halign(gtk::Align::Center);
+        gallery.own_grid.set_halign(gtk::Align::Start);
+        pictures.append(&gallery.own);
         let designs = grid();
         for (i, design) in DESIGNS.iter().enumerate() {
             let picture = Picture::new(&format!("table-style-{i}"), design.title());
@@ -208,7 +235,8 @@ impl Gallery {
             });
             gallery.designs.borrow_mut().push(picture);
         }
-        gallery.page.append(&designs);
+        pictures.append(&designs);
+        gallery.page.append(&pictures);
 
         let colors = grid();
         colors.set_widget_name("table-style-colors");
@@ -242,12 +270,6 @@ impl Gallery {
             gallery.colors.borrow_mut().push((button, area));
         }
         gallery.page.append(&colors);
-
-        gallery
-            .own
-            .append(&heading(wordcraft_gnome::t!("In This Document")));
-        gallery.own.append(&gallery.own_grid);
-        gallery.page.append(&gallery.own);
 
         gallery
             .page
