@@ -256,8 +256,8 @@ pub(super) fn refresh_pages(ui: &Rc<Ui>) {
     update_status(ui);
 }
 
-/// Once opening, typing or scrolling have been over for a while.
-fn release_memory_later(ui: &Rc<Ui>) {
+/// Once opening, typing, scrolling or saving have been over for a while.
+pub(super) fn release_memory_later(ui: &Rc<Ui>) {
     ui.memory_release_pending.schedule(
         ui,
         std::time::Duration::from_secs(4),

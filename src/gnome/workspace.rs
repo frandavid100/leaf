@@ -626,6 +626,8 @@ pub(super) fn show_unsaved_changes(ui: &Rc<Ui>) {
 pub(super) fn install_autosave(ui: &Rc<Ui>) {
     let weak = Rc::downgrade(ui);
     let ticks = Rc::new(Cell::new(0u32));
+    // Whether a recovery copy was being written.
+    let copying = Cell::new(false);
     // The ODT check walks the whole document, so it is only computed when the
     // document-file mode needs it, and reused while the document is unchanged.
     let preservation = RefCell::new(None);
@@ -654,6 +656,7 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             ui.notices.shows(notices::Kind::Changed)
         };
         let mut reloaded = false;
+        let mut copied = false;
         let mut saved = false;
         let mut saved_derived = false;
         let mut saved_in = None;
@@ -714,6 +717,8 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
                     }
                 }
                 ticks.set(ticks.get() + 1);
+                let writing = doc.session.recovery_busy();
+                copied = copying.replace(writing) && !writing;
                 if mode == 2 && ui.dirty.get() && blocked.is_some() {
                     error = blocked.map(str::to_string);
                 }
@@ -751,6 +756,10 @@ pub(super) fn install_autosave(ui: &Rc<Ui>) {
             sync_tab(&ui);
             ui.source_path.replace(None);
             ui.save_path.replace(None);
+        }
+        if copied || saved {
+            // Writing the document takes as much room as the document itself.
+            release_memory_later(&ui);
         }
         if let Some(path) = saved_in {
             losses::saved(&ui, &path);

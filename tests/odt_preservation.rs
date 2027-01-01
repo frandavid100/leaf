@@ -10,11 +10,11 @@ fn paragraph(text: &str) -> Arc<Block> {
 fn table(header: bool, nested: bool) -> Arc<Block> {
     let mut rows = vec![
         Row {
-            cells: vec![Cell::with_text("First")],
+            cells: vec![Cell::with_text("First")].into(),
             ..Default::default()
         },
         Row {
-            cells: vec![Cell::with_text("Second")],
+            cells: vec![Cell::with_text("Second")].into(),
             ..Default::default()
         },
     ];
