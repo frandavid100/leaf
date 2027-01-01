@@ -6,11 +6,10 @@ at the old address:
 
 - `index.html` (English) and `es.html` (Spanish) only lead to the new page. Links to a section
   of the old one (`#features`, `#project`, `#install`) lead to the same section there.
-- `word.html` and `word-es.html` give the results of opening 10,000 Word documents. The new page
-  links to them. Their figures come from `docs/REAL_DOCUMENTS.md`, and must be measured again
-  with the version they are published with, as must the line in the Word section of the new page.
-  A change goes in both languages. They must not promise full Word compatibility nor anything
-  that is only in a candidate.
+- `word.html` and `word-es.html` lead to the window on the same page that gives the results of
+  opening 10,000 Word documents. David asked not to say the same in two places (1 January 2027).
+  Posy keeps its text. When the figures in `docs/REAL_DOCUMENTS.md` are measured again, send them to
+  Posy. They must not promise full Word compatibility nor anything that is only in a candidate.
 
 `images/en/` and `images/es/` keep the four windows the old page showed, and `share.png`, the
 picture for links shared elsewhere. They are the same captures as in `docs/screenshots/`.
