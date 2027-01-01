@@ -339,6 +339,9 @@ impl Reader<'_> {
         if self.doc.settings.bib_style.is_none() {
             self.doc.settings.bib_style = bib.style;
         }
+        if !bib.sources.is_empty() {
+            crate::bibliography::Original::keep(&mut self.doc, &root);
+        }
         self.doc.sources.extend(bib.sources);
         Ok(())
     }
