@@ -109,6 +109,7 @@ summary:hover{text-decoration:underline;text-underline-offset:4px}
 .facts p{color:var(--soft)}
 .facts li p{margin-top:4px}
 .facts p+p{margin-top:16px}
+.facts p+ul{margin-top:26px}
 .paper{background:var(--paper)}
 
 footer{padding-block:36px 48px;font-size:15px;color:var(--soft)}
