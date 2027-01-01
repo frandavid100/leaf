@@ -365,6 +365,7 @@ pub mod history;
 
 pub mod ruler;
 
+pub mod equation_palette;
 pub mod equation_text;
 pub mod equations;
 pub mod references;

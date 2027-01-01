@@ -190,6 +190,16 @@ pub fn word_counter() -> bool {
 pub fn set_word_counter(on: bool) -> Result<(), String> {
     update("word_counter", serde_json::json!(on))
 }
+/// Whether the person wrote their last equation in LaTeX.
+pub fn equations_in_latex() -> bool {
+    read()["equations_in_latex"].as_bool().unwrap_or(false)
+}
+pub fn set_equations_in_latex(on: bool) -> Result<(), String> {
+    if equations_in_latex() == on {
+        return Ok(());
+    }
+    update("equations_in_latex", serde_json::json!(on))
+}
 /// The last symbols and emoji inserted, newest first.
 pub fn recent_symbols() -> Vec<String> {
     let mut symbols: Vec<String> =

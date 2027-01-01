@@ -174,9 +174,27 @@ fn keeps_all(omml: &str) -> bool {
     }
 }
 
+/// Why a text can't be inserted.
+#[derive(Clone, Debug)]
+pub struct Fault {
+    pub message: String,
+    /// Writing more is enough, so there is nothing to correct.
+    pub pending: bool,
+}
+
+impl From<Fault> for String {
+    fn from(fault: Fault) -> String {
+        fault.message
+    }
+}
+
 /// What to tell the person about a text that isn't an equation yet.
-fn explain(problem: &Problem) -> String {
-    match problem {
+fn explain(problem: &Problem) -> Fault {
+    let pending = matches!(
+        problem,
+        Problem::Empty | Problem::Unfinished | Problem::EmptyBox
+    );
+    let message = match problem {
         Problem::Empty => crate::t!("Write the equation.").into(),
         Problem::TooLong => crate::t!("The equation is too long.").into(),
         Problem::Unfinished => crate::t!("Complete the expression and match its brackets.").into(),
@@ -185,19 +203,23 @@ fn explain(problem: &Problem) -> String {
             crate::t!("Equations cannot include {command}."),
             &[("command", name.clone())],
         ),
-    }
+    };
+    Fault { message, pending }
 }
 
 /// The equation that a text says, or what it lacks.
-fn read(text: &str, notation: Notation) -> Result<Arg, String> {
+fn read(text: &str, notation: Notation) -> Result<Arg, Fault> {
     let nodes = text::read(text, notation).map_err(|problem| explain(&problem))?;
     if depth(&nodes) > MAX_DEPTH {
-        return Err(crate::t!("The equation has too many structures inside others.").into());
+        return Err(Fault {
+            message: crate::t!("The equation has too many structures inside others.").into(),
+            pending: false,
+        });
     }
     Ok(nodes)
 }
 
-pub fn validate(text: &str, notation: Notation) -> Result<(), String> {
+pub fn validate(text: &str, notation: Notation) -> Result<(), Fault> {
     read(text, notation)?;
     if text.contains(EMPTY_BOX) {
         return Err(explain(&Problem::EmptyBox));
@@ -229,6 +251,43 @@ fn depth(nodes: &Arg) -> usize {
 /// The text in the other notation, if it can say the same.
 pub fn convert(text: &str, from: Notation, to: Notation) -> Option<String> {
     text::convert(text, from, to)
+}
+
+fn is_latex_name(c: char) -> bool {
+    c.is_ascii_alphabetic()
+}
+
+/// Whether the text can only be LaTeX, wherever it comes from.
+pub fn looks_like_latex(text: &str) -> bool {
+    let text = text.trim_start();
+    if ["$", "\\[", "\\("]
+        .iter()
+        .any(|start| text.starts_with(start))
+    {
+        return true;
+    }
+    text.split('\\').skip(1).any(|part| {
+        let end = part.find(|c| !is_latex_name(c));
+        let name = &part[..end.unwrap_or(part.len())];
+        // Without an end, the name may be half written.
+        // Some structures of LaTeX are signs in UnicodeMath, with other uses.
+        let structure = part[name.len()..].starts_with('{') || ["left", "right"].contains(&name);
+        end.is_some()
+            && !name.is_empty()
+            && (structure || crate::equation_palette::sign(name).is_none())
+    })
+}
+
+/// The first sign called by its LaTeX name in a text in UnicodeMath, as Word takes them: where it
+/// is, in characters, and what it is. A space after the name only ends it.
+pub fn named_sign(text: &str) -> Option<(usize, usize, char)> {
+    let chars: Vec<char> = text.chars().collect();
+    let start = chars.iter().position(|c| *c == '\\')?;
+    let length = chars[start + 1..].iter().position(|c| !is_latex_name(*c))?;
+    let end = start + 1 + length;
+    let name: String = chars[start + 1..end].iter().collect();
+    let sign = crate::equation_palette::sign(&name)?;
+    Some((start, end + usize::from(chars[end] == ' '), sign))
 }
 
 /// Insert an equation, or change the one at the caret.
@@ -338,31 +397,31 @@ pub fn selected_text(s: &Session) -> Option<String> {
 
 /// A picture of the equation that a text says, `scale` pixels for each point, without the
 /// paper around it. Black on white.
-pub fn draw(
-    text: &str,
-    notation: Notation,
-    display: bool,
-    scale: f32,
-) -> Result<PageImage, String> {
-    let nodes = read(text, notation)?;
-    let nodes = to_engine(&nodes).ok_or_else(|| explain(&Problem::Unfinished))?;
-    draw_nodes(nodes, display, scale).ok_or_else(|| crate::t!("The equation is too long.").into())
+pub fn draw(text: &str, notation: Notation, display: bool, scale: f32) -> Result<PageImage, Fault> {
+    // UnicodeMath reads a slot as nothing at all, and here it has to be seen.
+    let nodes = match notation {
+        Notation::UnicodeMath => {
+            let nodes = read(&text.replace(EMPTY_BOX, SLOT), notation)?;
+            serde_json::to_string(&nodes)
+                .ok()
+                .and_then(|json| serde_json::from_str(&json.replace(SLOT, "⬚")).ok())
+        }
+        Notation::Latex => to_engine(&read(text, notation)?),
+    };
+    let nodes = nodes.ok_or_else(|| explain(&Problem::Unfinished))?;
+    draw_nodes(nodes, display, scale).ok_or_else(|| explain(&Problem::TooLong))
 }
+
+/// A private character, which is an operand like any letter.
+const SLOT: &str = "\u{E0B0}";
 
 /// Points. Wider than any equation that fits a page, so that lines only break where asked.
 const PAPER: (f32, f32) = (1400.0, 700.0);
 
+/// Pixels for each point, only to find how much room the equation takes.
+const SKETCH: f32 = 0.5;
+
 fn draw_nodes(nodes: doc_math::Arg, display: bool, scale: f32) -> Option<PageImage> {
-    let mut doc = Document::from_text("");
-    let paper = &mut doc.last_section;
-    (paper.page_w, paper.page_h) = PAPER;
-    (paper.margin_left, paper.margin_right) = (10.0, 10.0);
-    (paper.margin_top, paper.margin_bottom) = (10.0, 10.0);
-    let start = Pos {
-        story: StoryRef::Body,
-        path: doc.para_paths(StoryRef::Body).into_iter().next()?,
-        off: 0,
-    };
     let math = doc_math::Math {
         nodes,
         ..Default::default()
@@ -372,18 +431,47 @@ fn draw_nodes(nodes: doc_math::Arg, display: bool, scale: f32) -> Option<PageIma
         display,
         math,
     };
-    doc.insert_object(&start, equation, &Default::default())
+    // A picture of the whole paper would take tens of megabytes at each key pressed.
+    let sketch = crop(&draw_on(PAPER, &equation, SKETCH)?)?;
+    let room = |pixels: u32| pixels as f32 / SKETCH + 2.0 * MARGIN + 12.0;
+    crop(&draw_on(
+        (room(sketch.width), room(sketch.height)),
+        &equation,
+        scale,
+    )?)
+}
+
+const MARGIN: f32 = 10.0;
+
+fn draw_on(paper: (f32, f32), equation: &InlineObject, scale: f32) -> Option<PageImage> {
+    let mut doc = Document::from_text("");
+    let section = &mut doc.last_section;
+    (section.page_w, section.page_h) = paper;
+    (section.margin_left, section.margin_right) = (MARGIN, MARGIN);
+    (section.margin_top, section.margin_bottom) = (MARGIN, MARGIN);
+    let start = Pos {
+        story: StoryRef::Body,
+        path: doc.para_paths(StoryRef::Body).into_iter().next()?,
+        off: 0,
+    };
+    doc.insert_object(&start, equation.clone(), &Default::default())
         .ok()?;
     let mut session = Session::new(doc);
     let page = session.layout().pages.first()?.clone();
     let image = wordcraft_render::render_page(&session.doc, &page, scale, &Default::default());
-    crop(&image.pixels, image.width as usize, image.height as usize)
+    Some(PageImage {
+        width: image.width,
+        height: image.height,
+        rgba: image.pixels,
+        total_pages: 1,
+    })
 }
 
 /// Only the part with something drawn.
-fn crop(pixels: &[u8], width: usize, height: usize) -> Option<PageImage> {
+fn crop(image: &PageImage) -> Option<PageImage> {
+    let width = image.width as usize;
     let inked = |pixel: &[u8]| pixel[..3].iter().any(|c| *c < 250);
-    let rows: Vec<&[u8]> = pixels.chunks_exact(width.max(1) * 4).collect();
+    let rows: Vec<&[u8]> = image.rgba.chunks_exact(width.max(1) * 4).collect();
     let top = rows.iter().position(|row| row.chunks_exact(4).any(inked))?;
     let bottom = rows
         .iter()
@@ -401,7 +489,7 @@ fn crop(pixels: &[u8], width: usize, height: usize) -> Option<PageImage> {
         .flat_map(|row| &row[left * 4..(right + 1) * 4])
         .copied()
         .collect();
-    (height > 0).then_some(PageImage {
+    Some(PageImage {
         width: (right + 1 - left) as u32,
         height: (bottom + 1 - top) as u32,
         rgba,

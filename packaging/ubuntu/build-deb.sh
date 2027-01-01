@@ -65,7 +65,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: David Prieto <frandavid100@gmail.com>
 Depends: $depends, librsvg2-common, shared-mime-info
-Recommends: fonts-dejavu-core, fonts-liberation
+Recommends: fonts-dejavu-core, fonts-dejavu-extra, fonts-liberation
 Installed-Size: $(du -sk "$stage/root" | cut -f1)
 Homepage: https://github.com/frandavid100/leaf
 Description: Native GTK word processor (experimental Ubuntu package)

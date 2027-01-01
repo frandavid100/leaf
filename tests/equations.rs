@@ -328,3 +328,75 @@ fn the_selection_starts_an_equation() {
     equations::apply(&mut s, "x^2+1", UnicodeMath, false).unwrap();
     assert_eq!(s.doc.para_at(&at(0)).unwrap().text, "Let \u{fffc} be");
 }
+
+#[test]
+fn everything_on_offer_is_the_same_in_both_notations() {
+    use wordcraft_gnome::equation_palette::groups;
+    std::thread::scope(|threads| {
+        for group in groups() {
+            threads.spawn(move || check_group(group));
+        }
+    });
+}
+
+fn check_group(group: wordcraft_gnome::equation_palette::Group) {
+    use wordcraft_gnome::equation_palette::{Items, sign};
+    let size = |text: &str, notation| {
+        equations::draw(text, notation, true, 1.0)
+            .map(|image| (image.width, image.height))
+            .unwrap_or_else(|e| panic!("{text}: {e:?}"))
+    };
+    match group.items {
+        Items::Structures(items) => {
+            for item in items {
+                let sizes = (size(item.latex, Latex), size(item.unicode, UnicodeMath));
+                assert_eq!(sizes.0, sizes.1, "{} {}", item.latex, item.unicode);
+                let boxes = |text: &str| text.matches(equations::EMPTY_BOX).count();
+                assert_eq!(boxes(item.latex), boxes(item.unicode), "{}", item.latex);
+                // Filled in, it can be inserted, read again and written the same way.
+                let filled = item.latex.replace(equations::EMPTY_BOX, "k");
+                let mut s = Session::new(Document::from_text(""));
+                equations::apply(&mut s, &filled, Latex, true).unwrap();
+                assert!(equations::target(&s).unwrap().latex.is_some(), "{filled}");
+            }
+        }
+        Items::Signs(rows) => {
+            for name in rows.iter().copied().flatten() {
+                assert!(sign(name).is_some(), "{name}");
+                equations::validate(&format!("\\{name} "), Latex).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_long_equation_is_drawn_on_one_line() {
+    let height = |times: usize| {
+        let text = format!("x{}", "+\\frac{a}{b}".repeat(times));
+        let image = equations::draw(&text, Latex, true, 2.0).unwrap();
+        assert!(image.width as usize > 40 * times, "{}", image.width);
+        image.height
+    };
+    assert_eq!(height(3), height(25));
+}
+
+#[test]
+fn what_is_typed_tells_its_notation() {
+    for latex in [
+        "$x$",
+        "\\[x\\]",
+        "\\frac{a}{b}",
+        "a+\\sqrt{",
+        "\\begin{pmatrix}",
+        "\\left(",
+        "\\mathbb{R}",
+    ] {
+        assert!(equations::looks_like_latex(latex), "{latex}");
+    }
+    for either in ["", "x^2", "\\", "\\fra", "\\alpha", "\\alpha +1", "\\sum_1"] {
+        assert!(!equations::looks_like_latex(either), "{either}");
+    }
+    assert_eq!(equations::named_sign("x\\alpha "), Some((1, 8, 'α')));
+    assert_eq!(equations::named_sign("x\\beta+1"), Some((1, 6, 'β')));
+    assert_eq!(equations::named_sign("x\\alpha"), None, "half written");
+}

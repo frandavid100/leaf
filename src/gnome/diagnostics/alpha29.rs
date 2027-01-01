@@ -176,8 +176,9 @@ fn alpha29_controls(ui: &Rc<Ui>, window: &ApplicationWindow) {
         .unwrap();
     find_widget(&eq, "equation-input")
         .unwrap()
-        .downcast::<gtk::Entry>()
+        .downcast::<gtk::TextView>()
         .unwrap()
+        .buffer()
         .set_text("(a+b)/(c+d)+√(x)");
     apply_reference_dialog(&eq);
     assert!(

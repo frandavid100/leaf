@@ -23,6 +23,7 @@
 //! | `gnome145` | Docked format panels, tools of the selection, sidebar views, notices and deselecting |
 //! | `finding48` | Resume, reopen a closed tab, find next, go to page, text files and dropped documents |
 //! | `insert48` | Dates, symbols, templates, PDF pages, full screen and the font of new documents |
+//! | `equations378` | The equation window: LaTeX, structures, slots, both notations and changes |
 //! | `writing48` | Headings, dashes, repeating, cleaning, accepting all changes and word lists |
 //! | `chooser402` | typing at once in the font and language choosers (issue #402) |
 //! | `simple49` | save Markdown and RTF files in place, asking about losses |
@@ -248,6 +249,8 @@ pub(super) mod design48_checks;
 pub(super) mod disk392_checks;
 #[path = "drawings48.rs"]
 pub(super) mod drawings48_checks;
+#[path = "equations378.rs"]
+pub(super) mod equations378_checks;
 #[path = "everyday47.rs"]
 pub(super) mod everyday47_checks;
 #[path = "files48.rs"]

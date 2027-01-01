@@ -128,6 +128,7 @@ use pdf_dialog::*;
 mod performance;
 use performance::*;
 mod elements;
+mod equation_palette;
 mod equations;
 mod forms;
 use elements::*;
