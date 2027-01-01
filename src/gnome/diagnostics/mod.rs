@@ -29,6 +29,7 @@
 //! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `citations377` | citations with one and several sources, their style, the bibliography and the sources |
+//! | `access04` | the accessibility problems in the Review panel, solved one after another |
 //! | `lists03` | lists of figures and of tables, inserted and changed from the panel |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
@@ -234,6 +235,8 @@ pub(super) mod workflows35_checks;
 #[path = "workflows36.rs"]
 pub(super) mod workflows36_checks;
 pub(super) use dialog_checks::*;
+#[path = "access04.rs"]
+pub(super) mod access04_checks;
 #[path = "alpha42.rs"]
 pub(super) mod alpha42_checks;
 #[path = "alpha43.rs"]

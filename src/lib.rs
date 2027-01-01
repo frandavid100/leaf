@@ -352,6 +352,7 @@ pub mod places;
 pub mod proofing;
 pub mod proofing_defaults;
 
+pub mod accessibility_check;
 pub mod accessible_text;
 pub mod annotations;
 pub mod links;

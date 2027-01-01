@@ -5329,3 +5329,102 @@ msgstr "On"
 
 msgid "Off"
 msgstr "Off"
+
+msgid "Accessibility"
+msgstr "Accessibility"
+
+msgid "Chart"
+msgstr "Chart"
+
+msgid "Object"
+msgstr "Object"
+
+msgid "Page {number}"
+msgstr "Page {number}"
+
+msgid "And {count} more"
+msgstr "And {count} more"
+
+msgid "Images without a Description"
+msgstr "Images without a Description"
+
+msgid "A screen reader can't say what they show."
+msgstr "A screen reader can't say what they show."
+
+msgid "Tables without a Header Row"
+msgstr "Tables without a Header Row"
+
+msgid "Without it, a screen reader can't say which column each cell is in."
+msgstr "Without it, a screen reader can't say which column each cell is in."
+
+msgid "Text That Is Hard to Read"
+msgstr "Text That Is Hard to Read"
+
+msgid "Its color is too close to the one behind it."
+msgstr "Its color is too close to the one behind it."
+
+msgid "Headings without a Style"
+msgstr "Headings without a Style"
+
+msgid "They look like headings but aren't in the navigation panel. Give them a heading style."
+msgstr "They look like headings but aren't in the navigation panel. Give them a heading style."
+
+msgid "Skipped Heading Levels"
+msgstr "Skipped Heading Levels"
+
+msgid "Use the next level, so that no step is missing."
+msgstr "Use the next level, so that no step is missing."
+
+msgid "Links That Don't Say Where They Go"
+msgstr "Links That Don't Say Where They Go"
+
+msgid "Someone who goes from link to link only hears their text."
+msgstr "Someone who goes from link to link only hears their text."
+
+msgid "The Document Has No Title"
+msgstr "The Document Has No Title"
+
+msgid "A screen reader says it first when the file or its PDF is opened."
+msgstr "A screen reader says it first when the file or its PDF is opened."
+
+msgid "Empty Rows or Columns"
+msgstr "Empty Rows or Columns"
+
+msgid "They sound like the end of the table. Use the margins of the cells for spacing."
+msgstr "They sound like the end of the table. Use the margins of the cells for spacing."
+
+msgid "Merged Cells"
+msgstr "Merged Cells"
+
+msgid "A screen reader can lose its place in them."
+msgstr "A screen reader can lose its place in them."
+
+msgid "Objects outside the Text"
+msgstr "Objects outside the Text"
+
+msgid "It isn't clear when a screen reader should read them."
+msgstr "It isn't clear when a screen reader should read them."
+
+msgid "Space Made with Empty Paragraphs"
+msgstr "Space Made with Empty Paragraphs"
+
+msgid "A screen reader says each one. Use the paragraph spacing instead."
+msgstr "A screen reader says each one. Use the paragraph spacing instead."
+
+msgid "No Problems Found"
+msgstr "No Problems Found"
+
+msgid "What makes the document hard to read for some people appears here"
+msgstr "What makes the document hard to read for some people appears here"
+
+msgid "Describe what it shows"
+msgstr "Describe what it shows"
+
+msgid "Title of the document"
+msgstr "Title of the document"
+
+msgid "Use the First Row"
+msgstr "Use the First Row"
+
+msgid "Place in Line with the Text"
+msgstr "Place in Line with the Text"

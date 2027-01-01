@@ -21,6 +21,22 @@ msgstr ""
 msgid "A dictionary with this name is already installed."
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:62
+msgid "A screen reader can lose its place in them."
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:22
+msgid "A screen reader can't say what they show."
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:70
+msgid "A screen reader says each one. Use the paragraph spacing instead."
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:50
+msgid "A screen reader says it first when the file or its PDF is opened."
+msgstr ""
+
 #: src/styles.rs:139
 msgid "Aa Bb Cc · Sample Text"
 msgstr ""
@@ -37,16 +53,20 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
-#: src/gnome/review.rs:423 src/review.rs:98
+#: src/gnome/review.rs:438 src/review.rs:98
 msgid "Accept"
 msgstr ""
 
-#: src/gnome/review.rs:502
+#: src/gnome/review.rs:518
 msgid "Accept Changes"
 msgstr ""
 
 #: src/tables.rs:19
 msgid "Accept or reject the tracked changes first."
+msgstr ""
+
+#: src/accessibility_check.rs:252 src/gnome/review.rs:494
+msgid "Accessibility"
 msgstr ""
 
 #: src/gnome/annotation_dialog.rs:74 src/gnome/citations.rs:499 src/gnome/comment_composer.rs:73 src/gnome/word_lists.rs:208
@@ -109,7 +129,7 @@ msgstr ""
 msgid "Alignment: {value}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1040 src/gnome/paragraph.rs:1222 src/gnome/review.rs:475 src/gnome/table_borders.rs:259
+#: src/gnome/navigation.rs:1040 src/gnome/paragraph.rs:1222 src/gnome/review.rs:490 src/gnome/table_borders.rs:259
 msgid "All"
 msgstr ""
 
@@ -167,6 +187,10 @@ msgstr ""
 
 #: src/gnome/toolbar_preferences.rs:164
 msgid "Always in the Toolbar"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:152
+msgid "And {count} more"
 msgstr ""
 
 #: src/gnome/adaptive.rs:770
@@ -601,7 +625,7 @@ msgstr ""
 msgid "Change Shape"
 msgstr ""
 
-#: src/gnome/review.rs:477
+#: src/gnome/review.rs:492
 msgid "Changes"
 msgstr ""
 
@@ -633,6 +657,10 @@ msgstr ""
 msgid "Characters without Spaces"
 msgstr ""
 
+#: src/accessibility_check.rs:156
+msgid "Chart"
+msgstr ""
+
 #: src/gnome/font_install.rs:420
 msgid "Check Installed Fonts"
 msgstr ""
@@ -649,7 +677,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
+#: src/gnome/review.rs:294 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
 msgid "Checking…"
 msgstr ""
 
@@ -665,7 +693,7 @@ msgstr ""
 msgid "Choose Dictionary Folder…"
 msgstr ""
 
-#: src/gnome/review.rs:296
+#: src/gnome/review.rs:305
 msgid "Choose Suggest in the document menu to keep your changes for review"
 msgstr ""
 
@@ -889,7 +917,7 @@ msgstr ""
 msgid "Comment Text"
 msgstr ""
 
-#: src/gnome/annotations.rs:157 src/gnome/review.rs:478 src/losses.rs:77
+#: src/gnome/annotations.rs:157 src/gnome/review.rs:493 src/losses.rs:77
 msgid "Comments"
 msgstr ""
 
@@ -993,7 +1021,7 @@ msgstr ""
 msgid "Correction Options"
 msgstr ""
 
-#: src/gnome/review.rs:476
+#: src/gnome/review.rs:491
 msgid "Corrections"
 msgstr ""
 
@@ -1001,7 +1029,7 @@ msgstr ""
 msgid "Corrections While Typing"
 msgstr ""
 
-#: src/gnome/review.rs:306
+#: src/gnome/review.rs:321
 msgid "Corrections, tracked changes and comments appear here"
 msgstr ""
 
@@ -1341,7 +1369,7 @@ msgstr ""
 msgid "Delete “{word}”"
 msgstr ""
 
-#: src/gnome/review.rs:343
+#: src/gnome/review.rs:358
 msgid "Deletion"
 msgstr ""
 
@@ -1355,6 +1383,10 @@ msgstr ""
 
 #: src/gnome/image_options.rs:71
 msgid "Describe the image's meaning. A visible caption is separate from alternative text."
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:284
+msgid "Describe what it shows"
 msgstr ""
 
 #: src/gnome/menus.rs:905
@@ -1717,6 +1749,10 @@ msgstr ""
 msgid "Emoji"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:55
+msgid "Empty Rows or Columns"
+msgstr ""
+
 #: src/gnome/menus.rs:968
 msgid "En Dash"
 msgstr ""
@@ -2065,7 +2101,7 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1307 src/gnome/menus.rs:933 src/gnome/review.rs:347
+#: src/gnome/format_bar.rs:1307 src/gnome/menus.rs:933 src/gnome/review.rs:362
 msgid "Formatting"
 msgstr ""
 
@@ -2117,7 +2153,7 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: src/gnome/review.rs:398
+#: src/gnome/review.rs:413
 msgid "Go to Change"
 msgstr ""
 
@@ -2233,6 +2269,10 @@ msgstr ""
 msgid "Headings inside tables cannot be moved as sections."
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:35
+msgid "Headings without a Style"
+msgstr ""
+
 #: src/gnome/drawings.rs:25
 msgid "Heart"
 msgstr ""
@@ -2313,7 +2353,7 @@ msgstr ""
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:208 src/gnome/elements.rs:221 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:309 src/toolbar.rs:193
+#: src/accessibility_check.rs:155 src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:208 src/gnome/elements.rs:221 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:309 src/toolbar.rs:193
 msgid "Image"
 msgstr ""
 
@@ -2379,6 +2419,10 @@ msgstr ""
 
 #: src/gnome/pdf_dialog.rs:269
 msgid "Images that could not be found or opened: {n}"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:21
+msgid "Images without a Description"
 msgstr ""
 
 #: src/gnome/dictionaries.rs:257
@@ -2601,7 +2645,7 @@ msgstr ""
 msgid "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
 msgstr ""
 
-#: src/gnome/review.rs:342
+#: src/gnome/review.rs:357
 msgid "Insertion"
 msgstr ""
 
@@ -2645,6 +2689,10 @@ msgstr ""
 msgid "It is not certain that the document was saved. Save a copy to be sure."
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:66
+msgid "It isn't clear when a screen reader should read them."
+msgstr ""
+
 #: src/gnome/adaptive.rs:1042
 msgid "Italian"
 msgstr ""
@@ -2655,6 +2703,10 @@ msgstr ""
 
 #: src/gnome/tab.rs:344
 msgid "Italic (Ctrl+I)"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:32
+msgid "Its color is too close to the one behind it."
 msgstr ""
 
 #: src/gnome/tables.rs:862 src/toolbar.rs:329
@@ -2917,6 +2969,10 @@ msgstr ""
 msgid "Links"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:45
+msgid "Links That Don't Say Where They Go"
+msgstr ""
+
 #: src/gnome/workspace.rs:587
 msgid "Links from Web Addresses"
 msgstr ""
@@ -2965,11 +3021,11 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
-#: src/gnome/review.rs:520
+#: src/gnome/review.rs:536
 msgid "Mark Changes in Text"
 msgstr ""
 
-#: src/gnome/image_options.rs:86 src/gnome/picture_controls.rs:731 src/toolbar.rs:595
+#: src/gnome/accessibility_review.rs:322 src/gnome/image_options.rs:86 src/gnome/picture_controls.rs:731 src/toolbar.rs:595
 msgid "Mark as Decorative"
 msgstr ""
 
@@ -3003,6 +3059,10 @@ msgstr ""
 
 #: src/gnome/context.rs:622 src/gnome/tables.rs:817 src/toolbar.rs:419
 msgid "Merge Cells"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:61
+msgid "Merged Cells"
 msgstr ""
 
 #: src/losses.rs:71
@@ -3101,11 +3161,11 @@ msgstr ""
 msgid "Move with Text"
 msgstr ""
 
-#: src/gnome/review.rs:345
+#: src/gnome/review.rs:360
 msgid "Moved From"
 msgstr ""
 
-#: src/gnome/review.rs:346
+#: src/gnome/review.rs:361
 msgid "Moved To"
 msgstr ""
 
@@ -3221,11 +3281,11 @@ msgstr ""
 msgid "No Closed Tabs to Reopen"
 msgstr ""
 
-#: src/gnome/annotations.rs:164 src/gnome/review.rs:301
+#: src/gnome/annotations.rs:164 src/gnome/review.rs:310
 msgid "No Comments"
 msgstr ""
 
-#: src/gnome/review.rs:289
+#: src/gnome/review.rs:298
 msgid "No Corrections"
 msgstr ""
 
@@ -3243,6 +3303,10 @@ msgstr ""
 
 #: src/gnome/search.rs:248
 msgid "No Matches"
+msgstr ""
+
+#: src/gnome/review.rs:314
+msgid "No Problems Found"
 msgstr ""
 
 #: src/gnome/diagnostics/everyday47.rs:98 src/gnome/recent.rs:109
@@ -3269,7 +3333,7 @@ msgstr ""
 msgid "No Styles Found"
 msgstr ""
 
-#: src/gnome/review.rs:295
+#: src/gnome/review.rs:304
 msgid "No Tracked Changes"
 msgstr ""
 
@@ -3353,7 +3417,7 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
-#: src/gnome/review.rs:305
+#: src/gnome/review.rs:320
 msgid "Nothing to Review"
 msgstr ""
 
@@ -3379,6 +3443,14 @@ msgstr ""
 
 #: src/gnome/header_options.rs:112 src/gnome/list_options.rs:89 src/gnome/paragraph.rs:819
 msgid "Numbering"
+msgstr ""
+
+#: src/accessibility_check.rs:159
+msgid "Object"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:65
+msgid "Objects outside the Text"
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:222
@@ -3573,6 +3645,10 @@ msgstr ""
 msgid "Page setup of some sections"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:168
+msgid "Page {number}"
+msgstr ""
+
 #: src/citations.rs:269 src/gnome/citations.rs:409 src/gnome/citations.rs:410 src/gnome/tab.rs:24 src/gnome/tab.rs:145 src/gnome/tab.rs:185 src/gnome/tab.rs:186 src/gnome/tab.rs:188 src/gnome/tab.rs:217 src/gnome/view.rs:74 src/gnome/word_count.rs:69
 msgid "Pages"
 msgstr ""
@@ -3589,11 +3665,11 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:476 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:435 src/gnome/format_bar.rs:457 src/gnome/tab.rs:407 src/gnome/tab.rs:723 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:476 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:438 src/gnome/format_bar.rs:457 src/gnome/tab.rs:407 src/gnome/tab.rs:723 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
-#: src/gnome/review.rs:380
+#: src/gnome/review.rs:395
 msgid "Paragraph Break"
 msgstr ""
 
@@ -3683,6 +3759,10 @@ msgstr ""
 
 #: src/gnome/popovers.rs:101 src/gnome/popovers.rs:260 src/gnome/popovers.rs:261
 msgid "Pin"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:336
+msgid "Place in Line with the Text"
 msgstr ""
 
 #: src/references.rs:112 src/references.rs:119
@@ -3889,11 +3969,11 @@ msgstr ""
 msgid "Regular Expressions"
 msgstr ""
 
-#: src/gnome/review.rs:424 src/review.rs:100
+#: src/gnome/review.rs:439 src/review.rs:100
 msgid "Reject"
 msgstr ""
 
-#: src/gnome/review.rs:503
+#: src/gnome/review.rs:519
 msgid "Reject Changes"
 msgstr ""
 
@@ -4029,7 +4109,7 @@ msgstr ""
 msgid "Replace With"
 msgstr ""
 
-#: src/gnome/review.rs:344
+#: src/gnome/review.rs:359
 msgid "Replacement"
 msgstr ""
 
@@ -4101,11 +4181,11 @@ msgstr ""
 msgid "Restore Original Size"
 msgstr ""
 
-#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:39 src/gnome/review.rs:311 src/gnome/tab.rs:236 src/gnome/tab.rs:238
+#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:39 src/gnome/review.rs:326 src/gnome/tab.rs:236 src/gnome/tab.rs:238
 msgid "Review"
 msgstr ""
 
-#: src/gnome/review.rs:485
+#: src/gnome/review.rs:501
 msgid "Review Filter"
 msgstr ""
 
@@ -4233,7 +4313,7 @@ msgstr ""
 msgid "Sample"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:137 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:25 src/gnome/files.rs:290 src/gnome/image_options.rs:65 src/gnome/menus.rs:769 src/gnome/menus.rs:886 src/gnome/table_description.rs:23
+#: src/gnome/accessibility_review.rs:298 src/gnome/annotation_dialog.rs:72 src/gnome/close_group.rs:137 src/gnome/diagnostics/alpha42.rs:241 src/gnome/diagnostics/alpha42.rs:267 src/gnome/diagnostics/localization.rs:20 src/gnome/files.rs:25 src/gnome/files.rs:290 src/gnome/image_options.rs:65 src/gnome/menus.rs:769 src/gnome/menus.rs:886 src/gnome/table_description.rs:23
 msgid "Save"
 msgstr ""
 
@@ -4501,7 +4581,7 @@ msgstr ""
 msgid "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
 msgstr ""
 
-#: src/gnome/annotations.rs:165 src/gnome/review.rs:302
+#: src/gnome/annotations.rs:165 src/gnome/review.rs:311
 msgid "Select some text and press Ctrl+Alt+M to add one"
 msgstr ""
 
@@ -4581,7 +4661,7 @@ msgstr ""
 msgid "Shadows, 3D and other effects"
 msgstr ""
 
-#: src/gnome/drawings.rs:150
+#: src/accessibility_check.rs:158 src/gnome/drawings.rs:150
 msgid "Shape"
 msgstr ""
 
@@ -4685,6 +4765,10 @@ msgstr ""
 msgid "Size, Cells and Borders…"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:41
+msgid "Skipped Heading Levels"
+msgstr ""
+
 #: src/gnome/adaptive.rs:650 src/toolbar.rs:166
 msgid "Small Caps"
 msgstr ""
@@ -4715,6 +4799,10 @@ msgstr ""
 
 #: src/losses.rs:65
 msgid "Some fonts, sizes, colors and underlines of the text"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:46
+msgid "Someone who goes from link to link only hears their text."
 msgstr ""
 
 #: src/gnome/paragraph.rs:826 src/gnome/paragraph_options.rs:606 src/gnome/table_data.rs:56 src/history.rs:415 src/toolbar.rs:103
@@ -4751,6 +4839,10 @@ msgstr ""
 
 #: src/gnome/picture_controls.rs:762 src/toolbar.rs:519
 msgid "Space Around Image"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:69
+msgid "Space Made with Empty Paragraphs"
 msgstr ""
 
 #: src/gnome/paragraph_options.rs:1058
@@ -4801,7 +4893,7 @@ msgstr ""
 msgid "Spelling and Grammar"
 msgstr ""
 
-#: src/gnome/review.rs:290
+#: src/gnome/review.rs:299
 msgid "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
 msgstr ""
 
@@ -4885,7 +4977,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/citations.rs:42 src/gnome/context.rs:132 src/gnome/context.rs:475 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:434 src/gnome/format_bar.rs:699 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:403 src/gnome/tab.rs:722
+#: src/gnome/citations.rs:42 src/gnome/context.rs:132 src/gnome/context.rs:475 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:437 src/gnome/format_bar.rs:699 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:403 src/gnome/tab.rs:722
 msgid "Style"
 msgstr ""
 
@@ -5045,6 +5137,10 @@ msgstr ""
 msgid "Tables with captions can’t be joined."
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:25
+msgid "Tables without a Header Row"
+msgstr ""
+
 #: src/history.rs:421
 msgid "Tabs"
 msgstr ""
@@ -5073,7 +5169,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:477 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:436 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:164 src/gnome/picture_controls.rs:946 src/gnome/references.rs:425 src/gnome/tab.rs:394 src/gnome/tab.rs:724 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:477 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:439 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:164 src/gnome/picture_controls.rs:946 src/gnome/references.rs:425 src/gnome/tab.rs:394 src/gnome/tab.rs:724 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -5093,7 +5189,7 @@ msgstr ""
 msgid "Text Border"
 msgstr ""
 
-#: src/gnome/drawings.rs:46
+#: src/accessibility_check.rs:157 src/gnome/drawings.rs:46
 msgid "Text Box"
 msgstr ""
 
@@ -5129,6 +5225,10 @@ msgstr ""
 msgid "Text Position"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:31
+msgid "Text That Is Hard to Read"
+msgstr ""
+
 #: src/gnome/drawings.rs:244 src/gnome/picture_controls.rs:510 src/gnome/picture_controls.rs:907 src/gnome/picture_controls.rs:909 src/toolbar.rs:524
 msgid "Text Wrapping"
 msgstr ""
@@ -5155,6 +5255,10 @@ msgstr ""
 
 #: src/gnome/citations.rs:648
 msgid "The Author Is an Organization"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:49
+msgid "The Document Has No Title"
 msgstr ""
 
 #: src/gnome/templates.rs:401
@@ -5485,6 +5589,14 @@ msgstr ""
 msgid "Thesis"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:36
+msgid "They look like headings but aren't in the navigation panel. Give them a heading style."
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:56
+msgid "They sound like the end of the table. Use the margins of the cells for spacing."
+msgstr ""
+
 #: src/gnome/page_background.rs:42 src/gnome/paragraph_options.rs:1007 src/gnome/table_borders.rs:324 src/gnome/text_palette.rs:434
 msgid "Thick"
 msgstr ""
@@ -5585,6 +5697,10 @@ msgstr ""
 msgid "Title and Description…"
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:285
+msgid "Title of the document"
+msgstr ""
+
 #: src/gnome/forms.rs:269
 msgid "Today"
 msgstr ""
@@ -5653,7 +5769,7 @@ msgstr ""
 msgid "Turn off change tracking before replacing document fonts."
 msgstr ""
 
-#: src/gnome/review.rs:522
+#: src/gnome/review.rs:538
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr ""
 
@@ -5721,7 +5837,7 @@ msgstr ""
 msgid "University"
 msgstr ""
 
-#: src/gnome/review.rs:356
+#: src/gnome/review.rs:371
 msgid "Unknown Author"
 msgstr ""
 
@@ -5813,12 +5929,20 @@ msgstr ""
 msgid "Use readable system dictionaries, an additional folder or imported Hunspell files. The document language stays independent of the interface language."
 msgstr ""
 
+#: src/gnome/accessibility_review.rs:329
+msgid "Use the First Row"
+msgstr ""
+
 #: src/gnome/workspace.rs:521
 msgid "Use the Original Font"
 msgstr ""
 
 #: src/gnome/table_margins.rs:76 src/gnome/table_margins.rs:80
 msgid "Use the Table's Margins"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:42
+msgid "Use the next level, so that no step is missing."
 msgstr ""
 
 #: src/gnome/picture_controls.rs:297
@@ -5873,6 +5997,10 @@ msgstr ""
 msgid "Website"
 msgstr ""
 
+#: src/gnome/review.rs:315
+msgid "What makes the document hard to read for some people appears here"
+msgstr ""
+
 #: src/gnome/word_lists.rs:201
 msgid "When Typing"
 msgstr ""
@@ -5919,6 +6047,10 @@ msgstr ""
 
 #: src/gnome/columns.rs:134
 msgid "Widths"
+msgstr ""
+
+#: src/gnome/accessibility_review.rs:26
+msgid "Without it, a screen reader can't say which column each cell is in."
 msgstr ""
 
 #: src/gnome/menus.rs:798 src/gnome/menus.rs:929 src/gnome/word_count.rs:50 src/gnome/word_count.rs:159
@@ -6061,7 +6193,7 @@ msgstr ""
 msgid "{current} of {total}"
 msgstr ""
 
-#: src/gnome/review.rs:350
+#: src/gnome/review.rs:365
 msgid "{kind} — {author}"
 msgstr ""
 

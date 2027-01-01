@@ -5310,3 +5310,102 @@ msgstr "Activado"
 
 msgid "Off"
 msgstr "Desactivado"
+
+msgid "Accessibility"
+msgstr "Accesibilidad"
+
+msgid "Chart"
+msgstr "Gráfico"
+
+msgid "Object"
+msgstr "Objeto"
+
+msgid "Page {number}"
+msgstr "Página {number}"
+
+msgid "And {count} more"
+msgstr "Y {count} más"
+
+msgid "Images without a Description"
+msgstr "Imágenes sin descripción"
+
+msgid "A screen reader can't say what they show."
+msgstr "Un lector de pantalla no puede decir qué muestran."
+
+msgid "Tables without a Header Row"
+msgstr "Tablas sin fila de títulos"
+
+msgid "Without it, a screen reader can't say which column each cell is in."
+msgstr "Sin ella, un lector de pantalla no puede decir de qué columna es cada celda."
+
+msgid "Text That Is Hard to Read"
+msgstr "Texto que cuesta leer"
+
+msgid "Its color is too close to the one behind it."
+msgstr "Su color se parece demasiado al del fondo."
+
+msgid "Headings without a Style"
+msgstr "Títulos sin estilo"
+
+msgid "They look like headings but aren't in the navigation panel. Give them a heading style."
+msgstr "Parecen títulos, pero no salen en el panel de navegación. Dales un estilo de título."
+
+msgid "Skipped Heading Levels"
+msgstr "Niveles de título saltados"
+
+msgid "Use the next level, so that no step is missing."
+msgstr "Usa el nivel siguiente, para que no falte ningún paso."
+
+msgid "Links That Don't Say Where They Go"
+msgstr "Enlaces que no dicen adónde llevan"
+
+msgid "Someone who goes from link to link only hears their text."
+msgstr "Quien va de enlace en enlace solo oye su texto."
+
+msgid "The Document Has No Title"
+msgstr "El documento no tiene título"
+
+msgid "A screen reader says it first when the file or its PDF is opened."
+msgstr "Es lo primero que dice un lector de pantalla al abrir el archivo o su PDF."
+
+msgid "Empty Rows or Columns"
+msgstr "Filas o columnas vacías"
+
+msgid "They sound like the end of the table. Use the margins of the cells for spacing."
+msgstr "Suenan como el final de la tabla. Para separar, usa los márgenes de las celdas."
+
+msgid "Merged Cells"
+msgstr "Celdas combinadas"
+
+msgid "A screen reader can lose its place in them."
+msgstr "Un lector de pantalla puede perderse en ellas."
+
+msgid "Objects outside the Text"
+msgstr "Objetos fuera del texto"
+
+msgid "It isn't clear when a screen reader should read them."
+msgstr "No queda claro cuándo debe leerlos un lector de pantalla."
+
+msgid "Space Made with Empty Paragraphs"
+msgstr "Espacio hecho con párrafos vacíos"
+
+msgid "A screen reader says each one. Use the paragraph spacing instead."
+msgstr "Un lector de pantalla los dice todos. Usa el espaciado del párrafo."
+
+msgid "No Problems Found"
+msgstr "Ningún problema"
+
+msgid "What makes the document hard to read for some people appears here"
+msgstr "Aquí aparece lo que hace que a algunas personas les cueste leer el documento"
+
+msgid "Describe what it shows"
+msgstr "Describe lo que muestra"
+
+msgid "Title of the document"
+msgstr "Título del documento"
+
+msgid "Use the First Row"
+msgstr "Usar la primera fila"
+
+msgid "Place in Line with the Text"
+msgstr "Poner en línea con el texto"

@@ -40,7 +40,11 @@ pub(super) struct ReviewPanel {
     idle_pending: Cell<bool>,
     document: Cell<Option<u64>>,
     changes: RefCell<Vec<(revisions::Change, gtk::Widget)>>,
+    pub(super) accessibility: accessibility_review::Shown,
 }
+/// The place of the accessibility check in the filter. "All" leaves it out: it is for when
+/// someone wants to know, not one more thing to answer.
+const ACCESSIBILITY: u32 = 4;
 impl ReviewPanel {
     fn includes(&self, kind: ReviewKind) -> bool {
         self.filter.selected() == 0
@@ -129,6 +133,7 @@ impl ReviewPanel {
             self.scroll.vadjustment().value()
         } else {
             self.changes.borrow_mut().clear();
+            self.accessibility.forget();
             0.
         };
         let Some(annotations) = ui.annotations.borrow().as_ref().cloned() else {
@@ -173,7 +178,9 @@ impl ReviewPanel {
                     })
                     .unwrap_or_else(|| Pos::body(0, 0));
                 rows.push((pos, ReviewKind::Comment, w));
-            } else if !name.starts_with("review-correction-") && !name.starts_with("review-change-")
+            } else if !name.starts_with("review-correction-")
+                && !name.starts_with("review-change-")
+                && !(name.starts_with("accessibility-") && self.filter.selected() == ACCESSIBILITY)
             {
                 self.content.remove(&w);
             }
@@ -275,7 +282,9 @@ impl ReviewPanel {
                 self.filter.grab_focus();
             }
         }
-        self.status.set_visible(rows.is_empty());
+        let problems = self.filter.selected() == ACCESSIBILITY
+            && accessibility_review::refresh(&ui, &self.accessibility, &self.content);
+        self.status.set_visible(rows.is_empty() && !problems);
         let checking = ui
             .spelling
             .borrow()
@@ -300,6 +309,12 @@ impl ReviewPanel {
                 3 => (
                     wordcraft_gnome::t!("No Comments"),
                     wordcraft_gnome::t!("Select some text and press Ctrl+Alt+M to add one"),
+                ),
+                ACCESSIBILITY => (
+                    wordcraft_gnome::t!("No Problems Found"),
+                    wordcraft_gnome::t!(
+                        "What makes the document hard to read for some people appears here"
+                    ),
                 ),
                 _ => (
                     wordcraft_gnome::t!("Nothing to Review"),
@@ -476,6 +491,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
         wordcraft_gnome::t!("Corrections"),
         wordcraft_gnome::t!("Changes"),
         wordcraft_gnome::t!("Comments"),
+        wordcraft_gnome::t!("Accessibility"),
     ]);
     filter.set_widget_name("review-filter");
     filter.set_margin_start(6);
@@ -551,6 +567,7 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
         idle_pending: Cell::new(false),
         document: Cell::new(None),
         changes: RefCell::new(Vec::new()),
+        accessibility: accessibility_review::Shown::default(),
     });
     let weak = Rc::downgrade(&s);
     toggle.connect_toggled(move |b| {

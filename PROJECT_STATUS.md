@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 01/01/2027 — accessibility check, for 0.4: NOT for main before 0.1
+
+- The filter of the Review panel has a fifth entry, Accessibility. It groups the problems of the document by kind, with a place to go to each one and, where Leaf can solve it, the fix beside it: describe or mark as decorative an image, use the first row as titles, put a floating object in line, set the document's title.
+- The engine finds most of them (`Session::accessibility_findings`). Leaf leaves out the table descriptions and the language rules, and adds links whose text says nothing. At most 50 places of each kind are listed.
+- Nothing is checked until the filter is chosen, and All doesn't include it. In 1,000 real DOCX the check took 0.25 ms in the median and 31 ms in the worst.
+- `tests/accessibility_check.rs` and `--access04-ui-test` (`tools/access04-key-test.sh`).
+
 ## 01/01/2027 — more shapes, for 0.3: NOT for main before 0.1
 
 The shapes menu keeps its length: five shapes and the text box, and a page "More Shapes" with twelve. A
