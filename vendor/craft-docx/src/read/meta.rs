@@ -334,8 +334,9 @@ impl Reader<'_> {
         }
         let room = MAX_SOURCES.saturating_sub(self.doc.sources.len());
         let bib = crate::bibliography::parse(&root, seen, room);
+        // (Word puts its default style, its APA, in every document, with no sources.)
         if self.doc.settings.bib_style.is_none() {
-            self.doc.settings.bib_style = bib.style;
+            self.doc.settings.bib_style = bib.style.filter(|st| !bib.sources.is_empty() || st != "APA 6");
         }
         if !bib.sources.is_empty() {
             crate::bibliography::Original::keep(&mut self.doc, &root);

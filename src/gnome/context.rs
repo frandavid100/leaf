@@ -307,6 +307,37 @@ pub(super) fn show_document_context(
         );
     }
 
+    let (cited, listed) = ui.current.borrow().as_ref().map_or((false, false), |d| {
+        (
+            wordcraft_gnome::citations::at_caret(&d.session).is_some(),
+            wordcraft_gnome::citations::in_bibliography(&d.session, &d.session.sel.focus),
+        )
+    });
+    for (wanted, label, action) in [
+        (
+            cited,
+            wordcraft_gnome::t!("Edit Citation…"),
+            "edit-citation",
+        ),
+        (
+            listed,
+            wordcraft_gnome::t!("Update Bibliography"),
+            "update-bibliography",
+        ),
+    ] {
+        if wanted {
+            context_item(&root, &group, &pop, ui, label, action, true, move |ui| {
+                if let Some(host) = ui.host.upgrade() {
+                    let _ = gtk::prelude::WidgetExt::activate_action(
+                        &host.window,
+                        &format!("win.{action}"),
+                        None,
+                    );
+                }
+            });
+        }
+    }
+
     // The indexes a file brings keep what their author left in them until this is chosen.
     let index =
         ui.current.borrow().as_ref().is_some_and(|d| {

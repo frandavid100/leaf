@@ -33,6 +33,11 @@ pub struct Source {
     /// Date accessed (websites).
     pub accessed: String,
     pub doi: String,
+    /// What else a source's type asks for, by Word's element name: a text (`Institution`,
+    /// `InternetSiteTitle`, `BookTitle`, `ConferenceName`, `PeriodicalTitle`, `ThesisType`…) or the
+    /// people of a role, like `author` (`BookAuthor`, `Director`, `Inventor`…).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub more: std::collections::BTreeMap<String, String>,
 }
 
 /// A custom document property (File › Info › Properties › Custom). Citation managers keep

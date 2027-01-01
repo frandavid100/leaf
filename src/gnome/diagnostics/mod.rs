@@ -28,6 +28,7 @@
 //! | `simple49` | save Markdown and RTF files in place, asking about losses |
 //! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
+//! | `citations377` | citations with one and several sources, their style, the bibliography and the sources |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
 //! | `forms53` | Filling in a protected form and lifting its protection |
@@ -242,6 +243,8 @@ pub(super) mod capture_ready;
 pub(super) mod cells265_checks;
 #[path = "chooser402.rs"]
 pub(super) mod chooser402_checks;
+#[path = "citations377.rs"]
+pub(super) mod citations377_checks;
 #[path = "design48.rs"]
 pub(super) mod design48_checks;
 #[path = "disk392.rs"]

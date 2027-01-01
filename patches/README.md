@@ -438,6 +438,14 @@ style is the same. Sources added to a document whose store is empty, as Word lea
 `BIBLIOGRAPHY`, `INDEX` and `TOA` fields are read around their entries, as tables of contents are. The
 entries were left outside an empty field, so updating it in Word wrote the whole list again above them.
 
+### The rest of a source's fields
+
+[craft-libs-0.22-source-fields.patch](craft-libs-0.22-source-fields.patch) changes craft-wordmodel and
+craft-docx, on top of the one above. `Source` has `translator` and `more`, as in the engine's `doc` crate:
+what the forms of Leaf ask for and the styles print (`b:Institution`, `b:BookTitle`, `b:ThesisType`, the
+people of `b:BookAuthor`…). Word's APA is its sixth edition, read as "APA 6"; Leaf's own is the seventh,
+which is written with `Version="7"`. The style of a document without sources is the default one.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

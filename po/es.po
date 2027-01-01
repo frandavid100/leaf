@@ -5025,3 +5025,186 @@ msgstr "Protegido con contraseña"
 
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
+
+msgid "ISO 690 (author and date)"
+msgstr "ISO 690 (autor y fecha)"
+
+msgid "ISO 690 (numbers)"
+msgstr "ISO 690 (números)"
+
+msgid "GOST (by author)"
+msgstr "GOST (por autor)"
+
+msgid "GOST (by title)"
+msgstr "GOST (por título)"
+
+msgid "Book"
+msgstr "Libro"
+
+msgid "Book Chapter"
+msgstr "Capítulo de libro"
+
+msgid "Journal Article"
+msgstr "Artículo de revista académica"
+
+msgid "Newspaper or Magazine Article"
+msgstr "Artículo de periódico o revista"
+
+msgid "Web Page"
+msgstr "Página web"
+
+msgid "Thesis"
+msgstr "Tesis"
+
+msgid "Report"
+msgstr "Informe"
+
+msgid "Conference Paper"
+msgstr "Ponencia"
+
+msgid "Other"
+msgstr "Otra"
+
+msgid "Chapter Title"
+msgstr "Título del capítulo"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "Month"
+msgstr "Mes"
+
+msgid "Day"
+msgstr "Día"
+
+msgid "Publisher"
+msgstr "Editorial"
+
+msgid "City"
+msgstr "Ciudad"
+
+msgid "Edition"
+msgstr "Edición"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Issue"
+msgstr "Número"
+
+msgid "Editor"
+msgstr "Editor"
+
+msgid "Translator"
+msgstr "Traductor"
+
+msgid "Journal"
+msgstr "Revista"
+
+msgid "Web Address"
+msgstr "Dirección web"
+
+msgid "Date Visited (Year-Month-Day)"
+msgstr "Fecha de consulta (año-mes-día)"
+
+msgid "Book Title"
+msgstr "Título del libro"
+
+msgid "Newspaper or Magazine"
+msgstr "Periódico o revista"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "Conference"
+msgstr "Congreso"
+
+msgid "Kind of Thesis"
+msgstr "Tipo de tesis"
+
+msgid "Kind of Report"
+msgstr "Tipo de informe"
+
+msgid "University"
+msgstr "Universidad"
+
+msgid "Institution"
+msgstr "Institución"
+
+msgid "Medium"
+msgstr "Soporte"
+
+msgid "Doctoral thesis"
+msgstr "Tesis doctoral"
+
+msgid "Citation Style"
+msgstr "Estilo de las citas"
+
+msgid "Insert Citation"
+msgstr "Insertar cita"
+
+msgid "Edit Citation"
+msgstr "Editar cita"
+
+msgid "Sources"
+msgstr "Fuentes"
+
+msgid "Search Sources"
+msgstr "Buscar fuentes"
+
+msgid "The document has no sources"
+msgstr "El documento no tiene fuentes"
+
+msgid "Leave Out the Author"
+msgstr "Omitir el autor"
+
+msgid "New Source…"
+msgstr "Fuente nueva…"
+
+msgid "Choose one or several sources"
+msgstr "Elige una o varias fuentes"
+
+msgid "No Sources Found"
+msgstr "No se han encontrado fuentes"
+
+msgid "Not cited"
+msgstr "Sin citar"
+
+msgid "Remove Source"
+msgstr "Quitar fuente"
+
+msgid "Edit Source"
+msgstr "Editar fuente"
+
+msgid "New Source"
+msgstr "Fuente nueva"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "More Details"
+msgstr "Más detalles"
+
+msgid "The Author Is an Organization"
+msgstr "El autor es una organización"
+
+msgid "People are written like this: García, Ana; López, Luis"
+msgstr "Las personas se escriben así: García, Ana; López, Luis"
+
+msgid "Edit Citation…"
+msgstr "Editar cita…"
+
+msgid "Update Bibliography"
+msgstr "Actualizar bibliografía"
+
+msgid "Citation"
+msgstr "Cita"
+
+msgid "Insert Bibliography"
+msgstr "Insertar bibliografía"
+
+msgid "Insert Citation…"
+msgstr "Insertar cita…"
+
+msgid "Sources…"
+msgstr "Fuentes…"

@@ -1,0 +1,282 @@
+diff --git a/craft-docx/src/bibliography.rs b/craft-docx/src/bibliography.rs
+index f5cbf04..2f126d5 100644
+--- a/craft-docx/src/bibliography.rs
++++ b/craft-docx/src/bibliography.rs
+@@ -93,18 +93,75 @@ pub(crate) struct Seen {
+     untagged: HashSet<(String, String)>,
+ }
+ 
++/// The texts of a source that go in [`Source::more`], by element name.
++pub(crate) const MORE_TEXTS: &[&str] = &[
++    "AbbreviatedCaseNumber",
++    "AlbumTitle",
++    "BookTitle",
++    "Broadcaster",
++    "BroadcastTitle",
++    "CaseNumber",
++    "ChapterNumber",
++    "Comments",
++    "ConferenceName",
++    "CountryRegion",
++    "Court",
++    "Department",
++    "Distributor",
++    "Institution",
++    "InternetSiteTitle",
++    "Medium",
++    "NumberVolumes",
++    "PatentNumber",
++    "PeriodicalTitle",
++    "ProductionCompany",
++    "PublicationTitle",
++    "RecordingNumber",
++    "Reporter",
++    "ShortTitle",
++    "StateProvince",
++    "Station",
++    "Theater",
++    "ThesisType",
++    "Type",
++    "Version",
++];
++
++/// The roles whose people go in it, besides the author, the editor and the translator.
++pub(crate) const MORE_ROLES: &[&str] = &[
++    "Artist",
++    "BookAuthor",
++    "Compiler",
++    "Composer",
++    "Conductor",
++    "Counsel",
++    "Director",
++    "Interviewee",
++    "Interviewer",
++    "Inventor",
++    "Performer",
++    "ProducerName",
++    "Writer",
++];
++
+ fn child_text(el: &El, local: &str) -> String {
+     el.els().find(|e| e.local() == local).map(|e| e.text()).unwrap_or_default()
+ }
+ 
+ /// The citation style a `b:Sources` element names.
+ fn style_name(root: &El) -> Option<String> {
++    let edition = root.attrs.iter().find(|(k, _)| k.rsplit(':').next() == Some("Version")).map(|(_, v)| v.trim());
+     root.attrs
+         .iter()
+         .find(|(k, _)| k.rsplit(':').next() == Some("StyleName"))
+         .map(|(_, v)| v.trim())
+         .filter(|name| !name.is_empty())
+-        .map(|name| name.chars().take(MAX_STYLE_NAME).collect())
++        .map(|name| match edition {
++            // Word's APA is the sixth edition, or the fifth; ours is the seventh.
++            Some(v) if name == "APA" && v != "7" => "APA 6".to_string(),
++            None if name == "APA" => "APA 6".to_string(),
++            _ => name.chars().take(MAX_STYLE_NAME).collect(),
++        })
+ }
+ 
+ /// The people of a role, "Last, First Middle; …".
+@@ -195,6 +252,19 @@ pub(crate) fn source(src_el: &El) -> Source {
+         d if !d.is_empty() => d,
+         _ => child_text(src_el, "StandardNumber"),
+     };
++    let mut more = std::collections::BTreeMap::new();
++    for name in MORE_TEXTS {
++        let text = child_text(src_el, name);
++        if !text.trim().is_empty() {
++            more.insert((*name).to_string(), text);
++        }
++    }
++    for role in MORE_ROLES {
++        let names = role_names(role);
++        if !names.is_empty() {
++            more.insert((*role).to_string(), names);
++        }
++    }
+     Source {
+         tag,
+         kind,
+@@ -216,6 +286,7 @@ pub(crate) fn source(src_el: &El) -> Source {
+         day,
+         accessed,
+         doi,
++        more,
+     }
+ }
+ 
+diff --git a/craft-docx/src/read/meta.rs b/craft-docx/src/read/meta.rs
+index 807e46f..97c7c91 100644
+--- a/craft-docx/src/read/meta.rs
++++ b/craft-docx/src/read/meta.rs
+@@ -334,8 +334,9 @@ impl Reader<'_> {
+         }
+         let room = MAX_SOURCES.saturating_sub(self.doc.sources.len());
+         let bib = crate::bibliography::parse(&root, seen, room);
++        // (Word puts its default style, its APA, in every document, with no sources.)
+         if self.doc.settings.bib_style.is_none() {
+-            self.doc.settings.bib_style = bib.style;
++            self.doc.settings.bib_style = bib.style.filter(|st| !bib.sources.is_empty() || st != "APA 6");
+         }
+         if !bib.sources.is_empty() {
+             crate::bibliography::Original::keep(&mut self.doc, &root);
+diff --git a/craft-docx/src/write/bibliography.rs b/craft-docx/src/write/bibliography.rs
+index 1cb1978..2b918e8 100644
+--- a/craft-docx/src/write/bibliography.rs
++++ b/craft-docx/src/write/bibliography.rs
+@@ -1,5 +1,5 @@
+ use super::{Document, W};
+-use crate::bibliography::{NAMESPACE, Original, source};
++use crate::bibliography::{MORE_ROLES, MORE_TEXTS, NAMESPACE, Original, source};
+ use crate::xml::El;
+ use craft_wordmodel::Source;
+ 
+@@ -58,12 +58,34 @@ fn source_type(el: &El) -> String {
+     el.child("b:SourceType").map(El::text).unwrap_or_default()
+ }
+ 
+-/// The document's citation style, APA when it has none, and a style sheet file name made from
+-/// it (`\APA.XSL`, `\MLA.XSL`).
+-fn bib_style(doc: &Document) -> (&str, String) {
++/// The styles as Word knows them: ours, its name, its style sheet and that one's version. Word
++/// finds the style sheet by its file name. It has none of APA's seventh edition: its sixth goes
++/// with our version, and it writes the citations again only when asked to.
++const WORD_STYLES: &[(&str, &str, &str, &str)] = &[
++    ("APA", "APA", "\\APASixthEditionOfficeOnline.xsl", "7"),
++    ("APA 6", "APA", "\\APASixthEditionOfficeOnline.xsl", "6"),
++    ("Chicago", "Chicago", "\\CHICAGO.XSL", "16"),
++    ("GB/T 7714", "GB7714", "\\GB.XSL", "2005"),
++    ("GOST (name sort)", "GOST - Name Sort", "\\GostName.XSL", "2003"),
++    ("GOST (title sort)", "GOST - Title Sort", "\\GostTitle.XSL", "2003"),
++    ("Harvard (Anglia)", "Harvard - Anglia", "\\HarvardAnglia2008OfficeOnline.xsl", "2008"),
++    ("IEEE", "IEEE", "\\IEEE2006OfficeOnline.xsl", "2006"),
++    ("ISO 690 (author-date)", "ISO 690 - First Element and Date", "\\ISO690.XSL", "1987"),
++    ("ISO 690 (numerical)", "ISO 690 - Numerical Reference", "\\ISO690Nmerical.XSL", "1987"),
++    ("MLA", "MLA", "\\MLASeventhEditionOfficeOnline.xsl", "7"),
++    ("SIST02", "SIST02", "\\SIST02.XSL", "2003"),
++    ("Turabian", "Turabian", "\\TURABIAN.XSL", "6"),
++];
++
++/// The document's citation style as Word has it; APA when it has none. A style of someone else's
++/// has a style sheet of its own name.
++fn bib_style(doc: &Document) -> Vec<(&'static str, String)> {
+     let name = doc.settings.bib_style.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or("APA");
++    if let Some((_, word, file, version)) = WORD_STYLES.iter().find(|(ours, ..)| *ours == name) {
++        return vec![("SelectedStyle", (*file).into()), ("StyleName", (*word).into()), ("Version", (*version).into())];
++    }
+     let file: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
+-    (name, format!("\\{}.XSL", if file.is_empty() { "APA" } else { &file }))
++    vec![("SelectedStyle", format!("\\{}.XSL", if file.is_empty() { "APA" } else { &file })), ("StyleName", name.into())]
+ }
+ 
+ fn write_name_list(w: &mut W, names: &str) {
+@@ -140,44 +162,52 @@ const MODELLED: &[&str] = &[
+     "StandardNumber",
+ ];
+ 
+-/// Whether `src` is still the source `el` holds. The engine's model has no translator.
++/// Whether `src` is still the source `el` holds.
+ fn unchanged(src: &Source, el: &El) -> bool {
+-    let mut read = source(el);
+-    if src.translator.is_empty() {
+-        read.translator.clear();
+-    }
+-    read == *src
++    source(el) == *src
+ }
+ 
+ /// What the original `el` says of a source that the model doesn't hold.
+ fn write_unmodelled(w: &mut W, el: &El) {
+-    for e in el.els().filter(|e| !MODELLED.contains(&e.local())) {
++    for e in el.els().filter(|e| !MODELLED.contains(&e.local()) && !MORE_TEXTS.contains(&e.local())) {
+         w.raw(&e.to_xml());
+     }
+ }
+ 
+-/// The contributors of the original `el` in roles the model doesn't hold (a book's author, an
+-/// interviewer, a performer…), with the translator unless `src` has one.
+-fn unmodelled_roles(src: &Source, el: Option<&El>) -> String {
+-    let roles = el.into_iter().flat_map(|e| e.children("b:Author")).flat_map(El::els);
+-    roles
++/// The contributors of `src` in other roles than author, editor and translator (a book's author,
++/// an interviewer, a performer…), and those of the original `el` that the model doesn't hold (a
++/// role given to a company).
++fn other_roles(src: &Source, el: Option<&El>) -> String {
++    let was = el.map(source).unwrap_or_default();
++    let kept = el.into_iter().flat_map(|e| e.children("b:Author")).flat_map(El::els);
++    let mut out: String = kept
+         .filter(|r| match r.local() {
+-            "Author" | "Editor" | "NameList" | "Person" => false,
+-            "Translator" => src.translator.is_empty(),
+-            _ => true,
++            "Author" | "Editor" | "Translator" | "NameList" | "Person" => false,
++            role => !src.more.contains_key(role) && !was.more.contains_key(role),
+         })
+         .map(El::to_xml)
+-        .collect()
++        .collect();
++    for role in MORE_ROLES {
++        if let Some(names) = src.more.get(*role).filter(|n| !n.trim().is_empty()) {
++            let name = format!("b:{role}");
++            let mut w = W { s: String::new() };
++            w.open(&name, &[]);
++            write_name_list(&mut w, names);
++            w.close(&name);
++            out.push_str(&w.s);
++        }
++    }
++    out
+ }
+ 
+ pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
+-    let (style_name, selected) = bib_style(doc);
++    let style = bib_style(doc);
+     let original = Original::of(doc);
+     let kept = original.sources();
+     let mut w = W::new();
+     let mut attrs = original
+         .style_attrs(doc.settings.bib_style.as_deref())
+-        .unwrap_or_else(|| vec![("SelectedStyle", selected.as_str()), ("StyleName", style_name)]);
++        .unwrap_or_else(|| style.iter().map(|(k, v)| (*k, v.as_str())).collect());
+     attrs.extend([("xmlns:b", NAMESPACE), ("xmlns", NAMESPACE)]);
+     w.open("b:Sources", &attrs);
+     for src in &doc.sources {
+@@ -194,7 +224,7 @@ pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
+         // Author, Editor & Translator. A role holds a name list or a corporate name, not both (ECMA-376
+         // `CT_NameOrCorporateType`), so a corporate author takes the author's place (#4848).
+         let corporate = src.corporate.trim();
+-        let roles = unmodelled_roles(src, was);
++        let roles = other_roles(src, was);
+         if !src.author.is_empty() || !corporate.is_empty() || !src.editor.is_empty() || !src.translator.is_empty() || !roles.is_empty() {
+             w.open("b:Author", &[]);
+             if !corporate.is_empty() {
+@@ -272,6 +302,11 @@ pub(super) fn bibliography_xml(doc: &Document) -> Vec<u8> {
+             w.leaf("b:DOI", &[], &src.doi);
+             w.leaf("b:StandardNumber", &[], &src.doi);
+         }
++        for name in MORE_TEXTS {
++            if let Some(text) = src.more.get(*name).filter(|t| !t.trim().is_empty()) {
++                w.leaf(&format!("b:{name}"), &[], text);
++            }
++        }
+         if let Some(el) = was {
+             write_unmodelled(&mut w, el);
+         }
+diff --git a/craft-wordmodel/src/settings.rs b/craft-wordmodel/src/settings.rs
+index 60250ec..83dd167 100644
+--- a/craft-wordmodel/src/settings.rs
++++ b/craft-wordmodel/src/settings.rs
+@@ -33,6 +33,11 @@ pub struct Source {
+     /// Date accessed (websites).
+     pub accessed: String,
+     pub doi: String,
++    /// What else a source's type asks for, by Word's element name: a text (`Institution`,
++    /// `InternetSiteTitle`, `BookTitle`, `ConferenceName`, `PeriodicalTitle`, `ThesisType`…) or the
++    /// people of a role, like `author` (`BookAuthor`, `Director`, `Inventor`…).
++    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
++    pub more: std::collections::BTreeMap<String, String>,
+ }
+ 
+ /// A custom document property (File › Info › Properties › Custom). Citation managers keep

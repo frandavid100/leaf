@@ -1,5 +1,17 @@
 # Current state of Leaf
 
+## 01/01/2027 — citations and bibliography (#377), for 0.2: NOT for main before 0.1
+
+The element "Citation" has insertion and editing together: Insert Citation, Edit Citation, Sources, the
+bibliography and the style. A citation can have several sources, each with its pages, and leave out the
+author. The form of a source changes with its type (nine). 13 styles, APA 7 by default; files from Word
+with APA keep its sixth edition, called "APA 6". Changing a source changes its citations and the list; a
+text that isn't the one Leaf would write, such as those of a style Leaf doesn't have, is left alone until a
+style is chosen or Update Bibliography is used. Logic: `src/citations.rs`; interface:
+`src/gnome/citations.rs`; engine: `cmd/citations`. Tests: `tests/citations.rs`, `--citations377-ui-test`.
+Compared with the texts that Word saved in the real files: in APA 6 the same words, except that Leaf writes
+a letter after equal years (2020a) where Word adds the title. A manager of references is for 2.0.
+
 ## 01/01/2027 — citations and sources that Word wrote, after beta.3
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,

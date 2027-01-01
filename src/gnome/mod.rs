@@ -127,6 +127,7 @@ mod pdf_dialog;
 use pdf_dialog::*;
 mod performance;
 use performance::*;
+mod citations;
 mod elements;
 mod equations;
 mod forms;

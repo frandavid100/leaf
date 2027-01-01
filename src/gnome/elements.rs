@@ -200,6 +200,7 @@ impl ElementsPanel {
             "note" => wordcraft_gnome::t!("Note"),
             "headers" => wordcraft_gnome::t!("Header and Footer"),
             "breaks" => wordcraft_gnome::t!("Break"),
+            "cite" => wordcraft_gnome::t!("Citation"),
             "bookmark" => wordcraft_gnome::t!("Bookmark"),
             "data" => wordcraft_gnome::t!("Date and Fields"),
             id if id.starts_with("image-") => wordcraft_gnome::toolbar::tools("elements")
@@ -289,6 +290,11 @@ impl ElementsPanel {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
         action_rows(&list, &self.pop, &element_page(ui, page), "elements-action");
         self.actions.append(&list);
+        if page == "cite" {
+            self.actions
+                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            self.actions.append(&super::citations::style_row(ui));
+        }
     }
     fn toc_page(self: &Rc<Self>, ui: &Rc<Ui>) {
         self.remember_displayed(ui);
