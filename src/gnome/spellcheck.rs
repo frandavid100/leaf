@@ -1,4 +1,5 @@
 use super::*;
+use posy_ui::cards;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -373,37 +374,33 @@ impl SpellReview {
             }
             let row = gtk::ListBoxRow::new();
             row.set_widget_name(&format!("proofing-issue-{n}"));
-            let line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            line.add_css_class("comment-thread");
-            line.set_overflow(gtk::Overflow::Hidden);
-            let body = gtk::Box::new(gtk::Orientation::Vertical, 5);
-            body.set_hexpand(true);
-            body.set_margin_start(6);
-            body.set_margin_end(6);
-            body.set_margin_top(8);
-            body.set_margin_bottom(8);
-            let go = gtk::Button::new();
-            go.add_css_class("flat");
-            go.set_widget_name(&format!("proofing-go-{n}"));
-            let heading = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            heading.append(&review_type_icon(ReviewKind::Correction));
-            let text = gtk::Label::new(Some(&issue.text));
-            text.set_xalign(0.);
-            text.set_wrap(true);
-            text.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            text.set_max_width_chars(1);
-            text.set_hexpand(true);
-            text.add_css_class("heading");
-            heading.append(&text);
-            go.set_child(Some(&heading));
-            accessible_name(
-                &go,
-                if issue.spelling {
+            let proposal = options.first().cloned();
+            let suggestion = match proposal.as_deref() {
+                Some("") => Some(wordcraft_gnome::t!("Remove").to_owned()),
+                // Spaces alone would leave the suggestion looking empty.
+                Some(text) if text.trim().is_empty() => None,
+                other => other.map(str::to_owned),
+            }
+            .map(|shown| {
+                wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("Suggestion: {text}"),
+                    &[("text", shown)],
+                )
+            });
+            let description = wordcraft_gnome::proofing::description(issue);
+            let blank = issue.text.trim().is_empty();
+            let (line, go) = cards::card(&cards::Card {
+                icon: "tools-check-spelling-symbolic",
+                kind: if issue.spelling {
                     wordcraft_gnome::t!("Spelling Correction")
                 } else {
                     wordcraft_gnome::t!("Grammar Correction")
                 },
-            );
+                title: if blank { &description } else { &issue.text },
+                text: if blank { "" } else { &description },
+                details: &[suggestion.as_deref().unwrap_or_default()],
+            });
+            go.set_widget_name(&format!("proofing-go-{n}"));
             let weak = Rc::downgrade(self);
             let target = issue.clone();
             let identity = self.identity.get();
@@ -412,39 +409,10 @@ impl SpellReview {
                     s.select_issue(&target, identity);
                 }
             });
-            body.append(&go);
-            let message = gtk::Label::new(Some(&wordcraft_gnome::proofing::description(issue)));
-            message.set_xalign(0.);
-            message.set_wrap(true);
-            message.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            message.set_max_width_chars(1);
-            body.append(&message);
-            let proposal = self
-                .choices
-                .borrow()
-                .get(n)
-                .and_then(|c| c.first())
-                .cloned();
-            if let Some(proposal) = proposal.as_ref() {
-                let shown = if proposal.is_empty() {
-                    wordcraft_gnome::t!("Remove").to_owned()
-                } else {
-                    proposal.clone()
-                };
-                let label = gtk::Label::new(Some(&wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("Suggestion: {text}"),
-                    &[("text", shown)],
-                )));
-                label.set_xalign(0.);
-                label.set_wrap(true);
-                label.set_max_width_chars(1);
-                label.add_css_class("dim-label");
-                body.append(&label);
-            }
-            let actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let apply = gtk::Button::with_label(wordcraft_gnome::t!("Apply"));
+            let names = [wordcraft_gnome::t!("Apply"), wordcraft_gnome::t!("Ignore")];
+            let buttons = cards::options(&line, &names);
+            let (apply, ignore) = (&buttons[0], &buttons[1]);
             apply.set_widget_name(&format!("proofing-apply-{n}"));
-            apply.set_hexpand(true);
             apply.set_sensitive(proposal.is_some());
             let weak = Rc::downgrade(self);
             let target = issue.clone();
@@ -461,11 +429,8 @@ impl SpellReview {
                     proof_replace(&ui, &target, text);
                 }
             });
-            actions.append(&apply);
-            let ignore = gtk::Button::with_label(wordcraft_gnome::t!("Ignore"));
             ignore.set_widget_name(&format!("proofing-ignore-{n}"));
-            ignore.set_hexpand(true);
-            accessible_name(&ignore, wordcraft_gnome::t!("Ignore This Occurrence"));
+            accessible_name(ignore, wordcraft_gnome::t!("Ignore This Occurrence"));
             let weak = Rc::downgrade(self);
             let target = issue.clone();
             let identity = self.identity.get();
@@ -488,9 +453,6 @@ impl SpellReview {
                     s.render_list();
                 }
             });
-            actions.append(&ignore);
-            body.append(&actions);
-            line.append(&body);
             let menu = gtk::MenuButton::new();
             menu.set_icon_name("view-more-symbolic");
             menu.add_css_class("flat");
@@ -516,7 +478,13 @@ impl SpellReview {
                 append_proofing_actions(&root, &group, &pop, &ui, menu_issue.clone());
                 button.set_popover(Some(&pop));
             });
-            line.append(&menu);
+            let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            line.remove(&go);
+            go.set_hexpand(true);
+            top.append(&go);
+            menu.set_margin_end(4);
+            top.append(&menu);
+            line.prepend(&top);
             cards.push((issue.clone(), options, line.clone().upcast()));
             row.set_child(Some(&line));
             self.list.append(&row);

@@ -76,6 +76,7 @@ fn adopt(host: &Rc<Workspace>, page: &adw::TabPage, old: Rc<Ui>) {
         notices::check_writable(&ui, &path);
     }
     sync_tab(&ui);
+    assistant::recall(&ui);
     reopen::reveal_place(&ui);
     host.window.present();
     ui.document_box.grab_focus();

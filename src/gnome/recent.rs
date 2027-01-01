@@ -174,6 +174,7 @@ pub(super) fn remember(path: &Path) {
 /// Only Leaf's own entries: the list belongs to every application.
 pub(super) fn clear() {
     wordcraft_gnome::places::forget_all();
+    wordcraft_gnome::conversations::forget_all();
     recent_previews::clear();
     let manager = gtk::RecentManager::default();
     for item in documents() {

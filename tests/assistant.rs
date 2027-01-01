@@ -3,7 +3,7 @@ use wordcraft_doc::{Document, InlineObject, Pos, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_gnome::{
     annotations,
-    assistant::{self, Edit, author, document, propose},
+    assistant::{self, Edit, author, document, propose, propose_in},
     review, saving, selection,
 };
 
@@ -338,4 +338,64 @@ fn the_card_shows_only_the_sentences_that_change() {
         text(&mut s, "The pond is old. Bring gloves."),
         "Bring gloves."
     );
+}
+
+#[test]
+fn a_translation_takes_its_language() {
+    let mut s = session("The pond is deep.\nBring gloves.");
+    wordcraft_gnome::proofing_defaults::apply(&mut s, "en-GB", true).unwrap();
+    let before = s.doc.clone();
+    let passage = document(&s);
+    let lang = |s: &Session, block: usize| {
+        let p = s.doc.para_at(&Pos::body(block, 0)).unwrap();
+        let runs: Vec<_> = p.run_ranges().filter(|(_, c)| c.ins.is_some()).collect();
+        assert!(!runs.is_empty());
+        runs.iter()
+            .map(|(_, c)| c.lang.clone())
+            .collect::<std::collections::HashSet<_>>()
+    };
+    let edits = [replace(1, "El estanque es hondo.")];
+    let p = propose_in(&mut s, &passage, &edits, Some("es-ES")).unwrap();
+    assert_eq!(lang(&s, 0), [Some("es-ES".to_string())].into());
+    assert!(!s.doc.settings.track_changes);
+    // One card and one undo step, like any other, and no formatting changes to accept.
+    assert!(p.resolve(&mut s, true).unwrap());
+    assert!(review::changes(&mut s).unwrap().is_empty());
+    for _ in 0..2 {
+        s.run("edit.undo", &json!({})).unwrap();
+    }
+    assert_eq!(s.doc, before);
+    // The same language, or one that does not exist, leaves the text as it was.
+    for language in ["en-US", "not a language"] {
+        propose_in(
+            &mut s,
+            &passage,
+            &[replace(2, "Bring boots.")],
+            Some(language),
+        )
+        .unwrap();
+        assert_eq!(lang(&s, 1), [None].into());
+        s.run("edit.undo", &json!({})).unwrap();
+    }
+}
+
+#[test]
+fn a_reopened_document_recognises_its_proposals() {
+    let file = std::env::temp_dir().join(format!("leaf-reopened-{}.docx", std::process::id()));
+    let mut s = session("The pond is very big.\nBring gloves.\nLook at the ducks.");
+    select(&mut s, 1, "gloves");
+    let passage = assistant::selection(&s).unwrap();
+    let p = propose(&mut s, &passage, &[replace(1, "Bring gloves and boots.")]).unwrap();
+    saving::save(&mut s, &file).unwrap();
+    let saved = json!([passage.save(), p.save()]).to_string();
+    let saved: serde_json::Value = serde_json::from_str(&saved).unwrap();
+
+    let mut s = wordcraft_gnome::open_document(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(assistant::Passage::load(&saved[0]), Some(passage));
+    let p = assistant::Proposed::load(&s, &saved[1]).unwrap();
+    assert!(p.is_pending(&mut s));
+    assert!(p.resolve(&mut s, true).unwrap());
+    assert!(p.is_in(&s) && !p.is_pending(&mut s));
+    assert_eq!(assistant::Passage::load(&json!({})), None);
 }

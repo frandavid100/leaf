@@ -237,7 +237,6 @@ pub const MESSAGES: &[&str] = &[
     "Copy Exported",
     "Copy Formatting",
     "Copy Options",
-    "Correction",
     "Correction Options",
     "Corrections",
     "Corrections While Typing",

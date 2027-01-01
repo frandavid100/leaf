@@ -149,6 +149,7 @@ pub(super) fn write_to(ui: &Rc<Ui>, path: &Path) -> Result<(), String> {
     ui.notices.hide(notices::Kind::NotSaved);
     ui.notices.hide(notices::Kind::ReadOnly);
     disk_watch::check(ui);
+    assistant::keep(ui);
     Ok(())
 }
 

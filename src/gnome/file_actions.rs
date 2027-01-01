@@ -78,6 +78,7 @@ fn rename(ui: &Rc<Ui>, path: &Path, name: &str) {
             .into_owned(),
     );
     sync_tab(ui);
+    assistant::keep(ui);
     ui.toasts
         .add_toast(toast(wordcraft_gnome::t!("File Renamed")));
 }

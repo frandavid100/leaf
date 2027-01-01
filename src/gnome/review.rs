@@ -8,25 +8,6 @@ pub(super) enum ReviewKind {
     Change,
     Comment,
 }
-pub(super) fn review_type_icon(kind: ReviewKind) -> gtk::Image {
-    let (name, label) = match kind {
-        ReviewKind::Correction => (
-            "tools-check-spelling-symbolic",
-            wordcraft_gnome::t!("Correction"),
-        ),
-        ReviewKind::Change => (
-            "document-edit-symbolic",
-            wordcraft_gnome::t!("Tracked Change"),
-        ),
-        ReviewKind::Comment => ("comment-symbolic", wordcraft_gnome::t!("Comment")),
-    };
-    let icon = gtk::Image::from_icon_name(name);
-    icon.set_pixel_size(16);
-    icon.set_valign(gtk::Align::Start);
-    icon.set_tooltip_text(Some(label));
-    accessible_name(&icon, label);
-    icon
-}
 pub(super) struct ReviewPanel {
     ui: std::rc::Weak<Ui>,
     toggle: gtk::ToggleButton,

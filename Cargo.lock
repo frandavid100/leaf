@@ -2677,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "posy-ai"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=8d4b6f1527960654a2c73c596c71b4a64ef3c156#8d4b6f1527960654a2c73c596c71b4a64ef3c156"
+source = "git+https://github.com/frandavid100/posy-ui?rev=3fbff2853b873e797a6981275f0f3e60e1b4463e#3fbff2853b873e797a6981275f0f3e60e1b4463e"
 dependencies = [
  "libloading",
  "rustls",
@@ -2690,7 +2690,7 @@ dependencies = [
 [[package]]
 name = "posy-ui"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=8d4b6f1527960654a2c73c596c71b4a64ef3c156#8d4b6f1527960654a2c73c596c71b4a64ef3c156"
+source = "git+https://github.com/frandavid100/posy-ui?rev=3fbff2853b873e797a6981275f0f3e60e1b4463e#3fbff2853b873e797a6981275f0f3e60e1b4463e"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -2699,6 +2699,7 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "posy-ai",
+ "serde_json",
 ]
 
 [[package]]

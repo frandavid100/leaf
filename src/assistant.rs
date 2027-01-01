@@ -9,7 +9,7 @@ use wordcraft_doc::{
     Paragraph, Path, Pos, StoryRef,
     para::{COLUMN_BREAK, OBJ, PAGE_BREAK},
 };
-use wordcraft_engine::Session;
+use wordcraft_engine::{Session, proof::lang::normalize_tag};
 
 /// The name that signs its changes.
 pub fn author() -> &'static str {
@@ -60,7 +60,44 @@ pub fn document(s: &Session) -> Passage {
     }
 }
 
+impl Line {
+    fn save(&self, story: StoryRef) -> Value {
+        let at = Pos {
+            story,
+            path: self.path.clone(),
+            off: 0,
+        };
+        json!({"at": at, "text": self.text})
+    }
+    fn load(saved: &Value) -> Option<(StoryRef, Self)> {
+        let at: Pos = serde_json::from_value(saved["at"].clone()).ok()?;
+        let text = saved["text"].as_str()?.to_string();
+        Some((
+            at.story,
+            Self {
+                path: at.path,
+                text,
+            },
+        ))
+    }
+}
+
 impl Passage {
+    /// To find the same paragraphs when the document is opened again.
+    pub fn save(&self) -> Value {
+        let lines = self.lines.iter().map(|l| l.save(self.story));
+        json!({"lines": lines.collect::<Vec<_>>(), "selected": self.selected})
+    }
+    pub fn load(saved: &Value) -> Option<Self> {
+        let lines = saved["lines"].as_array()?.iter().map(Line::load);
+        let (stories, lines): (Vec<_>, Vec<_>) =
+            lines.collect::<Option<Vec<_>>>()?.into_iter().unzip();
+        Some(Self {
+            story: *stories.first()?,
+            lines,
+            selected: saved["selected"].as_str()?.into(),
+        })
+    }
     /// The same paragraphs as they are now. Their text may have changed since.
     pub fn now(&self, s: &Session) -> Passage {
         let all = lines(s, self.story);
@@ -151,6 +188,17 @@ pub struct Proposed {
 /// Put the changes in the document as suggestions of the assistant, in one undo step. Earlier
 /// suggestions of its own in the same paragraphs give way. The error is for the model to read.
 pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Proposed, String> {
+    propose_in(s, passage, edits, None)
+}
+
+/// The same with the language of the new text, for a translation. Without it, or when it is the
+/// language the text already has, nothing but the words changes.
+pub fn propose_in(
+    s: &mut Session,
+    passage: &Passage,
+    edits: &[Edit],
+    language: Option<&str>,
+) -> Result<Proposed, String> {
     if s.doc.settings.protection.is_some() {
         return Err("The document is protected and cannot be changed.".into());
     }
@@ -206,6 +254,10 @@ pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Pro
                 }
             }
         }
+        if let Some(language) = language.and_then(normalize_tag) {
+            run(s, "review.trackChanges", json!({"value": false}))?;
+            set_language(s, &signature, &language)?;
+        }
         // With the setting as it was: another person's changes may not be tracked.
         run(s, "review.trackChanges", json!({"value": tracking}))?;
         let mut revisions = Vec::new();
@@ -252,6 +304,31 @@ pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Pro
 }
 
 impl Proposed {
+    /// To recognise its changes when the document is opened again.
+    pub fn save(&self) -> Value {
+        let made = self.revisions.iter().map(|(_, made)| made);
+        json!({
+            "made": made.collect::<Vec<_>>(),
+            "text": self.text,
+            "removes": self.removes,
+            "new": self.new,
+        })
+    }
+    /// The file numbers its revisions again, so they are found by when they were made.
+    pub fn load(s: &Session, saved: &Value) -> Option<Self> {
+        let list = |name: &str| serde_json::from_value::<Vec<String>>(saved[name].clone()).ok();
+        let made = list("made")?;
+        let revisions = s.doc.revisions.iter().enumerate();
+        Some(Self {
+            revisions: revisions
+                .filter(|(_, r)| r.author == author() && made.iter().any(|m| m == r.instant()))
+                .map(|(i, r)| (i as u32, r.instant().to_string()))
+                .collect(),
+            text: saved["text"].as_str()?.into(),
+            removes: saved["removes"].as_bool()?,
+            new: list("new")?,
+        })
+    }
     pub fn removes(&self) -> bool {
         self.removes
     }
@@ -424,7 +501,35 @@ fn restore_selection(s: &mut Session, places: [Place; 2]) {
     s.clamp_selection();
 }
 
+/// Give the text that `author` has just written its language, so that its spelling is checked
+/// with the right dictionary.
+fn set_language(s: &mut Session, author: &str, language: &str) -> Result<(), String> {
+    let main = |tag: &str| tag.split('-').next().unwrap_or_default().to_lowercase();
+    // «es» alone: the variety this person uses, when it is the same language.
+    let preferred = crate::proofing_defaults::preferred_language();
+    let language = if !language.contains('-') && main(&preferred) == main(language) {
+        preferred
+    } else {
+        language.to_string()
+    };
+    for change in tracked(s)? {
+        let new = change
+            .revision
+            .is_some_and(|r| s.doc.revisions[r as usize].author == author);
+        if !new || !change.inserted {
+            continue;
+        }
+        select_range(s, &change.start, &change.end)?;
+        let now = crate::proofing_defaults::effective_choice(s);
+        if now != "off" && main(&now) != main(&language) {
+            crate::proofing_defaults::text(s, &language)?;
+        }
+    }
+    Ok(())
+}
+
 struct Tracked {
+    inserted: bool,
     start: Pos,
     end: Pos,
     revision: Option<u32>,
@@ -449,6 +554,7 @@ fn tracked(s: &mut Session) -> Result<Vec<Tracked>, String> {
                 }
             });
             Ok(Tracked {
+                inserted: v["kind"] == "insert",
                 start,
                 end,
                 revision,

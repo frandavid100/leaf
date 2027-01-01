@@ -278,6 +278,45 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             .unwrap();
         assert!(LINES.iter().all(|line| sent.contains(line)));
         show("document").await;
+        // It comes back with the file, and with the same service.
+        let has = |text: &str| {
+            fn any(w: &gtk::Widget, text: &str) -> bool {
+                w.is_mapped()
+                    && w.downcast_ref::<gtk::Label>()
+                        .is_some_and(|l| l.text().contains(text))
+                    || std::iter::successors(w.first_child(), |c| c.next_sibling())
+                        .any(|c| any(&c, text))
+            }
+            any(list.upcast_ref(), text)
+        };
+        until("the answer", || has("Está casi lista")).await;
+        let file =
+            std::env::temp_dir().join(format!("leaf-conversations-{}.docx", std::process::id()));
+        files::write_to(&ui, &file).unwrap();
+        let session = wordcraft_gnome::open_document(&file).unwrap();
+        opened(&ui, session, "El estanque del parque.docx");
+        reopen::shows_file(&ui, &file);
+        ui.review.borrow().as_ref().unwrap().show(None);
+        for talk in ["assistant-talk-1", "assistant-talk-2"] {
+            until("the saved conversations", || {
+                find_widget(&list, talk).is_some_and(|w| w.is_mapped())
+            })
+            .await;
+        }
+        show("reopened").await;
+        find_widget(&list, "assistant-talk-1")
+            .and_then(|card| card.first_child())
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
+        until("the old talk", || {
+            has("He añadido la hora") && (has("Rechazado") || has("Rejected"))
+        })
+        .await;
+        show("recalled").await;
+        assistant::set_account(Some(Account::new(Service::Mistral).model("m")));
+        assert_eq!(wordcraft_gnome::conversations::load(&file).len(), 0);
+        std::fs::remove_file(&file).unwrap();
         assistant::set_account(None);
         assert!(ui.assistant.borrow().is_none());
         assert_eq!(list.visible_child_name().as_deref(), Some("review"));

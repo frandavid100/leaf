@@ -56,6 +56,7 @@ pub(super) fn shows_file(ui: &Rc<Ui>, path: &Path) {
     losses::check(ui, path);
     notices::check_writable(ui, path);
     view_modes::restore(ui);
+    assistant::recall(ui);
     let restored = ui
         .current
         .borrow_mut()

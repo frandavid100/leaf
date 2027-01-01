@@ -99,6 +99,19 @@ pub(super) fn content_changed(ui: &Rc<Ui>) {
         panel.content_changed();
     }
 }
+/// The tab shows a file: what was talked about it comes back.
+pub(super) fn recall(ui: &Rc<Ui>) {
+    let panel = ui.assistant.borrow().clone();
+    if let Some(panel) = panel {
+        panel.recall();
+    }
+}
+/// Write the conversations down, as when the document has a file or a name of its own.
+pub(super) fn keep(ui: &Ui) {
+    if let Some(panel) = ui.assistant.borrow().as_ref() {
+        panel.keep();
+    }
+}
 pub(super) fn selection_changed(ui: &Ui) {
     if let Some(panel) = ui.assistant.borrow().as_ref() {
         panel.sync_hint();
@@ -118,14 +131,18 @@ pub(super) struct AssistantPanel {
     page: adw::Bin,
     talks: RefCell<Vec<Rc<Talk>>>,
     open: RefCell<Option<Rc<Talk>>>,
+    /// Saved ones with another service. They wait for it.
+    others: RefCell<Vec<Value>>,
     document: Cell<Option<u64>>,
     number: Cell<usize>,
     pending: Debounce,
 }
 
-/// One conversation. It lives as long as the tab: the document does not keep it.
+/// One conversation. The document does not keep it: this computer does.
 struct Talk {
     number: usize,
+    /// The question that began it.
+    said: String,
     about: Rc<About>,
     conversation: Conversation,
     chat: Rc<Assistant>,
@@ -165,6 +182,7 @@ impl AssistantPanel {
                 page: adw::Bin::new(),
                 talks: RefCell::default(),
                 open: RefCell::default(),
+                others: RefCell::default(),
                 document: Cell::default(),
                 number: Cell::default(),
                 pending: Debounce::default(),
@@ -195,6 +213,7 @@ impl AssistantPanel {
         panel.page.add_controller(keys);
         panel.document.set(document_identity(ui).map(|id| id.0));
         panel.sync_hint();
+        panel.recall();
         Some(panel)
     }
 
@@ -231,11 +250,89 @@ impl AssistantPanel {
         else {
             return;
         };
-        self.number.set(self.number.get() + 1);
-        let talk = Talk::new(self, &ui, self.number.get(), said, passage, account);
-        self.talks.borrow_mut().push(talk.clone());
+        let talk = self.add(&ui, said, About::new(&ui, passage), account);
+        self.watch(&talk);
         self.open(&talk, false);
         talk.conversation.ask(said);
+    }
+
+    fn add(self: &Rc<Self>, ui: &Rc<Ui>, said: &str, about: About, account: Account) -> Rc<Talk> {
+        self.number.set(self.number.get() + 1);
+        let talk = Talk::new(self, ui, self.number.get(), said, Rc::new(about), account);
+        self.talks.borrow_mut().push(talk.clone());
+        talk
+    }
+    fn watch(self: &Rc<Self>, talk: &Talk) {
+        let weak = Rc::downgrade(self);
+        talk.conversation.connect_changed(move || {
+            if let Some(panel) = weak.upgrade() {
+                panel.keep();
+            }
+        });
+    }
+
+    fn keep(&self) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let Some(path) = files::document_path(&ui) else {
+            return;
+        };
+        // What a password protects is not left readable somewhere else.
+        let locked = match ui.current.try_borrow() {
+            Ok(current) => current
+                .as_ref()
+                .is_none_or(|d| d.session.password.is_some()),
+            Err(_) => return,
+        };
+        let mut all = Vec::new();
+        if !locked {
+            all.clone_from(&self.others.borrow());
+            all.extend(self.talks.borrow().iter().filter_map(|t| t.save()));
+        }
+        // A lost conversation is not worth interrupting the person who writes.
+        let _ = wordcraft_gnome::conversations::save(&path, &all);
+    }
+
+    fn recall(self: &Rc<Self>) {
+        let (Some(ui), Some(account)) = (self.ui.upgrade(), ACCOUNT.with_borrow(Clone::clone))
+        else {
+            return;
+        };
+        let Some(path) = files::document_path(&ui) else {
+            return;
+        };
+        if !self.talks.borrow().is_empty() {
+            return;
+        }
+        let mut others = Vec::new();
+        for saved in wordcraft_gnome::conversations::load(&path) {
+            let about = match ui.current.borrow_mut().as_mut() {
+                Some(d) => About::load(&ui, &mut d.session, &saved),
+                None => return,
+            };
+            let said = saved["said"].as_str().unwrap_or_default();
+            let Some(about) = about else { continue };
+            let talk = self.add(&ui, said, about, account.clone());
+            if !talk.conversation.restore(&saved["talk"]) {
+                self.talks.borrow_mut().pop();
+                others.push(saved);
+                continue;
+            }
+            let decided: Vec<_> = {
+                let proposals = talk.about.proposals.borrow();
+                proposals
+                    .iter()
+                    .map(|(id, (_, d))| (id.clone(), *d))
+                    .collect()
+            };
+            for (id, decision) in decided {
+                talk.conversation.decide(&id, decision);
+            }
+            self.watch(&talk);
+        }
+        self.others.replace(others);
+        refresh_review(&ui);
     }
 
     fn open(self: &Rc<Self>, talk: &Rc<Talk>, go: bool) {
@@ -264,6 +361,7 @@ impl AssistantPanel {
     fn delete(&self, number: usize) {
         self.back();
         self.talks.borrow_mut().retain(|t| t.number != number);
+        self.keep();
         self.field.focus();
     }
 
@@ -295,6 +393,7 @@ impl AssistantPanel {
         if self.document.replace(document) != document {
             self.back();
             self.talks.borrow_mut().clear();
+            self.others.take();
         }
         if self
             .talks
@@ -349,22 +448,15 @@ impl Talk {
         ui: &Rc<Ui>,
         number: usize,
         said: &str,
-        passage: Passage,
+        about: Rc<About>,
         account: Account,
     ) -> Rc<Self> {
-        let title = passage.title();
+        let title = about.passage.title();
         let name = if title.is_empty() {
             wordcraft_gnome::t!("Document").to_string()
         } else {
             wordcraft_gnome::i18n::interpolate(wordcraft_gnome::t!("“{text}”"), &[("text", title)])
         };
-        let about = Rc::new(About {
-            ui: Rc::downgrade(ui),
-            sent: RefCell::new(passage.clone()),
-            passage,
-            proposals: RefCell::default(),
-            number: Cell::default(),
-        });
         let chat = Rc::new(Assistant::new(&[]));
         chat.set_hint(wordcraft_gnome::t!("Ask or Request Changes"));
         let conversation = Conversation::new(&chat, account, Reader(about.clone()));
@@ -426,6 +518,7 @@ impl Talk {
         });
         Rc::new(Self {
             number,
+            said: said.into(),
             about,
             conversation,
             chat,
@@ -435,6 +528,24 @@ impl Talk {
             card,
             replies,
         })
+    }
+
+    fn save(&self) -> Option<Value> {
+        let about = &self.about;
+        let proposals = about.proposals.borrow();
+        let proposals = proposals.iter().map(|(id, (proposed, decision))| {
+            let mut one = proposed.save();
+            one["rejected"] = json!(*decision == Some(Decision::Discarded));
+            (id.clone(), one)
+        });
+        Some(json!({
+            "said": self.said,
+            "talk": self.conversation.save()?,
+            "passage": about.passage.save(),
+            "sent": about.sent.borrow().save(),
+            "number": about.number.get(),
+            "proposals": proposals.collect::<serde_json::Map<_, _>>(),
+        }))
     }
 }
 
@@ -459,6 +570,39 @@ fn card(number: usize, said: &str, about: &str) -> (gtk::Box, gtk::Button, gtk::
 }
 
 impl About {
+    fn new(ui: &Rc<Ui>, passage: Passage) -> Self {
+        Self {
+            ui: Rc::downgrade(ui),
+            sent: RefCell::new(passage.clone()),
+            passage,
+            proposals: RefCell::default(),
+            number: Cell::default(),
+        }
+    }
+    /// What `Talk::save` wrote, with what has become of each change.
+    fn load(ui: &Rc<Ui>, s: &mut Session, saved: &Value) -> Option<Self> {
+        let about = Self::new(ui, Passage::load(&saved["passage"])?);
+        about.sent.replace(Passage::load(&saved["sent"])?);
+        about
+            .number
+            .set(usize::try_from(saved["number"].as_u64()?).ok()?);
+        for (id, one) in saved["proposals"].as_object()? {
+            let proposed = Proposed::load(s, one)?;
+            // The document may have been closed without saving, or changed by somebody else.
+            let decision = if proposed.is_pending(s) {
+                None
+            } else if proposed.is_in(s) {
+                Some(Decision::Accepted)
+            } else if one["rejected"] == true {
+                Some(Decision::Discarded)
+            } else {
+                Some(Decision::Outdated)
+            };
+            let mut proposals = about.proposals.borrow_mut();
+            proposals.insert(id.clone(), (proposed, decision));
+        }
+        Some(about)
+    }
     fn place(&self, ui: &Ui) -> String {
         if self.passage.selected.is_empty() {
             return String::new();
@@ -527,7 +671,12 @@ impl About {
         let result = {
             let mut current = ui.current.borrow_mut();
             let d = current.as_mut().ok_or("The document is closed.")?;
-            let result = model::propose(&mut d.session, &self.sent.borrow(), &edits);
+            let result = model::propose_in(
+                &mut d.session,
+                &self.sent.borrow(),
+                &edits,
+                input["language"].as_str(),
+            );
             if result.is_ok() && !wordcraft_gnome::review::marked(&d.session) {
                 let _ = wordcraft_gnome::review::set_marked(&mut d.session, true);
             }
@@ -632,6 +781,10 @@ impl Document for Reader {
             schema: json!({
                 "type": "object",
                 "properties": {
+                    "language": {
+                        "type": "string",
+                        "description": "Only for a translation: the language of the new text, like es-ES or en-GB."
+                    },
                     "changes": {
                         "type": "array",
                         "items": {
