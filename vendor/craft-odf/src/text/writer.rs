@@ -835,11 +835,17 @@ impl Writer {
         };
         out.push_str(&std::mem::take(&mut self.floats));
         let tracked = paras.len() > 1
-            || p.inlines.iter().any(|i| matches!(i, Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. } if f.ins.is_some() || f.del.is_some()));
+            || p.inlines.iter().any(|i| matches!(i, Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. } | Inline::Note { fmt: f, .. } if f.ins.is_some() || f.del.is_some()));
         if tracked {
             let mut items = Vec::new();
             for (k, q) in paras.iter().enumerate() {
-                items.extend(q.inlines.iter().map(Item::Inl));
+                let mut inlines = q.inlines.iter().peekable();
+                while let Some(i) = inlines.next() {
+                    items.push(match i.marks_object() {
+                        Some(f) if let Some(object) = inlines.next_if(|i| i.is_object()) => Item::Object(object, f),
+                        _ => Item::Inl(i),
+                    });
+                }
                 if k + 1 < paras.len() {
                     items.push(Item::Mark(q));
                 }

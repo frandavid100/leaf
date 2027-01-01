@@ -602,8 +602,12 @@ impl<'a> Builder<'a> {
                 == 1;
         // Inlines are appended in order, so build the runs directly: inserting each one through
         // `Paragraph::insert_text` rescans every earlier run and is quadratic in their number.
+        let mut marks: Option<&Fmt> = None;
         for i in &p.inlines {
+            // Leaf: what the text before a drawing or an equation says of it.
+            let marked = marks.take().filter(|_| i.is_object()).map(|f| self.tracked_props(f));
             match i {
+                Inline::Text(..) if i.marks_object().is_some() => marks = i.marks_object(),
                 Inline::Text(t, f) => {
                     let t = clean_text(t);
                     let mut cp = self.tracked_props(f);
@@ -651,6 +655,9 @@ impl<'a> Builder<'a> {
                             cp.position = Some(f.y.clamp(-1584.0, 1584.0));
                             f.y = 0.0;
                         }
+                        if let Some(m) = marked {
+                            (cp.ins, cp.del) = (m.ins, m.del);
+                        }
                         append(&mut out, "", &cp, Some(obj));
                     }
                 }
@@ -684,7 +691,7 @@ impl<'a> Builder<'a> {
                 Inline::Note { endnote, custom, blocks, fmt } => {
                     if let Some(obj) = self.note(*endnote, custom, blocks) {
                         let style = if *endnote { "EndnoteReference" } else { "FootnoteReference" };
-                        let cp = CharProps { style: Some(style.into()), ..self.budget(char_props(fmt)) };
+                        let cp = CharProps { style: Some(style.into()), ..self.tracked_props(fmt) };
                         append(&mut out, "", &cp, Some(obj));
                     }
                 }
@@ -712,7 +719,8 @@ impl<'a> Builder<'a> {
                     let linear = clean_text(linear);
                     if !linear.is_empty() {
                         let obj = InlineObject::Equation { linear, display: *display, math: Default::default() };
-                        append(&mut out, "", &CharProps::default(), Some(obj));
+                        let (ins, del) = marked.map_or((None, None), |m| (m.ins, m.del));
+                        append(&mut out, "", &CharProps { ins, del, ..Default::default() }, Some(obj));
                     }
                 }
                 Inline::Ruby { base, ruby, fmt } => {
