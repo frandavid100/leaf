@@ -429,7 +429,7 @@ msgstr ""
 msgid "Border"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:658
+#: src/gnome/page_background.rs:63 src/gnome/picture_controls.rs:658
 msgid "Border Color"
 msgstr ""
 
@@ -805,7 +805,7 @@ msgstr ""
 msgid "Collapse Section"
 msgstr ""
 
-#: src/gnome/adaptive.rs:484 src/gnome/drawings.rs:66 src/gnome/drawings.rs:68 src/gnome/page_background.rs:32 src/gnome/paragraph.rs:828 src/gnome/paragraph_options.rs:135 src/gnome/paragraph_options.rs:146 src/gnome/paragraph_options.rs:163 src/gnome/picture_controls.rs:662 src/gnome/table_borders.rs:336 src/gnome/text_palette.rs:680
+#: src/gnome/adaptive.rs:484 src/gnome/drawings.rs:66 src/gnome/drawings.rs:68 src/gnome/page_background.rs:65 src/gnome/page_background.rs:148 src/gnome/paragraph.rs:828 src/gnome/paragraph_options.rs:135 src/gnome/paragraph_options.rs:146 src/gnome/paragraph_options.rs:163 src/gnome/picture_controls.rs:662 src/gnome/table_borders.rs:336 src/gnome/text_palette.rs:680
 msgid "Color"
 msgstr ""
 
@@ -817,7 +817,7 @@ msgstr ""
 msgid "Color changes in images"
 msgstr ""
 
-#: src/gnome/page_background.rs:22
+#: src/gnome/page_background.rs:138
 msgid "Color the Pages"
 msgstr ""
 
@@ -913,7 +913,7 @@ msgstr ""
 msgid "Conference Paper"
 msgstr ""
 
-#: src/gnome/page_background.rs:61
+#: src/gnome/page_background.rs:179
 msgid "Confidential"
 msgstr ""
 
@@ -1197,7 +1197,7 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1006 src/gnome/picture_controls.rs:609 src/gnome/table_borders.rs:323 src/gnome/text_palette.rs:436
+#: src/gnome/page_background.rs:41 src/gnome/paragraph_options.rs:1006 src/gnome/picture_controls.rs:609 src/gnome/table_borders.rs:323 src/gnome/text_palette.rs:436
 msgid "Dashed"
 msgstr ""
 
@@ -1353,7 +1353,7 @@ msgstr ""
 msgid "Destination Type"
 msgstr ""
 
-#: src/gnome/page_background.rs:53
+#: src/gnome/page_background.rs:171
 msgid "Diagonal"
 msgstr ""
 
@@ -1513,7 +1513,7 @@ msgstr ""
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1009 src/gnome/table_borders.rs:326 src/gnome/text_palette.rs:438
+#: src/gnome/page_background.rs:44 src/gnome/paragraph_options.rs:1009 src/gnome/table_borders.rs:326 src/gnome/text_palette.rs:438
 msgid "Dot Dash"
 msgstr ""
 
@@ -1525,11 +1525,11 @@ msgstr ""
 msgid "Dots"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1005 src/gnome/picture_controls.rs:610 src/gnome/table_borders.rs:322 src/gnome/text_palette.rs:435
+#: src/gnome/page_background.rs:40 src/gnome/paragraph_options.rs:1005 src/gnome/picture_controls.rs:610 src/gnome/table_borders.rs:322 src/gnome/text_palette.rs:435
 msgid "Dotted"
 msgstr ""
 
-#: src/gnome/paragraph.rs:1079 src/gnome/paragraph_options.rs:419 src/gnome/paragraph_options.rs:1004 src/gnome/picture_controls.rs:611 src/gnome/table_borders.rs:321 src/gnome/text_palette.rs:433 src/gnome/text_palette.rs:497
+#: src/gnome/page_background.rs:39 src/gnome/paragraph.rs:1079 src/gnome/paragraph_options.rs:419 src/gnome/paragraph_options.rs:1004 src/gnome/picture_controls.rs:611 src/gnome/table_borders.rs:321 src/gnome/text_palette.rs:433 src/gnome/text_palette.rs:497
 msgid "Double"
 msgstr ""
 
@@ -1553,7 +1553,7 @@ msgstr ""
 msgid "Downloading font and license…"
 msgstr ""
 
-#: src/gnome/page_background.rs:60
+#: src/gnome/page_background.rs:178
 msgid "Draft"
 msgstr ""
 
@@ -1565,11 +1565,15 @@ msgstr ""
 msgid "Drag, or press Alt+Up or Alt+Down, to change the order"
 msgstr ""
 
+#: src/gnome/page_background.rs:29
+msgid "Draw a Line around the Pages"
+msgstr ""
+
 #: src/gnome/diagnostics/format136.rs:77 src/gnome/paragraph.rs:706 src/gnome/paragraph.rs:707 src/gnome/paragraph.rs:710 src/gnome/paragraph.rs:831 src/toolbar.rs:72
 msgid "Drop Cap"
 msgstr ""
 
-#: src/page_background.rs:67
+#: src/page_background.rs:173
 msgid "Drop caps cannot be used in a table."
 msgstr ""
 
@@ -2717,7 +2721,7 @@ msgstr ""
 msgid "Languages without installed dictionaries are skipped."
 msgstr ""
 
-#: src/gnome/page_background.rs:42
+#: src/gnome/page_background.rs:160
 msgid "Large, pale text behind the content of every page."
 msgstr ""
 
@@ -2845,7 +2849,7 @@ msgstr ""
 msgid "Line Spacing"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1030 src/gnome/table_borders.rs:318
+#: src/gnome/page_background.rs:35 src/gnome/paragraph_options.rs:1030 src/gnome/table_borders.rs:318
 msgid "Line Style"
 msgstr ""
 
@@ -3465,8 +3469,12 @@ msgstr ""
 msgid "Page"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:298 src/gnome/page_background.rs:13 src/gnome/page_background.rs:16 src/page_background.rs:40
+#: src/gnome/document_properties_dialog.rs:298 src/gnome/page_background.rs:129 src/gnome/page_background.rs:132 src/page_background.rs:143
 msgid "Page Background"
+msgstr ""
+
+#: src/gnome/page_background.rs:27
+msgid "Page Border"
 msgstr ""
 
 #: src/gnome/menus.rs:492 src/gnome/menus.rs:956 src/toolbar.rs:348
@@ -3477,7 +3485,7 @@ msgstr ""
 msgid "Page Break Before"
 msgstr ""
 
-#: src/gnome/page_background.rs:17 src/gnome/page_background.rs:30
+#: src/gnome/page_background.rs:133 src/gnome/page_background.rs:146
 msgid "Page Color"
 msgstr ""
 
@@ -4153,7 +4161,7 @@ msgstr ""
 msgid "Russian"
 msgstr ""
 
-#: src/gnome/page_background.rs:62
+#: src/gnome/page_background.rs:180
 msgid "Sample"
 msgstr ""
 
@@ -4565,7 +4573,7 @@ msgstr ""
 msgid "Shown Only in Leaf"
 msgstr ""
 
-#: src/gnome/paragraph.rs:1076 src/gnome/paragraph_options.rs:416 src/gnome/paragraph_options.rs:1003 src/gnome/table_borders.rs:320 src/gnome/text_palette.rs:432 src/gnome/text_palette.rs:496
+#: src/gnome/page_background.rs:38 src/gnome/paragraph.rs:1076 src/gnome/paragraph_options.rs:416 src/gnome/paragraph_options.rs:1003 src/gnome/table_borders.rs:320 src/gnome/text_palette.rs:432 src/gnome/text_palette.rs:496
 msgid "Single"
 msgstr ""
 
@@ -4977,7 +4985,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:477 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:436 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:425 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:477 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:436 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:164 src/gnome/picture_controls.rs:946 src/gnome/references.rs:425 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -5085,7 +5093,7 @@ msgstr ""
 msgid "The clipboard image is too large."
 msgstr ""
 
-#: src/gnome/page_background.rs:18
+#: src/gnome/page_background.rs:134
 msgid "The color also appears in PDF files. Printing it uses a lot of ink."
 msgstr ""
 
@@ -5281,7 +5289,7 @@ msgstr ""
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
-#: src/page_background.rs:69
+#: src/page_background.rs:175
 msgid "The paragraph must start with a letter."
 msgstr ""
 
@@ -5389,11 +5397,11 @@ msgstr ""
 msgid "Thesis"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1007 src/gnome/table_borders.rs:324 src/gnome/text_palette.rs:434
+#: src/gnome/page_background.rs:42 src/gnome/paragraph_options.rs:1007 src/gnome/table_borders.rs:324 src/gnome/text_palette.rs:434
 msgid "Thick"
 msgstr ""
 
-#: src/gnome/drawings.rs:141 src/gnome/paragraph_options.rs:977 src/gnome/table_borders.rs:330
+#: src/gnome/drawings.rs:141 src/gnome/page_background.rs:54 src/gnome/paragraph_options.rs:977 src/gnome/table_borders.rs:330
 msgid "Thickness (pt)"
 msgstr ""
 
@@ -5541,7 +5549,7 @@ msgstr ""
 msgid "Triangle"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1008 src/gnome/table_borders.rs:325
+#: src/gnome/page_background.rs:43 src/gnome/paragraph_options.rs:1008 src/gnome/table_borders.rs:325
 msgid "Triple"
 msgstr ""
 
@@ -5749,11 +5757,11 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: src/gnome/page_background.rs:41
+#: src/gnome/page_background.rs:159
 msgid "Watermark"
 msgstr ""
 
-#: src/gnome/paragraph_options.rs:1010 src/gnome/table_borders.rs:327 src/gnome/text_palette.rs:437
+#: src/gnome/page_background.rs:45 src/gnome/paragraph_options.rs:1010 src/gnome/table_borders.rs:327 src/gnome/text_palette.rs:437
 msgid "Wavy"
 msgstr ""
 

@@ -5238,3 +5238,9 @@ msgstr "No se ha encontrado el índice."
 
 msgid "Place the cursor in the main text, outside tables."
 msgstr "Pon el cursor en el texto principal, fuera de las tablas."
+
+msgid "Page Border"
+msgstr "Borde de página"
+
+msgid "Draw a Line around the Pages"
+msgstr "Rodear las páginas con una línea"

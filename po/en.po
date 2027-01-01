@@ -5257,3 +5257,9 @@ msgstr "The list could not be found."
 
 msgid "Place the cursor in the main text, outside tables."
 msgstr "Place the cursor in the main text, outside tables."
+
+msgid "Page Border"
+msgstr "Page Border"
+
+msgid "Draw a Line around the Pages"
+msgstr "Draw a Line around the Pages"

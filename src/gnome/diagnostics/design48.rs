@@ -76,6 +76,18 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appli
             .and_downcast::<adw::SwitchRow>()
             .unwrap()
             .set_active(true);
+        find_widget(&dialog, "page-border-shown")
+            .and_downcast::<adw::SwitchRow>()
+            .unwrap()
+            .set_active(true);
+        find_widget(&dialog, "page-border-line")
+            .and_downcast::<adw::ComboRow>()
+            .unwrap()
+            .set_selected(1);
+        find_widget(&dialog, "page-border-width")
+            .and_downcast::<adw::SpinRow>()
+            .unwrap()
+            .set_value(1.5);
         find_widget(&dialog, "page-background-watermark")
             .and_downcast::<adw::EntryRow>()
             .unwrap()
@@ -86,7 +98,14 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, app: &Appli
         until("the background", || {
             let current = ui.current.borrow();
             let background = page_background::current(&current.as_ref().unwrap().session);
-            background.watermark == "BORRADOR" && background.color.is_some()
+            background.watermark == "BORRADOR"
+                && background.color.is_some()
+                && background.border
+                    == Some(page_background::PageBorder {
+                        style: "double".into(),
+                        color: None,
+                        width: 1.5,
+                    })
         })
         .await;
         dialog.close();
