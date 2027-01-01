@@ -145,3 +145,21 @@ fn what_cannot_be_grouped_says_why_and_stays() {
     assert_eq!(drawn(&mut s).len(), 3);
     assert!(drawings::several(&s), "they are still selected");
 }
+
+#[test]
+fn several_are_cut_and_pasted_together() {
+    let mut s = shapes();
+    let start = widths(&mut s);
+    let objects = [at(&mut s, 100), at(&mut s, 102)];
+    drawings::pick(&mut s, &objects).unwrap();
+    // As the window does it: what is copied must be all that is then deleted.
+    s.run("edit.copy", &json!({})).unwrap();
+    editing::apply(&mut s, editing::Edit::Delete).unwrap();
+    assert_eq!(widths(&mut s), [101]);
+    s.run("edit.paste", &json!({})).unwrap();
+    let mut now = widths(&mut s);
+    now.sort();
+    let mut start = start;
+    start.sort();
+    assert_eq!(now, start);
+}
