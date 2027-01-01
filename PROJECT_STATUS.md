@@ -16,6 +16,16 @@ menu of the application; the windows are Sparkle's. Beta.2 and older have to be 
   a key of its own, refuses a wrong signature and keeps unsaved changes
   (`tools/check_macos_update.py`).
 
+## 01/01/2027 — empty pages and room in real documents, for after beta.2
+
+Five faults in the engine, found by comparing Leaf's pages with the breaks Word saved. A heading
+that starts with a page break, or an empty heading that closes a section, no longer leaves an empty
+page (23 documents). A picture that goes to the next page with its paragraph leaves no empty room on
+the page before. Logos after a right tab stay on one line. A footer with a picture taller than half
+the page no longer takes the room of the text: one document went from 340 pages to Word's 24.
+An object dropped past the foot of the paper stays where it is drawn. Nothing changes in the
+interface.
+
 ## 31/12/2026 — memory of fonts that aren't used, for after beta.2
 
 LibreOffice names a Chinese font (Noto Serif CJK) in the styles of every DOCX it saves. Leaf read
