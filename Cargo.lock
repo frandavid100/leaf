@@ -2677,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "posy-ai"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=538d4bb9a6e644c80424cb7471128a8d51575db8#538d4bb9a6e644c80424cb7471128a8d51575db8"
+source = "git+https://github.com/frandavid100/posy-ui?rev=8d4b6f1527960654a2c73c596c71b4a64ef3c156#8d4b6f1527960654a2c73c596c71b4a64ef3c156"
 dependencies = [
  "libloading",
  "rustls",
@@ -2690,7 +2690,7 @@ dependencies = [
 [[package]]
 name = "posy-ui"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=538d4bb9a6e644c80424cb7471128a8d51575db8#538d4bb9a6e644c80424cb7471128a8d51575db8"
+source = "git+https://github.com/frandavid100/posy-ui?rev=8d4b6f1527960654a2c73c596c71b4a64ef3c156#8d4b6f1527960654a2c73c596c71b4a64ef3c156"
 dependencies = [
  "futures-channel",
  "futures-util",
