@@ -827,27 +827,30 @@ fn a_shape_drawn_point_by_point_has_its_points() {
         body.extend([&pid.to_le_bytes()[..], &op.to_le_bytes()].concat());
     }
     body.extend([points, segments, alt].concat());
-    let shape = sp(&[fsp(0, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
-    let (rec, _) = officeart::record(&shape).unwrap();
-    let props = officeart::shape(rec.body, &mut 100).props;
-    assert_eq!(props.alt, "Flag", "what follows the points is found");
+    // Of no preset, and of the type Word gives the shapes older versions don't have.
+    for spt in [0, 100] {
+        let shape = sp(&[fsp(spt, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
+        let (rec, _) = officeart::record(&shape).unwrap();
+        let props = officeart::shape(rec.body, &mut 100).props;
+        assert_eq!(props.alt, "Flag", "what follows the points is found");
 
-    let text = "\u{8}\r";
-    let spec = StructSpec {
-        text,
-        extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
-        ..structured_spec(text, 2)
-    };
-    let file = struct_doc(&spec);
-    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
-    let doc = read(&file).expect("opens");
-    let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
-        InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
-        _ => None,
-    });
-    let (f, w) = drawn.expect("drawn");
-    let path = &f.paths[0];
-    assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
+        let text = "\u{8}\r";
+        let spec = StructSpec {
+            text,
+            extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
+            ..structured_spec(text, 2)
+        };
+        let file = struct_doc(&spec);
+        assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
+        let doc = read(&file).expect("opens");
+        let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
+            InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
+            _ => None,
+        });
+        let (f, w) = drawn.expect("drawn");
+        let path = &f.paths[0];
+        assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
+    }
 }
 
 #[test]

@@ -1,0 +1,80 @@
+diff --git a/craft-doc-binary/src/drawing.rs b/craft-doc-binary/src/drawing.rs
+index bf651265..0c11e6e0 100644
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -299,6 +299,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
+             figures = p.path.figures()?;
+             ShapeKind::Freeform
+         }
++        // How Word keeps a shape older versions don't have, such as a six-pointed star.
++        100 => {
++            figures = p.path.figures().unwrap_or_default();
++            if figures.is_empty() { ShapeKind::Rectangle } else { ShapeKind::Freeform }
++        }
+         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
+     };
+     if story.is_some() && kind == ShapeKind::Rectangle {
+@@ -322,7 +327,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
+         }
+     }
+     let (mut freeform, preset) = shape.own.unzip();
+-    if sp.spt == 0 {
++    if sp.spt == 0 || !figures.is_empty() {
+         let [l, t, r, btm] = p.path.space.map(f64::from);
+         let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
+         freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));
+diff --git a/craft-doc-binary/src/tests/drawing.rs b/craft-doc-binary/src/tests/drawing.rs
+index 191177ff..22abcc31 100644
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -827,27 +827,30 @@ fn a_shape_drawn_point_by_point_has_its_points() {
+         body.extend([&pid.to_le_bytes()[..], &op.to_le_bytes()].concat());
+     }
+     body.extend([points, segments, alt].concat());
+-    let shape = sp(&[fsp(0, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
+-    let (rec, _) = officeart::record(&shape).unwrap();
+-    let props = officeart::shape(rec.body, &mut 100).props;
+-    assert_eq!(props.alt, "Flag", "what follows the points is found");
++    // Of no preset, and of the type Word gives the shapes older versions don't have.
++    for spt in [0, 100] {
++        let shape = sp(&[fsp(spt, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
++        let (rec, _) = officeart::record(&shape).unwrap();
++        let props = officeart::shape(rec.body, &mut 100).props;
++        assert_eq!(props.alt, "Flag", "what follows the points is found");
+ 
+-    let text = "\u{8}\r";
+-    let spec = StructSpec {
+-        text,
+-        extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
+-        ..structured_spec(text, 2)
+-    };
+-    let file = struct_doc(&spec);
+-    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
+-    let doc = read(&file).expect("opens");
+-    let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
+-        InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
+-        _ => None,
+-    });
+-    let (f, w) = drawn.expect("drawn");
+-    let path = &f.paths[0];
+-    assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
++        let text = "\u{8}\r";
++        let spec = StructSpec {
++            text,
++            extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
++            ..structured_spec(text, 2)
++        };
++        let file = struct_doc(&spec);
++        assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
++        let doc = read(&file).expect("opens");
++        let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
++            InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
++            _ => None,
++        });
++        let (f, w) = drawn.expect("drawn");
++        let path = &f.paths[0];
++        assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
++    }
+ }
+ 
+ #[test]
