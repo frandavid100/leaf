@@ -595,6 +595,7 @@ pub(super) fn build_tab(
         paragraph: RefCell::new(None),
         picture: RefCell::new(None),
         table_popover: RefCell::new(None),
+        table_gallery: RefCell::default(),
         subject_menus: RefCell::default(),
         context_popovers: RefCell::new(Vec::new()),
         outside_controller: RefCell::new(None),

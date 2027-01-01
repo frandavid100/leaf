@@ -1,5 +1,8 @@
 # Leaf roadmap
 
+## 01/01/2027 — table styles, for 0.2
+
+Done on its own branch, which doesn't enter main before 0.1. See [DECISIONS](docs/DECISIONS.md).
 
 ## 28/12/2026 — GNOME's design, in alpha.49
 

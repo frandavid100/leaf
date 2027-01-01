@@ -1,5 +1,17 @@
 # Current decisions
 
+## 01/01/2027 — table styles, for 0.2
+
+- The gallery is the first subject of the table menu, with no new button. It offers twelve of Word's
+  designs, one of each kind, instead of Word's hundred: color is a separate choice.
+- The designs have Word's own names, so Word shows them in its gallery. A design the document already
+  has keeps the document's definition.
+- Choosing a design removes the borders and backgrounds put by hand, as they would hide it, and keeps
+  the formatting of the text, except a color that could no longer be read on the new background.
+- The document's own styles go first. Only those can be changed or deleted: a customized Word design
+  is saved with another name.
+- The page of the menu is built the first time it is opened, so it costs nothing until then.
+
 ## Published and verified automatically: 0.1.0-beta.4
 
 The candidate's exact bytes are published after passing every native and

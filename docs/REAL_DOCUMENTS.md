@@ -358,3 +358,13 @@ change the document is kept now: where page borders are measured from and the pa
 the text shown over links (259), shadows of boxes (about 45) and text boxes that don't wrap (16). Still not
 kept: diagonal borders of cells (2 documents use them), and patterns of shading, saved as the plain colour
 they look like (about 135).
+
+## Table styles, 1/1/2027, for 0.2
+
+`examples/table_styles_audit.rs` gives a design to every table of each file, saves it, opens it again and
+compares it with what was there, then undoes it. 3,238 of the 5,000 DOCX have tables. 219 are protected
+and refuse the change, as they should. In the rest, 21,635 tables took the style and nothing else changed.
+
+```sh
+cargo run --release --locked --example table_styles_audit -- FILES
+```

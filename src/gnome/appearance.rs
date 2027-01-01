@@ -112,6 +112,9 @@ splitbutton.leaf-format-split > button { border-top-right-radius: 0; border-bott
       .bookmark-name { font-weight: normal; }
       .menu-row { padding-left: 10px; padding-right: 8px; }
       .subject-row { padding-left: 17px; padding-right: 8px; }
+      .table-style { padding: 4px; min-width: 0; min-height: 0; }
+      .table-style-paper { border-radius: 4px; box-shadow: 0 0 0 1px alpha(@window_fg_color, 0.12); }
+      .table-style-color { padding: 5px; min-width: 20px; min-height: 20px; }
       .style-row.current-style, .format-popover button.current-style, .table-borders button.current-style { background: alpha(@window_fg_color, 0.14); border-radius: 6px; }
       .format-popover button:checked:not(.split-action) { background: alpha(@window_fg_color, 0.14); }
       .format-popover .size-field { border: none; border-radius: 6px; }

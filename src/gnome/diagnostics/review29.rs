@@ -277,7 +277,7 @@ fn format_rows_and_elements(ui: &Rc<Ui>) {
     }
     assert_eq!(
         order,
-        ["rows", "data", "table", "text"].map(|name| format!("table-subject-{name}"))
+        ["style", "rows", "data", "table", "text"].map(|name| format!("table-subject-{name}"))
     );
     // The tools that the toolbar offers apart are still there for it.
     for name in ["table-select", "table-add", "table-delete", "table-merge"] {
