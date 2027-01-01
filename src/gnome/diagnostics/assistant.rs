@@ -99,8 +99,19 @@ fn pond() -> Session {
     s.run("format.bold", &json!({})).unwrap();
     wordcraft_gnome::proofing::language(&mut s, "es-ES", false, true).unwrap();
     select(&mut s, 2, "guantes y botas");
+    let me = wordcraft_gnome::preferences::user_name();
+    s.author = "Marta Soler".into();
     wordcraft_gnome::annotations::add_comment(&mut s, "¿Quién pone las botas de los niños?")
         .unwrap();
+    let id = wordcraft_gnome::annotations::comments(&s)[0].id;
+    for (author, text) in [
+        (me.as_str(), "Las pone el centro. Lo añado."),
+        ("Jordi Pla", "Hay 15 pares, del 28 al 36."),
+    ] {
+        s.author = author.into();
+        wordcraft_gnome::annotations::reply(&mut s, id, text).unwrap();
+    }
+    s.author = me;
     selection::set_caret(&mut s, &Pos::body(0, 0), false).unwrap();
     s
 }
@@ -245,6 +256,10 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         .await;
         assert!(field.is_visible());
         show("list").await;
+        let card = find_widget(&ui.navigation_pages, "comment-go-0").and_downcast::<gtk::Button>();
+        card.unwrap().emit_clicked();
+        show("comment").await;
+        ui.review.borrow().as_ref().unwrap().show(None);
         // The first words have a change of their own in the list.
         while click(&["Rechazar", "Reject"]) {
             glib::timeout_future(std::time::Duration::from_millis(400)).await;

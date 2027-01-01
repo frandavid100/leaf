@@ -279,7 +279,7 @@ pub(super) fn install_keyboard_input(
                         && modifiers.contains(gdk::ModifierType::ALT_MASK)
                         && matches!(key, gdk::Key::m | gdk::Key::M)
                     {
-                        compose_comment(&ui, None);
+                        compose_comment(&ui);
                         return glib::Propagation::Stop;
                     }
                     if key == gdk::Key::Escape

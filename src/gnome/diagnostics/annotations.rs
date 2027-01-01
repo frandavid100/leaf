@@ -23,17 +23,53 @@ fn form(ui: &Rc<Ui>) -> AnnotationDialog {
     }
 }
 
-fn composer(ui: &Rc<Ui>) -> (gtk::Widget, gtk::TextView, gtk::Button) {
-    let root = find_widget(&ui.navigation_pages, "comment-composer").unwrap();
-    let text = find_widget(&root, "comment-text")
+/// The field of the open comment, and its button.
+fn field(ui: &Rc<Ui>) -> (gtk::TextView, gtk::Button) {
+    fn find(w: &gtk::Widget, test: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+        if test(w) {
+            return Some(w.clone());
+        }
+        std::iter::successors(w.first_child(), |c| c.next_sibling()).find_map(|c| find(&c, test))
+    }
+    assert_eq!(
+        ui.navigation_pages.visible_child_name().as_deref(),
+        Some("comment")
+    );
+    let page = find_widget(&ui.navigation_pages, "comment-page").unwrap();
+    let text = find(&page, &|w| w.is::<gtk::TextView>()).and_downcast();
+    let send = find(&page, &|w| {
+        w.is::<gtk::Button>() && w.has_css_class("circular")
+    });
+    (text.unwrap(), send.and_downcast().unwrap())
+}
+
+fn open_comment(ui: &Rc<Ui>, id: u32) {
+    find_widget(&ui.navigation_pages, &format!("comment-go-{id}"))
         .unwrap()
-        .downcast()
-        .unwrap();
-    let submit = find_widget(&root, "annotation-submit")
+        .downcast::<gtk::Button>()
         .unwrap()
-        .downcast()
+        .emit_clicked();
+}
+
+/// Choose from the menu of a message, which acts on the next idle cycle.
+fn choose(ui: &Rc<Ui>, text: &str, action: &str) {
+    fn find(w: &gtk::Widget, text: &str) -> Option<gtk::Widget> {
+        if w.downcast_ref::<gtk::Label>()
+            .is_some_and(|l| l.text() == text)
+        {
+            return w.parent();
+        }
+        std::iter::successors(w.first_child(), |c| c.next_sibling()).find_map(|c| find(&c, text))
+    }
+    let page = find_widget(&ui.navigation_pages, "comment-page").unwrap();
+    find(&page, text)
+        .unwrap()
+        .activate_action(action, None)
         .unwrap();
-    (root, text, submit)
+    let context = glib::MainContext::default();
+    while context.pending() {
+        context.iteration(false);
+    }
 }
 
 pub(in crate::gnome) fn annotations_ui_test(
@@ -157,7 +193,7 @@ pub(in crate::gnome) fn annotations_ui_test(
     assert!(context_model_row(&pop, wordcraft_gnome::t!("Insert")).is_none());
     context_activate_row(&pop, wordcraft_gnome::t!("Comment…"));
     assert!(!pop.is_visible());
-    let (_, text, submit) = composer(ui);
+    let (text, submit) = field(ui);
     assert!(!submit.is_sensitive());
     // Navigating while composing must keep the original first-page anchor.
     {
@@ -175,63 +211,47 @@ pub(in crate::gnome) fn annotations_ui_test(
     let root = comments[0].id;
     assert_eq!(comments[0].anchor.as_ref(), Some(&anchor));
     let panel = ui.annotations.borrow().as_ref().unwrap().clone();
-    panel.refresh();
-    let reply = find_widget(&ui.navigation_pages, &format!("comment-reply-{root}"))
-        .unwrap()
-        .downcast::<gtk::Button>()
-        .unwrap();
-    reply.emit_clicked();
-    let (draft, text, submit) = composer(ui);
-    assert_eq!(
-        draft.prev_sibling().unwrap().widget_name(),
-        format!("comment-{root}")
-    );
+    // Once written it stays in sight, and the same field answers it.
+    assert!(matches!(*panel.open.borrow(), Some(Opened::Comment(id)) if id == root));
+    let (text, submit) = field(ui);
+    assert!(!submit.is_sensitive());
     text.buffer().set_text("Checked the wording.");
     submit.emit_clicked();
-    let reply_id = model::comments(&ui.current.borrow().as_ref().unwrap().session)
-        .iter()
-        .find(|c| c.parent == Some(root))
-        .unwrap()
-        .id;
-    panel.refresh();
+    assert!(
+        model::comments(&ui.current.borrow().as_ref().unwrap().session)
+            .iter()
+            .any(|c| c.parent == Some(root))
+    );
     let comments_view = find_widget(&ui.navigation_pages, "review-panel").unwrap();
     assert!(find_widget(&comments_view, "bookmark-go-Café_1").is_none());
-    let thread = find_widget(&ui.navigation_pages, &format!("comment-thread-{root}")).unwrap();
-    assert!(thread.has_css_class("comment-thread"));
-    assert!(!thread.has_css_class("card"));
-    for id in [root, reply_id] {
-        let message = find_widget(&ui.navigation_pages, &format!("comment-{id}")).unwrap();
-        assert!(!message.has_css_class("card"));
-        assert!(message.is_ancestor(&thread), "one bubble per thread");
-    }
-    let replies = find_widget(&thread, "comment-replies")
-        .unwrap()
-        .downcast::<gtk::Revealer>()
-        .unwrap();
-    assert!(find_widget(&replies, &format!("comment-{reply_id}")).is_some());
-    let options =
-        find_widget(&ui.navigation_pages, &format!("comment-options-{reply_id}")).unwrap();
-    options.activate_action("annotation.edit", None).unwrap();
+    assert!(find_widget(&comments_view, &format!("comment-thread-{root}")).is_some());
+    choose(ui, "Checked the wording.", "thread.edit");
     let edit = form(ui);
     edit.text
         .buffer()
         .set_text("Checked the wording.\nSecond line with an accent: á.");
     edit.submit.emit_clicked();
     panel.refresh();
-    let options = find_widget(&ui.navigation_pages, &format!("comment-options-{root}")).unwrap();
-    options.activate_action("annotation.resolve", None).unwrap();
+    let page = find_widget(&ui.navigation_pages, "comment-page").unwrap();
+    let resolve = page
+        .first_child()
+        .unwrap()
+        .first_child()
+        .unwrap()
+        .next_sibling()
+        .unwrap()
+        .next_sibling()
+        .and_downcast::<gtk::ToggleButton>()
+        .unwrap();
+    resolve.set_active(true);
     assert!(model::comments(&ui.current.borrow().as_ref().unwrap().session)[0].resolved);
     apply_user_edit(ui, Edit::Undo);
+    panel.refresh();
     assert!(!model::comments(&ui.current.borrow().as_ref().unwrap().session)[0].resolved);
+    assert!(!resolve.is_active(), "the page follows undo");
     apply_user_edit(ui, Edit::Redo);
     panel.refresh();
-    let rev = ui.current.borrow().as_ref().unwrap().session.rev();
-    find_widget(&ui.navigation_pages, &format!("comment-go-{reply_id}"))
-        .unwrap()
-        .downcast::<gtk::Button>()
-        .unwrap()
-        .emit_clicked();
-    assert_eq!(ui.current.borrow().as_ref().unwrap().session.rev(), rev);
+    assert!(resolve.is_active());
 
     // Switching to search must not lose the third navigation tab or its content.
     let search = ui.search.borrow().as_ref().unwrap().clone();
@@ -243,26 +263,7 @@ pub(in crate::gnome) fn annotations_ui_test(
         Some("review")
     );
 
-    // Replies have their own inline position and retain their parent.
-    find_widget(&ui.navigation_pages, &format!("comment-reply-{reply_id}"))
-        .unwrap()
-        .downcast::<gtk::Button>()
-        .unwrap()
-        .emit_clicked();
-    let (draft, text, submit) = composer(ui);
-    assert_eq!(
-        draft.prev_sibling().unwrap().widget_name(),
-        format!("comment-{reply_id}")
-    );
-    text.buffer().set_text("Nested reply");
-    submit.emit_clicked();
-    assert!(
-        model::comments(&ui.current.borrow().as_ref().unwrap().session)
-            .iter()
-            .any(|comment| comment.parent == Some(reply_id))
-    );
-
-    // Add a thread on the second page and select each thread through its content.
+    // Add a comment on the second page and open each one from its card.
     {
         let mut current = ui.current.borrow_mut();
         selection::select_range(
@@ -273,7 +274,7 @@ pub(in crate::gnome) fn annotations_ui_test(
         .unwrap();
     }
     gio::prelude::ActionGroupExt::activate_action(parent, "insert-comment", None);
-    let (_, text, submit) = composer(ui);
+    let (text, submit) = field(ui);
     text.buffer().set_text("Second page");
     submit.emit_clicked();
     let second = model::comments(&ui.current.borrow().as_ref().unwrap().session)
@@ -282,18 +283,24 @@ pub(in crate::gnome) fn annotations_ui_test(
         .unwrap()
         .id;
     for (id, page) in [(second, 1), (root, 0)] {
-        find_widget(&ui.navigation_pages, &format!("comment-go-{id}"))
-            .unwrap()
-            .downcast::<gtk::Button>()
-            .unwrap()
-            .emit_clicked();
+        let rev = ui.current.borrow().as_ref().unwrap().session.rev();
+        open_comment(ui, id);
         assert_eq!(*panel.active.borrow(), HashSet::from([id]));
+        assert_eq!(field(ui).0.buffer().char_count(), 0);
         let mut current = ui.current.borrow_mut();
         let session = &mut current.as_mut().unwrap().session;
+        assert_eq!(session.rev(), rev);
         let focus = session.sel.focus.clone();
         let hint = session.page_hint;
         assert_eq!(session.layout().caret_on(&focus, hint).unwrap().page, page);
     }
+    // A reply left half written waits for its comment.
+    field(ui).0.buffer().set_text("Half");
+    open_comment(ui, second);
+    assert_eq!(field(ui).0.buffer().char_count(), 0);
+    open_comment(ui, root);
+    assert_eq!(field(ui).0.buffer().char_count(), 4);
+    field(ui).0.buffer().set_text("");
 
     {
         let mut current = ui.current.borrow_mut();
@@ -303,30 +310,20 @@ pub(in crate::gnome) fn annotations_ui_test(
     refresh_selection(ui);
     assert!(
         panel.active.borrow().is_empty(),
-        "leaving the anchor collapses the thread"
+        "leaving the anchor clears the highlight"
     );
-    assert_eq!(
-        ui.navigation_pages.visible_child_name().as_deref(),
-        Some("review")
-    );
-    let thread = find_widget(&ui.navigation_pages, &format!("comment-thread-{root}")).unwrap();
-    let replies = find_widget(&thread, "comment-replies")
-        .unwrap()
-        .downcast::<gtk::Revealer>()
-        .unwrap();
-    assert!(!replies.reveals_child());
 
-    // Replacing a document invalidates its pending composer.
-    compose_comment(ui, None);
-    let (_, text, stale_submit) = composer(ui);
+    // Replacing a document invalidates its pending comment.
+    compose_comment(ui);
+    let (text, stale) = field(ui);
     text.buffer()
         .set_text("Must not be attached to another document");
     let original = ui.current.borrow().as_ref().unwrap().session.doc.clone();
     opened(ui, Session::new(original.clone()), "Replacement");
-    panel.show();
-    stale_submit.emit_clicked();
+    stale.emit_clicked();
     assert_eq!(ui.current.borrow().as_ref().unwrap().session.doc, original);
-    assert!(find_widget(&ui.navigation_pages, "comment-composer").is_none());
+    panel.show();
+    assert!(panel.open.borrow().is_none());
     if std::env::args().any(|a| a == "--bookmarks-demo") {
         ui.outline.borrow().as_ref().unwrap().show();
         eprintln!("ANNOTATIONS_DEMO_READY");

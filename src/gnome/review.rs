@@ -1,4 +1,5 @@
 use super::*;
+use posy_ui::cards;
 use wordcraft_gnome::review as revisions;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -135,6 +136,7 @@ impl ReviewPanel {
             self.rebuilding.set(false);
             return;
         };
+        annotations.sync_page();
         if self.includes(ReviewKind::Comment) {
             annotations.refresh();
         }
@@ -161,8 +163,7 @@ impl ReviewPanel {
                 .strip_prefix("comment-thread-")
                 .and_then(|id| id.parse::<u32>().ok())
                 .and_then(|id| comments.iter().find(|c| c.id == id));
-            let is_draft = name == "comment-composer";
-            if self.includes(ReviewKind::Comment) && (comment.is_some() || is_draft) {
+            if self.includes(ReviewKind::Comment) && comment.is_some() {
                 let pos = comment
                     .and_then(|c| c.anchor.clone())
                     .or_else(|| {
@@ -335,77 +336,40 @@ fn revision_card(
     n: usize,
     identity: Option<(u64, u64)>,
 ) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 5);
-    card.set_widget_name(&format!("review-change-{n}"));
-    card.add_css_class("comment-thread");
-    card.set_overflow(gtk::Overflow::Hidden);
-    card.set_margin_top(2);
-    card.set_margin_bottom(2);
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 5);
-    body.set_margin_top(8);
-    body.set_margin_bottom(8);
-    body.set_margin_start(6);
-    body.set_margin_end(6);
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    header.append(&review_type_icon(ReviewKind::Change));
     let kind = match change.kind.as_str() {
-        "insert" => wordcraft_gnome::t!("Insertion"),
-        "delete" => wordcraft_gnome::t!("Deletion"),
-        "replace" => wordcraft_gnome::t!("Replacement"),
+        "insert" => wordcraft_gnome::t!("Text Added"),
+        "delete" => wordcraft_gnome::t!("Text Removed"),
+        "replace" => wordcraft_gnome::t!("Text Changed"),
         "moveFrom" => wordcraft_gnome::t!("Moved From"),
         "moveTo" => wordcraft_gnome::t!("Moved To"),
         _ => wordcraft_gnome::t!("Formatting"),
     };
-    let title = gtk::Label::new(Some(&wordcraft_gnome::i18n::interpolate(
-        wordcraft_gnome::t!("{kind} — {author}"),
-        &[
-            ("kind", kind.into()),
-            (
-                "author",
-                if change.author.is_empty() {
-                    wordcraft_gnome::t!("Unknown Author").into()
-                } else {
-                    change.author.clone()
-                },
-            ),
-        ],
-    )));
-    title.set_wrap(true);
-    title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    title.set_xalign(0.);
-    title.set_max_width_chars(1);
-    title.set_hexpand(true);
-    title.add_css_class("heading");
-    header.append(&title);
-    body.append(&header);
-    let go = gtk::Button::new();
-    go.add_css_class("flat");
-    go.set_widget_name(&format!("review-change-go-{n}"));
     let replacement = change
         .replacement()
-        .map(|(old, new)| format!("{} → {}", old.trim_end(), new.trim_end()));
+        .map(|(old, new)| format!("{} → {}", old.trim(), new.trim()));
     let text = if let Some(replacement) = &replacement {
         replacement
     } else if change.text == "\n" {
         wordcraft_gnome::t!("Paragraph Break")
     } else if change.text.is_empty() {
-        if change.description.is_empty() {
-            kind
-        } else {
-            &change.description
-        }
+        &change.description
     } else {
-        &change.text
+        change.text.trim()
     };
-    let passage = gtk::Label::new(Some(text));
-    passage.set_wrap(true);
-    passage.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    passage.set_xalign(0.);
-    passage.set_max_width_chars(1);
-    passage.set_lines(3);
-    passage.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    go.set_child(Some(&passage));
-    accessible_name(&go, wordcraft_gnome::t!("Go to Change"));
+    let (card, go) = cards::card(&cards::Card {
+        icon: "document-edit-symbolic",
+        kind: wordcraft_gnome::t!("Tracked Change"),
+        title: if change.author.is_empty() {
+            wordcraft_gnome::t!("Unknown Author")
+        } else {
+            &change.author
+        },
+        text,
+        details: &[kind],
+    });
+    card.set_widget_name(&format!("review-change-{n}"));
+    go.set_widget_name(&format!("review-change-go-{n}"));
+    go.set_tooltip_text(Some(wordcraft_gnome::t!("Go to Change")));
     let weak = Rc::downgrade(ui);
     let target = change.clone();
     go.connect_clicked(move |_| {
@@ -427,14 +391,8 @@ fn revision_card(
         caret_ensure_visible(&ui);
         ui.document_box.grab_focus();
     });
-    body.append(&go);
-    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    for (accept, label) in [
-        (true, wordcraft_gnome::t!("Accept")),
-        (false, wordcraft_gnome::t!("Reject")),
-    ] {
-        let button = gtk::Button::with_label(label);
-        button.set_hexpand(true);
+    let names = [wordcraft_gnome::t!("Accept"), wordcraft_gnome::t!("Reject")];
+    for (button, accept) in cards::options(&card, &names).iter().zip([true, false]) {
         button.set_widget_name(&format!(
             "review-{}-{n}",
             if accept { "accept" } else { "reject" }
@@ -467,10 +425,7 @@ fn revision_card(
                 review.refresh_soon();
             }
         });
-        actions.append(&button);
     }
-    body.append(&actions);
-    card.append(&body);
     card
 }
 pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<ReviewPanel> {

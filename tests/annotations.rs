@@ -211,3 +211,35 @@ fn a_comment_goes_where_word_keeps_it() {
         assert_eq!(s.doc, before, "{command}: one step to undo");
     }
 }
+
+#[test]
+fn a_comment_says_what_it_is_about_and_threads_read_in_order() {
+    let mut s = Session::new(Document::from_text("Bring gloves and  boots.\nSecond."));
+    let range = |s: &mut Session, to: Pos| {
+        selection::select_range(s, &Pos::body(0, 6), &to).unwrap();
+    };
+    range(&mut s, Pos::body(0, 23));
+    assert_eq!(a::selection_quote(&s), "gloves and boots");
+    a::add_comment(&mut s, "Who brings them?").unwrap();
+    let root = a::comments(&s)[0].clone();
+    assert_eq!(a::comment_quote(&s, &root), "gloves and boots");
+    for text in ["First", "Second"] {
+        a::reply(&mut s, root.id, text).unwrap();
+    }
+    let list = a::comments(&s);
+    let texts: Vec<_> = a::thread(&list, root.id)
+        .into_iter()
+        .map(|c| c.text)
+        .collect();
+    assert_eq!(texts, ["Who brings them?", "First", "Second"]);
+
+    // Over several paragraphs, the words of the first one.
+    let end = s.doc.end_of(StoryRef::Body);
+    selection::select_range(&mut s, &Pos::body(0, 0), &end).unwrap();
+    a::add_comment(&mut s, "All").unwrap();
+    let all = a::comments(&s)
+        .into_iter()
+        .find(|c| c.text == "All")
+        .unwrap();
+    assert_eq!(a::comment_quote(&s, &all), "Bring gloves and boots.");
+}

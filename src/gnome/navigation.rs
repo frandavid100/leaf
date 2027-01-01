@@ -37,7 +37,7 @@ pub(super) fn refresh_sidebar_title(ui: &Ui) {
     } else {
         if matches!(
             ui.navigation_pages.visible_child_name().as_deref(),
-            Some("review" | "assistant")
+            Some("review" | "assistant" | "comment")
         ) {
             wordcraft_gnome::t!("Review")
         } else {
@@ -1207,7 +1207,7 @@ pub(super) fn install_navigation_switching(ui: &Rc<Ui>) {
                     ui.navigation_selector.set_visible(true);
                     ui.navigation_button.set_active(true);
                 }
-                Some("review" | "assistant") => {
+                Some("review" | "assistant" | "comment") => {
                     ui.navigation_selector.set_visible(false);
                 }
                 _ => {}

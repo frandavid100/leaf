@@ -91,10 +91,8 @@ pub(super) fn install_css() {
       /* A docked panel keeps the space that a popover leaves around its content. */
       scrolledwindow.format-popover > viewport { padding: 6px 12px; }
       .sidebar-selector button { border-radius: 10px; }
-      .comment-thread { background: alpha(@window_fg_color, 0.05); border-radius: 8px; }
-      .comment-thread.selected { background: alpha(@window_fg_color, 0.09); }
+      .comment-thread { background: alpha(@window_fg_color, 0.08); border-radius: 12px; }
       .comment-thread .comment-body { font-weight: normal; }
-      .comment-thread separator.comment-divider { background: alpha(@window_fg_color, 0.16); min-height: 1px; }
       button.mixed { background: alpha(@accent_bg_color, 0.18); }
 splitbutton.leaf-format-split > button { border-top-right-radius: 0; border-bottom-right-radius: 0; }
       splitbutton.leaf-format-split > menubutton > button { border-top-left-radius: 0; border-bottom-left-radius: 0; }

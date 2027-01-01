@@ -6,9 +6,9 @@ Create from **Insert** and the context menu. Since alpha.15, bookmarks appear
 in **Navigation** under the last preceding heading; they are hidden when it is
 collapsed. Those before the first heading appear at the start, and documents
 without headings still show their bookmarks. Creating one opens Navigation.
-The third tab is dedicated to **Comments**. Each thread shares one bubble with
-horizontal separators between messages and vertical guides for replies,
-without separate cards. Model, history and serialization belong to WordCraft;
+Comments are in **Review**, a card for each one. A card opens to the whole
+panel, with a bubble for each message (your own in color, on the right), a field
+to reply, and Resolve and the options at the top. Model, history and serialization belong to WordCraft;
 Leaf only adds adapters, controls and save protection.
 
 - Bookmarks: unique visible name, creation at the cursor or a body selection,
@@ -21,7 +21,9 @@ Leaf only adds adapters, controls and save protection.
   modified. Replies inherit the anchor; comments without a visible anchor are
   shown without an active navigation button. Missing parents and imported
   cycles are tolerated.
-- Modal GTK dialogs, cancel with Escape and submit text with Ctrl+Enter.
+- Comments and replies are written in the field of the panel: Enter sends, Shift+Enter
+  starts a line and Escape goes back. A half written reply waits for its comment.
+  Editing a comment and adding a bookmark use a dialog.
   Ctrl+Shift+F5 adds a bookmark; Ctrl+Alt+M adds a comment from the document.
 - Views are rebuilt after changes or when the panel opens. Weak callbacks,
   document revision/identity, and closing the editor when a tab is released.

@@ -434,7 +434,7 @@ pub(super) fn show_document_context(
                 .borrow()
                 .as_ref()
                 .is_some_and(|d| wordcraft_gnome::annotations::can_comment(&d.session)),
-            |u| compose_comment(u, None),
+            compose_comment,
         );
     }
     let formats = gio::Menu::new();

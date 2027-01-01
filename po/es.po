@@ -5073,3 +5073,15 @@ msgstr "Texto añadido"
 
 msgid "Text Changed"
 msgstr "Texto cambiado"
+
+msgid "Open Comment"
+msgstr "Abrir comentario"
+
+msgid "Write a Comment"
+msgstr "Escribe un comentario"
+
+msgid "1 reply"
+msgstr "1 respuesta"
+
+msgid "{count} replies"
+msgstr "{count} respuestas"

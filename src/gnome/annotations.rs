@@ -1,7 +1,13 @@
 use super::*;
+use posy_ui::{
+    cards,
+    thread::{Act, Content, Message, Thread},
+};
+use std::collections::HashMap;
 use wordcraft_gnome::annotations as model;
 
 /// Derived sidebar content; WordCraft owns annotation data and undo history.
+/// The list has a card for each comment, and one opens to the whole panel.
 pub(super) struct AnnotationPanel {
     ui: std::rc::Weak<Ui>,
     toggle: gtk::ToggleButton,
@@ -10,29 +16,50 @@ pub(super) struct AnnotationPanel {
     pub(super) active: RefCell<HashSet<u32>>,
     document: Cell<Option<u64>>,
     pending: Cell<bool>,
-    draft: RefCell<Option<CommentComposer>>,
-    rendered: RefCell<
-        Option<(
-            u64,
-            Vec<model::Comment>,
-            bool,
-            HashSet<u32>,
-            Option<gtk::Widget>,
-        )>,
-    >,
+    rendered: RefCell<Option<(u64, Vec<Listed>)>>,
+    /// Built when the first comment opens.
+    page: RefCell<Option<Rc<Thread>>>,
+    pub(super) open: RefCell<Option<Opened>>,
+    /// Replies left half written, by comment.
+    drafts: RefCell<HashMap<u32, String>>,
+}
+
+/// What a card shows.
+#[derive(Clone, PartialEq)]
+struct Listed {
+    comment: model::Comment,
+    quote: String,
+    replies: usize,
+}
+
+/// What the page shows: a comment, or the place of one being written. The place is a lease, so
+/// moving the caret cannot retarget it.
+#[derive(Clone)]
+pub(super) enum Opened {
+    Comment(u32),
+    New {
+        identity: (u64, u64),
+        selection: wordcraft_engine::Selection,
+        page_hint: usize,
+        quote: String,
+    },
 }
 
 impl AnnotationPanel {
+    /// The document was clicked where there are comments.
     pub(super) fn reveal(self: &Rc<Self>, ids: Vec<u32>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        self.document.set(
-            ui.current
-                .borrow()
-                .as_ref()
-                .map(|d| d.session.document_id()),
-        );
-        self.active.replace(ids.iter().copied().collect());
+        // What is being written has to stay.
+        if self.is_writing() {
+            return;
+        }
+        self.document.set(document_identity(&ui).map(|d| d.0));
         self.show();
+        self.select(ids.iter().copied().collect());
+        if let [id] = ids[..] {
+            self.open(id);
+            return;
+        }
         let identity = document_identity(&ui);
         let weak = Rc::downgrade(self);
         glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
@@ -57,33 +84,22 @@ impl AnnotationPanel {
         };
         if let Some(review) = ui.review.borrow().as_ref() {
             review.show(Some(ReviewKind::Comment));
-            return;
         }
-        if let Some(search) = ui.search.borrow().as_ref() {
-            search.toggle.set_active(false);
-        }
-        self.toggle.set_active(true);
-        ui.sidebar_pages.set_visible_child_name("navigation");
-        ui.navigation_pages.set_visible_child_name("annotations");
-        ui.sidebar_button.set_active(true);
-        self.refresh();
     }
 
     pub(super) fn schedule(self: &Rc<Self>) {
-        if let Some(ui) = self.ui.upgrade() {
-            if let Some(review) = ui.review.borrow().as_ref() {
-                review.schedule();
-                return;
-            }
+        let Some(ui) = self.ui.upgrade() else { return };
+        if let Some(review) = ui.review.borrow().as_ref() {
+            review.schedule();
         }
-        if !self.toggle.is_active() || self.pending.replace(true) {
+        if self.open.borrow().is_none() || self.pending.replace(true) {
             return;
         }
         let weak = Rc::downgrade(self);
         glib::idle_add_local_once(move || {
             if let Some(panel) = weak.upgrade() {
                 panel.pending.set(false);
-                panel.refresh();
+                panel.sync_page();
             }
         });
     }
@@ -94,6 +110,7 @@ impl AnnotationPanel {
         };
         if let Some(review) = ui.review.borrow().as_ref() {
             if !review.rebuilding.get() {
+                self.sync_page();
                 review.refresh();
                 return;
             }
@@ -101,124 +118,341 @@ impl AnnotationPanel {
         if !self.toggle.is_active() {
             return;
         }
-        let (comments, writable, id) = {
+        let (listed, id) = {
             let value = ui.current.borrow();
             let Some(d) = value.as_ref() else { return };
-            (
-                model::comments(&d.session),
-                model::can_comment(&d.session),
-                d.session.document_id(),
-            )
+            (listed(&d.session), d.session.document_id())
         };
         if self.document.replace(Some(id)) != Some(id) {
             self.active.borrow_mut().clear();
-            self.draft.borrow_mut().take();
+            self.drafts.borrow_mut().clear();
         }
         self.active
             .borrow_mut()
-            .retain(|id| comments.iter().any(|c| c.id == *id));
-        let signature = (
-            id,
-            comments.clone(),
-            writable,
-            self.active.borrow().clone(),
-            self.draft
-                .borrow()
-                .as_ref()
-                .map(|d| d.root.clone().upcast::<gtk::Widget>()),
-        );
-        let roots_present = comments.is_empty()
-            || comments
-                .iter()
-                .any(|c| find_widget(&self.content, &format!("comment-thread-{}", c.id)).is_some());
-        if roots_present && self.rendered.borrow().as_ref() == Some(&signature) {
+            .retain(|id| listed.iter().any(|c| c.comment.id == *id));
+        let present = listed.iter().all(|c| {
+            find_widget(&self.content, &format!("comment-thread-{}", c.comment.id)).is_some()
+        });
+        let signature = (id, listed);
+        if present && self.rendered.borrow().as_ref() == Some(&signature) {
             return;
         }
-        self.rendered.replace(Some(signature));
-        let draft = self.draft.borrow();
-        let had_focus = draft.as_ref().is_some_and(|draft| draft.text.has_focus());
-        if let Some(draft) = draft.as_ref() {
-            draft.detach();
-        }
-        clear_box(&self.content);
-        if let Some(draft) = draft.as_ref().filter(|draft| {
-            draft
-                .parent
-                .is_none_or(|id| !comments.iter().any(|comment| comment.id == id))
-        }) {
-            self.content.append(&draft.root);
-        }
-        drop(draft);
-        accessible_name(
-            &self.content,
-            if ui.review.borrow().is_some() {
-                wordcraft_gnome::t!("Review")
+        let same: Vec<_> = self
+            .rendered
+            .replace(Some(signature.clone()))
+            .filter(|(old, _)| *old == id)
+            .map_or_else(Vec::new, |(_, cards)| cards);
+        let mut child = self.content.first_child();
+        let mut kept = HashSet::new();
+        while let Some(card) = child {
+            child = card.next_sibling();
+            let Some(id) = thread_id(&card) else { continue };
+            let find = |list: &[Listed]| list.iter().find(|c| c.comment.id == id).cloned();
+            if find(&same).is_some_and(|old| Some(old) == find(&signature.1)) {
+                kept.insert(id);
             } else {
-                wordcraft_gnome::t!("Comments")
-            },
-        );
-        if comments.is_empty() {
-            let empty = empty_state();
-            set_empty(
-                &empty,
-                wordcraft_gnome::t!("No Comments"),
-                &keys::text(wordcraft_gnome::t!(
-                    "Select some text and press Ctrl+Alt+M to add one"
-                )),
-            );
-            self.content.append(&empty);
-        }
-        // Reading-order roots, followed by their replies. Orphans/cycles remain visible.
-        let mut seen = HashSet::new();
-        for c in comments
-            .iter()
-            .filter(|c| c.parent.is_none() || !comments.iter().any(|p| Some(p.id) == c.parent))
-        {
-            self.append_thread(&ui, &comments, c.id, writable, &mut seen);
-        }
-        for c in &comments {
-            if !seen.contains(&c.id) {
-                self.append_thread(
-                    &ui,
-                    &comments,
-                    model::thread_root(&comments, c.id),
-                    writable,
-                    &mut seen,
-                );
+                self.content.remove(&card);
             }
         }
-        if had_focus {
-            if let Some(draft) = self.draft.borrow().as_ref() {
-                draft.text.grab_focus();
-            }
+        for one in signature.1.iter().filter(|c| !kept.contains(&c.comment.id)) {
+            self.content.append(&self.card(one));
         }
     }
 
-    pub(super) fn compose(self: &Rc<Self>, parent: Option<u32>) {
+    fn card(self: &Rc<Self>, listed: &Listed) -> gtk::Box {
+        let comment = &listed.comment;
+        let quote = about(&listed.quote).unwrap_or_default();
+        let replies = reply_count(listed.replies);
+        let (card, go) = cards::card(&cards::Card {
+            icon: "comment-symbolic",
+            kind: wordcraft_gnome::t!("Comment"),
+            title: author(comment),
+            text: &comment.text,
+            details: &[
+                &quote,
+                &replies,
+                if comment.resolved {
+                    wordcraft_gnome::t!("Resolved")
+                } else {
+                    ""
+                },
+            ],
+        });
+        let id = comment.id;
+        card.set_widget_name(&format!("comment-thread-{id}"));
+        if comment.resolved {
+            card.add_css_class("resolved");
+        }
+        if self.active.borrow().contains(&id) {
+            card.add_css_class("selected");
+        }
+        go.set_widget_name(&format!("comment-go-{id}"));
+        go.set_tooltip_text(Some(wordcraft_gnome::t!("Open Comment")));
+        let weak = Rc::downgrade(self);
+        go.connect_clicked(move |_| {
+            if let Some(panel) = weak.upgrade() {
+                panel.open(id);
+                panel.go();
+                if let Some(page) = panel.page.borrow().as_ref() {
+                    page.focus();
+                }
+            }
+        });
+        card
+    }
+
+    /// Open a comment to the whole panel. The focus stays where it is.
+    pub(super) fn open(self: &Rc<Self>, id: u32) {
+        self.keep_draft();
+        let page = self.page();
+        page.write(
+            self.drafts
+                .borrow()
+                .get(&id)
+                .map_or("", |draft| draft.as_str()),
+        );
+        self.show_page(Opened::Comment(id));
+    }
+
+    /// Write a comment about the selection.
+    pub(super) fn compose(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
             return;
         };
-        self.show();
-        if self.draft.borrow().is_none() {
-            let Some(draft) = CommentComposer::new(self, &ui, parent) else {
+        if !matches!(*self.open.borrow(), Some(Opened::New { .. })) || !self.on_page(&ui) {
+            let Some(identity) = document_identity(&ui) else {
                 return;
             };
-            self.draft.replace(Some(draft));
-            self.refresh();
+            let new = {
+                let current = ui.current.borrow();
+                let Some(session) = current.as_ref().map(|d| &d.session) else {
+                    return;
+                };
+                if model::can_comment(session) {
+                    model::comment_place(session).map(|_| Opened::New {
+                        identity,
+                        selection: session.sel.clone(),
+                        page_hint: session.page_hint,
+                        quote: model::selection_quote(session),
+                    })
+                } else {
+                    Err(
+                        wordcraft_gnome::t!("This annotation cannot be added or changed here.")
+                            .into(),
+                    )
+                }
+            };
+            let new = match new {
+                Ok(new) => new,
+                Err(error) => {
+                    ui.toasts.add_toast(toast(&error));
+                    return;
+                }
+            };
+            self.keep_draft();
+            self.show();
+            self.page().write("");
+            self.show_page(new);
         }
-        if let Some(draft) = self.draft.borrow().as_ref() {
-            draft.text.grab_focus();
+        self.page().focus();
+    }
+
+    fn page(self: &Rc<Self>) -> Rc<Thread> {
+        if let Some(page) = self.page.borrow().as_ref() {
+            return page.clone();
+        }
+        let page = Rc::new(Thread::new());
+        page.root.set_widget_name("comment-page");
+        if let Some(ui) = self.ui.upgrade() {
+            ui.navigation_pages.add_named(&page.root, Some("comment"));
+        }
+        let weak = Rc::downgrade(self);
+        page.connect_act(move |act| {
+            if let Some(panel) = weak.upgrade() {
+                panel.act(act);
+            }
+        });
+        self.page.replace(Some(page.clone()));
+        page
+    }
+
+    fn on_page(&self, ui: &Ui) -> bool {
+        ui.navigation_pages.visible_child_name().as_deref() == Some("comment")
+    }
+
+    /// A comment or a reply is half written, and in sight.
+    fn is_writing(&self) -> bool {
+        let written = self
+            .page
+            .borrow()
+            .as_ref()
+            .is_some_and(|page| !page.written().is_empty());
+        written && self.ui.upgrade().is_some_and(|ui| self.on_page(&ui))
+    }
+
+    fn keep_draft(&self) {
+        if let (Some(Opened::Comment(id)), Some(page)) =
+            (self.open.borrow().as_ref(), self.page.borrow().as_ref())
+        {
+            let written = page.written();
+            let mut drafts = self.drafts.borrow_mut();
+            if written.is_empty() {
+                drafts.remove(id);
+            } else {
+                drafts.insert(*id, written);
+            }
         }
     }
 
-    pub(super) fn dismiss_composer(&self, root: &gtk::Box) -> bool {
-        let mut draft = self.draft.borrow_mut();
-        if draft.as_ref().is_none_or(|draft| draft.root != *root) {
-            return false;
+    fn show_page(self: &Rc<Self>, opened: Opened) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        self.open.replace(Some(opened));
+        self.sync_page();
+        if self.open.borrow().is_some() {
+            ui.navigation_pages.set_visible_child_name("comment");
         }
-        let draft = draft.take().unwrap();
-        draft.detach();
-        true
+    }
+
+    /// Back to the list.
+    fn back(self: &Rc<Self>) {
+        self.keep_draft();
+        let Some(ui) = self.ui.upgrade() else { return };
+        let opened = self.open.take();
+        if !self.on_page(&ui) {
+            return;
+        }
+        ui.navigation_pages.set_visible_child_name("review");
+        self.refresh();
+        let card = match opened {
+            Some(Opened::Comment(id)) => find_widget(&self.content, &format!("comment-go-{id}")),
+            _ => None,
+        };
+        match card {
+            Some(card) => card.grab_focus(),
+            None => ui.document_box.grab_focus(),
+        };
+    }
+
+    /// The page follows the document: what changes, is undone or goes away.
+    pub(super) fn sync_page(self: &Rc<Self>) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let Some(opened) = self.open.borrow().clone() else {
+            return;
+        };
+        let content = {
+            let mut current = ui.current.borrow_mut();
+            let Some(d) = current.as_mut() else { return };
+            match &opened {
+                Opened::Comment(id) => content(&mut d.session, *id),
+                Opened::New {
+                    identity,
+                    selection,
+                    quote,
+                    ..
+                } => (identity.0 == d.session.document_id()).then(|| Content {
+                    title: about(quote)
+                        .unwrap_or_else(|| wordcraft_gnome::t!("New Comment").to_string()),
+                    place: page_name(&mut d.session, &selection.ordered().0),
+                    hint: Some(wordcraft_gnome::t!("Write a Comment").into()),
+                    ..Content::default()
+                }),
+            }
+        };
+        match content {
+            Some(content) => self.page().set(content),
+            None => self.back(),
+        }
+    }
+
+    fn act(self: &Rc<Self>, act: Act) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let Some(opened) = self.open.borrow().clone() else {
+            return;
+        };
+        match (act, opened) {
+            (Act::Back, _) => self.back(),
+            (Act::Go, _) => self.go(),
+            (Act::Send(said), Opened::Comment(id)) => {
+                if tools_change(&ui, |s| model::reply(s, id, &said)) {
+                    self.refresh();
+                } else {
+                    self.page().write(&said);
+                }
+            }
+            (
+                Act::Send(said),
+                Opened::New {
+                    identity,
+                    selection,
+                    page_hint,
+                    ..
+                },
+            ) => {
+                if document_identity(&ui) != Some(identity) {
+                    ui.toasts.add_toast(toast(wordcraft_gnome::t!(
+                        "The document has changed; try again."
+                    )));
+                    self.page().write(&said);
+                    return;
+                }
+                let old = comment_ids(&ui);
+                if !tools_change(&ui, |s| add(s, &selection, page_hint, &said)) {
+                    self.page().write(&said);
+                    return;
+                }
+                if let Some(id) = comment_ids(&ui).difference(&old).next() {
+                    self.open.replace(Some(Opened::Comment(*id)));
+                }
+                self.refresh();
+                // The comment is written: the next thing is the text.
+                ui.document_box.grab_focus();
+            }
+            (Act::Resolve(value), Opened::Comment(id)) => {
+                tools_change(&ui, |s| model::resolve(s, id, value));
+                self.refresh();
+            }
+            (Act::Do(what), Opened::Comment(id)) => change(&ui, id, what),
+            (Act::DoTo(id, what), _) => {
+                if let Ok(id) = id.parse() {
+                    change(&ui, id, what);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Show in the document what the open comment is about. The focus stays in the panel.
+    fn go(&self) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
+            return;
+        };
+        let result = {
+            let mut current = ui.current.borrow_mut();
+            let Some(d) = current.as_mut() else { return };
+            match self.open.borrow().as_ref() {
+                Some(Opened::Comment(id)) => model::goto_comment(&mut d.session, *id),
+                Some(Opened::New {
+                    identity,
+                    selection,
+                    ..
+                }) if *identity == (d.session.document_id(), d.session.rev()) => {
+                    selection::select_range(&mut d.session, &selection.anchor, &selection.focus)
+                }
+                _ => return,
+            }
+        };
+        if let Err(error) = result {
+            ui.toasts.add_toast(toast(&error));
+            return;
+        }
+        refresh_selection(&ui);
+        caret_ensure_visible(&ui);
     }
 
     pub(super) fn sync_caret(&self) {
@@ -238,137 +472,174 @@ impl AnnotationPanel {
                 .copied()
                 .or_else(|| roots.first().copied())
         };
-        self.select_thread(root);
+        self.select(root.into_iter().collect());
     }
 
-    fn select_thread(&self, root: Option<u32>) {
-        let active: HashSet<_> = root.into_iter().collect();
+    /// Highlight the cards of the comments where the caret is.
+    fn select(&self, active: HashSet<u32>) {
         if *self.active.borrow() == active {
             return;
         }
-        self.active.replace(active);
         let mut child = self.content.first_child();
-        while let Some(row) = child {
-            child = row.next_sibling();
-            let name = row.widget_name();
-            let Some(id) = name
-                .strip_prefix("comment-thread-")
-                .and_then(|s| s.parse::<u32>().ok())
-            else {
-                continue;
-            };
-            let expanded = Some(id) == root;
-            if expanded {
-                row.add_css_class("selected");
-            } else {
-                row.remove_css_class("selected");
-            }
-            if let Some(label) = find_widget(&row, "comment-root-text")
-                .and_then(|widget| widget.downcast::<gtk::Label>().ok())
-            {
-                label.set_lines(if expanded { -1 } else { 2 });
-                label.set_ellipsize(if expanded {
-                    gtk::pango::EllipsizeMode::None
-                } else {
-                    gtk::pango::EllipsizeMode::End
-                });
-            }
-            if let Some(actions) = find_widget(&row, "comment-root-actions") {
-                actions.set_visible(expanded);
-            }
-            if let Some(details) = find_widget(&row, "comment-replies")
-                .and_then(|widget| widget.downcast::<gtk::Revealer>().ok())
-            {
-                details.set_reveal_child(expanded);
-            }
-            if let Some(count) = find_widget(&row, "comment-reply-count") {
-                count.set_visible(!expanded);
+        while let Some(card) = child {
+            child = card.next_sibling();
+            match thread_id(&card) {
+                Some(id) if active.contains(&id) => card.add_css_class("selected"),
+                Some(_) => card.remove_css_class("selected"),
+                None => {}
             }
         }
+        self.active.replace(active);
     }
+}
 
-    fn append_thread(
-        &self,
-        ui: &Rc<Ui>,
-        comments: &[model::Comment],
-        root: u32,
-        writable: bool,
-        seen: &mut HashSet<u32>,
-    ) {
-        let thread = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        thread.set_widget_name(&format!("comment-thread-{root}"));
-        thread.add_css_class("comment-thread");
-        if self.active.borrow().contains(&root) {
-            thread.add_css_class("selected");
+fn thread_id(card: &gtk::Widget) -> Option<u32> {
+    card.widget_name()
+        .strip_prefix("comment-thread-")
+        .and_then(|id| id.parse().ok())
+}
+
+fn author(comment: &model::Comment) -> &str {
+    if comment.author.is_empty() {
+        wordcraft_gnome::t!("Unknown Author")
+    } else {
+        &comment.author
+    }
+}
+
+pub(super) fn reply_count(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        1 => wordcraft_gnome::t!("1 reply").into(),
+        _ => wordcraft_gnome::i18n::interpolate(
+            wordcraft_gnome::t!("{count} replies"),
+            &[("count", count.to_string())],
+        ),
+    }
+}
+
+/// The words it is about, in quotes.
+fn about(quote: &str) -> Option<String> {
+    (!quote.is_empty()).then(|| {
+        wordcraft_gnome::i18n::interpolate(
+            wordcraft_gnome::t!("“{text}”"),
+            &[("text", quote.to_string())],
+        )
+    })
+}
+
+pub(super) fn page_name(session: &mut Session, at: &Pos) -> String {
+    session
+        .layout()
+        .page_of(at)
+        .map_or_else(String::new, |page| {
+            wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Page {number}"),
+                &[("number", (page + 1).to_string())],
+            )
+        })
+}
+
+fn comment_ids(ui: &Ui) -> HashSet<u32> {
+    ui.current
+        .borrow()
+        .as_ref()
+        .map(|d| model::comments(&d.session))
+        .unwrap_or_default()
+        .iter()
+        .map(|c| c.id)
+        .collect()
+}
+
+/// One for each thread, in reading order. Orphans and cycles of imported files stay visible.
+fn listed(session: &Session) -> Vec<Listed> {
+    let comments = model::comments(session);
+    let mut seen = HashSet::new();
+    comments
+        .iter()
+        .map(|c| model::thread_root(&comments, c.id))
+        .filter(|root| seen.insert(*root))
+        .filter_map(|root| {
+            let comment = comments.iter().find(|c| c.id == root)?.clone();
+            Some(Listed {
+                quote: model::comment_quote(session, &comment),
+                replies: model::thread(&comments, root).len() - 1,
+                comment,
+            })
+        })
+        .collect()
+}
+
+fn content(session: &mut Session, id: u32) -> Option<Content> {
+    let comments = model::comments(session);
+    let root = comments.iter().find(|c| c.id == id)?;
+    let writable = model::can_comment(session);
+    let more = || {
+        if writable {
+            vec![
+                ("edit", wordcraft_gnome::t!("Edit Comment…").to_string()),
+                ("delete", wordcraft_gnome::t!("Delete Comment…").to_string()),
+            ]
+        } else {
+            Vec::new()
         }
-        thread.set_overflow(gtk::Overflow::Hidden);
-        let expanded = self.active.borrow().contains(&root);
-        let replies = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let details = gtk::Revealer::new();
-        details.set_widget_name("comment-replies");
-        details.set_transition_type(gtk::RevealerTransitionType::SlideDown);
-        details.set_transition_duration(160);
-        details.set_child(Some(&replies));
-        let mut count = 0;
-        let mut stack = vec![(root, 0usize)];
-        while let Some((id, depth)) = stack.pop() {
-            if !seen.insert(id) {
-                continue;
+    };
+    let messages = model::thread(&comments, id)
+        .iter()
+        .map(|c| {
+            let date = glib::DateTime::from_iso8601(&c.date, None)
+                .and_then(|date| date.to_local())
+                .ok();
+            Message {
+                id: c.id.to_string(),
+                author: author(c).into(),
+                when: date.as_ref().and_then(cards::ago).unwrap_or_default(),
+                date: date
+                    .and_then(|date| date.format("%x %X").ok())
+                    .map_or_else(String::new, Into::into),
+                text: c.text.clone(),
+                own: !c.author.is_empty() && c.author == session.author,
+                more: more(),
             }
-            let Some(c) = comments.iter().find(|c| c.id == id) else {
-                continue;
-            };
-            let destination = if depth == 0 {
-                &thread
-            } else {
-                count += 1;
-                &replies
-            };
-            if depth > 0 {
-                let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
-                separator.add_css_class("comment-divider");
-                separator.set_margin_start(8);
-                separator.set_margin_end(8);
-                destination.append(&separator);
-            }
-            destination.append(&comment_message(
-                ui,
-                c,
-                root,
-                depth,
-                writable,
-                model::anchor_in(comments, c.id).is_some(),
-                expanded,
-            ));
-            if let Some(draft) = self
-                .draft
-                .borrow()
-                .as_ref()
-                .filter(|draft| draft.parent == Some(id))
-            {
-                destination.append(&draft.root);
-            }
-            for reply in comments.iter().rev().filter(|c| c.parent == Some(id)) {
-                stack.push((reply.id, depth + 1));
-            }
+        })
+        .collect();
+    let quote = model::comment_quote(session, root);
+    let place = model::anchor_in(&comments, id);
+    Some(Content {
+        title: about(&quote).unwrap_or_else(|| wordcraft_gnome::t!("Comment").to_string()),
+        place: place.map_or_else(String::new, |at| page_name(session, &at)),
+        messages,
+        resolved: writable.then_some(root.resolved),
+        more: more(),
+        hint: writable.then(|| wordcraft_gnome::t!("Reply").to_string()),
+    })
+}
+
+/// Add a comment where it was asked for, wherever the caret is now.
+fn add(
+    session: &mut Session,
+    at: &wordcraft_engine::Selection,
+    page_hint: usize,
+    text: &str,
+) -> Result<(), String> {
+    let (previous, previous_page) = (session.sel.clone(), session.page_hint);
+    let result = selection::select_range(session, &at.anchor, &at.focus).and_then(|()| {
+        session.page_hint = page_hint;
+        model::add_comment(session, text)
+    });
+    if result.is_err() {
+        let _ = selection::select_range(session, &previous.anchor, &previous.focus);
+        session.page_hint = previous_page;
+    }
+    result
+}
+
+fn change(ui: &Rc<Ui>, id: u32, what: &str) {
+    match what {
+        "edit" => {
+            show_annotation_dialog(ui, AnnotationEdit::Edit(id));
         }
-        if count > 0 {
-            let count = annotation_label(
-                &wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("Replies: {count}"),
-                    &[("count", count.to_string())],
-                ),
-                true,
-            );
-            count.set_widget_name("comment-reply-count");
-            count.set_margin_start(14);
-            count.set_margin_bottom(8);
-            count.set_visible(!expanded);
-            thread.append(&count);
-        }
-        details.set_reveal_child(expanded);
-        thread.append(&details);
-        self.content.append(&thread);
+        _ => delete_comment(ui, id),
     }
 }
 
@@ -454,199 +725,6 @@ pub(super) fn bookmark_row(ui: &Rc<Ui>, name: &str) -> gtk::Box {
     row
 }
 
-fn comment_message(
-    ui: &Rc<Ui>,
-    c: &model::Comment,
-    root: u32,
-    depth: usize,
-    writable: bool,
-    has_anchor: bool,
-    expanded: bool,
-) -> gtk::Box {
-    let message = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    message.set_widget_name(&format!("comment-{}", c.id));
-    message.set_margin_start((depth.min(2) * 6) as i32);
-    if depth > 0 {
-        let branch = gtk::DrawingArea::new();
-        branch.set_content_width(10);
-        branch.set_draw_func(|widget, cr, _, height| {
-            let color = widget.color();
-            cr.set_source_rgba(
-                color.red().into(),
-                color.green().into(),
-                color.blue().into(),
-                0.38,
-            );
-            cr.set_line_width(1.);
-            cr.move_to(2.5, 0.);
-            cr.line_to(2.5, 13.5_f64.min(f64::from(height)));
-            cr.curve_to(2.5, 16.5, 5., 16.5, 7.5, 16.5);
-            let _ = cr.stroke();
-            cr.arc(7.5, 16.5, 2., 0., std::f64::consts::TAU);
-            let _ = cr.fill();
-        });
-        message.append(&branch);
-    }
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    body.set_hexpand(true);
-    body.set_margin_start(6);
-    body.set_margin_end(6);
-    body.set_margin_top(8);
-    body.set_margin_bottom(8);
-    let summary = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    // Plain labels deliberately avoid interpreting document content as markup.
-    let heading = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let author = annotation_label(&c.author, false);
-    author.set_hexpand(true);
-    author.set_wrap(false);
-    author.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    author.add_css_class("heading");
-    if depth == 0 {
-        heading.append(&review_type_icon(ReviewKind::Comment));
-    }
-    heading.append(&author);
-    if let Ok(date) = glib::DateTime::from_iso8601(&c.date, None).and_then(|date| date.to_local()) {
-        let age =
-            glib::DateTime::now_local().map_or(0, |now| (now.to_unix() - date.to_unix()).max(0));
-        let day = 86400;
-        let (count, format) = if age >= 365 * day {
-            (age / (365 * day), wordcraft_gnome::t!("{count}Y"))
-        } else if age >= 30 * day {
-            (age / (30 * day), wordcraft_gnome::t!("{count}M"))
-        } else if age >= day {
-            (age / day, wordcraft_gnome::t!("{count}D"))
-        } else {
-            (age / 3600, wordcraft_gnome::t!("{count}H"))
-        };
-        let value = wordcraft_gnome::i18n::interpolate(format, &[("count", count.to_string())]);
-        let timestamp = gtk::Label::new(Some(&value));
-        timestamp.add_css_class("caption");
-        timestamp.add_css_class("dim-label");
-        if let Ok(full) = date.format("%x %X") {
-            timestamp.set_tooltip_text(Some(&full));
-        }
-        heading.append(&timestamp);
-    }
-    summary.append(&heading);
-    if c.resolved {
-        summary.append(&annotation_label(wordcraft_gnome::t!("Resolved"), true));
-    }
-    let text = annotation_label(&c.text, false);
-    text.add_css_class("comment-body");
-    if depth == 0 {
-        text.set_widget_name("comment-root-text");
-        if !expanded {
-            text.set_lines(2);
-            text.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        }
-    }
-    summary.append(&text);
-    let go = gtk::Button::new();
-    go.add_css_class("flat");
-    go.set_child(Some(&summary));
-    go.set_widget_name(&format!("comment-go-{}", c.id));
-    go.set_tooltip_text(Some(wordcraft_gnome::t!("Go to Comment")));
-    go.set_sensitive(has_anchor);
-    body.append(&go);
-    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-    let reply = gtk::Button::with_label(wordcraft_gnome::t!("Reply"));
-    reply.add_css_class("flat");
-    reply.set_sensitive(writable);
-    reply.set_widget_name(&format!("comment-reply-{}", c.id));
-    actions.append(&reply);
-    let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    spacer.set_hexpand(true);
-    actions.append(&spacer);
-    let menu = gtk::MenuButton::new();
-    menu.set_widget_name(&format!("comment-options-{}", c.id));
-    menu.set_icon_name("view-more-symbolic");
-    menu.add_css_class("flat");
-    accessible_name(&menu, wordcraft_gnome::t!("Comment Options"));
-    let items = gio::Menu::new();
-    let group = gio::SimpleActionGroup::new();
-    let identity = document_identity(ui);
-    let id = c.id;
-    for (name, label) in [
-        ("edit", wordcraft_gnome::t!("Edit Comment…")),
-        (
-            "resolve",
-            if c.resolved {
-                wordcraft_gnome::t!("Reopen Comment")
-            } else {
-                wordcraft_gnome::t!("Resolve Comment")
-            },
-        ),
-        ("delete", wordcraft_gnome::t!("Delete Comment…")),
-    ] {
-        if name == "resolve" && c.parent.is_some() {
-            continue;
-        }
-        let action = gio::SimpleAction::new(name, None);
-        action.set_enabled(writable);
-        let weak = Rc::downgrade(ui);
-        let resolved = c.resolved;
-        let expected = c.clone();
-        action.connect_activate(move |_, _| {
-            let Some(ui) = comment_target(&weak, identity, &expected) else {
-                return;
-            };
-            match name {
-                "edit" => {
-                    show_annotation_dialog(&ui, AnnotationEdit::Edit(id));
-                }
-                "resolve" => {
-                    tools_change(&ui, |s| model::resolve(s, id, !resolved));
-                }
-                _ => delete_comment(&ui, id),
-            }
-        });
-        group.add_action(&action);
-        items.append(Some(label), Some(&format!("annotation.{name}")));
-    }
-    menu.insert_action_group("annotation", Some(&group));
-    menu.set_menu_model(Some(&items));
-    actions.append(&menu);
-    if depth == 0 {
-        actions.set_widget_name("comment-root-actions");
-        actions.set_visible(expanded);
-    }
-    body.append(&actions);
-    message.append(&body);
-    let weak = Rc::downgrade(ui);
-    let expected = c.clone();
-    go.connect_clicked(move |_| {
-        if let Some(ui) = comment_target(&weak, identity, &expected) {
-            if let Some(panel) = ui.annotations.borrow().as_ref() {
-                panel.select_thread(Some(root));
-            }
-            annotation_navigate(&ui, |s| model::goto_comment(s, id));
-        }
-    });
-    let weak = Rc::downgrade(ui);
-    let expected = c.clone();
-    reply.connect_clicked(move |_| {
-        if let Some(ui) = comment_target(&weak, identity, &expected) {
-            compose_comment(&ui, Some(id));
-        }
-    });
-    message
-}
-
-// A retained comment card can outlive unrelated edits. Resolve its id against
-// current canonical comments, without weakening revision leases on dialogs.
-fn comment_target(
-    weak: &std::rc::Weak<Ui>,
-    identity: Option<(u64, u64)>,
-    expected: &model::Comment,
-) -> Option<Rc<Ui>> {
-    let ui = weak.upgrade().filter(|u| !u.closed.get())?;
-    let valid = ui.current.borrow().as_ref().is_some_and(|d| {
-        Some(d.session.document_id()) == identity.map(|i| i.0)
-            && model::comments(&d.session).contains(expected)
-    });
-    valid.then_some(ui)
-}
-
 pub(super) fn annotation_target(
     weak: &std::rc::Weak<Ui>,
     identity: Option<(u64, u64)>,
@@ -692,14 +770,16 @@ pub(super) fn install_annotations(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc
         document: Cell::new(None),
         rendered: RefCell::new(None),
         pending: Cell::new(false),
-        draft: RefCell::new(None),
+        page: RefCell::default(),
+        open: RefCell::default(),
+        drafts: RefCell::default(),
     });
     panel
 }
 
-pub(super) fn compose_comment(ui: &Rc<Ui>, parent: Option<u32>) {
+pub(super) fn compose_comment(ui: &Rc<Ui>) {
     let panel = ui.annotations.borrow().as_ref().cloned();
     if let Some(panel) = panel {
-        panel.compose(parent);
+        panel.compose();
     }
 }

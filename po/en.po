@@ -5092,3 +5092,15 @@ msgstr "Text Added"
 
 msgid "Text Changed"
 msgstr "Text Changed"
+
+msgid "Open Comment"
+msgstr "Open Comment"
+
+msgid "Write a Comment"
+msgstr "Write a Comment"
+
+msgid "1 reply"
+msgstr "1 reply"
+
+msgid "{count} replies"
+msgstr "{count} replies"

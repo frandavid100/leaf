@@ -79,8 +79,6 @@ mod color_chooser;
 use color_chooser::*;
 mod columns;
 use columns::*;
-mod comment_composer;
-use comment_composer::*;
 mod commands;
 use commands::*;
 mod context;

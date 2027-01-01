@@ -1,6 +1,10 @@
 msgid ""
 msgstr "Project-Id-Version: Leaf\nReport-Msgid-Bugs-To: https://github.com/frandavid100/leaf/issues\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
 
+#: src/gnome/annotations.rs:513
+msgid "1 reply"
+msgstr ""
+
 #: src/gnome/paragraph.rs:1077 src/gnome/paragraph_options.rs:417
 msgid "1.15 Lines"
 msgstr ""
@@ -41,11 +45,11 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
-#: src/assistant.rs:299 src/gnome/review.rs:433 src/review.rs:98
+#: src/assistant.rs:299 src/gnome/review.rs:394 src/review.rs:98
 msgid "Accept"
 msgstr ""
 
-#: src/gnome/review.rs:513
+#: src/gnome/review.rs:468
 msgid "Accept Changes"
 msgstr ""
 
@@ -53,7 +57,7 @@ msgstr ""
 msgid "Accept or reject the tracked changes first."
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:74 src/gnome/comment_composer.rs:73 src/gnome/word_lists.rs:208
+#: src/gnome/annotation_dialog.rs:74 src/gnome/word_lists.rs:208
 msgid "Add"
 msgstr ""
 
@@ -63,10 +67,6 @@ msgstr ""
 
 #: src/gnome/menus.rs:697
 msgid "Add Bookmark…"
-msgstr ""
-
-#: src/gnome/comment_composer.rs:45
-msgid "Add Comment"
 msgstr ""
 
 #: src/gnome/paragraph.rs:1323
@@ -113,7 +113,7 @@ msgstr ""
 msgid "Alignment: {value}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1043 src/gnome/paragraph.rs:1221 src/gnome/review.rs:485 src/gnome/table_borders.rs:259
+#: src/gnome/navigation.rs:1043 src/gnome/paragraph.rs:1221 src/gnome/review.rs:440 src/gnome/table_borders.rs:259
 msgid "All"
 msgstr ""
 
@@ -269,15 +269,15 @@ msgstr ""
 msgid "Ascending (A–Z)"
 msgstr ""
 
-#: src/gnome/assistant.rs:216
+#: src/gnome/assistant.rs:218
 msgid "Ask About the Document"
 msgstr ""
 
-#: src/gnome/assistant.rs:214
+#: src/gnome/assistant.rs:216
 msgid "Ask About the Selection"
 msgstr ""
 
-#: src/gnome/assistant.rs:370
+#: src/gnome/assistant.rs:369
 msgid "Ask or Request Changes"
 msgstr ""
 
@@ -343,10 +343,6 @@ msgstr ""
 
 #: src/gnome/context_clipboard.rs:84 src/gnome/diagnostics/workflows36.rs:360
 msgid "Back"
-msgstr ""
-
-#: src/gnome/assistant.rs:381 src/gnome/assistant.rs:382
-msgid "Back to Review"
 msgstr ""
 
 #: src/gnome/tables.rs:509
@@ -513,7 +509,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:135 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/disk_watch.rs:143 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:23 src/gnome/files.rs:92 src/gnome/files.rs:291 src/gnome/files.rs:421 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:433
+#: src/gnome/annotation_dialog.rs:70 src/gnome/close_group.rs:135 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/disk_watch.rs:143 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:23 src/gnome/files.rs:92 src/gnome/files.rs:291 src/gnome/files.rs:421 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:35 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:433
 msgid "Cancel"
 msgstr ""
 
@@ -605,7 +601,7 @@ msgstr ""
 msgid "Change List Level"
 msgstr ""
 
-#: src/gnome/review.rs:487
+#: src/gnome/review.rs:442
 msgid "Changes"
 msgstr ""
 
@@ -649,7 +645,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:295 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
+#: src/gnome/review.rs:296 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
 msgid "Checking…"
 msgstr ""
 
@@ -665,7 +661,7 @@ msgstr ""
 msgid "Choose Dictionary Folder…"
 msgstr ""
 
-#: src/gnome/review.rs:306
+#: src/gnome/review.rs:307
 msgid "Choose Suggest in the document menu to keep your changes for review"
 msgstr ""
 
@@ -857,27 +853,23 @@ msgstr ""
 msgid "Columns for the Selected Text"
 msgstr ""
 
-#: src/gnome/menus.rs:935 src/gnome/review.rs:20
+#: src/gnome/annotations.rs:168 src/gnome/annotations.rs:609 src/gnome/menus.rs:935 src/gnome/review.rs:21
 msgid "Comment"
 msgstr ""
 
-#: src/gnome/annotations.rs:672
+#: src/gnome/annotations.rs:750
 msgid "Comment Deleted"
 msgstr ""
 
-#: src/gnome/annotations.rs:564
-msgid "Comment Options"
-msgstr ""
-
-#: src/gnome/annotation_dialog.rs:98 src/gnome/comment_composer.rs:54
+#: src/gnome/annotation_dialog.rs:98
 msgid "Comment Text"
 msgstr ""
 
-#: src/gnome/annotations.rs:157 src/gnome/review.rs:488 src/losses.rs:77
+#: src/gnome/review.rs:443 src/losses.rs:77
 msgid "Comments"
 msgstr ""
 
-#: src/gnome/context.rs:431 src/gnome/diagnostics/annotations.rs:158 src/toolbar.rs:201
+#: src/gnome/context.rs:431 src/gnome/diagnostics/annotations.rs:194 src/toolbar.rs:201
 msgid "Comment…"
 msgstr ""
 
@@ -937,10 +929,6 @@ msgstr ""
 msgid "Contrast (%)"
 msgstr ""
 
-#: src/gnome/assistant.rs:422 src/gnome/assistant.rs:423
-msgid "Conversation Options"
-msgstr ""
-
 #: src/gnome/menus.rs:665
 msgid "Convert Endnotes to Footnotes"
 msgstr ""
@@ -965,7 +953,7 @@ msgstr ""
 msgid "Copy Options"
 msgstr ""
 
-#: src/gnome/review.rs:14
+#: src/gnome/review.rs:15
 msgid "Correction"
 msgstr ""
 
@@ -973,7 +961,7 @@ msgstr ""
 msgid "Correction Options"
 msgstr ""
 
-#: src/gnome/review.rs:486
+#: src/gnome/review.rs:441
 msgid "Corrections"
 msgstr ""
 
@@ -981,7 +969,7 @@ msgstr ""
 msgid "Corrections While Typing"
 msgstr ""
 
-#: src/gnome/review.rs:316
+#: src/gnome/review.rs:317
 msgid "Corrections, tracked changes and comments appear here"
 msgstr ""
 
@@ -1237,7 +1225,7 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: src/gnome/annotations.rs:429
+#: src/gnome/annotations.rs:700
 msgid "Delete Bookmark"
 msgstr ""
 
@@ -1253,11 +1241,11 @@ msgstr ""
 msgid "Delete Columns"
 msgstr ""
 
-#: src/gnome/annotations.rs:579
+#: src/gnome/annotations.rs:581
 msgid "Delete Comment…"
 msgstr ""
 
-#: src/gnome/assistant.rs:426
+#: src/gnome/assistant.rs:391
 msgid "Delete Conversation"
 msgstr ""
 
@@ -1303,10 +1291,6 @@ msgstr ""
 
 #: src/gnome/word_lists.rs:52
 msgid "Delete “{word}”"
-msgstr ""
-
-#: src/gnome/review.rs:353
-msgid "Deletion"
 msgstr ""
 
 #: src/gnome/table_data.rs:86
@@ -1441,7 +1425,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:122 src/gnome/assistant.rs:358 src/gnome/files.rs:575 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:122 src/gnome/assistant.rs:357 src/gnome/files.rs:575 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -1577,7 +1561,7 @@ msgstr ""
 msgid "Edit Comment"
 msgstr ""
 
-#: src/gnome/annotations.rs:570
+#: src/gnome/annotations.rs:580
 msgid "Edit Comment…"
 msgstr ""
 
@@ -1709,7 +1693,7 @@ msgstr ""
 msgid "Enter and confirm a height to apply this rule."
 msgstr ""
 
-#: src/annotations.rs:202
+#: src/annotations.rs:251
 msgid "Enter some comment text."
 msgstr ""
 
@@ -1993,7 +1977,7 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
-#: src/gnome/format_bar.rs:1292 src/gnome/menus.rs:893 src/gnome/review.rs:357
+#: src/gnome/format_bar.rs:1292 src/gnome/menus.rs:893 src/gnome/review.rs:345
 msgid "Formatting"
 msgstr ""
 
@@ -2037,12 +2021,8 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: src/gnome/review.rs:408
+#: src/gnome/review.rs:372
 msgid "Go to Change"
-msgstr ""
-
-#: src/gnome/annotations.rs:548
-msgid "Go to Comment"
 msgstr ""
 
 #: src/gnome/menus.rs:650
@@ -2055,10 +2035,6 @@ msgstr ""
 
 #: src/gnome/menus.rs:763
 msgid "Go to Page…"
-msgstr ""
-
-#: src/gnome/assistant.rs:409
-msgid "Go to the Text"
 msgstr ""
 
 #: src/gnome/spellcheck.rs:404
@@ -2373,7 +2349,7 @@ msgstr ""
 msgid "Inline images move with the text automatically."
 msgstr ""
 
-#: src/gnome/context.rs:549 src/gnome/diagnostics/annotations.rs:157 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:922 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
+#: src/gnome/context.rs:549 src/gnome/diagnostics/annotations.rs:193 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:922 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
 msgid "Insert"
 msgstr ""
 
@@ -2479,10 +2455,6 @@ msgstr ""
 
 #: src/gnome/insert_text.rs:55
 msgid "Inserted as text that does not change. For a date that updates itself, use Automatic Fields."
-msgstr ""
-
-#: src/gnome/review.rs:352
-msgid "Insertion"
 msgstr ""
 
 #: src/gnome/paragraph.rs:1223 src/gnome/table_borders.rs:261
@@ -2809,7 +2781,7 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
-#: src/gnome/review.rs:531
+#: src/gnome/review.rs:486
 msgid "Mark Changes in Text"
 msgstr ""
 
@@ -2929,11 +2901,11 @@ msgstr ""
 msgid "Move with Text"
 msgstr ""
 
-#: src/gnome/review.rs:355
+#: src/gnome/review.rs:343
 msgid "Moved From"
 msgstr ""
 
-#: src/gnome/review.rs:356
+#: src/gnome/review.rs:344
 msgid "Moved To"
 msgstr ""
 
@@ -2965,7 +2937,7 @@ msgstr ""
 msgid "Navigation"
 msgstr ""
 
-#: src/history.rs:398
+#: src/gnome/annotations.rs:358 src/history.rs:398
 msgid "New Comment"
 msgstr ""
 
@@ -3033,11 +3005,11 @@ msgstr ""
 msgid "No Closed Tabs to Reopen"
 msgstr ""
 
-#: src/gnome/annotations.rs:164 src/gnome/review.rs:311
+#: src/gnome/review.rs:312
 msgid "No Comments"
 msgstr ""
 
-#: src/gnome/review.rs:299
+#: src/gnome/review.rs:300
 msgid "No Corrections"
 msgstr ""
 
@@ -3077,7 +3049,7 @@ msgstr ""
 msgid "No Styles Found"
 msgstr ""
 
-#: src/gnome/review.rs:305
+#: src/gnome/review.rs:306
 msgid "No Tracked Changes"
 msgstr ""
 
@@ -3157,7 +3129,7 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
-#: src/gnome/review.rs:315
+#: src/gnome/review.rs:316
 msgid "Nothing to Review"
 msgstr ""
 
@@ -3225,11 +3197,15 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
+#: src/gnome/annotations.rs:190
+msgid "Open Comment"
+msgstr ""
+
 #: src/gnome/file_actions.rs:274
 msgid "Open Containing Folder"
 msgstr ""
 
-#: src/gnome/assistant.rs:513
+#: src/gnome/assistant.rs:452
 msgid "Open Conversation"
 msgstr ""
 
@@ -3361,7 +3337,7 @@ msgstr ""
 msgid "Page setup of some sections"
 msgstr ""
 
-#: src/gnome/assistant.rs:530
+#: src/gnome/annotations.rs:537
 msgid "Page {number}"
 msgstr ""
 
@@ -3385,7 +3361,7 @@ msgstr ""
 msgid "Paragraph"
 msgstr ""
 
-#: src/gnome/review.rs:390
+#: src/gnome/review.rs:353
 msgid "Paragraph Break"
 msgstr ""
 
@@ -3661,11 +3637,11 @@ msgstr ""
 msgid "Regular Expressions"
 msgstr ""
 
-#: src/assistant.rs:301 src/gnome/review.rs:434 src/review.rs:100
+#: src/assistant.rs:301 src/gnome/review.rs:394 src/review.rs:100
 msgid "Reject"
 msgstr ""
 
-#: src/gnome/review.rs:514
+#: src/gnome/review.rs:469
 msgid "Reject Changes"
 msgstr ""
 
@@ -3733,10 +3709,6 @@ msgstr ""
 msgid "Reopen Closed Tab"
 msgstr ""
 
-#: src/gnome/annotations.rs:574
-msgid "Reopen Comment"
-msgstr ""
-
 #: src/gnome/menus.rs:863
 msgid "Repeat"
 msgstr ""
@@ -3797,24 +3769,12 @@ msgstr ""
 msgid "Replace With"
 msgstr ""
 
-#: src/gnome/review.rs:354
-msgid "Replacement"
-msgstr ""
-
 #: src/gnome/document_fonts.rs:164
 msgid "Replacement Font"
 msgstr ""
 
-#: src/gnome/annotations.rs:358 src/gnome/assistant.rs:284
-msgid "Replies: {count}"
-msgstr ""
-
-#: src/gnome/annotations.rs:552
+#: src/gnome/annotations.rs:614
 msgid "Reply"
-msgstr ""
-
-#: src/gnome/comment_composer.rs:43
-msgid "Reply to Comment"
 msgstr ""
 
 #: src/gnome/paragraph.rs:1342 src/gnome/paragraph_options.rs:611 src/toolbar.rs:112
@@ -3829,11 +3789,7 @@ msgstr ""
 msgid "Resolve"
 msgstr ""
 
-#: src/gnome/annotations.rs:576
-msgid "Resolve Comment"
-msgstr ""
-
-#: src/gnome/annotations.rs:532
+#: src/gnome/annotations.rs:175
 msgid "Resolved"
 msgstr ""
 
@@ -3865,11 +3821,11 @@ msgstr ""
 msgid "Restore Original Size"
 msgstr ""
 
-#: src/gnome/annotations.rs:155 src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:42 src/gnome/review.rs:321 src/gnome/tab.rs:234 src/gnome/tab.rs:236
+#: src/gnome/diagnostics/navigation131.rs:93 src/gnome/diagnostics/review29.rs:35 src/gnome/document_properties_dialog.rs:463 src/gnome/navigation.rs:42 src/gnome/review.rs:322 src/gnome/tab.rs:234 src/gnome/tab.rs:236
 msgid "Review"
 msgstr ""
 
-#: src/gnome/review.rs:495
+#: src/gnome/review.rs:450
 msgid "Review Filter"
 msgstr ""
 
@@ -4253,7 +4209,7 @@ msgstr ""
 msgid "Select only numbered or only unnumbered paragraphs. Numbering that comes from a heading style is changed in Customize List."
 msgstr ""
 
-#: src/gnome/annotations.rs:165 src/gnome/review.rs:312
+#: src/gnome/review.rs:313
 msgid "Select some text and press Ctrl+Alt+M to add one"
 msgstr ""
 
@@ -4529,7 +4485,7 @@ msgstr ""
 msgid "Spelling and Grammar"
 msgstr ""
 
-#: src/gnome/review.rs:300
+#: src/gnome/review.rs:301
 msgid "Spelling and grammar mistakes appear here, in the languages that Leaf can check"
 msgstr ""
 
@@ -4801,7 +4757,7 @@ msgstr ""
 msgid "Text Above and Below"
 msgstr ""
 
-#: src/gnome/assistant.rs:613
+#: src/gnome/assistant.rs:550 src/gnome/review.rs:340
 msgid "Text Added"
 msgstr ""
 
@@ -4825,7 +4781,7 @@ msgstr ""
 msgid "Text Box or Shape"
 msgstr ""
 
-#: src/gnome/assistant.rs:615
+#: src/gnome/assistant.rs:552 src/gnome/review.rs:342
 msgid "Text Changed"
 msgstr ""
 
@@ -4857,7 +4813,7 @@ msgstr ""
 msgid "Text Position"
 msgstr ""
 
-#: src/gnome/assistant.rs:611
+#: src/gnome/assistant.rs:548 src/gnome/review.rs:341
 msgid "Text Removed"
 msgstr ""
 
@@ -4965,7 +4921,7 @@ msgstr ""
 msgid "The document has changed; start the ruler gesture again."
 msgstr ""
 
-#: src/assistant.rs:110 src/gnome/annotations.rs:656 src/gnome/comment_composer.rs:114
+#: src/assistant.rs:110 src/gnome/annotations.rs:398 src/gnome/annotations.rs:734
 msgid "The document has changed; try again."
 msgstr ""
 
@@ -5217,7 +5173,7 @@ msgstr ""
 msgid "This Section"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:32 src/gnome/comment_composer.rs:23
+#: src/gnome/annotation_dialog.rs:32 src/gnome/annotations.rs:240
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
@@ -5325,7 +5281,7 @@ msgstr ""
 msgid "Track Changes"
 msgstr ""
 
-#: src/gnome/review.rs:18
+#: src/gnome/review.rs:19 src/gnome/review.rs:361
 msgid "Tracked Change"
 msgstr ""
 
@@ -5361,7 +5317,7 @@ msgstr ""
 msgid "Turn off change tracking before replacing document fonts."
 msgstr ""
 
-#: src/gnome/review.rs:537
+#: src/gnome/review.rs:492
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr ""
 
@@ -5421,7 +5377,7 @@ msgstr ""
 msgid "UnicodeMath: (a+b)/(c+d), x^2, x_1, √(x). Use ordinary Unicode symbols; this is not a LaTeX editor."
 msgstr ""
 
-#: src/gnome/review.rs:366
+#: src/gnome/annotations.rs:504 src/gnome/review.rs:363
 msgid "Unknown Author"
 msgstr ""
 
@@ -5609,7 +5565,7 @@ msgstr ""
 msgid "Word Document (.docx)"
 msgstr ""
 
-#: src/annotations.rs:236
+#: src/annotations.rs:285
 msgid "Word documents can't have comments here. Add it in the text."
 msgstr ""
 
@@ -5631,6 +5587,10 @@ msgstr ""
 
 #: src/gnome/word_count.rs:128
 msgid "Words: {total}"
+msgstr ""
+
+#: src/gnome/annotations.rs:360
+msgid "Write a Comment"
 msgstr ""
 
 #: src/proofing.rs:211
@@ -5717,28 +5677,12 @@ msgstr ""
 msgid "{count} fonts are not installed. Similar ones are shown."
 msgstr ""
 
-#: src/gnome/annotations.rs:517
-msgid "{count}D"
-msgstr ""
-
-#: src/gnome/annotations.rs:519
-msgid "{count}H"
-msgstr ""
-
 #: src/gnome/annotations.rs:515
-msgid "{count}M"
-msgstr ""
-
-#: src/gnome/annotations.rs:513
-msgid "{count}Y"
+msgid "{count} replies"
 msgstr ""
 
 #: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:838
 msgid "{current} of {total}"
-msgstr ""
-
-#: src/gnome/review.rs:360
-msgid "{kind} — {author}"
 msgstr ""
 
 #: src/gnome/adaptive.rs:232 src/gnome/adaptive.rs:248 src/gnome/list_options.rs:370 src/gnome/paragraph.rs:551 src/gnome/paragraph.rs:653 src/gnome/text_palette.rs:760
@@ -5769,7 +5713,7 @@ msgstr ""
 msgid "“{name}” is protected."
 msgstr ""
 
-#: src/gnome/assistant.rs:360
+#: src/gnome/annotations.rs:525 src/gnome/assistant.rs:359
 msgid "“{text}”"
 msgstr ""
 

@@ -5,11 +5,12 @@ use super::*;
 use posy_ui::{
     Assistant,
     assistant::{Composer, Decision, Proposal},
-    assistant_settings,
+    assistant_settings, cards,
     conversation::{
         Answered, Conversation, Document,
         posy_ai::{Account, Call, Tool},
     },
+    thread::Header,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -129,7 +130,8 @@ struct Talk {
     conversation: Conversation,
     chat: Rc<Assistant>,
     view: gtk::Box,
-    place: gtk::Label,
+    name: String,
+    head: Header,
     card: gtk::Box,
     replies: gtk::Label,
 }
@@ -239,8 +241,7 @@ impl AssistantPanel {
     fn open(self: &Rc<Self>, talk: &Rc<Talk>, go: bool) {
         let Some(ui) = self.ui.upgrade() else { return };
         self.open.replace(Some(talk.clone()));
-        talk.place.set_text(&talk.about.place(&ui));
-        talk.place.set_visible(!talk.place.text().is_empty());
+        talk.head.set(&talk.name, &talk.about.place(&ui));
         self.page.set_child(Some(&talk.view));
         ui.navigation_pages.set_visible_child_name("assistant");
         if go {
@@ -280,10 +281,8 @@ impl AssistantPanel {
             .iter()
             .map(|talk| {
                 let count = talk.conversation.replies();
-                talk.replies.set_text(&wordcraft_gnome::i18n::interpolate(
-                    wordcraft_gnome::t!("Replies: {count}"),
-                    &[("count", count.to_string())],
-                ));
+                talk.replies.set_text(&reply_count(count));
+                talk.replies.set_visible(count > 0);
                 let at = talk.about.passage.now(&d.session).start();
                 (at, talk.card.clone().upcast())
             })
@@ -370,63 +369,29 @@ impl Talk {
         chat.set_hint(wordcraft_gnome::t!("Ask or Request Changes"));
         let conversation = Conversation::new(&chat, account, Reader(about.clone()));
 
-        let head = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        head.set_margin_start(6);
-        head.set_margin_end(6);
-        head.set_margin_bottom(4);
-        let back = gtk::Button::from_icon_name("go-previous-symbolic");
-        back.add_css_class("flat");
-        back.set_valign(gtk::Align::Center);
-        back.set_widget_name("assistant-back");
-        back.set_tooltip_text(Some(wordcraft_gnome::t!("Back to Review")));
-        accessible_name(&back, wordcraft_gnome::t!("Back to Review"));
+        let head = Header::new();
+        head.back.set_widget_name("assistant-back");
         let weak = Rc::downgrade(panel);
-        back.connect_clicked(move |_| {
+        head.back.connect_clicked(move |_| {
             if let Some(panel) = weak.upgrade() {
                 panel.back();
                 panel.field.focus();
             }
         });
-        head.append(&back);
-        let names = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        names.set_valign(gtk::Align::Center);
-        let label = gtk::Label::new(Some(&name));
-        label.set_xalign(0.);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        label.add_css_class("heading");
-        names.append(&label);
-        let place = gtk::Label::new(None);
-        place.set_xalign(0.);
-        place.add_css_class("dim-label");
-        place.add_css_class("caption");
-        names.append(&place);
-        let go = gtk::Button::new();
-        go.add_css_class("flat");
-        go.add_css_class("assistant-place");
-        go.set_hexpand(true);
-        go.set_child(Some(&names));
-        go.set_widget_name("assistant-go");
-        go.set_tooltip_text(Some(wordcraft_gnome::t!("Go to the Text")));
+        head.go.set_widget_name("assistant-go");
         let (weak, shown) = (Rc::downgrade(ui), about.clone());
-        go.connect_clicked(move |_| {
+        head.go.connect_clicked(move |_| {
             if let Some(ui) = weak.upgrade() {
                 shown.show(&ui);
             }
         });
-        head.append(&go);
-        let menu = gtk::MenuButton::new();
-        menu.set_icon_name("view-more-symbolic");
-        menu.add_css_class("flat");
-        menu.set_valign(gtk::Align::Center);
-        menu.set_widget_name("assistant-options");
-        menu.set_tooltip_text(Some(wordcraft_gnome::t!("Conversation Options")));
-        accessible_name(&menu, wordcraft_gnome::t!("Conversation Options"));
+        head.more.set_widget_name("assistant-options");
         let items = gio::Menu::new();
         items.append(
             Some(wordcraft_gnome::t!("Delete Conversation")),
             Some("conversation.delete"),
         );
-        menu.set_menu_model(Some(&items));
+        head.more.set_menu_model(Some(&items));
         let group = gio::SimpleActionGroup::new();
         let delete = gio::SimpleAction::new("delete", None);
         let weak = Rc::downgrade(panel);
@@ -440,36 +405,33 @@ impl Talk {
             });
         });
         group.add_action(&delete);
-        head.append(&menu);
         let view = gtk::Box::new(gtk::Orientation::Vertical, 0);
         view.insert_action_group("conversation", Some(&group));
-        view.append(&head);
+        view.append(&head.root);
         view.append(&chat.root);
 
-        let (card, replies) = card(number, said, &name);
+        let (card, go, replies) = card(number, said, &name);
         let weak = Rc::downgrade(panel);
-        card.first_child()
-            .and_downcast::<gtk::Button>()
-            .unwrap()
-            .connect_clicked(move |_| {
-                let Some(panel) = weak.upgrade() else { return };
-                let talk = panel
-                    .talks
-                    .borrow()
-                    .iter()
-                    .find(|t| t.number == number)
-                    .cloned();
-                if let Some(talk) = talk {
-                    panel.open(&talk, true);
-                }
-            });
+        go.connect_clicked(move |_| {
+            let Some(panel) = weak.upgrade() else { return };
+            let talk = panel
+                .talks
+                .borrow()
+                .iter()
+                .find(|t| t.number == number)
+                .cloned();
+            if let Some(talk) = talk {
+                panel.open(&talk, true);
+            }
+        });
         Rc::new(Self {
             number,
             about,
             conversation,
             chat,
             view,
-            place,
+            name,
+            head,
             card,
             replies,
         })
@@ -477,42 +439,23 @@ impl Talk {
 }
 
 /// A conversation in Review's list: like a comment, with the assistant as its author.
-fn card(number: usize, said: &str, about: &str) -> (gtk::Box, gtk::Label) {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+fn card(number: usize, said: &str, about: &str) -> (gtk::Box, gtk::Button, gtk::Label) {
+    let (card, go) = cards::card(&cards::Card {
+        icon: "posy-assistant-symbolic",
+        kind: "",
+        title: model::author(),
+        text: said,
+        // The count comes later: the card is made with the question.
+        details: &[about, " "],
+    });
     card.set_widget_name(&format!("assistant-talk-{number}"));
-    card.add_css_class("comment-thread");
-    card.set_overflow(gtk::Overflow::Hidden);
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    head.append(&gtk::Image::from_icon_name("posy-assistant-symbolic"));
-    let line = |text: &str, classes: &[&str], lines: i32| {
-        let label = gtk::Label::new(Some(text));
-        label.set_xalign(0.);
-        label.set_wrap(true);
-        label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-        label.set_max_width_chars(1);
-        label.set_hexpand(true);
-        label.set_lines(lines);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        label.set_css_classes(classes);
-        label
-    };
-    head.append(&line(model::author(), &["heading"], 1));
-    body.append(&head);
-    body.append(&line(said, &["comment-body"], 3));
-    body.append(&line(about, &["comment-body", "dim-label"], 1));
-    let replies = line("", &["comment-body", "dim-label"], 1);
-    body.append(&replies);
-    let open = gtk::Button::new();
-    open.add_css_class("flat");
-    open.set_child(Some(&body));
-    open.set_margin_top(6);
-    open.set_margin_bottom(6);
-    open.set_margin_start(6);
-    open.set_margin_end(6);
-    open.set_tooltip_text(Some(wordcraft_gnome::t!("Open Conversation")));
-    card.append(&open);
-    (card, replies)
+    go.set_tooltip_text(Some(wordcraft_gnome::t!("Open Conversation")));
+    let replies = go
+        .child()
+        .and_then(|body| body.last_child())
+        .and_downcast()
+        .unwrap();
+    (card, go, replies)
 }
 
 impl About {
@@ -521,15 +464,9 @@ impl About {
             return String::new();
         }
         let mut current = ui.current.borrow_mut();
-        let page = current.as_mut().and_then(|d| {
+        current.as_mut().map_or_else(String::new, |d| {
             let at = self.passage.now(&d.session).start();
-            d.session.layout().page_of(&at)
-        });
-        page.map_or_else(String::new, |page| {
-            wordcraft_gnome::i18n::interpolate(
-                wordcraft_gnome::t!("Page {number}"),
-                &[("number", (page + 1).to_string())],
-            )
+            page_name(&mut d.session, &at)
         })
     }
     /// Select what the conversation is about. The keyboard stays in the conversation.

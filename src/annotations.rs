@@ -197,6 +197,55 @@ pub fn goto_comment(session: &mut Session, id: u32) -> Result<(), String> {
     crate::selection::select_range(session, &anchor, &end)
 }
 
+/// The words a comment is about, on one line. Empty when it marks a place without text.
+pub fn comment_quote(session: &Session, comment: &Comment) -> String {
+    let Some(at) = &comment.anchor else {
+        return String::new();
+    };
+    let Some(p) = session.doc.para(at.story, &at.path) else {
+        return String::new();
+    };
+    let end = p
+        .objects_with_offsets()
+        .find_map(|(off, o)| {
+            matches!(o, InlineObject::CommentEnd { id } if *id == comment.id).then_some(off)
+        })
+        .unwrap_or(p.text.len());
+    quote(p.text.get(at.off..end).unwrap_or_default())
+}
+
+/// The words selected for a new comment, as the comment will show them.
+pub fn selection_quote(session: &Session) -> String {
+    quote(&session.selected_text())
+}
+
+fn quote(text: &str) -> String {
+    text.replace(wordcraft_doc::para::OBJ, "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A thread in the order it is read: the comment and every reply below it.
+pub fn thread(list: &[Comment], root: u32) -> Vec<Comment> {
+    let mut seen = std::collections::HashSet::new();
+    let mut stack = vec![root];
+    let mut thread = Vec::new();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        thread.extend(list.iter().find(|c| c.id == id).cloned());
+        stack.extend(
+            list.iter()
+                .rev()
+                .filter(|c| c.parent == Some(id))
+                .map(|c| c.id),
+        );
+    }
+    thread
+}
+
 fn nonempty(text: &str) -> Result<(), String> {
     if text.trim().is_empty() {
         Err(wordcraft_gnome::t!("Enter some comment text.").into())

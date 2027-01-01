@@ -298,7 +298,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     });
     window_action(host, "insert-comment", |h| {
         if let Some(ui) = selected_ui(h) {
-            compose_comment(&ui, None);
+            compose_comment(&ui);
         }
     });
     window_action(host, "insert-header", |h| {
