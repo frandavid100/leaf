@@ -18,7 +18,8 @@ Certification Kit.
   Partner Center. They are public and must match exactly. "Leaf" was taken in the Store, so
   the program is listed there as "Leaf Documents".
 - Store versions are four numbers that always grow: alpha.49-windows.1 is 1.0.491.0 and
-  beta.1-windows.1 is 1.0.10011.0. A final version still needs its own rule.
+  beta.1-windows.1 is 1.0.10011.0. Release candidates add 20000 and final versions 30000, so 0.1.0
+  is 1.0.30001.0 and 0.1.1 is 1.0.30011.0. Version 0.2 will need its own rule.
 - Preferences and recovery copies are kept in the private folder of the package
   (`%LOCALAPPDATA%\Packages\…\LocalCache`). Windows deletes them when Leaf is
   uninstalled. Downloaded fonts stay where the system font viewer can open them. Documents are never moved or deleted.
