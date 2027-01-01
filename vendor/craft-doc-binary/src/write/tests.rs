@@ -62,6 +62,7 @@ fn character_formatting_round_trips() {
     fmt(&mut p, 36, 39, &|c| {
         c.strike = Some(true);
         c.small_caps = Some(true);
+        (c.outline, c.shadow, c.engrave) = (Some(true), Some(true), Some(true));
     });
     let r = round(&doc_of(vec![p.clone()]));
     let q = r.body[0].as_para().unwrap();
@@ -72,6 +73,7 @@ fn character_formatting_round_trips() {
     assert_eq!(at(12).underline, Some(Underline::Double));
     assert_eq!(at(18).color, Some(TextColor::Rgb(craft_wordmodel::Rgb(0xC0, 0x10, 0x20))));
     assert_eq!(at(22).size, Some(18.5));
+    assert_eq!((at(36).outline, at(36).shadow, at(36).engrave), (Some(true), Some(true), Some(true)));
     assert_eq!(at(26).font.as_deref(), Some("Georgia"));
     assert_eq!(at(36).strike, Some(true));
     assert_eq!(at(36).small_caps, Some(true));
@@ -90,6 +92,8 @@ fn paragraph_formatting_round_trips() {
     p.props.line_spacing = Some(LineSpacing::Multiple(1.5));
     p.props.keep_next = Some(true);
     p.props.page_break_before = Some(true);
+    p.props.box_shadow = Some(true);
+    p.props.text_alignment = Some(craft_wordmodel::props::TextAlignment::Center);
     p.props.tabs = Some(vec![TabStop { pos: 72.0, align: TabAlign::Right, leader: TabLeader::Dot }]);
     p.props.borders = Some(Borders {
         bottom: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(craft_wordmodel::Rgb(0, 0, 255)), space: 1.0 }),
@@ -100,6 +104,8 @@ fn paragraph_formatting_round_trips() {
     let r = round(&doc_of(vec![p.clone(), exact]));
     let q = &r.body[0].as_para().unwrap().props;
     assert_eq!(q.align, Some(Align::Center));
+    assert_eq!(q.box_shadow, Some(true));
+    assert_eq!(q.text_alignment, p.props.text_alignment);
     assert_eq!(q.indent_left, Some(36.0));
     assert_eq!(q.indent_right, Some(18.0));
     assert_eq!(q.indent_first, Some(-9.0));
@@ -856,5 +862,29 @@ fn section_page_numbers_survive_public_write_read() {
         assert_eq!(first.page_num_format, craft_wordmodel::section::NumFormat::LowerRoman);
         assert_eq!(reopened.last_section.page_num_start, None, "the last section still continues");
         assert_eq!(reopened.last_section.page_num_format, craft_wordmodel::section::NumFormat::UpperLetter);
+    }
+}
+
+/// Page borders keep their lines, the pages they are on and where they are measured from.
+#[test]
+fn page_borders_round_trip() {
+    use craft_wordmodel::section::{PageBorderPages, PageBorderPlace};
+    let line = Border { style: BorderStyle::Double, width: 1.5, color: Some(craft_wordmodel::Rgb(0, 0, 255)), space: 24.0 };
+    for (from_text, pages) in [(false, PageBorderPages::All), (true, PageBorderPages::First), (false, PageBorderPages::NotFirst)] {
+        let mut d = doc_of(vec![para("x")]);
+        d.last_section.page_borders = Some(Borders { top: Some(line), right: Some(line), ..Default::default() });
+        d.last_section.page_border_place = PageBorderPlace { from_text, pages, shadow: from_text, behind: from_text };
+        let s = round(&d).last_section;
+        assert_eq!((s.page_borders, s.page_border_place), (d.last_section.page_borders, d.last_section.page_border_place));
+    }
+}
+
+/// A section left open to editing in a form stays open; the others say nothing.
+#[test]
+fn a_section_open_in_a_form_stays_open() {
+    for prot in [Some(false), None] {
+        let mut d = doc_of(vec![para("x")]);
+        d.last_section.form_prot = prot;
+        assert_eq!(round(&d).last_section.form_prot, prot);
     }
 }

@@ -426,6 +426,23 @@ craft-docx, on top of all the others. In DOC files it reads:
 Its writer writes the same. In craft-docx, a frame without size or place cancels the one of the style
 (`without_frame`), and VML gradients have their direction and shades (`mso_gradient`).
 
+### Page borders, text over links and table rows
+
+[craft-libs-0.22-borders-and-links.patch](craft-libs-0.22-borders-and-links.patch) changes craft-doc-binary,
+craft-docx and craft-wordmodel, on top of all the others; it goes with two engine commits (page borders, and
+hyperlinks): change them together.
+
+- Page borders keep where they are measured from, the pages they are on and whether they lie behind the
+  text, and the document whether they surround the header and footer. Saving always said "from the text",
+  which moved them in Word. DOC files have them too.
+- The shadow of a paragraph's box, and in DOC files outline, shadow and relief of the letters and the
+  alignment of the text in its line.
+- The text shown over a link written as a field (`hyperlink_field`), in DOCX and DOC.
+- Text boxes that don't wrap their text (`no_wrap`), and the sections of a DOC that stay open in a form.
+- Tables of DOC files: the preferred width and whether the columns fit their text, and rows whose edges
+  differ by a little, or that go past the others, stay in their column (`align_rows`). A bullet keeps the
+  character of its own symbol font.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

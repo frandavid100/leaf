@@ -7,6 +7,8 @@ use craft_wordmodel::table::{Cell, Table};
 
 use super::grpprl::{Grpprl, brc, brc80, shd, twips};
 
+use crate::table::{T_AUTOFIT, T_TABLE_WIDTH};
+
 const T_JC90: u16 = 0x5400;
 const T_JC: u16 = 0x548A;
 const T_DXA_LEFT: u16 = 0x9601;
@@ -20,7 +22,6 @@ const T_DEF_TABLE: u16 = 0xD608;
 const T_DEF_TABLE_SHD: [u16; 3] = [0xD612, 0xD616, 0xD60C];
 const T_TABLE_BORDERS: u16 = 0xD613;
 const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
-const T_TABLE_WIDTH: u16 = 0xF614;
 const T_VERT_MERGE: u16 = 0xD62B;
 const T_VERT_ALIGN: u16 = 0xD62C;
 const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
@@ -80,6 +81,10 @@ pub(crate) fn row_end(t: &Table, ri: usize, style_borders: Option<Borders>) -> G
         let mut op = vec![3u8];
         op.extend_from_slice(&(twips(w.max(0.0)) as u16).to_le_bytes());
         g.raw(T_TABLE_WIDTH, &op);
+    }
+
+    if !tp.fixed {
+        g.u8(T_AUTOFIT, 1);
     }
 
     // Row height and flags.

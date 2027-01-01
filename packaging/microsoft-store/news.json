@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-beta.3",
-  "en": "Saving no longer loses the text of some boxes with pictures, or the comments and some notes of older Word files (.doc), as beta 2 could.\nIf another program changes the open file, Leaf asks before writing over it.\nPages, tables and drawings look closer to Word in many documents.\nHome shows your recent documents, and long tables are faster.",
-  "es": "Guardar ya no pierde el texto de algunos cuadros con imágenes, ni los comentarios y algunas notas de los archivos antiguos de Word (.doc), como podía pasar en la beta 2.\nSi otro programa cambia el archivo abierto, Leaf pregunta antes de escribir encima.\nLas páginas, las tablas y los dibujos se parecen más a los de Word en muchos documentos.\nInicio muestra tus documentos recientes, y las tablas largas van más rápido."
+  "version": "0.1.0-beta.4",
+  "en": "Older Word files (.doc) keep the lines of their tables, highlighting, lists, notes and form fields.\nSaving a .docx file keeps its page borders, the text shown over links and the shadow of boxes.\nShaded text no longer covers the table beside it.\nLeaf's icon is larger.",
+  "es": "Los archivos antiguos de Word (.doc) conservan las líneas de sus tablas, el resaltado, las listas, las notas y los campos de formulario.\nGuardar un .docx conserva los bordes de página, el texto que aparece sobre los enlaces y la sombra de los cuadros.\nEl texto sombreado ya no tapa la tabla que tiene al lado.\nEl icono de Leaf es más grande."
 }
