@@ -109,7 +109,7 @@ msgstr ""
 msgid "Alignment: {value}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1102 src/gnome/paragraph.rs:1222 src/gnome/review.rs:475 src/gnome/table_borders.rs:259
+#: src/gnome/navigation.rs:1045 src/gnome/paragraph.rs:1222 src/gnome/review.rs:475 src/gnome/table_borders.rs:259
 msgid "All"
 msgstr ""
 
@@ -305,7 +305,7 @@ msgstr ""
 msgid "Automatic Color"
 msgstr ""
 
-#: src/gnome/menus.rs:699 src/gnome/navigation.rs:1113 src/navigation.rs:329 src/toolbar.rs:340
+#: src/gnome/menus.rs:699 src/gnome/navigation.rs:1056 src/navigation.rs:329 src/toolbar.rs:340
 msgid "Automatic Fields"
 msgstr ""
 
@@ -405,7 +405,7 @@ msgstr ""
 msgid "Bookmark Name"
 msgstr ""
 
-#: src/gnome/navigation.rs:1104 src/losses.rs:76
+#: src/gnome/navigation.rs:1047 src/losses.rs:76
 msgid "Bookmarks"
 msgstr ""
 
@@ -513,7 +513,7 @@ msgstr ""
 msgid "Caption"
 msgstr ""
 
-#: src/gnome/navigation.rs:1108
+#: src/gnome/navigation.rs:1051
 msgid "Captions"
 msgstr ""
 
@@ -765,11 +765,11 @@ msgstr ""
 msgid "Close Tab"
 msgstr ""
 
-#: src/gnome/navigation.rs:299
+#: src/gnome/navigation.rs:281
 msgid "Collapse"
 msgstr ""
 
-#: src/gnome/navigation.rs:290
+#: src/gnome/navigation.rs:272
 msgid "Collapse Section"
 msgstr ""
 
@@ -1629,7 +1629,7 @@ msgstr ""
 msgid "Endnote"
 msgstr ""
 
-#: src/gnome/navigation.rs:1110
+#: src/gnome/navigation.rs:1053
 msgid "Endnotes"
 msgstr ""
 
@@ -1697,7 +1697,7 @@ msgstr ""
 msgid "Equation"
 msgstr ""
 
-#: src/gnome/navigation.rs:1111 src/losses.rs:75
+#: src/gnome/navigation.rs:1054 src/losses.rs:75
 msgid "Equations"
 msgstr ""
 
@@ -1729,11 +1729,11 @@ msgstr ""
 msgid "Existing Format"
 msgstr ""
 
-#: src/gnome/navigation.rs:297
+#: src/gnome/navigation.rs:279
 msgid "Expand"
 msgstr ""
 
-#: src/gnome/navigation.rs:288
+#: src/gnome/navigation.rs:270
 msgid "Expand Section"
 msgstr ""
 
@@ -1805,7 +1805,7 @@ msgstr ""
 msgid "Fill"
 msgstr ""
 
-#: src/gnome/navigation.rs:1118
+#: src/gnome/navigation.rs:1061
 msgid "Filter Navigation"
 msgstr ""
 
@@ -1861,7 +1861,7 @@ msgstr ""
 msgid "Flip Vertically"
 msgstr ""
 
-#: src/gnome/menus.rs:944
+#: src/gnome/menus.rs:940
 msgid "Focus Ruler"
 msgstr ""
 
@@ -1941,7 +1941,7 @@ msgstr ""
 msgid "Footnote Options…"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:492 src/gnome/navigation.rs:1109
+#: src/gnome/document_properties_dialog.rs:492 src/gnome/navigation.rs:1052
 msgid "Footnotes"
 msgstr ""
 
@@ -1997,7 +1997,7 @@ msgstr ""
 msgid "German"
 msgstr ""
 
-#: src/gnome/navigation.rs:1099
+#: src/gnome/navigation.rs:1042
 msgid "Give a paragraph a heading style and it appears here."
 msgstr ""
 
@@ -2101,7 +2101,7 @@ msgstr ""
 msgid "Heading 6"
 msgstr ""
 
-#: src/gnome/navigation.rs:416
+#: src/gnome/navigation.rs:397
 msgid "Heading Actions: {heading}"
 msgstr ""
 
@@ -2113,7 +2113,7 @@ msgstr ""
 msgid "Heading level {level}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1103 src/gnome/navigation.rs:1151
+#: src/gnome/navigation.rs:1046 src/gnome/navigation.rs:1094
 msgid "Headings"
 msgstr ""
 
@@ -2125,7 +2125,7 @@ msgstr ""
 msgid "Height"
 msgstr ""
 
-#: src/gnome/menus.rs:474 src/gnome/menus.rs:950
+#: src/gnome/menus.rs:474 src/gnome/menus.rs:946
 msgid "Help"
 msgstr ""
 
@@ -2233,7 +2233,7 @@ msgstr ""
 msgid "Image without a description"
 msgstr ""
 
-#: src/gnome/navigation.rs:1105 src/history.rs:404 src/losses.rs:69
+#: src/gnome/navigation.rs:1048 src/history.rs:404 src/losses.rs:69
 msgid "Images"
 msgstr ""
 
@@ -2545,7 +2545,7 @@ msgstr ""
 msgid "Keep with Next"
 msgstr ""
 
-#: src/gnome/about.rs:163 src/gnome/menus.rs:470 src/gnome/menus.rs:947
+#: src/gnome/about.rs:163 src/gnome/menus.rs:470 src/gnome/menus.rs:943
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -2733,7 +2733,7 @@ msgstr ""
 msgid "Linked to Previous Section"
 msgstr ""
 
-#: src/gnome/navigation.rs:1112 src/losses.rs:74
+#: src/gnome/navigation.rs:1055 src/losses.rs:74
 msgid "Links"
 msgstr ""
 
@@ -2761,7 +2761,7 @@ msgstr ""
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
-#: src/gnome/accessibility.rs:131 src/gnome/accessibility.rs:132 src/gnome/menus.rs:945 src/gnome/tab.rs:41 src/gnome/tab.rs:79
+#: src/gnome/accessibility.rs:131 src/gnome/accessibility.rs:132 src/gnome/menus.rs:941 src/gnome/tab.rs:41 src/gnome/tab.rs:79
 msgid "Main Menu"
 msgstr ""
 
@@ -2877,20 +2877,16 @@ msgstr ""
 msgid "Move Paragraph Up"
 msgstr ""
 
-#: src/gnome/navigation.rs:431
+#: src/gnome/navigation.rs:412
 msgid "Move Section Down"
 msgstr ""
 
-#: src/gnome/navigation.rs:425
+#: src/gnome/navigation.rs:406
 msgid "Move Section Up"
 msgstr ""
 
 #: src/history.rs:397
 msgid "Move Table by Dragging"
-msgstr ""
-
-#: src/gnome/menus.rs:941
-msgid "Move the Section Selected in the Sidebar"
 msgstr ""
 
 #: src/gnome/windows.rs:177
@@ -3013,7 +3009,7 @@ msgstr ""
 msgid "No Corrections"
 msgstr ""
 
-#: src/gnome/navigation.rs:1098
+#: src/gnome/navigation.rs:1041
 msgid "No Headings"
 msgstr ""
 
@@ -3133,7 +3129,7 @@ msgstr ""
 msgid "Nothing to Review"
 msgstr ""
 
-#: src/gnome/navigation.rs:563
+#: src/gnome/navigation.rs:542
 msgid "Nothing to Show"
 msgstr ""
 
@@ -4141,7 +4137,7 @@ msgstr ""
 msgid "Section Links"
 msgstr ""
 
-#: src/gnome/document_properties_dialog.rs:80 src/gnome/document_properties_dialog.rs:98 src/gnome/navigation.rs:610 src/gnome/navigation.rs:639
+#: src/gnome/document_properties_dialog.rs:80 src/gnome/document_properties_dialog.rs:98 src/gnome/navigation.rs:589 src/gnome/navigation.rs:618
 msgid "Section Properties"
 msgstr ""
 
@@ -4153,7 +4149,7 @@ msgstr ""
 msgid "Section Text Direction"
 msgstr ""
 
-#: src/gnome/navigation.rs:589
+#: src/gnome/navigation.rs:568
 msgid "Section {number}"
 msgstr ""
 
@@ -4725,7 +4721,7 @@ msgstr ""
 msgid "Table Width"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1107 src/gnome/references.rs:213 src/navigation.rs:325 src/toolbar.rs:217
+#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1050 src/gnome/references.rs:213 src/navigation.rs:325 src/toolbar.rs:217
 msgid "Table of Contents"
 msgstr ""
 
@@ -4745,7 +4741,7 @@ msgstr ""
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr ""
 
-#: src/gnome/navigation.rs:1106
+#: src/gnome/navigation.rs:1049
 msgid "Tables"
 msgstr ""
 
@@ -4945,7 +4941,7 @@ msgstr ""
 msgid "The document has changed; try again."
 msgstr ""
 
-#: src/gnome/navigation.rs:564
+#: src/gnome/navigation.rs:543
 msgid "The document has no elements of this type."
 msgstr ""
 
@@ -5709,7 +5705,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/navigation.rs:683 src/gnome/view.rs:837
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:837
 msgid "{current} of {total}"
 msgstr ""
 

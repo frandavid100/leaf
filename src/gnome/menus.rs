@@ -937,10 +937,6 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
                 (wordcraft_gnome::t!("Fit Width"), "<Control>0"),
                 (wordcraft_gnome::t!("Preferences"), "<Control>comma"),
                 (wordcraft_gnome::t!("Switch Pane"), "F6"),
-                (
-                    wordcraft_gnome::t!("Move the Section Selected in the Sidebar"),
-                    "<Alt>Up <Alt>Down",
-                ),
                 (wordcraft_gnome::t!("Focus Ruler"), "<Control><Alt>r"),
                 (wordcraft_gnome::t!("Main Menu"), "F10"),
                 (

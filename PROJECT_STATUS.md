@@ -1,15 +1,12 @@
 # Current state of Leaf
 
-## 01/01/2027 — lists, sections and numbers for a screen reader, after beta.4
+## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
 
 - The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
   offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
   after the letter is on screen. A new item in the middle of a list is told with its own number
   (`change_to_tell`), although the ones after it change too.
-- In the structure panel, Alt+Up and Alt+Down move the focused section and Ctrl+Z undoes it. The rows are
-  made again after each change, so `refresh` gives the focus back to the one of the caret. Moving up goes
-  before the previous section of the same or a higher level, as moving down did; before, it could land
-  between a heading and its subsections.
+- The headings of the structure panel are read by their text, and say if they are expanded.
 - libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
 ## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4

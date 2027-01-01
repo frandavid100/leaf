@@ -721,7 +721,6 @@ pub const MESSAGES: &[&str] = &[
     "Move Section Down",
     "Move Section Up",
     "Move Table by Dragging",
-    "Move the Section Selected in the Sidebar",
     "Move to New Window",
     "Move with Text",
     "Moved From",
