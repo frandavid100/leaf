@@ -7,6 +7,34 @@ pub(super) fn accessible_name(widget: &impl IsA<gtk::Accessible>, name: &str) {
     widget.reset_relation(gtk::AccessibleRelation::LabelledBy);
     widget.update_property(&[gtk::accessible::Property::Label(name)]);
 }
+/// Say something a screen reader can't know by itself.
+pub(super) fn announce(widget: &impl IsA<gtk::Accessible>, news: &str) {
+    // GTK's contexts for tests have no way to announce, and it calls it without looking.
+    // There may be no context at all, which the binding doesn't expect.
+    use glib::translate::{FromGlibPtrFull, ToGlibPtr};
+    let context: Option<gtk::ATContext> = unsafe {
+        Option::from_glib_full(gtk::ffi::gtk_accessible_get_at_context(
+            widget.as_ref().to_glib_none().0,
+        ))
+    };
+    if context.is_some_and(|c| c.type_().name() == "GtkAtSpiContext") {
+        widget.announce(news, gtk::AccessibleAnnouncementPriority::Medium);
+    }
+}
+/// Rows with a number are marked as decoration in libadwaita, so Orca passed over them and even
+/// lost the title of their dialog. The role belongs to the class, before any of them is made.
+pub(super) fn show_spin_rows() {
+    let Some(class) = glib::Class::<adw::SpinRow>::from_type(adw::SpinRow::static_type()) else {
+        return;
+    };
+    // The class lives as long as the program, and GTK's function only writes its role.
+    unsafe {
+        gtk::ffi::gtk_widget_class_set_accessible_role(
+            class.as_ref() as *const _ as *mut gtk::ffi::GtkWidgetClass,
+            glib::translate::IntoGlib::into_glib(gtk::AccessibleRole::ListItem),
+        );
+    }
+}
 pub(super) fn contains_focus(container: &impl IsA<gtk::Widget>, focus: &gtk::Widget) -> bool {
     focus == container.as_ref() || focus.is_ancestor(container)
 }

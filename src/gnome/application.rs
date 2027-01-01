@@ -84,6 +84,7 @@ pub(super) fn run() {
         })
         .build();
     app.connect_startup(move |app| {
+        show_spin_rows();
         if cfg!(target_os = "macos") {
             system_menu(app);
         }

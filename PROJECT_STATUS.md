@@ -53,6 +53,15 @@ bibliography was left outside its field, so updating it in Word repeated it. All
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
 
+## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
+
+- The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
+  offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
+  after the letter is on screen. A new item in the middle of a list is told with its own number
+  (`change_to_tell`), although the ones after it change too.
+- The headings of the structure panel are read by their text, and say if they are expanded.
+- libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
+
 ## 01/01/2027 — what a screen reader is told, after beta.4
 
 - `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and
