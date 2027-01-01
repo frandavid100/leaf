@@ -163,7 +163,7 @@ pub(super) fn install_pointer_and_view_input(
                         let mut c = ui.current.borrow_mut();
                         let d = c.as_mut().unwrap();
                         let _ = selection::set_caret(&mut d.session, &pos, false);
-                        wordcraft_gnome::equations::target(&d.session).is_some()
+                        wordcraft_gnome::equations::at(&d.session).is_some()
                     };
                     if equation {
                         if let Some(h) = ui.host.upgrade() {

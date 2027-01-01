@@ -329,7 +329,7 @@ pub(super) fn show_document_context(
         .current
         .borrow()
         .as_ref()
-        .is_some_and(|d| wordcraft_gnome::equations::target(&d.session).is_some())
+        .is_some_and(|d| wordcraft_gnome::equations::at(&d.session).is_some())
     {
         context_item(
             &root,
