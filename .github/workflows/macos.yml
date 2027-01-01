@@ -71,92 +71,6 @@ jobs:
           python3 tools/package_macos.py
           (cd dist/macos && shasum -a 256 -c SHA256SUMS)
       # Before the checks in the real app, which can then be repeated without building again.
-      - name: Update an older copy of the packaged app
-        timeout-minutes: 15
-        run: OPENSSL="$(brew --prefix openssl@3)/bin/openssl" python3 tools/check_macos_update.py dist/macos/Leaf.app
-      - name: Open documents in the packaged app as Finder does
-        timeout-minutes: 10
-        run: python3 tools/check_macos_open.py dist/macos/Leaf.app
-      - name: Type the shortcuts of a Mac in the packaged app
-        timeout-minutes: 25
-        run: python3 tools/check_macos_keys.py "$(ls -d dist/macos/Leaf.app)/Contents/MacOS/leaf"
-  publish:
-        description: Publish the verified package as a macOS prerelease (only after David approves it)
-        type: boolean
-        default: false
-      runner:
-        description: Only macos-15 can publish; the others are for testing when GitHub has no free macos-15 Mac
-        type: choice
-        options: [macos-15, macos-14, macos-26]
-        default: macos-15
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/macos.yml'
-      - 'tools/package_macos.py'
-      - 'tools/macos_updates.py'
-      - 'src/i18n.rs'
-permissions:
-  contents: read
-concurrency:
-  group: leaf-macos-preview-${{ inputs.runner || 'macos-15' }}
-  cancel-in-progress: false
-jobs:
-  # The key that signs the updates never reaches the Mac, which runs code of many projects.
-  key:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check that the private key is the one Leaf trusts
-        env:
-          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
-        run: python3 tools/macos_updates.py check-key
-  build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 120
-    env:
-      CARGO_BUILD_JOBS: '2'
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Install native GTK, packaging and translation dependencies
-        run: |
-          brew install pkgconf gettext gtk4 libadwaita adwaita-icon-theme hicolor-icon-theme shared-mime-info librsvg gdk-pixbuf dylibbundler
-          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
-          echo "LIBRARY_PATH=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
-          echo "RUSTFLAGS=-L native=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
-          pkg-config --modversion gtk4 libadwaita-1
-          uname -m
-      - name: Install required Rust toolchain
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustc --version
-          cargo --version
-      - name: Prepare pinned WordCraft language data
-        run: |
-          bash tools/prepare-language-data.sh
-      - name: Check translations and native build
-        run: |
-          python3 tools/update_translations.py --check --compile
-          cargo test --locked --no-fail-fast
-          cargo build --release --locked --features gui --bin wordcraft-gnome
-      - name: Create, relocate, and smoke-test Apple Silicon app
-        run: |
-          python3 tools/package_macos.py
-          (cd dist/macos && shasum -a 256 -c SHA256SUMS)
-      - name: Update an older copy of the packaged app
-        timeout-minutes: 15
-        run: OPENSSL="$(brew --prefix openssl@3)/bin/openssl" python3 tools/check_macos_update.py dist/macos/Leaf.app
-      - name: Open documents in the packaged app as Finder does
-        timeout-minutes: 10
-        run: python3 tools/check_macos_open.py dist/macos/Leaf.app
-      - name: Type the shortcuts of a Mac in the packaged app
-        timeout-minutes: 25
-        run: python3 tools/check_macos_keys.py "$(ls -d dist/macos/Leaf.app)/Contents/MacOS/leaf"
       - name: Upload preview and integrity records
         uses: actions/upload-artifact@v4
         with:
@@ -169,6 +83,15 @@ jobs:
             dist/macos/BUILD.json
             dist/macos/VERSION
           if-no-files-found: error
+      - name: Update an older copy of the packaged app
+        timeout-minutes: 15
+        run: OPENSSL="$(brew --prefix openssl@3)/bin/openssl" python3 tools/check_macos_update.py dist/macos/Leaf.app
+      - name: Open documents in the packaged app as Finder does
+        timeout-minutes: 10
+        run: python3 tools/check_macos_open.py dist/macos/Leaf.app
+      - name: Type the shortcuts of a Mac in the packaged app
+        timeout-minutes: 25
+        run: python3 tools/check_macos_keys.py "$(ls -d dist/macos/Leaf.app)/Contents/MacOS/leaf"
   publish:
     needs: [key, build]
     # A push only builds. Publishing is always a deliberate choice, from main or a release tag.
