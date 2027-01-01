@@ -388,3 +388,10 @@ then counted in all the files: drawings anchored in a table cell (about 100), bo
 
 The same look at the pages showed that the character styles of DOC text were never read. 2,630 of the 5,000 DOC
 use one (links in 2,321, footnote numbers, strong, emphasis, the author's own); they are kept now, also on saving.
+
+## Shapes of DOC files that older Word versions don't have, 1/1/2027
+
+11 DOC have 88 of them (type 100, with their points), which Leaf drew as boxes; one is a whole bar chart. The
+four files whose pages changed were compared with LibreOffice: the outlines are the same. The 10,000 files
+again: no failure and the same differences after saving as before. Not drawn yet: the glow and the soft edges
+of a shape drawn point by point.
