@@ -91,7 +91,7 @@ pub(super) fn paint_caption_cue(
     let Some(cue) = cues.iter().find(|c| Some(&c.caption.id) == id.as_ref()) else {
         return;
     };
-    let color = widget.color();
+    let color = page_mark_color(widget);
     let _ = cr.save();
     cr.set_source_rgba(
         color.red() as f64,

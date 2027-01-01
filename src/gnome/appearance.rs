@@ -1,6 +1,59 @@
 use super::*;
 
 thread_local! {static CSS_INSTALLED:Cell<bool>=const{Cell::new(false)};}
+// Asked on every frame, so the file of preferences is read only once.
+thread_local! {static WHITE_PAGES:Cell<Option<bool>>=const{Cell::new(None)};}
+fn white_pages() -> bool {
+    WHITE_PAGES.get().unwrap_or_else(|| {
+        let on = wordcraft_gnome::preferences::white_pages();
+        WHITE_PAGES.set(Some(on));
+        on
+    })
+}
+/// Whether the pages are dark, which the window can be without them.
+pub(super) fn dark_pages() -> bool {
+    adw::StyleManager::default().is_dark() && !white_pages()
+}
+/// The color of a faint mark over the page.
+pub(super) fn page_mark_color(widget: &impl IsA<gtk::Widget>) -> gdk::RGBA {
+    if white_pages() {
+        gdk::RGBA::BLACK
+    } else {
+        widget.as_ref().color()
+    }
+}
+/// The switch in Preferences.
+pub(super) fn white_pages_row(dialog: &adw::PreferencesDialog) -> adw::SwitchRow {
+    let row = adw::SwitchRow::new();
+    row.set_title(wordcraft_gnome::t!("White Pages in Dark Style"));
+    row.set_subtitle(wordcraft_gnome::t!(
+        "Documents keep their own colors while the rest of Leaf is dark"
+    ));
+    row.set_widget_name("preferences-white-pages");
+    row.set_active(white_pages());
+    let weak = dialog.downgrade();
+    row.connect_active_notify(move |row| {
+        if let Err(e) = wordcraft_gnome::preferences::set_white_pages(row.is_active())
+            && let Some(dialog) = weak.upgrade()
+        {
+            dialog.add_toast(toast(&wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Could Not Save Preferences: {e}"),
+                &[("e", e)],
+            )));
+        }
+        WHITE_PAGES.set(Some(row.is_active()));
+        if adw::StyleManager::default().is_dark() {
+            WORKSPACES.with(|hosts| {
+                for host in hosts.borrow().iter() {
+                    for (_, ui) in host.docs.borrow().iter() {
+                        refresh_document_appearance(ui);
+                    }
+                }
+            });
+        }
+    });
+    row
+}
 pub(super) fn apply_theme(mode: u32) {
     adw::StyleManager::default().set_color_scheme(match mode {
         1 => adw::ColorScheme::ForceLight,

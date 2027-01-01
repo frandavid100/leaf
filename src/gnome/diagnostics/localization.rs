@@ -74,6 +74,27 @@ pub(in crate::gnome) fn localization_ui_test(ui: &Rc<Ui>, app: &Application) {
             assert_eq!(&light.rgba[..4], &[255, 255, 255, 255]);
             assert_eq!(doc.session.doc, before);
         }
+        // White pages with the rest of the window dark, and back.
+        let window = ui.host.upgrade().unwrap().window.clone();
+        let preferences = show_preferences(&window);
+        let row = find_widget(&preferences, "preferences-white-pages")
+            .and_downcast::<adw::SwitchRow>()
+            .unwrap();
+        for (white, paper) in [(true, 255), (false, 51)] {
+            row.set_active(white);
+            assert_eq!(wordcraft_gnome::preferences::white_pages(), white);
+            assert!(adw::StyleManager::default().is_dark());
+            assert_eq!(ui.sidebar.has_css_class("leaf-dark-document"), !white);
+            let current = ui.current.borrow();
+            let doc = current.as_ref().unwrap();
+            for picture in [&doc.pages[0], &doc.thumbs[0]] {
+                assert_eq!(
+                    page_paintable::paper_pixel(&picture.paintable().unwrap()),
+                    [paper, paper, paper, 255]
+                );
+            }
+        }
+        preferences.force_close();
         adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceLight);
         let weak = Rc::downgrade(&ui);
         glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {

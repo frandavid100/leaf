@@ -297,7 +297,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/gnome/workspace.rs:584
+#: src/gnome/workspace.rs:585
 msgid "Automatic Capitals"
 msgstr ""
 
@@ -949,7 +949,7 @@ msgstr ""
 msgid "Corrections"
 msgstr ""
 
-#: src/gnome/workspace.rs:448
+#: src/gnome/workspace.rs:449
 msgid "Corrections While Typing"
 msgstr ""
 
@@ -1013,7 +1013,7 @@ msgstr ""
 msgid "Could Not Save"
 msgstr ""
 
-#: src/gnome/workspace.rs:412
+#: src/gnome/appearance.rs:40 src/gnome/workspace.rs:412
 msgid "Could Not Save Preferences: {e}"
 msgstr ""
 
@@ -1073,7 +1073,7 @@ msgstr ""
 msgid "Ctrl+click to open a link"
 msgstr ""
 
-#: src/gnome/workspace.rs:582
+#: src/gnome/workspace.rs:583
 msgid "Curly Quotes"
 msgstr ""
 
@@ -1149,7 +1149,7 @@ msgstr ""
 msgid "DOCX files keep columns of different widths. ODT files make them equal. The preview shows the columns, not how the text will be spread among them."
 msgstr ""
 
-#: src/gnome/appearance.rs:21
+#: src/gnome/appearance.rs:74
 msgid "Dark"
 msgstr ""
 
@@ -1451,6 +1451,10 @@ msgstr ""
 
 #: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:215 src/gnome/menus.rs:831 src/gnome/tab.rs:856
 msgid "Documents"
+msgstr ""
+
+#: src/gnome/appearance.rs:29
+msgid "Documents keep their own colors while the rest of Leaf is dark"
 msgstr ""
 
 #: src/comparison.rs:11
@@ -1865,7 +1869,7 @@ msgstr ""
 msgid "Focus Ruler"
 msgstr ""
 
-#: src/gnome/appearance.rs:19
+#: src/gnome/appearance.rs:72
 msgid "Follow System"
 msgstr ""
 
@@ -1877,7 +1881,7 @@ msgstr ""
 msgid "Following Spacing"
 msgstr ""
 
-#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:489 src/gnome/adaptive.rs:869 src/gnome/adaptive.rs:916 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:366 src/gnome/tab.rs:369 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:496 src/gnome/workspace.rs:511 src/history.rs:226 src/toolbar.rs:145
+#: src/gnome/adaptive.rs:276 src/gnome/adaptive.rs:489 src/gnome/adaptive.rs:869 src/gnome/adaptive.rs:916 src/gnome/diagnostics/format136.rs:67 src/gnome/diagnostics/format136.rs:83 src/gnome/tab.rs:366 src/gnome/tab.rs:369 src/gnome/text_controls.rs:623 src/gnome/text_controls.rs:707 src/gnome/workspace.rs:497 src/gnome/workspace.rs:512 src/history.rs:226 src/toolbar.rs:145
 msgid "Font"
 msgstr ""
 
@@ -1893,7 +1897,7 @@ msgstr ""
 msgid "Font Files"
 msgstr ""
 
-#: src/gnome/adaptive.rs:493 src/gnome/tab.rs:380 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:514 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
+#: src/gnome/adaptive.rs:493 src/gnome/tab.rs:380 src/gnome/text_controls.rs:709 src/gnome/tool_actions.rs:395 src/gnome/tool_actions.rs:439 src/gnome/workspace.rs:515 src/history.rs:219 src/history.rs:227 src/toolbar.rs:133
 msgid "Font Size"
 msgstr ""
 
@@ -2681,7 +2685,7 @@ msgstr ""
 msgid "Level (1–9)"
 msgstr ""
 
-#: src/gnome/appearance.rs:20
+#: src/gnome/appearance.rs:73
 msgid "Light"
 msgstr ""
 
@@ -2737,7 +2741,7 @@ msgstr ""
 msgid "Links"
 msgstr ""
 
-#: src/gnome/workspace.rs:587
+#: src/gnome/workspace.rs:588
 msgid "Links from Web Addresses"
 msgstr ""
 
@@ -2757,7 +2761,7 @@ msgstr ""
 msgid "List Level"
 msgstr ""
 
-#: src/gnome/workspace.rs:585
+#: src/gnome/workspace.rs:586
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
@@ -3561,11 +3565,11 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
-#: src/gnome/workspace.rs:583
+#: src/gnome/workspace.rs:584
 msgid "Quotes «» in Spanish Text"
 msgstr ""
 
-#: src/gnome/workspace.rs:449
+#: src/gnome/workspace.rs:450
 msgid "Quotes, capitals, lists and replacements"
 msgstr ""
 
@@ -3581,7 +3585,7 @@ msgstr ""
 msgid "Recoverable"
 msgstr ""
 
-#: src/gnome/templates.rs:561 src/gnome/templates.rs:758 src/gnome/workspace.rs:759
+#: src/gnome/templates.rs:561 src/gnome/templates.rs:758 src/gnome/workspace.rs:760
 msgid "Recovered Document"
 msgstr ""
 
@@ -3849,7 +3853,7 @@ msgstr ""
 msgid "Review Fonts…"
 msgstr ""
 
-#: src/gnome/workspace.rs:434 src/gnome/workspace.rs:436
+#: src/gnome/workspace.rs:435 src/gnome/workspace.rs:437
 msgid "Review New Documents"
 msgstr ""
 
@@ -4021,7 +4025,7 @@ msgstr ""
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:65 src/gnome/notices.rs:126 src/gnome/workspace.rs:787
+#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:65 src/gnome/notices.rs:126 src/gnome/workspace.rs:788
 msgid "Save a Copy…"
 msgstr ""
 
@@ -4505,7 +4509,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:433
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:434
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -5357,7 +5361,7 @@ msgstr ""
 msgid "Typing"
 msgstr ""
 
-#: src/gnome/workspace.rs:586
+#: src/gnome/workspace.rs:587
 msgid "Typos, Dashes and Symbols"
 msgstr ""
 
@@ -5409,7 +5413,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:821
+#: src/gnome/tab.rs:48 src/gnome/tab.rs:49 src/gnome/workspace.rs:822
 msgid "Unsaved Changes"
 msgstr ""
 
@@ -5481,7 +5485,7 @@ msgstr ""
 msgid "Use readable system dictionaries, an additional folder or imported Hunspell files. The document language stays independent of the interface language."
 msgstr ""
 
-#: src/gnome/workspace.rs:521
+#: src/gnome/workspace.rs:522
 msgid "Use the Original Font"
 msgstr ""
 
@@ -5527,6 +5531,10 @@ msgstr ""
 
 #: src/gnome/word_lists.rs:201
 msgid "When Typing"
+msgstr ""
+
+#: src/gnome/appearance.rs:28
+msgid "White Pages in Dark Style"
 msgstr ""
 
 #: src/gnome/columns.rs:248 src/gnome/references.rs:421
@@ -5625,7 +5633,7 @@ msgstr ""
 msgid "Your changes are kept as suggestions"
 msgstr ""
 
-#: src/gnome/workspace.rs:784
+#: src/gnome/workspace.rs:785
 msgid "Your changes are not being saved: {e}"
 msgstr ""
 

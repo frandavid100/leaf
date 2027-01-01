@@ -1,5 +1,10 @@
 # Current state of Leaf
 
+## 01/01/2027 — white pages with the dark style, for 0.2 (not in main before 0.1)
+
+Preferences can keep the pages and their thumbnails white while the rest of the window is dark (#384). Off by
+default. What is drawn on the page must ask `appearance::dark_pages`, not the style of the window.
+
 ## 01/01/2027 — what a screen reader is told, after beta.4
 
 - `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and

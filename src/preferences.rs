@@ -320,6 +320,14 @@ pub fn set_theme(mode: u32) -> Result<(), String> {
     update("theme", serde_json::json!(mode))
 }
 
+/// Whether pages stay white when the rest of the window is dark.
+pub fn white_pages() -> bool {
+    read()["white_pages"].as_bool().unwrap_or(false)
+}
+pub fn set_white_pages(on: bool) -> Result<(), String> {
+    update("white_pages", serde_json::json!(on))
+}
+
 pub fn template_folder() -> Option<PathBuf> {
     read()["template_folder"]
         .as_str()

@@ -228,6 +228,7 @@ Las páginas usan desplazamiento continuo y disposición doble cuando caben al
 zoom actual. El zoom es un solo desplegable en el menú del documento, con − y +, ajustar al ancho y los
 porcentajes.
 La apariencia de páginas y miniaturas sigue el modo claro/oscuro de GNOME.
+Con Preferencias › Páginas blancas en modo oscuro, las páginas se quedan blancas.
 
 ## Insertar y configurar
 

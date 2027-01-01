@@ -428,6 +428,7 @@ pub(super) fn show_preferences(parent: &ApplicationWindow) -> adw::PreferencesDi
             ]
         },
     ));
+    group.add(&white_pages_row(&dialog));
     page.add(&group);
     let proofing = adw::PreferencesGroup::new();
     proofing.set_title(wordcraft_gnome::t!("Spelling and Grammar"));
