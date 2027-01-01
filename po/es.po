@@ -5025,3 +5025,69 @@ msgstr "Protegido con contraseña"
 
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
+
+msgid "No Lines"
+msgstr "Sin líneas"
+
+msgid "Plain Grid"
+msgstr "Cuadrícula sencilla"
+
+msgid "Light Grid"
+msgstr "Cuadrícula clara"
+
+msgid "Light Bands"
+msgstr "Franjas claras"
+
+msgid "Lines Between Rows"
+msgstr "Líneas entre filas"
+
+msgid "Open Grid"
+msgstr "Cuadrícula abierta"
+
+msgid "Grid with Filled Header"
+msgstr "Cuadrícula con encabezado de color"
+
+msgid "Rows with Filled Header"
+msgstr "Filas con encabezado de color"
+
+msgid "Outline with Filled Header"
+msgstr "Contorno con encabezado de color"
+
+msgid "Filled Table"
+msgstr "Tabla de color"
+
+msgid "Grid with Colored Text"
+msgstr "Cuadrícula con texto de color"
+
+msgid "Rows with Colored Text"
+msgstr "Filas con texto de color"
+
+msgid "Gray"
+msgstr "Gris"
+
+msgid "Theme Color {number}"
+msgstr "Color {number} del tema"
+
+msgid "In This Document"
+msgstr "En este documento"
+
+msgid "Emphasized Rows and Columns"
+msgstr "Filas y columnas destacadas"
+
+msgid "Header Row"
+msgstr "Fila de encabezado"
+
+msgid "Total Row"
+msgstr "Fila de totales"
+
+msgid "Alternate Rows"
+msgstr "Filas alternas"
+
+msgid "First Column"
+msgstr "Primera columna"
+
+msgid "Last Column"
+msgstr "Última columna"
+
+msgid "Alternate Columns"
+msgstr "Columnas alternas"

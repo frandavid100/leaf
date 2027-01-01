@@ -183,6 +183,7 @@ use state::*;
 mod styles;
 use styles::*;
 mod tab;
+mod table_styles;
 use tab::*;
 mod table_pointer;
 use table_pointer::*;

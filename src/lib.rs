@@ -327,6 +327,7 @@ pub mod saving;
 pub mod preferences;
 
 pub mod table_data;
+pub mod table_styles;
 pub mod tables;
 
 pub mod statistics;

@@ -153,6 +153,14 @@ msgstr ""
 msgid "Allow Row to Split Across Pages"
 msgstr ""
 
+#: src/gnome/table_styles.rs:153
+msgid "Alternate Columns"
+msgstr ""
+
+#: src/gnome/table_styles.rs:150
+msgid "Alternate Rows"
+msgstr ""
+
 #: src/gnome/image_options.rs:64 src/gnome/image_options.rs:81 src/toolbar.rs:569
 msgid "Alternative Text"
 msgstr ""
@@ -513,7 +521,7 @@ msgstr ""
 msgid "Captions"
 msgstr ""
 
-#: src/gnome/picture_controls.rs:145 src/gnome/tables.rs:1129
+#: src/gnome/picture_controls.rs:145 src/gnome/tables.rs:1138
 msgid "Captions are available in the document body."
 msgstr ""
 
@@ -1157,7 +1165,7 @@ msgstr ""
 msgid "Dashes"
 msgstr ""
 
-#: src/gnome/tables.rs:1004
+#: src/gnome/tables.rs:1009
 msgid "Data"
 msgstr ""
 
@@ -1213,7 +1221,7 @@ msgstr ""
 msgid "Delete Cell"
 msgstr ""
 
-#: src/gnome/tables.rs:1000 src/toolbar.rs:308
+#: src/gnome/tables.rs:1005 src/toolbar.rs:308
 msgid "Delete Column"
 msgstr ""
 
@@ -1237,7 +1245,7 @@ msgstr ""
 msgid "Delete Previous Word"
 msgstr ""
 
-#: src/gnome/tables.rs:999 src/toolbar.rs:303
+#: src/gnome/tables.rs:1004 src/toolbar.rs:303
 msgid "Delete Row"
 msgstr ""
 
@@ -1257,7 +1265,7 @@ msgstr ""
 msgid "Delete Style"
 msgstr ""
 
-#: src/gnome/tables.rs:1019 src/toolbar.rs:313
+#: src/gnome/tables.rs:1024 src/toolbar.rs:313
 msgid "Delete Table"
 msgstr ""
 
@@ -1445,7 +1453,7 @@ msgstr ""
 msgid "Document protection prevents changing header/footer settings"
 msgstr ""
 
-#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:215 src/gnome/menus.rs:831 src/gnome/tab.rs:824
+#: src/gnome/comparison.rs:9 src/gnome/file_actions.rs:215 src/gnome/menus.rs:831 src/gnome/tab.rs:825
 msgid "Documents"
 msgstr ""
 
@@ -1607,6 +1615,10 @@ msgstr ""
 
 #: src/gnome/insert_text.rs:105
 msgid "Emoji"
+msgstr ""
+
+#: src/gnome/table_styles.rs:254
+msgid "Emphasized Rows and Columns"
 msgstr ""
 
 #: src/gnome/menus.rs:919
@@ -1801,12 +1813,20 @@ msgstr ""
 msgid "Fill"
 msgstr ""
 
+#: src/table_styles.rs:112
+msgid "Filled Table"
+msgstr ""
+
 #: src/gnome/navigation.rs:1056
 msgid "Filter Navigation"
 msgstr ""
 
 #: data/*.in
 msgid "Find your way through long documents with page thumbnails, headings and bookmarks."
+msgstr ""
+
+#: src/gnome/table_styles.rs:151
+msgid "First Column"
 msgstr ""
 
 #: src/gnome/paragraph_options.rs:350
@@ -2025,12 +2045,24 @@ msgstr ""
 msgid "Grammar Correction"
 msgstr ""
 
+#: src/gnome/table_styles.rs:217
+msgid "Gray"
+msgstr ""
+
 #: src/gnome/insert_text.rs:83
 msgid "Greek Letters"
 msgstr ""
 
 #: src/gnome/equations.rs:41
 msgid "Greek Symbols"
+msgstr ""
+
+#: src/table_styles.rs:118
+msgid "Grid with Colored Text"
+msgstr ""
+
+#: src/table_styles.rs:94
+msgid "Grid with Filled Header"
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:235
@@ -2043,6 +2075,10 @@ msgstr ""
 
 #: src/gnome/menus.rs:667 src/toolbar.rs:335
 msgid "Header"
+msgstr ""
+
+#: src/gnome/table_styles.rs:148
+msgid "Header Row"
 msgstr ""
 
 #: src/gnome/elements.rs:201 src/toolbar.rs:212
@@ -2265,6 +2301,10 @@ msgstr ""
 msgid "In More Options"
 msgstr ""
 
+#: src/gnome/table_styles.rs:248
+msgid "In This Document"
+msgstr ""
+
 #: src/gnome/word_count.rs:76
 msgid "In a corner of the window"
 msgstr ""
@@ -2349,7 +2389,7 @@ msgstr ""
 msgid "Insert Another Table of Contents…"
 msgstr ""
 
-#: src/gnome/tables.rs:1078
+#: src/gnome/tables.rs:1083
 msgid "Insert Another Table…"
 msgstr ""
 
@@ -2357,11 +2397,11 @@ msgstr ""
 msgid "Insert Below"
 msgstr ""
 
-#: src/gnome/tables.rs:992 src/toolbar.rs:283
+#: src/gnome/tables.rs:997 src/toolbar.rs:283
 msgid "Insert Column to the Left"
 msgstr ""
 
-#: src/gnome/tables.rs:996 src/toolbar.rs:288
+#: src/gnome/tables.rs:1001 src/toolbar.rs:288
 msgid "Insert Column to the Right"
 msgstr ""
 
@@ -2389,11 +2429,11 @@ msgstr ""
 msgid "Insert Right"
 msgstr ""
 
-#: src/gnome/tables.rs:984 src/toolbar.rs:273
+#: src/gnome/tables.rs:989 src/toolbar.rs:273
 msgid "Insert Row Above"
 msgstr ""
 
-#: src/gnome/tables.rs:988 src/toolbar.rs:278
+#: src/gnome/tables.rs:993 src/toolbar.rs:278
 msgid "Insert Row Below"
 msgstr ""
 
@@ -2417,7 +2457,7 @@ msgstr ""
 msgid "Insert Table of Contents…"
 msgstr ""
 
-#: src/gnome/tables.rs:707 src/gnome/tables.rs:1080 src/toolbar.rs:238
+#: src/gnome/tables.rs:707 src/gnome/tables.rs:1085 src/toolbar.rs:238
 msgid "Insert Table…"
 msgstr ""
 
@@ -2577,6 +2617,10 @@ msgstr ""
 msgid "Large, pale text behind the content of every page."
 msgstr ""
 
+#: src/gnome/table_styles.rs:152
+msgid "Last Column"
+msgstr ""
+
 #: src/gnome/columns.rs:125
 msgid "Layout"
 msgstr ""
@@ -2677,6 +2721,14 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: src/table_styles.rs:76
+msgid "Light Bands"
+msgstr ""
+
+#: src/table_styles.rs:70
+msgid "Light Grid"
+msgstr ""
+
 #: src/gnome/drawings.rs:9
 msgid "Line"
 msgstr ""
@@ -2707,6 +2759,10 @@ msgstr ""
 
 #: src/gnome/paragraph_options.rs:497
 msgid "Line height multiplier"
+msgstr ""
+
+#: src/table_styles.rs:82
+msgid "Lines Between Rows"
 msgstr ""
 
 #: src/gnome/links.rs:59 src/gnome/menus.rs:924 src/navigation.rs:388
@@ -2929,7 +2985,7 @@ msgstr ""
 msgid "New Comment"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:877 src/gnome/templates.rs:760 src/gnome/workspace.rs:349
+#: src/gnome/diagnostics/alpha43.rs:77 src/gnome/diagnostics/localization.rs:8 src/gnome/diagnostics/localization.rs:17 src/gnome/diagnostics/view_tests.rs:146 src/gnome/tab.rs:878 src/gnome/templates.rs:760 src/gnome/workspace.rs:349
 msgid "New Document"
 msgstr ""
 
@@ -3007,6 +3063,10 @@ msgstr ""
 
 #: src/gnome/text_palette.rs:550 src/gnome/text_palette.rs:621 src/gnome/text_palette.rs:753
 msgid "No Highlight"
+msgstr ""
+
+#: src/table_styles.rs:58
+msgid "No Lines"
 msgstr ""
 
 #: src/gnome/list_options.rs:220 src/gnome/paragraph.rs:525 src/toolbar.rs:33
@@ -3169,7 +3229,7 @@ msgstr ""
 msgid "Only local files are supported"
 msgstr ""
 
-#: src/gnome/tables.rs:1103
+#: src/gnome/tables.rs:1112
 msgid "Only one unmerged cell can be deleted, and its row must have others."
 msgstr ""
 
@@ -3189,12 +3249,16 @@ msgstr ""
 msgid "Open Containing Folder"
 msgstr ""
 
-#: src/gnome/tab.rs:822
+#: src/gnome/tab.rs:823
 msgid "Open Document"
 msgstr ""
 
 #: src/gnome/diagnostics/maintenance45.rs:185 src/gnome/diagnostics/maintenance45.rs:192 src/gnome/font_install.rs:136 src/gnome/font_install.rs:217
 msgid "Open Font File"
+msgstr ""
+
+#: src/table_styles.rs:88
+msgid "Open Grid"
 msgstr ""
 
 #: src/gnome/font_install.rs:410
@@ -3243,6 +3307,10 @@ msgstr ""
 
 #: src/gnome/adaptive.rs:720 src/gnome/drawings.rs:134 src/gnome/list_options.rs:121 src/gnome/paragraph.rs:1003 src/toolbar.rs:170
 msgid "Outline"
+msgstr ""
+
+#: src/table_styles.rs:106
+msgid "Outline with Filled Header"
 msgstr ""
 
 #: src/gnome/paragraph.rs:1222 src/gnome/table_borders.rs:260
@@ -3333,7 +3401,7 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:429 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:691 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:429 src/gnome/format_bar.rs:457 src/gnome/tab.rs:375 src/gnome/tab.rs:692 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
@@ -3443,6 +3511,10 @@ msgstr ""
 
 #: src/gnome/toolbar_preferences.rs:175
 msgid "Placement of {label}"
+msgstr ""
+
+#: src/table_styles.rs:64
+msgid "Plain Grid"
 msgstr ""
 
 #: src/gnome/file_actions.rs:142
@@ -3917,8 +3989,16 @@ msgstr ""
 msgid "Rows"
 msgstr ""
 
-#: src/gnome/tables.rs:980
+#: src/gnome/tables.rs:985
 msgid "Rows and Columns"
+msgstr ""
+
+#: src/table_styles.rs:124
+msgid "Rows with Colored Text"
+msgstr ""
+
+#: src/table_styles.rs:100
+msgid "Rows with Filled Header"
 msgstr ""
 
 #: src/gnome/ruler.rs:640 src/gnome/ruler.rs:641
@@ -4181,7 +4261,7 @@ msgstr ""
 msgid "Select a footnote reference, or use Next Footnote."
 msgstr ""
 
-#: src/gnome/tables.rs:1096
+#: src/gnome/tables.rs:1105
 msgid "Select a rectangle of two or more whole cells."
 msgstr ""
 
@@ -4421,7 +4501,7 @@ msgstr ""
 msgid "Sort Table"
 msgstr ""
 
-#: src/gnome/tables.rs:858 src/gnome/tables.rs:1007
+#: src/gnome/tables.rs:858 src/gnome/tables.rs:1012
 msgid "Sort Table…"
 msgstr ""
 
@@ -4505,7 +4585,7 @@ msgstr ""
 msgid "Split Table"
 msgstr ""
 
-#: src/gnome/tables.rs:1016
+#: src/gnome/tables.rs:1021
 msgid "Split at This Row"
 msgstr ""
 
@@ -4561,7 +4641,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:428 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:690
+#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:428 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:371 src/gnome/tab.rs:691 src/gnome/tables.rs:980
 msgid "Style"
 msgstr ""
 
@@ -4645,7 +4725,7 @@ msgstr ""
 msgid "Tab stop"
 msgstr ""
 
-#: src/gnome/context.rs:545 src/gnome/diagnostics/format136.rs:79 src/gnome/diagnostics/gnome145.rs:144 src/gnome/elements.rs:196 src/gnome/links.rs:113 src/gnome/references.rs:335 src/gnome/tables.rs:292 src/gnome/tables.rs:587 src/gnome/tables.rs:691 src/gnome/tables.rs:704 src/gnome/tables.rs:790 src/gnome/tables.rs:1012 src/toolbar.rs:194
+#: src/gnome/context.rs:545 src/gnome/diagnostics/format136.rs:79 src/gnome/diagnostics/gnome145.rs:144 src/gnome/elements.rs:196 src/gnome/links.rs:113 src/gnome/references.rs:335 src/gnome/tables.rs:292 src/gnome/tables.rs:587 src/gnome/tables.rs:691 src/gnome/tables.rs:704 src/gnome/tables.rs:790 src/gnome/tables.rs:1017 src/toolbar.rs:194
 msgid "Table"
 msgstr ""
 
@@ -4701,7 +4781,7 @@ msgstr ""
 msgid "Table or Image Title"
 msgstr ""
 
-#: src/gnome/tables.rs:859 src/gnome/tables.rs:1018
+#: src/gnome/tables.rs:859 src/gnome/tables.rs:1023
 msgid "Table to Text"
 msgstr ""
 
@@ -4745,7 +4825,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:430 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:692 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:430 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:362 src/gnome/tab.rs:693 src/gnome/tables.rs:1028 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -5121,6 +5201,10 @@ msgstr ""
 msgid "The whole document can be changed now"
 msgstr ""
 
+#: src/gnome/table_styles.rs:220
+msgid "Theme Color {number}"
+msgstr ""
+
 #: src/table_data.rs:117
 msgid "There are no numbers above this cell or to its left."
 msgstr ""
@@ -5259,6 +5343,10 @@ msgstr ""
 
 #: src/gnome/menus.rs:559 src/gnome/menus.rs:680 src/toolbar.rs:381
 msgid "Total Pages"
+msgstr ""
+
+#: src/gnome/table_styles.rs:149
+msgid "Total Row"
 msgstr ""
 
 #: src/history.rs:423

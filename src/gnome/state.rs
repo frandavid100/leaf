@@ -110,6 +110,7 @@ pub(super) struct Ui {
     pub(super) paragraph: RefCell<Option<Rc<ParagraphPopover>>>,
     pub(super) picture: RefCell<Option<Rc<PicturePopover>>>,
     pub(super) table_popover: RefCell<Option<gtk::Popover>>,
+    pub(super) table_gallery: RefCell<Option<Rc<table_styles::Gallery>>>,
     pub(super) subject_menus: RefCell<Vec<Rc<subject_menu::SubjectMenu>>>,
     pub(super) tab_bar: adw::TabBar,
     pub(super) outside_controller: RefCell<Option<gtk::GestureClick>>,

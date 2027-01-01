@@ -5044,3 +5044,69 @@ msgstr "Password Protected"
 
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
+
+msgid "No Lines"
+msgstr "No Lines"
+
+msgid "Plain Grid"
+msgstr "Plain Grid"
+
+msgid "Light Grid"
+msgstr "Light Grid"
+
+msgid "Light Bands"
+msgstr "Light Bands"
+
+msgid "Lines Between Rows"
+msgstr "Lines Between Rows"
+
+msgid "Open Grid"
+msgstr "Open Grid"
+
+msgid "Grid with Filled Header"
+msgstr "Grid with Filled Header"
+
+msgid "Rows with Filled Header"
+msgstr "Rows with Filled Header"
+
+msgid "Outline with Filled Header"
+msgstr "Outline with Filled Header"
+
+msgid "Filled Table"
+msgstr "Filled Table"
+
+msgid "Grid with Colored Text"
+msgstr "Grid with Colored Text"
+
+msgid "Rows with Colored Text"
+msgstr "Rows with Colored Text"
+
+msgid "Gray"
+msgstr "Gray"
+
+msgid "Theme Color {number}"
+msgstr "Theme Color {number}"
+
+msgid "In This Document"
+msgstr "In This Document"
+
+msgid "Emphasized Rows and Columns"
+msgstr "Emphasized Rows and Columns"
+
+msgid "Header Row"
+msgstr "Header Row"
+
+msgid "Total Row"
+msgstr "Total Row"
+
+msgid "Alternate Rows"
+msgstr "Alternate Rows"
+
+msgid "First Column"
+msgstr "First Column"
+
+msgid "Last Column"
+msgstr "Last Column"
+
+msgid "Alternate Columns"
+msgstr "Alternate Columns"

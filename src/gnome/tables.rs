@@ -977,6 +977,11 @@ pub(super) fn install_table_controls(
     calculate_row.append(&sum);
     let subjects = vec![
         (
+            wordcraft_gnome::t!("Style"),
+            "style",
+            table_styles::page(ui),
+        ),
+        (
             wordcraft_gnome::t!("Rows and Columns"),
             "rows",
             subject_menu::page(&[
@@ -1089,6 +1094,10 @@ pub(super) fn refresh_table_controls(ui: &Rc<Ui>, pop: &gtk::Popover) {
                     }),
             );
         }
+    }
+    let gallery = ui.table_gallery.borrow().clone();
+    if let Some(gallery) = gallery.filter(|g| g.page.is_mapped()) {
+        gallery.refresh();
     }
     if let Some(w) = find_widget(&root, "table-merge") {
         let merge = doc.is_some_and(|d| wordcraft_gnome::tables::can_merge(&d.session));
