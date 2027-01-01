@@ -1,0 +1,181 @@
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -892,8 +892,11 @@
+             }
+             "w:pgMar" => {
+                 let m = |n: &str, d: f32| tw(k, n).map(f32::abs).unwrap_or(d).min(s.page_w.max(s.page_h));
+-                s.margin_top = m("w:top", s.margin_top);
+-                s.margin_bottom = m("w:bottom", s.margin_bottom);
++                // A negative top or bottom margin is exact: the header or footer overlaps the text
++                // instead of pushing it (§17.6.11).
++                let exact = |n: &str| tw(k, n).is_some_and(|v| v < 0.0);
++                s.margin_top = m("w:top", s.margin_top) * if exact("w:top") { -1.0 } else { 1.0 };
++                s.margin_bottom = m("w:bottom", s.margin_bottom) * if exact("w:bottom") { -1.0 } else { 1.0 };
+                 s.margin_left = m("w:left", s.margin_left);
+                 s.margin_right = m("w:right", s.margin_right);
+                 s.header = m("w:header", s.header);
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -996,6 +996,7 @@
+     f.dist_bottom = dist("distB");
+     // Required by the schema; a file leaving it out lays out in the cell, as before.
+     f.outside_cell = !on_off_attr(c, "layoutInCell") && c.attr("layoutInCell").is_some();
++    f.behind = behind && !matches!(f.wrap, Wrap::BehindText | Wrap::InFrontOfText);
+     f
+ }
+ 
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -127,8 +127,8 @@
+         let (ch_w, ch_h) = vml_coordpair(grp, "coordsize").filter(|(cw, ch)| *cw > 0.0 && *ch > 0.0).unwrap_or((w.max(1.0), h.max(1.0)));
+         let (cx, cy) = vml_coordpair(grp, "coordorigin").unwrap_or((0.0, 0.0));
+         // A space finer than a member's place can say (a canvas of Word 2010 counts in 1/127 pt)
+-        // is brought to the group's own box.
+-        let (kx, ky) = if ch_w.max(ch_h) > crate::units::MAX_LEN_PT && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
++        // is brought to the group's own box. So is that of WordArt, whose letters are sized in points.
++        let (kx, ky) = if (ch_w.max(ch_h) > crate::units::MAX_LEN_PT || has_textpath(grp)) && w > 0.0 && h > 0.0 { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+         let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
+         let mut children = Vec::new();
+         let mut remaining = craft_wordmodel::para::MAX_GROUP_CHILDREN;
+@@ -380,15 +380,23 @@
+                 .and_then(|i| VML_TEXT_WARPS.get(i as usize))
+                 .copied()
+                 .and_then(TextWarp::new);
+-            // The letters fill the box (`fitshape`): sized to its height, or less for its longest
++            // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
+             // line to fit its width, as a line that wrapped would be cut off with the box.
++            let outline = stroke.filter(|_| stroke_width > 0.0).map(|color| craft_wordmodel::wordart::TextOutline {
++                color: Some(color),
++                width: stroke_width,
++                transparency: (1.0 - stroke_opacity) * 100.0,
++            });
++            let lines = text.lines().count().max(1) as f32;
+             let longest = text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
+             let props = CharProps {
+                 font,
+-                size: Some(((h * 0.75).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+-                color: attr("fillcolor").and_then(vml_color).map(TextColor::Rgb),
+-                // The letters cast the shadow, as the box has no fill.
+-                text_effects: effects.shadow.map(|s| Box::new(craft_wordmodel::wordart::TextEffects { shadow: Some(s), ..Default::default() })),
++                size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
++                // Letters with an outline and no fill colour named have VML's own, white.
++                color: attr("fillcolor").and_then(vml_color).or(stroke.map(|_| Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
++                // The letters have the outline and cast the shadow, as the box has neither.
++                text_effects: (outline.is_some() || effects.shadow.is_some())
++                    .then(|| Box::new(craft_wordmodel::wordart::TextEffects { outline, shadow: effects.shadow, ..Default::default() })),
+                 ..CharProps::default()
+             };
+             let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
+@@ -682,6 +690,15 @@
+     }
+ }
+ 
++/// Whether group `g` has WordArt (`v:textpath`) in it, itself or in a group inside it.
++fn has_textpath(g: &El) -> bool {
++    g.els().any(|e| match e.local() {
++        "group" => has_textpath(e),
++        "shape" => e.child("v:textpath").is_some(),
++        _ => false,
++    })
++}
++
+ /// A VML shape's preset type (`o:spt`): its own, its shapetype's, or the number in Word's
+ /// shapetype id `_x0000_tNN` (`type_id`), Word writing each shapetype only at its first use.
+ fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<u32> {
+@@ -829,6 +846,7 @@
+         dist_bottom: dist("mso-wrap-distance-bottom"),
+         hidden,
+         z: vml_stacking(z_index),
++        behind: behind && !matches!(wrap, Wrap::BehindText | Wrap::InFrontOfText),
+         // Word for Mac draws a VML shape anchored in a header table cell on the page whatever
+         // `o:allowincell` says (user-checked), as for Word's picture and text watermarks. In the
+         // body, Layout in table cell off (`o:allowincell="f"`) places the shape outside its cell,
+--- a/craft-docx/src/write/story/drawing.rs
++++ b/craft-docx/src/write/story/drawing.rs
+@@ -345,7 +345,7 @@
+             // A stacking order read from a file is kept (one less: see `Float::z`); objects made
+             // here go above those.
+             let z = self.drawing_order(float);
+-            let behind = if float.wrap == Wrap::BehindText { "1" } else { "0" };
++            let behind = if float.is_under() { "1" } else { "0" };
+             w.open(
+                 "wp:anchor",
+                 &[
+--- a/craft-docx/src/write/story/object.rs
++++ b/craft-docx/src/write/story/object.rs
+@@ -719,7 +719,7 @@
+     let pt = |v: f32| format!("{:.2}pt", craft_wordmodel::geom::finite(v));
+     let mut style = Vec::new();
+     let z = i64::from(z.min(i32::MAX as u32));
+-    let z = if float.wrap == Wrap::BehindText { z - (i64::from(i32::MAX) + 1) } else { z };
++    let z = if float.is_under() { z - (i64::from(i32::MAX) + 1) } else { z };
+     style.push(format!("z-index:{z}"));
+     // The same clearances from the text as the choice's `distL`/`distR`/`distT`/`distB`.
+     let d = pt(float.dist.clamp(0.0, 1584.0));
+--- a/craft-odf/src/text/package.rs
++++ b/craft-odf/src/text/package.rs
+@@ -393,7 +393,7 @@
+     let even = doc.settings.even_odd_headers;
+     // A watermark is a shape in every header (one written for it alone when there is none).
+     let wm = doc.settings.watermark.as_ref().filter(|w| !w.text.trim().is_empty());
+-    let area = (sec.page_w - sec.margin_left - sec.margin_right, sec.page_h - sec.margin_top - sec.margin_bottom);
++    let area = (sec.page_w - sec.margin_left - sec.margin_right, sec.page_h - sec.margin_top.abs() - sec.margin_bottom.abs());
+     for (set, name) in [(&sec.headers, "header"), (&sec.footers, "footer")] {
+         let wanted =
+             set.default.is_some() || (even && set.even.is_some()) || (sec.title_page && set.first.is_some()) || (name == "header" && wm.is_some());
+@@ -535,6 +535,9 @@
+     let none = PageParts::default();
+     for (i, (_, sec)) in pages.iter().enumerate() {
+         let pp = parts.get(i).unwrap_or(&none);
++        // ODF has no margin that the header or footer overlaps (negative in Word's files).
++        let exact = SectionProps { margin_top: sec.margin_top.abs(), margin_bottom: sec.margin_bottom.abs(), ..(*sec).clone() };
++        let sec = &exact;
+         // A page of several columns carries them in its layout.
+         let cols = if sec.columns.count > 1 { columns_xml(&sec.columns) } else { String::new() };
+         // Word measures the header from the page edge and the text from the page edge; ODF
+--- a/craft-wordmodel/src/para/float.rs
++++ b/craft-wordmodel/src/para/float.rs
+@@ -257,6 +257,11 @@
+     /// one, in text order.
+     #[serde(skip_serializing_if = "is_zero_u32")]
+     pub z: u32,
++    /// Text wraps around it, and yet it is under the objects in front of the text whatever their
++    /// order (`wp:anchor/@behindDoc` with a wrap, a negative VML `z-index`): a cover's picture,
++    /// with its title's box on top. [`Wrap::BehindText`] says it for one without wrapping.
++    #[serde(skip_serializing_if = "is_false")]
++    pub behind: bool,
+     /// The page a drawing anchored to a page is on, from 1 (ODF's `text:anchor-page-number`,
+     /// §19.872); 0 = anchored to its paragraph or not said. Kept for saving: the layout places a
+     /// drawing on its anchor paragraph's page.
+@@ -320,6 +325,11 @@
+ }
+ 
+ impl Float {
++    /// Drawn under the text and the objects in front of it: behind the text, or [`Float::behind`]
++    /// with the text wrapped around it.
++    pub fn is_under(&self) -> bool {
++        self.wrap == Wrap::BehindText || (self.behind && !matches!(self.wrap, Wrap::Inline | Wrap::InFrontOfText))
++    }
+     /// Where it stacks among the floating objects of its layer: see [`Float::z`]. None (0) is
+     /// past every stored order, `u32::MAX` included.
+     pub fn stack(&self) -> u64 {
+--- a/craft-wordmodel/src/section.rs
++++ b/craft-wordmodel/src/section.rs
+@@ -905,7 +905,7 @@
+         (self.page_w - self.margin_left - self.margin_right - self.gutter).max(18.0)
+     }
+     pub fn text_height(&self) -> f32 {
+-        (self.page_h - self.margin_top - self.margin_bottom).max(18.0)
++        (self.page_h - self.margin_top.abs() - self.margin_bottom.abs()).max(18.0)
+     }
+     /// Swap to landscape/portrait (keeps margins relative to the paper as Word does: rotates them).
+     pub fn set_landscape(&mut self, on: bool) {
+@@ -914,7 +914,7 @@
+         }
+         self.landscape = on;
+         std::mem::swap(&mut self.page_w, &mut self.page_h);
+-        let (t, b, l, r) = (self.margin_top, self.margin_bottom, self.margin_left, self.margin_right);
++        let (t, b, l, r) = (self.margin_top.abs(), self.margin_bottom.abs(), self.margin_left, self.margin_right);
+         if on {
+             self.margin_top = l;
+             self.margin_bottom = r;

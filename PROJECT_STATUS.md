@@ -27,6 +27,15 @@ Turned text in a table row with a minimum height no longer makes the row grow, a
 farther. Lines that don't fit are cut at the cell's edge.
 A picture moved up from its paragraph over the text before it no longer leaves empty room above (1 document).
 
+## 1/1/2027 — margins, and objects behind the text, for after beta.2
+
+A negative top or bottom margin is exact: the header overlaps the text instead of pushing it. Leaf read it as
+a plain one and saved it so (14 of 5,000 documents); now it stays, 2186 has Word's 23 pages instead of 28,
+and Document Properties shows its size and keeps it exact. An object with the text around it that is
+marked as behind the others (323 documents) is drawn and saved so, and one placed past the side of the paper is moved onto it.
+A table that goes on on the next page starts below the header's logo in documents of Word 2010, as in
+Word. Older WordArt has the outline of its letters, and fits its box inside a group.
+
 ## 1/1/2027 — what an older Word file loses, for after beta.2
 
 Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX

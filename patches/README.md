@@ -388,6 +388,15 @@ text; the mark is now the note's. A field
 keeps the formatting of what it shows, which was lost; it takes the macro buttons patch.
 `formatting_runs_break_where_the_chpx_changes` expected the lost formatting, so its expected runs changed.
 
+### Exact margins, objects behind the text and older WordArt
+
+[craft-libs-0.22-exact-margins.patch](craft-libs-0.22-exact-margins.patch) changes craft-docx,
+craft-wordmodel and craft-odf, on top of all the others. A negative top or bottom margin is exact (the header
+or footer overlaps the text instead of pushing it); its sign was dropped on reading, and so on saving.
+ODT has no such margin and gets its size. An object that the text wraps around can be behind the others
+(`Float::behind`), which was lost too; it goes with the engine's `Float::is_under`. The letters of older
+WordArt have the outline of their shape, and inside a group they are sized to the group's own box.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

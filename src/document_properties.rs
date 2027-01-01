@@ -56,8 +56,8 @@ impl PageSetup {
         Self {
             width: p.page_w,
             height: p.page_h,
-            top: p.margin_top,
-            bottom: p.margin_bottom,
+            top: p.margin_top.abs(),
+            bottom: p.margin_bottom.abs(),
             left: p.margin_left,
             right: p.margin_right,
         }
@@ -90,8 +90,9 @@ impl PageSetup {
         p.page_w = keep(p.page_w, self.width);
         p.page_h = keep(p.page_h, self.height);
         p.landscape = p.page_w > p.page_h;
-        p.margin_top = keep(p.margin_top, self.top);
-        p.margin_bottom = keep(p.margin_bottom, self.bottom);
+        // A negative one is exact, whatever its header or footer takes: a new size stays so.
+        p.margin_top = keep(p.margin_top.abs(), self.top).copysign(p.margin_top);
+        p.margin_bottom = keep(p.margin_bottom.abs(), self.bottom).copysign(p.margin_bottom);
         p.margin_left = keep(p.margin_left, self.left);
         p.margin_right = keep(p.margin_right, self.right);
         Ok(p)

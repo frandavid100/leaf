@@ -892,8 +892,11 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
             }
             "w:pgMar" => {
                 let m = |n: &str, d: f32| tw(k, n).map(f32::abs).unwrap_or(d).min(s.page_w.max(s.page_h));
-                s.margin_top = m("w:top", s.margin_top);
-                s.margin_bottom = m("w:bottom", s.margin_bottom);
+                // A negative top or bottom margin is exact: the header or footer overlaps the text
+                // instead of pushing it (§17.6.11).
+                let exact = |n: &str| tw(k, n).is_some_and(|v| v < 0.0);
+                s.margin_top = m("w:top", s.margin_top) * if exact("w:top") { -1.0 } else { 1.0 };
+                s.margin_bottom = m("w:bottom", s.margin_bottom) * if exact("w:bottom") { -1.0 } else { 1.0 };
                 s.margin_left = m("w:left", s.margin_left);
                 s.margin_right = m("w:right", s.margin_right);
                 s.header = m("w:header", s.header);

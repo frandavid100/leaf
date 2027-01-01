@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `767989810c772707759842efeac01feb6b8da55f` of
+- Engine/doc/render: `c4e1bf68a3ce8078bedd95a6bdf14fe34025d071` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -112,6 +112,8 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Objects past the foot of the paper | storytold/wordcraft#12626, as changed after review | A turned object, or one whose height is a share of the page, dropped past the foot of the paper stays put by its drawn bounds, also if it is taller than the paper. Left out: the refusal of Move with Text, which in Leaf would only be an error where the switch already moves the picture up to fit. | The engine's object tests |
 | Turned text in rows with a minimum height | Page breaks Word saved in real files; contradicts the assumption in storytold/wordcraft#6528 | Turned cell text wraps to the row's minimum height also when its lines don't fit across the column: the row doesn't grow, and the cell cuts off the lines that don't fit. | The engine's turned text tests |
 | Pictures over the text before them | Own, not proposed yet | A picture with text only above and below it, moved up from its paragraph over the text before it, stays at its paragraph's top; each layout pass left more empty room above. | The engine's layout tests |
+| Wrapped objects on the paper, and behind the others | Own, not proposed yet; the second goes with the exact margins patch in `vendor/`: change both together | An object with the text around it, placed from its column or character, is moved onto the paper sideways too. One marked as behind is drawn under the other objects. | The engine's layout tests, `tests/real_documents.rs` |
+| Header objects with square wrapping, mode 14 | Own, not proposed yet | The body keeps clear of them too, as of the tight ones: a table that goes on on the next page starts below the logo, where Word's saved breaks put it. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

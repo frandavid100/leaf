@@ -257,6 +257,11 @@ pub struct Float {
     /// one, in text order.
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub z: u32,
+    /// Text wraps around it, and yet it is under the objects in front of the text whatever their
+    /// order (`wp:anchor/@behindDoc` with a wrap, a negative VML `z-index`): a cover's picture,
+    /// with its title's box on top. [`Wrap::BehindText`] says it for one without wrapping.
+    #[serde(skip_serializing_if = "is_false")]
+    pub behind: bool,
     /// The page a drawing anchored to a page is on, from 1 (ODF's `text:anchor-page-number`,
     /// §19.872); 0 = anchored to its paragraph or not said. Kept for saving: the layout places a
     /// drawing on its anchor paragraph's page.
@@ -320,6 +325,11 @@ fn is_zero_u32(v: &u32) -> bool {
 }
 
 impl Float {
+    /// Drawn under the text and the objects in front of it: behind the text, or [`Float::behind`]
+    /// with the text wrapped around it.
+    pub fn is_under(&self) -> bool {
+        self.wrap == Wrap::BehindText || (self.behind && !matches!(self.wrap, Wrap::Inline | Wrap::InFrontOfText))
+    }
     /// Where it stacks among the floating objects of its layer: see [`Float::z`]. None (0) is
     /// past every stored order, `u32::MAX` included.
     pub fn stack(&self) -> u64 {

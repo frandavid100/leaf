@@ -65,8 +65,8 @@ fn show_properties(
             PageSetup {
                 width: p.page_w,
                 height: p.page_h,
-                top: p.margin_top,
-                bottom: p.margin_bottom,
+                top: p.margin_top.abs(),
+                bottom: p.margin_bottom.abs(),
                 left: p.margin_left,
                 right: p.margin_right,
             },

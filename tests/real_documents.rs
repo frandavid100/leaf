@@ -925,3 +925,59 @@ fn an_older_text_box_with_a_picture_in_it_keeps_its_text() {
     );
     assert!(saved.contains("Before"));
 }
+
+#[test]
+fn a_wrapped_object_behind_the_text_stays_behind_after_saving() {
+    let wrapped = |behind: u8| {
+        let run = anchor(
+            "wordprocessingShape",
+            1,
+            r#"<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp>"#,
+        )
+        .replace("<wp:wrapNone/>", r#"<wp:wrapSquare wrapText="bothSides"/>"#)
+        .replace(r#"behindDoc="0""#, &format!(r#"behindDoc="{behind}""#));
+        drawings_and_saved("behind.docx", &run).1
+    };
+    for behind in [0, 1] {
+        let saved = wrapped(behind);
+        assert!(saved.contains("<wp:wrapSquare"), "{saved}");
+        assert!(
+            saved.contains(&format!(r#"behindDoc="{behind}""#)),
+            "{saved}"
+        );
+    }
+}
+
+#[test]
+fn a_margin_the_header_overlaps_stays_exact_after_saving() {
+    let section = r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="-851" w:right="1440" w:bottom="-600" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:pPr></w:p><w:p/>"#;
+    let path = docx("exact.docx", section, "", "");
+    let mut s = open_document(&path).unwrap();
+    saving::save(&mut s, &path).unwrap();
+    let s = open_document(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    let page = s.doc.sections()[0].1.clone();
+    assert_eq!((page.margin_top, page.margin_bottom), (-42.55, -30.0));
+    // The page setup shows its size, and a new one is exact too.
+    let mut setup = wordcraft_gnome::document_properties::PageSetup::current(&s);
+    assert_eq!((setup.top, setup.bottom), (42.55, 30.0));
+    assert_eq!(setup.section(page.clone()).unwrap(), page);
+    setup.top = 50.0;
+    assert_eq!(setup.section(page).unwrap().margin_top, -50.0);
+}
+
+#[test]
+fn older_wordart_in_a_group_fits_its_box_and_keeps_its_outline() {
+    let run = r##"<w:r><w:pict><v:group style="position:absolute;width:300pt;height:100pt" coordorigin="0,0" coordsize="6000,2000"><v:shape type="#_x0000_t136" style="position:absolute;left:0;top:0;width:6000;height:2000" fillcolor="yellow" strokecolor="red"><v:textpath on="t" string="Two&#xA;lines"/></v:shape></v:group></w:pict></w:r>"##;
+    let (read, saved) = drawings_and_saved("grouped-art.docx", run);
+    let InlineObject::Group { ch_w, ch_h, .. } = &read[0] else {
+        panic!("{read:?}")
+    };
+    assert_eq!((*ch_w, *ch_h), (300.0, 100.0));
+    let size = saved.split(r#"<w:sz w:val=""#).nth(1).unwrap();
+    let size: f32 = size.split('"').next().unwrap().parse().unwrap();
+    // Half points: both lines in 100 pt.
+    assert!((32.0..=100.0).contains(&size), "{size}");
+    assert!(saved.contains("<w14:textOutline"), "{saved}");
+    assert!(saved.contains("FF0000"), "{saved}");
+}

@@ -996,6 +996,7 @@ fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
     f.dist_bottom = dist("distB");
     // Required by the schema; a file leaving it out lays out in the cell, as before.
     f.outside_cell = !on_off_attr(c, "layoutInCell") && c.attr("layoutInCell").is_some();
+    f.behind = behind && !matches!(f.wrap, Wrap::BehindText | Wrap::InFrontOfText);
     f
 }
 
