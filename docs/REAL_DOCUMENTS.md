@@ -322,7 +322,7 @@ the figures of the [website](../site/README.md).
 
 What the counts of DOC files above don't include, in beta.3: many tables appear and are saved without the
 lines of their cells; numbers and bullets that come only from a paragraph's style are missing (190 files), and so
-are the right highlighter colors (367). The text is kept.
+are the right highlighter colors (367). The text is kept. Beta.4 corrects the three (see below).
 
 Of the 5,000 DOC, 838 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), shadows, 3D and gradients (91), patterns (7), equations (4)

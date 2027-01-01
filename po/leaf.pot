@@ -5241,7 +5241,7 @@ msgstr ""
 msgid "The style will use the formatting of the current selection."
 msgstr ""
 
-#: src/references.rs:458
+#: src/references.rs:497
 msgid "The table of contents could not be found."
 msgstr ""
 
@@ -5553,7 +5553,7 @@ msgstr ""
 msgid "Update Indexes"
 msgstr ""
 
-#: src/references.rs:135
+#: src/references.rs:174
 msgid "Update References"
 msgstr ""
 
