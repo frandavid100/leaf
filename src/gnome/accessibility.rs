@@ -2,6 +2,9 @@ use super::*;
 
 // Native controls expose their purpose independently of tooltip timing/icons.
 pub(super) fn accessible_name(widget: &impl IsA<gtk::Accessible>, name: &str) {
+    // A button's label wins over this name. AdwSplitButton also names its main button after the
+    // one that opens the menu: Undo was read as "Undo History".
+    widget.reset_relation(gtk::AccessibleRelation::LabelledBy);
     widget.update_property(&[gtk::accessible::Property::Label(name)]);
 }
 pub(super) fn contains_focus(container: &impl IsA<gtk::Widget>, focus: &gtk::Widget) -> bool {

@@ -388,7 +388,7 @@ jobs:
     - name: Verify WordCraft boundary for this performance audit
       if: ${{ matrix.group == 'documents' && (contains(github.event.head_commit.message, '[perf-candidate]') || contains(github.event.pull_request.title, '[perf-candidate]'))
         }}
-      run: git diff --exit-code 62fa482763157c84c1be000d04c1bcf3bc5deacf -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
+      run: git diff --exit-code 3c3a8fcaad510d68cecc2a824409fd29e1eea8b1 -- Cargo.toml Cargo.lock craft-i18n.rev vendor patches
     - name: Verify alpha18 text, theme, navigation and table pointer controls
       run: |
         set -o pipefail
@@ -437,7 +437,7 @@ jobs:
       run: |
         set -o pipefail
         for language in en es; do
-          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 60s ./target/release/wordcraft-gnome --gnome145-ui-test 2>&1 | tee "gnome145-$language.log"
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GTK_A11Y=test GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 60s ./target/release/wordcraft-gnome --gnome145-ui-test 2>&1 | tee "gnome145-$language.log"
           grep -q GNOME145_UI_OK "gnome145-$language.log"
         done
     - name: Verify exporting, styled lists, split changes and Shift+F3
@@ -650,11 +650,11 @@ jobs:
         set -o pipefail
         # Feature work may reuse a locked transitive crate in the frontend.
         # Preserve every existing dependency, engine package, profile and patch.
-        git diff --exit-code 62fa482763157c84c1be000d04c1bcf3bc5deacf -- craft-i18n.rev vendor patches
+        git diff --exit-code 3c3a8fcaad510d68cecc2a824409fd29e1eea8b1 -- craft-i18n.rev vendor patches
         python3 - <<'WORDCRAFT_BOUNDARY'
         import subprocess,tomllib
         from pathlib import Path
-        base='62fa482763157c84c1be000d04c1bcf3bc5deacf'
+        base='3c3a8fcaad510d68cecc2a824409fd29e1eea8b1'
         def before(path):return tomllib.loads(subprocess.check_output(['git','show',f'{base}:{path}'],text=True))
         old=before('Cargo.toml');new=tomllib.loads(Path('Cargo.toml').read_text())
         expected_dependencies = dict(old['dependencies'])

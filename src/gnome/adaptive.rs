@@ -858,11 +858,11 @@ pub(super) fn install_text_pages(
         "preferences-desktop-locale-symbolic",
     ));
     language_row.append(&language_value);
-    language_button.set_child(Some(&language_row));
+    language_button.replace_label(Some(&language_row));
     more.set_widget_name("text-more-options");
     let footer = gtk::Label::new(Some(wordcraft_gnome::t!("More Text Options…")));
     footer.set_xalign(0.);
-    more.set_child(Some(&footer));
+    more.replace_label(Some(&footer));
     main.remove(more);
     main.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     main.append(more);
@@ -916,7 +916,7 @@ pub(super) fn install_text_pages(
     let font_open = style_menu_button(wordcraft_gnome::t!("Font"));
     font_open.remove_css_class("flat");
     font_open.set_widget_name("text-font-property");
-    font_open.set_child(Some(&font_content));
+    font_open.replace_label(Some(&font_content));
     font_open.set_hexpand(true);
     s.font_page.append(&font_selector);
     let font_repeat = gtk::Button::from_icon_name("view-refresh-symbolic");

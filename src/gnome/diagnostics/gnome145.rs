@@ -212,6 +212,27 @@ async fn zoom_list(ui: &Rc<Ui>, window: &ApplicationWindow) {
     settle().await;
 }
 
+/// The pages of the sidebar are one stop for Tab, and the arrows go from page to page.
+async fn page_stops(ui: &Rc<Ui>, window: &ApplicationWindow) {
+    let text = "A line of a long document.\n".repeat(150);
+    opened(
+        ui,
+        Session::new(wordcraft_doc::Document::from_text(&text)),
+        "One stop for the pages",
+    );
+    settle().await;
+    let pages = ui.current.borrow().as_ref().unwrap().thumb_buttons.clone();
+    assert!(pages.len() > 2 && ui.thumbnails_box.is_mapped());
+    ui.document_box.grab_focus();
+    let list = ui.thumbnails_box.clone();
+    let focused = || gtk::prelude::GtkWindowExt::focus(window);
+    assert!(list.child_focus(gtk::DirectionType::TabForward));
+    assert_eq!(focused().as_ref(), Some(pages[0].upcast_ref()));
+    assert!(list.child_focus(gtk::DirectionType::Down));
+    assert_eq!(focused().as_ref(), Some(pages[1].upcast_ref()));
+    assert!(!list.child_focus(gtk::DirectionType::TabForward));
+}
+
 /// Every element has one menu, to insert and to edit. What cannot be used now is greyed.
 async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     opened(
@@ -367,6 +388,30 @@ async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     submenus(ui).await;
 }
 
+/// Every control named after another one still has it (issue 437).
+fn emptied_labels(widget: &gtk::Widget, labels: &mut usize) {
+    let relation = gtk::AccessibleRelation::LabelledBy;
+    if gtk::test_accessible_has_relation(widget, relation) {
+        *labels += 1;
+        // The only way to read the list: GTK describes it when it is not the one expected.
+        let list: Option<glib::GString> = unsafe {
+            glib::translate::from_glib_full(gtk::ffi::gtk_test_accessible_check_relation(
+                glib::translate::ToGlibPtr::to_glib_none(widget.upcast_ref::<gtk::Accessible>()).0,
+                glib::translate::IntoGlib::into_glib(relation),
+                widget.as_ptr(),
+                std::ptr::null_mut::<gtk::ffi::GtkWidget>(),
+            ))
+        };
+        let empty = list.is_some_and(|list| list.contains("<null>"));
+        assert!(!empty, "{} lost what names it", widget.widget_name());
+    }
+    let mut child = widget.first_child();
+    while let Some(widget) = child {
+        emptied_labels(&widget, labels);
+        child = widget.next_sibling();
+    }
+}
+
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Application) {
     let (ui, window) = (ui.clone(), window.clone());
     glib::spawn_future_local(async move {
@@ -384,6 +429,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         notices(&ui);
         zoom_list(&ui, &window).await;
         element_menus(&ui, &window).await;
+        page_stops(&ui, &window).await;
 
         selected_command(&ui, "select-all", false);
         let empty = || {
@@ -393,6 +439,11 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         assert!(!empty());
         selected_command(&ui, "deselect", false);
         assert!(empty(), "Ctrl+Shift+A leaves only the caret");
+        if std::env::var_os("GTK_A11Y").is_some() {
+            let mut labels = 0;
+            emptied_labels(window.upcast_ref(), &mut labels);
+            assert!(labels > 20, "GTK must tell its relations here: {labels}");
+        }
         eprintln!("GNOME145_UI_OK");
         std::process::exit(0);
     });

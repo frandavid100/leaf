@@ -33,6 +33,8 @@ const STORY_PART: &str = "word/document.xml";
 pub(crate) struct EmbedWriter<'d> {
     manifest: EmbeddedManifest,
     passthrough: &'d BTreeMap<String, Arc<Vec<u8>>>,
+    /// The writer makes the bibliography's store itself.
+    writes_sources: bool,
     /// Part names in use (lower case): this writer's own, and parts written so far.
     taken: HashSet<String>,
     /// Next suffix to try when renaming a part.
@@ -110,6 +112,7 @@ impl<'d> EmbedWriter<'d> {
             scrubbed: HashMap::new(),
             chart_cut: false,
             font_table,
+            writes_sources: !doc.sources.is_empty(),
         }
     }
 
@@ -212,6 +215,11 @@ impl<'d> EmbedWriter<'d> {
             let fields: Vec<&str> = line.split('\t').collect();
             let [source, kind, target] = fields.as_slice() else { continue };
             if *source != owner || !rel_is(kind, rt::CUSTOM_XML) {
+                continue;
+            }
+            // Word gives every document a store for its sources, empty at first: with sources
+            // added here it has one already, and a second would hide them.
+            if self.writes_sources && self.passthrough.get(*target).is_some_and(|b| crate::read_sources(b).is_ok()) {
                 continue;
             }
             if let Some(name) = self.copy_tree(target, &mut memo, &mut written) {
