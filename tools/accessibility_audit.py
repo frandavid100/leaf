@@ -237,6 +237,15 @@ def main():
                     result["orca_announcements"]["image_description"] = True
                     command("xdotool", "key", "--clearmodifiers", "ctrl+Home")
                     wait(lambda: text.caretOffset == 0)
+                    # The formatting is there to be asked for, and a shortcut that changes only
+                    # what is typed next says so.
+                    attributes, start, end = text.getAttributeRun(0, False)
+                    assert "weight:400" in attributes and start == 0 and end > 0, (attributes, start, end)
+                    for state in ["On", "Off"]:
+                        spoken = len(speech_lines())
+                        command("xdotool", "key", "--clearmodifiers", "ctrl+b")
+                        wait(lambda: any(f"Bold: {state}" in line for line in speech_lines()[spoken:]))
+                    result["orca_announcements"]["formatting"] = True
                     finish.touch()
                     wait(lambda: app.poll() is not None)
                     assert app.returncode == 0, app.returncode

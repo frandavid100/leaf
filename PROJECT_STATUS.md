@@ -10,6 +10,19 @@ bibliography was left outside its field, so updating it in Word repeated it. All
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
 
+## 01/01/2027 — what a screen reader is told, after beta.4
+
+- `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and
+  reads bookmarks and the ends of comments and fields as nothing, and a field, an equation or a phonetic guide
+  by its text. The list of attributes must never be empty: GTK 4.14 reads its first name without looking.
+- The canvas announces headings, the table and its row and column, several selected cells, and bold, italic,
+  underline and strikethrough when a shortcut changes them. `say` only announces with GTK's AT-SPI context:
+  the one for tests has no function for it, and GTK calls it all the same.
+- The page panel is one stop for Tab, at the current page, and the arrows go through it. A scrolled area
+  must have a name, or `can_focus` off when nothing inside can be used; `focusable` off leaves Tab stuck in it.
+- `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
+  `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
+
 ## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
 
 - Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's

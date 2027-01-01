@@ -231,6 +231,7 @@ impl ParagraphPopover {
     ) -> gtk::Button {
         let b = style_menu_button(label);
         b.set_widget_name(name);
+        accessible_name(&b, label);
         let icon = if command == "para.align" {
             match args["value"].as_str() {
                 Some("center") => "format-justify-center-symbolic",
