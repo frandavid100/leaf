@@ -36,9 +36,11 @@ mod sections;
 mod sprm;
 mod stsh;
 mod table;
+mod unread;
 mod word6;
 mod write;
 
+pub use unread::Unread;
 pub use write::write;
 
 use std::sync::Arc;
@@ -127,11 +129,13 @@ impl Cost {
 struct Work {
     left: std::cell::Cell<u64>,
     dropped: std::cell::Cell<[bool; Cost::ALL.len()]>,
+    /// The fields met whose contents aren't read.
+    fields: std::cell::Cell<Unread>,
 }
 
 impl Work {
     fn new(budget: u64) -> Self {
-        Work { left: std::cell::Cell::new(budget), dropped: std::cell::Cell::new([false; Cost::ALL.len()]) }
+        Work { left: std::cell::Cell::new(budget), dropped: std::cell::Cell::new([false; Cost::ALL.len()]), fields: Default::default() }
     }
 
     /// Spends `cost` bytes on `what`: false (and `what` noted as left out) when they aren't left.
@@ -150,6 +154,12 @@ impl Work {
                 false
             }
         }
+    }
+
+    fn field(&self, instr: &str) {
+        let mut fields = self.fields.get();
+        fields.field(instr);
+        self.fields.set(fields);
     }
 
     /// The kinds of work left out so far, in [`Cost::ALL`] order.
@@ -175,6 +185,12 @@ thread_local! {
 }
 /// `sprmCPicLocation`: the fc of a picture in the Data stream.
 const C_PIC_LOCATION: u16 = 0x6A03;
+/// `sprmCFSpec`, and what makes a special character 0x01 something else than a picture: the data of
+/// a form field (`sprmCFData`) or an object (`sprmCFOle2`, `sprmCFObj`).
+const C_SPEC: u16 = 0x0855;
+const C_DATA: u16 = 0x0806;
+const C_OLE2: u16 = 0x080A;
+const C_OBJ: u16 = 0x0856;
 /// `sprmCSymbol`: the record font and character of a symbol character ([MS-DOC] §2.6.1); the
 /// text stream holds the placeholder U+0028 at its position.
 const C_SYMBOL: u16 = 0x6A09;
@@ -273,6 +289,15 @@ pub fn read_with_password(bytes: &[u8], password: Option<&str>) -> Result<Docume
 /// [`read_with_password`] with caller-chosen [`Limits`]. The caps are not clamped to the
 /// defaults, so a caller may raise them above what [`read`] allows.
 pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<Document, DocbinError> {
+    read_all(bytes, password, limits).map(|(doc, _)| doc)
+}
+
+/// What [`read_with_password`] leaves out of this file.
+pub fn unread(bytes: &[u8], password: Option<&str>) -> Result<Unread, DocbinError> {
+    read_all(bytes, password, Limits::default()).map(|(_, unread)| unread)
+}
+
+fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Document, Unread), DocbinError> {
     let comp = open_container(bytes)?;
     let mut word = stream(&comp, "WordDocument")?.ok_or_else(|| DocbinError::NotWord("no WordDocument stream".into()))?;
     if word.len() as u64 > MAX_STREAM {
@@ -497,19 +522,27 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
         doc.last_section = l;
     }
 
+    let fields = work.fields.get();
+    let unread = Unread {
+        embedded: fields.embedded,
+        equations: fields.equations,
+        form_fields: fields.form_fields,
+        comments: notes::comments(&table, &fib),
+        ..pics.unread
+    };
     doc.media.extend(pics.media);
     doc.revisions = revs.take();
     doc.body = table::assemble(paras);
     doc.ensure_nonempty();
     work.log();
-    Ok(doc)
+    Ok((doc, unread))
 }
 
 /// Read a Word 6.0/95 file ([`word6`]): its main text, with its character and paragraph
 /// formatting and table rows translated to Word 97 sprms, through the same walk as a Word 97 file.
 /// Its paragraph styles are read too; character styles and the other stories are not yet, and a
 /// section mark reads as a page break.
-fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -> Result<Document, DocbinError> {
+fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -> Result<(Document, Unread), DocbinError> {
     let fib = word6::Fib6::parse(word)?;
     let content = word6::content(word, &fib)?;
     let mut doc = Document::new();
@@ -552,7 +585,14 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     doc.body = table::assemble(paras);
     doc.ensure_nonempty();
     work.log();
-    Ok(doc)
+    let fields = work.fields.get();
+    let unread = Unread {
+        embedded: fields.embedded,
+        equations: fields.equations,
+        form_fields: fields.form_fields,
+        ..fib.unread(word)
+    };
+    Ok((doc, unread))
 }
 
 /// Walks one story into blocks. A walk that spent a shared budget is refused before its partial
@@ -1089,7 +1129,10 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             ole: None,
                         });
                     }
-                    None => pics.dropped(cp),
+                    None => {
+                        pics.dropped(cp);
+                        pics.unread.pictures += usize::from(is_picture(chpx));
+                    }
                 }
             }
             '\u{8}' => {
@@ -1315,6 +1358,7 @@ fn anchor_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
 fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     let instr = f.instr.trim().to_string();
     let result = f.sep.unwrap_or_default();
+    work.field(&instr);
     if let Some(target) = hyperlink_target(&instr) {
         let cost = target.len() as u64;
         let mut chars = result.text.chars();
@@ -1359,6 +1403,7 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
         f.sep = Some(FieldResult::default());
         return Some(f);
     }
+    work.field(&instr);
     ranges.push(Marker::at(para, pb));
     pb.push('\u{FFFC}', f.anchor);
     pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
@@ -1372,6 +1417,12 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
         }
     }
     None
+}
+
+/// The special character 0x01 with this CHPX stands for a picture.
+fn is_picture(chpx: &[u8]) -> bool {
+    let on = |op| sprm::iter(chpx).any(|p| p.op == op && p.operand.first() == Some(&1));
+    on(C_SPEC) && !on(C_DATA) && !on(C_OLE2) && !on(C_OBJ)
 }
 
 /// `sprmCPicLocation` from a CHPX grpprl: the fc of the picture in the Data stream.

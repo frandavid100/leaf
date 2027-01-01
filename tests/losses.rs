@@ -96,3 +96,16 @@ fn effects_turned_off_and_older_copies_are_not_reported() {
     std::fs::remove_file(off).unwrap();
     std::fs::remove_file(on).unwrap();
 }
+
+/// The file has two form fields and a spreadsheet, of which the reader only gives the text.
+#[test]
+fn older_word_files_say_what_was_not_read() {
+    let file = PathBuf::from("tests/fixtures/older-form.doc");
+    assert_eq!(lost(&file), [Part::EmbeddedFiles, Part::FormFields]);
+
+    // Nothing is said of what can't be read, or of a DOCX with the wrong name.
+    let other = std::env::temp_dir().join(format!("leaf-losses-{}.doc", std::process::id()));
+    std::fs::write(&other, b"not a Word file").unwrap();
+    assert!(losses::in_file(&other).is_empty());
+    std::fs::remove_file(other).unwrap();
+}

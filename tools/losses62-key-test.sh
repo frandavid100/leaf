@@ -32,7 +32,7 @@ wait_for 'LOSSES62_READY open'; shot losses-open
 xdotool key Escape
 wait_for 'LOSSES62_READY type'; sleep .3; xdotool type 'Our '
 wait_for 'LOSSES62_READY save'; xdotool key ctrl+s
-for file in foreign own; do
+for file in foreign own older; do
   wait_for "LOSSES62_READY $file-closed"
   # In the page first: Xvfb can keep the pointer grabbed after Escape closes a popover.
   xdotool mousemove --window "$window" "$((x - 300))" "$((y + 400))"; sleep .2; xdotool click 1; sleep .3

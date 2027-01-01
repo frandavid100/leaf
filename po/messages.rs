@@ -657,6 +657,7 @@ pub const MESSAGES: &[&str] = &[
     "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:",
     "Leaf only has access to this file, not to its folder. Use Save As to give it another name.",
     "Leaf only opens files on this computer or in a folder that Files keeps available",
+    "Leaf saves a new DOCX file, and the original stays as it is.",
     "Leaf uses the existing WordCraft document engine. Much of Leaf’s native interface, tests and packaging was produced through vibe coding with ChatGPT/Codex and Claude; the icon also used AI assistance.",
     "Leaf writes the full text when you type the short one and a space.",
     "Left",

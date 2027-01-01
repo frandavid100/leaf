@@ -90,8 +90,42 @@ pub fn is_odt(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("odt"))
 }
 
-/// The parts of a DOCX or ODT file that may be lost, and how many of each it has.
+/// Whether the file is an older Word file, which Leaf opens but never writes.
+pub fn is_doc(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("doc"))
+}
+
+/// What the reader of older Word files says it left out. With a password it says nothing.
+fn in_doc(path: &Path) -> Parts {
+    let Some(left) = std::fs::read(path)
+        .ok()
+        .and_then(|bytes| craft_doc_binary::unread(&bytes, None).ok())
+    else {
+        return Parts::new();
+    };
+    [
+        (Part::Images, left.pictures),
+        (Part::Shapes, left.shapes),
+        (Part::Effects, left.effects),
+        (Part::Patterns, left.patterns),
+        (Part::EmbeddedFiles, left.embedded),
+        (Part::Equations, left.equations),
+        (Part::FormFields, left.form_fields),
+        (Part::Comments, left.comments),
+        (Part::HeadersFooters, left.headers_footers),
+        (Part::Notes, left.notes),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0)
+    .collect()
+}
+
+/// The parts of a Word or ODT file that may be lost, and how many of each it has.
 pub fn in_file(path: &Path) -> Parts {
+    if is_doc(path) {
+        return in_doc(path);
+    }
     let docx = path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"));

@@ -354,6 +354,11 @@ Its tests are in craft-doc-binary's `tests/formatting.rs`. Not proposed upstream
 With all sixteen patches applied to a craft-libs checkout, craft-odf and craft-flow pass
 upstream's tests, and craft-docx fails only the four listed under linked pictures.
 
+[craft-libs-0.22-doc-unread.patch](craft-libs-0.22-doc-unread.patch) changes craft-doc-binary.
+**Apply it last.** The documents it reads are the same: `unread` counts what the reader leaves out
+of a DOC (freely drawn shapes, WordArt, effects, comments, the data of form fields, embedded files and, in
+Word 6.0/95 files, everything but the main text), so that Leaf can say so on opening.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

@@ -3911,6 +3911,7 @@ dependencies = [
 name = "wordcraft-gnome"
 version = "0.1.0"
 dependencies = [
+ "craft-doc-binary",
  "gtk4",
  "libadwaita",
  "quick-xml",

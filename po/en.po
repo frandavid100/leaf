@@ -4487,6 +4487,9 @@ msgstr "Unsupported Parts"
 msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
 msgstr "Leaf does not show these parts as Word does, and saving the document leaves them out:"
 
+msgid "Leaf saves a new DOCX file, and the original stays as it is."
+msgstr "Leaf saves a new DOCX file, and the original stays as it is."
+
 msgid "Save a copy to keep the original as it is."
 msgstr "Save a copy to keep the original as it is."
 
