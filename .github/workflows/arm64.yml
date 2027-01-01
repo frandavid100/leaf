@@ -131,7 +131,7 @@ jobs:
         path: dist
     - name: Add the tested packages and their checksums without replacing any file
       run: |
-        [[ "$SOURCE_TAG" =~ ^v0\.1\.0-(alpha|beta)\.[0-9]+$ ]]
+        [[ "$SOURCE_TAG" =~ ^v0\.1\.(0-(alpha|beta|rc)\.[1-9][0-9]*|0|[1-9][0-9]*)$ ]]
         test "$(gh release view "$SOURCE_TAG" --json isDraft --jq .isDraft)" = false
         test "$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq .sha)" = "$(cat dist/source-commit.txt)"
         cd dist

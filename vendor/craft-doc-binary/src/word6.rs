@@ -217,6 +217,21 @@ impl Fib6 {
         })
     }
 
+    /// What the file has besides its main text, from the lengths that follow the main text's as in
+    /// Word 97's `FibRgLw97`, and the pictures anchored in it.
+    pub(crate) fn unread(&self, word: &[u8]) -> crate::Unread {
+        let has = |i: usize| word.get(OFF_CCP_TEXT + i * 4..).and_then(|b| b.first_chunk()).is_some_and(|b| u32::from_le_bytes(*b) > 0);
+        let text = word.get(self.fc_min as usize..self.fc_mac as usize).unwrap_or_default();
+        crate::Unread {
+            pictures: text.iter().filter(|b| !self.wide && **b == 1).count(),
+            shapes: usize::from(has(6) || has(7)),
+            comments: usize::from(has(4)),
+            headers_footers: usize::from(has(2)),
+            notes: usize::from(has(1) || has(5)),
+            ..Default::default()
+        }
+    }
+
     /// The (fc, lcb) pair at index `i`, if it points at anything.
     fn pair(&self, i: usize) -> Option<(u32, u32)> {
         self.pairs.get(i).copied().filter(|&(_, lcb)| lcb > 0)

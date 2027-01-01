@@ -1,16 +1,17 @@
 --- a/craft-doc-binary/src/fib.rs
 +++ b/craft-doc-binary/src/fib.rs
-@@ -24,6 +24,9 @@
+@@ -24,8 +24,9 @@
      pub(crate) const STSHF: usize = 1;
      pub(crate) const PLCF_FND_REF: usize = 2;
      pub(crate) const PLCF_FND_TXT: usize = 3;
+-    /// `fcPlcfandRef`: where the comments are.
 +    /// `fcPlcfandRef` / `fcPlcfandTxt`: the comments' marks and texts.
-+    pub(crate) const PLCF_AND_REF: usize = 4;
+     pub(crate) const PLCF_AND_REF: usize = 4;
 +    pub(crate) const PLCF_AND_TXT: usize = 5;
      pub(crate) const PLCF_SED: usize = 6;
      pub(crate) const PLCF_HDD: usize = 11;
      pub(crate) const PLCF_BTE_CHPX: usize = 12;
-@@ -34,6 +37,13 @@
+@@ -36,6 +37,13 @@
      pub(crate) const PLCF_BKL: usize = 23;
      pub(crate) const DOP: usize = 31;
      pub(crate) const CLX: usize = 33;
@@ -26,7 +27,16 @@
      pub(crate) const PLC_SPA_HDR: usize = 41;
 --- a/craft-doc-binary/src/lib.rs
 +++ b/craft-doc-binary/src/lib.rs
-@@ -378,6 +378,7 @@
+@@ -45,7 +45,7 @@
+ 
+ use std::sync::Arc;
+ 
+-use craft_wordmodel::link::hyperlink_target;
++use craft_wordmodel::link::{hyperlink_target, macro_button_text};
+ use craft_wordmodel::para::InlineObject;
+ use craft_wordmodel::para::NoteKind;
+ use craft_wordmodel::para::Paragraph;
+@@ -403,6 +403,7 @@
          raw_styles: &raw_styles,
          sheet: &sheet,
          notes: &[],
@@ -34,7 +44,7 @@
          marks: &marks,
          drawn: &[],
          sect_ends: &[],
-@@ -460,11 +461,31 @@
+@@ -485,11 +486,31 @@
              note_links.push((cp, NoteKind::Endnote, id));
          }
      }
@@ -67,7 +77,16 @@
  
      // Sections: each section's properties attach to the paragraph that ends it (its story of
      // header/footer parts included); the section reaching the end of the text is the final one.
-@@ -539,6 +560,7 @@
+@@ -527,7 +548,7 @@
+         embedded: fields.embedded,
+         equations: fields.equations,
+         form_fields: fields.form_fields,
+-        comments: notes::comments(&table, &fib),
++        comments: notes::comments(&table, &fib).saturating_sub(doc.comments.len()),
+         ..pics.unread
+     };
+     doc.media.extend(pics.media);
+@@ -572,6 +593,7 @@
          raw_styles: &content.styles,
          sheet: &sheet,
          notes: &[],
@@ -75,7 +94,7 @@
          marks: &[],
          drawn: &[],
          sect_ends: &[],
-@@ -664,6 +686,8 @@
+@@ -704,6 +726,8 @@
      sheet: &'a StyleSheet,
      /// (reference CP in the main document, kind, part id) for notes.
      notes: &'a [(u32, NoteKind, u32)],
@@ -84,7 +103,7 @@
      /// Bookmark boundaries (CPs in the whole document, every story), sorted for a sequential walk.
      marks: &'a [(u32, notes::Mark)],
      /// Floating shapes and pictures by anchor CP (absolute), sorted.
-@@ -913,8 +937,13 @@
+@@ -953,8 +977,13 @@
      // Closed ranges, as (start, end); [`keep_whole_ranges`] checks them once the walk is done.
      let mut closed: Vec<(Marker, Marker)> = Vec::new();
      let mut fmt = FmtState::default();
@@ -98,7 +117,7 @@
          let (c, units) = match ctx.pieces.char_at(ctx.word, cp) {
              Ok(found) => found,
              Err(next) => {
-@@ -927,6 +956,23 @@
+@@ -967,6 +996,27 @@
          if !ctx.chars.spend() {
              break;
          }
@@ -108,7 +127,11 @@
 +            && let Some((_, kind, id)) = ctx.notes.get(at)
 +        {
 +            let (custom, end) = custom_mark(ctx, cp, ctx.notes.get(at + 1).map_or(cp_end, |(next, _, _)| *next));
-+            pb.push('\u{FFFC}', anchor_props(ctx, cp));
++            let mut props = field_props(ctx, cp);
++            if let Some((font, _)) = symbol_operand(ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0))).filter(|_| c == '(') {
++                props.font = ctx.fonts.get(usize::from(font)).cloned().or(props.font);
++            }
++            pb.push('\u{FFFC}', props);
 +            pb.objects.push(InlineObject::NoteRef { kind: *kind, id: *id, custom });
 +            if end > cp {
 +                // Its first character is counted already.
@@ -122,7 +145,16 @@
          // A section mark (0x0C) at a section's end is that section's last paragraph mark.
          let section_mark = c == '\u{C}' && ctx.sect_ends.binary_search(&cp.saturating_add(1)).is_ok();
          match c {
-@@ -1106,7 +1152,7 @@
+@@ -1037,7 +1087,7 @@
+                             f.hide_from = Some(f.depth);
+                         }
+                     }
+-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: anchor_props(ctx, cp) }),
++                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp) }),
+                 }
+                 cp = cp.saturating_add(1);
+                 continue;
+@@ -1149,7 +1199,7 @@
                  }
              }
              '\u{2}' => {
@@ -131,7 +163,7 @@
                  let at = ctx.notes.partition_point(|(c, _, _)| *c < cp);
                  if let Some((_, kind, id)) = ctx.notes.get(at).filter(|(c, _, _)| *c == cp) {
                      pb.push('\u{FFFC}', anchor_props(ctx, cp));
-@@ -1119,7 +1165,7 @@
+@@ -1162,7 +1212,7 @@
              '\u{E}' => push_formatted(&mut pb, cp, '\u{E}', ctx, field.as_mut(), &mut fmt),
              '\u{1E}' => push_formatted(&mut pb, cp, '\u{2011}', ctx, field.as_mut(), &mut fmt),
              '\u{1F}' => push_formatted(&mut pb, cp, '\u{AD}', ctx, field.as_mut(), &mut fmt),
@@ -140,7 +172,7 @@
              // (or handled by later passes).
              c if (c as u32) < 0x20 => {}
              c => push_formatted(&mut pb, cp, c, ctx, field.as_mut(), &mut fmt),
-@@ -1306,6 +1352,42 @@
+@@ -1349,6 +1399,48 @@
      props
  }
  
@@ -180,9 +212,34 @@
 +    (chars.iter().take(len).map(|(c, _)| *c).collect(), end)
 +}
 +
++/// The formatting of the character at `cp`: where a field starts, or the mark of a note.
++fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
++    let chpx = ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0));
++    char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs)
++}
++
  /// Emit a finished field: HYPERLINK keeps its result text as a linked run; every other
  /// field becomes one inline object with its cached result.
  ///
+@@ -1379,8 +1471,16 @@
+         }
+         return;
+     }
+-    pb.push('\u{FFFC}', f.anchor);
+-    pb.objects.push(InlineObject::Field { instr, result: result.text, locked: false, dirty: false, code: false, form: String::new() });
++    // The formatting of what it shows, as in a DOCX; an empty one keeps its start's.
++    let props = result.runs.into_iter().next().filter(|_| !result.text.is_empty()).map_or(f.anchor, |(_, props)| props);
++    let mut text = result.text;
++    if text.is_empty()
++        && let Some(shown) = macro_button_text(&instr)
++    {
++        text.push_str(shown);
++    }
++    pb.push('\u{FFFC}', props);
++    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: String::new() });
+ }
+ 
+ /// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
 --- a/craft-doc-binary/src/notes.rs
 +++ b/craft-doc-binary/src/notes.rs
 @@ -13,7 +13,13 @@
@@ -200,7 +257,7 @@
      let txts = fib.pair(txt_pair).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 0)).unwrap_or_default();
      if txts.len() < 2 {
          return Vec::new();
-@@ -26,7 +32,7 @@
+@@ -26,17 +32,16 @@
              && b > a
              && a >= kept_to
          {
@@ -209,7 +266,19 @@
              kept_to = b;
          }
      }
-@@ -58,6 +64,90 @@
+     out
+ }
+ 
+-/// How many comments the document has (`PlcfandRef`, whose `ATRDPre10` elements are 30 bytes). Their
+-/// text and place aren't read.
++/// How many comments the document has (`PlcfandRef`), read or not.
+ pub(crate) fn comments(table: &[u8], fib: &crate::fib::Fib) -> usize {
+-    let refs = fib.pair(crate::fib::pair::PLCF_AND_REF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 30));
++    let refs = fib.pair(crate::fib::pair::PLCF_AND_REF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, ATRD_PRE10));
+     refs.map_or(0, |cps| cps.len().saturating_sub(1))
+ }
+ 
+@@ -65,6 +70,90 @@
      Some(cps)
  }
  
@@ -595,3 +664,16 @@
          endnote_stories: vec![],
          extra_pairs: Vec::new(),
          data_stream: Vec::new(),
+@@ -4042,9 +4147,9 @@
+     let doc = read(&rich_doc(&spec)).expect("opens");
+     let p = para0(&doc);
+     let shape: Vec<(usize, Option<bool>, Option<bool>)> = p.runs.iter().map(|r| (r.len, r.props.bold, r.props.italic)).collect();
+-    // "aaaa" bold, "bbbb" plain plus the field's anchor (3 bytes, default formatting), "ccd" bold
+-    // (the run from the field to CP 20), "d(ee" italic.
+-    assert_eq!(shape, [(4, Some(true), None), (7, None, None), (3, Some(true), None), (4, None, Some(true))], "{shape:?}");
++    // "aaaa" bold, "bbbb" plain, the field's anchor (3 bytes) and "ccd" bold
++    // (the run from CP 8 to CP 20), "d(ee" italic.
++    assert_eq!(shape, [(4, Some(true), None), (4, None, None), (6, Some(true), None), (4, None, Some(true))], "{shape:?}");
+ }
+ 
+ #[test]

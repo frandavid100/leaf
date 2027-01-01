@@ -8,6 +8,9 @@ their own instead of an automatic number; nothing said so. Both are kept now. In
 Leaf saves finds no other loss. DOC files of Word 6 and 95 still give only their main text. Patch
 `patches/craft-libs-0.22-doc-comments.patch`, with its tests.
 
+The fields of DOC files (dates, page numbers) keep their font and size. The text of `MACROBUTTON` fields,
+"Click here" in many templates, is shown in DOC and DOCX.
+
 ## 01/01/2027 — text boxes with pictures keep their text, for after beta.2
 
 Two faults of the DOCX reader lost text, on screen and in the saved file, with no warning: a text box
@@ -18,6 +21,12 @@ a shape in a group is drawn too, as in Word's own covers. A shape that isn't a r
 picture, not cut to its outline. Patch `patches/craft-libs-0.22-picture-fills.patch`; tests:
 `tests/real_documents.rs`. The engine also has three corrections from the review of our proposals: tall
 floating tables with footnotes, rows that start a page, and objects taller than the paper.
+
+## 1/1/2027 — what an older Word file loses, for after beta.2
+
+Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX
+(issue #412). The reader itself counts what it leaves out (`craft_doc_binary::unread`). It appears in
+957 of 5,000 [real documents](docs/REAL_DOCUMENTS.md), most of them for their form fields.
 
 ## 01/01/2027 — empty pages and room in real documents, for after beta.2
 

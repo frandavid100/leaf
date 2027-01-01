@@ -23,7 +23,7 @@ share=$files/share
 mkdir -p "$files" "$work/var"
 case $source in
   *.tar.xz)
-    version=$(basename "$source" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[0-9]+)?' | head -1)
+    version=$(basename "$source" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?' | head -1)
     tar -xJf "$source" -C "$files" --no-same-owner
     ;;
   *)

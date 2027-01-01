@@ -72,17 +72,20 @@ jobs:
           sha256sum -c SHA256SUMS
           cd ..
           python3 - <<'PY'
-          import json, os, pathlib, re
+          import json, os, pathlib, re, sys
           c = json.load(open('dist/candidate.json'))
           r = json.load(open('run.json'))
           assert c['run_id'] == int(os.environ['CANDIDATE_RUN'])
           assert c['source'] == r['head_sha'] == pathlib.Path('dist/source-commit.txt').read_text().strip()
-          assert re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', c['version'])
+          sys.path.insert(0, 'tools')
+          from release_metadata import VERSION, is_final
+          assert re.fullmatch(VERSION, c['version'])
           assert re.fullmatch(r'[0-9a-f]{40}', c['source'])
           assert re.fullmatch(r'[0-9a-f]{40}', c['native_source'])
           assert isinstance(c['native_run_id'], int) and c['native_run_id'] > 0
           with open(os.environ['GITHUB_ENV'], 'a') as f:
               f.write('LEAF_APPROVED_VERSION=' + c['version'] + '\n')
+              f.write('LEAF_APPROVED_KIND=' + ('--latest' if is_final(c['version']) else '--prerelease') + '\n')
               f.write('LEAF_APPROVED_SOURCE=' + c['source'] + '\n')
               f.write('LEAF_APPROVED_NATIVE_RUN=' + str(c['native_run_id']) + '\n')
           PY
@@ -117,7 +120,7 @@ jobs:
             dist/runtime-commit.txt dist/flatpak-metadata.txt dist/flatpak-smoke.log \
             dist/flatpark-smoke.log dist/candidate.json dist/RELEASE_NOTES.md \
             --repo "$GITHUB_REPOSITORY" --target "$LEAF_APPROVED_SOURCE" \
-            --title "Leaf $LEAF_APPROVED_VERSION" --prerelease \
+            --title "Leaf $LEAF_APPROVED_VERSION" "$LEAF_APPROVED_KIND" \
             --notes-file dist/RELEASE_NOTES.md
       - name: Verify public assets, close completed issues and record published status
         env:

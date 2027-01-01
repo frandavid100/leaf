@@ -2605,11 +2605,11 @@ msgstr ""
 msgid "Leaf cannot write these parts of the document in an RTF file, and the file will not have them:"
 msgstr ""
 
-#: src/gnome/losses.rs:105
+#: src/gnome/losses.rs:109
 msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
 msgstr ""
 
-#: src/gnome/losses.rs:101
+#: src/gnome/losses.rs:105
 msgid "Leaf does not show these parts completely, and changing the text around them can remove them:"
 msgstr ""
 
@@ -2617,7 +2617,7 @@ msgstr ""
 msgid "Leaf is in beta. Keep copies of important documents: compatibility is still being improved, and some advanced features require DOCX. Other applications don’t show everything Leaf can save in an ODT file; Leaf says so when it happens."
 msgstr ""
 
-#: src/gnome/losses.rs:112
+#: src/gnome/losses.rs:122
 msgid "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
 msgstr ""
 
@@ -2627,6 +2627,10 @@ msgstr ""
 
 #: src/gnome/files.rs:506
 msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
+msgstr ""
+
+#: src/gnome/losses.rs:116
+msgid "Leaf saves a new DOCX file, and the original stays as it is."
 msgstr ""
 
 #: data/*.in
@@ -3989,11 +3993,11 @@ msgstr ""
 msgid "Save a Copy"
 msgstr ""
 
-#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:63 src/gnome/notices.rs:126 src/gnome/workspace.rs:774
+#: src/gnome/disk_watch.rs:145 src/gnome/losses.rs:65 src/gnome/notices.rs:126 src/gnome/workspace.rs:774
 msgid "Save a Copy…"
 msgstr ""
 
-#: src/gnome/losses.rs:61
+#: src/gnome/losses.rs:118
 msgid "Save a copy to keep the original as it is."
 msgstr ""
 
@@ -4329,7 +4333,7 @@ msgstr ""
 msgid "Show or Hide Sidebar (F9)"
 msgstr ""
 
-#: src/gnome/losses.rs:92
+#: src/gnome/losses.rs:96
 msgid "Shown Only in Leaf"
 msgstr ""
 
@@ -5373,7 +5377,7 @@ msgstr ""
 msgid "Unsaved Changes"
 msgstr ""
 
-#: src/gnome/losses.rs:94
+#: src/gnome/losses.rs:98
 msgid "Unsupported Parts"
 msgstr ""
 

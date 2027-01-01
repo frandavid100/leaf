@@ -59,6 +59,8 @@ pub(crate) struct Pictures {
     pub(crate) work: officeart::Decode,
     /// Anchors whose picture was dropped (only the first few are logged).
     dropped: usize,
+    /// What the file has and the reader leaves out.
+    pub(crate) unread: crate::unread::Unread,
     /// Pictures kept as placeholders (formats we can't draw).
     placeholders: usize,
 }
@@ -74,6 +76,7 @@ impl Default for Pictures {
             limit: MAX_MEDIA_BYTES,
             work: officeart::Decode::new(MAX_DECODE_WORK),
             dropped: 0,
+            unread: Default::default(),
             placeholders: 0,
         }
     }
