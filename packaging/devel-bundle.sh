@@ -3,7 +3,7 @@
 # the published one with separate settings and recovery copies. See docs/CANDIDATES.md.
 #
 #   packaging/devel-bundle.sh target/release/wordcraft-gnome
-#   packaging/devel-bundle.sh Leaf-0.1.0-beta.2-flatpark-x86_64.tar.xz
+#   packaging/devel-bundle.sh Leaf-0.1.0-beta.3-flatpark-x86_64.tar.xz
 #
 # It needs the flatpak command, and neither the GNOME runtime nor Flathub.
 set -euo pipefail

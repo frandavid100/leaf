@@ -90,7 +90,7 @@ or from the FlatPark archive of a candidate, whose executable it doesn't change:
 
 ```sh
 packaging/devel-bundle.sh target/release/wordcraft-gnome
-packaging/devel-bundle.sh Leaf-0.1.0-beta.2-flatpark-x86_64.tar.xz
+packaging/devel-bundle.sh Leaf-0.1.0-beta.3-flatpark-x86_64.tar.xz
 ```
 
 The result is `dist/Leaf-test-VERSION-ARCHITECTURE.flatpak`. Installing another one
