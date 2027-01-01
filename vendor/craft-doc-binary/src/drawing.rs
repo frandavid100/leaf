@@ -299,6 +299,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             figures = p.path.figures()?;
             ShapeKind::Freeform
         }
+        // How Word keeps a shape older versions don't have, such as a six-pointed star.
+        100 => {
+            figures = p.path.figures().unwrap_or_default();
+            if figures.is_empty() { ShapeKind::Rectangle } else { ShapeKind::Freeform }
+        }
         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
     };
     if story.is_some() && kind == ShapeKind::Rectangle {
@@ -322,7 +327,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         }
     }
     let (mut freeform, preset) = shape.own.unzip();
-    if sp.spt == 0 {
+    if sp.spt == 0 || !figures.is_empty() {
         let [l, t, r, btm] = p.path.space.map(f64::from);
         let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
         freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));
