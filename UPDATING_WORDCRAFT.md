@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `a34a0e8f87d93ac603e27a0c69b1922b99ad1961` of
+- Engine/doc/render: `767989810c772707759842efeac01feb6b8da55f` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -111,6 +111,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Pages left empty, and room for pictures | Own, not proposed yet | A kept heading that starts with a page break, and an empty heading that closes a section, leave no empty page. A picture that goes to the next page with its paragraph leaves no empty room behind. An object after a right tab stays on its line when it ends before the edge. A picture in the footer taller than half the page runs off it instead of taking the room of the text. | The engine's layout tests |
 | Objects past the foot of the paper | storytold/wordcraft#12626, as changed after review | A turned object, or one whose height is a share of the page, dropped past the foot of the paper stays put by its drawn bounds, also if it is taller than the paper. Left out: the refusal of Move with Text, which in Leaf would only be an error where the switch already moves the picture up to fit. | The engine's object tests |
 | Turned text in rows with a minimum height | Page breaks Word saved in real files; contradicts the assumption in storytold/wordcraft#6528 | Turned cell text wraps to the row's minimum height also when its lines don't fit across the column: the row doesn't grow, and the cell cuts off the lines that don't fit. | The engine's turned text tests |
+| Pictures over the text before them | Own, not proposed yet | A picture with text only above and below it, moved up from its paragraph over the text before it, stays at its paragraph's top; each layout pass left more empty room above. | The engine's layout tests |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

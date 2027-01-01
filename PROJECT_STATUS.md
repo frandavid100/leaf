@@ -25,6 +25,7 @@ floating tables with footnotes, rows that start a page, and objects taller than 
 Turned text in a table row with a minimum height no longer makes the row grow, as in Word: seven of the
 76 real documents with such text and recorded breaks start their pages nearer to Word's, and none is
 farther. Lines that don't fit are cut at the cell's edge.
+A picture moved up from its paragraph over the text before it no longer leaves empty room above (1 document).
 
 ## 1/1/2027 — what an older Word file loses, for after beta.2
 
