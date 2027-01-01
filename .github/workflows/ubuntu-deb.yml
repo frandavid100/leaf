@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-beta.2' }}
         run: |
-          [[ "$SOURCE_TAG" =~ ^v0\.1\.0-(alpha|beta)\.[0-9]+$ ]]
+          [[ "$SOURCE_TAG" =~ ^v0\.1\.(0-(alpha|beta|rc)\.[1-9][0-9]*|0|[1-9][0-9]*)$ ]]
           mkdir -p deb-input
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SOURCE_TAG" > deb-input/release.json
           gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --dir deb-input \
