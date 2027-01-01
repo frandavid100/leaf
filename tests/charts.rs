@@ -196,6 +196,30 @@ fn size_and_place_are_kept_but_a_chart_does_not_turn() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
+/// The workbook is what Word opens to change the data.
+#[test]
+fn a_new_chart_carries_one_workbook_with_its_data() {
+    let path = std::env::temp_dir().join(format!("leaf-workbook-{}.docx", std::process::id()));
+    let mut s = with_example();
+    saving::save(&mut s, &path).unwrap();
+    let mut back = open_document(&path).unwrap();
+    select_first(&mut back);
+    assert_eq!(
+        plain(&charts::current(&back).unwrap()),
+        plain(&Chart::example())
+    );
+    // Saving again what was read does not add another.
+    for s in [&mut s, &mut back] {
+        saving::save(s, &path).unwrap();
+        let package = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+        let books = (package.file_names().filter_map(Result::ok))
+            .filter(|name| name.ends_with(".xlsx"))
+            .count();
+        assert_eq!(books, 1);
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
 #[test]
 fn a_chart_from_another_program_keeps_what_was_not_asked() {
     let path = std::env::temp_dir().join(format!("leaf-combined-{}.docx", std::process::id()));

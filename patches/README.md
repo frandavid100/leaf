@@ -327,6 +327,14 @@ change both together.
 - `leaf:laid` on `w:tblPr`, and `leaf:laid="0"` on the `w:tcPr` of the cells changed since, keep it
   when Leaf saves. It is in the namespace of `leaf:words`; Word may drop it.
 
+### New charts carry their data in a workbook
+
+[craft-libs-0.22-chart-workbook.patch](craft-libs-0.22-chart-workbook.patch) changes craft-docx. A
+chart made in the program was saved with its data only in the chart part, which Word shows but does
+not let anyone change. The data are now also in a small workbook beside the part, as Word leaves
+them (`src/chart_book.rs`), and the part refers to its cells. Such a chart is still read back into
+the model only when the part is exactly what would be written, and so is one saved before this.
+
 ### Word documents in ODT
 
 [craft-libs-0.22-word-odt.patch](craft-libs-0.22-word-odt.patch) changes craft-flow and craft-odf.
