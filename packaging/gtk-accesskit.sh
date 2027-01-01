@@ -55,6 +55,11 @@ if [[ $(uname -s) == Darwin ]]; then
     id=$(otool -D "$installed" | tail -1)
     cat "$made" > "$installed"
     install_name_tool -id "$id" "$installed"
+    # The paths to other libraries are whole; those to search are only for where it was built.
+    # dylibbundler turns each into the same one, and macOS refuses a library that repeats it.
+    otool -l "$installed" | awk '/cmd LC_RPATH/ {getline; getline; print $2}' | while read -r path; do
+        install_name_tool -delete_rpath "$path" "$installed"
+    done
     codesign --force --sign - "$installed"
 else
     cp "$made" "$installed"
