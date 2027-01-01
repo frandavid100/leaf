@@ -1,5 +1,15 @@
 # Current state of Leaf
 
+## 01/01/2027 — citations and sources that Word wrote, after beta.3
+
+Saving a document with Word's citations lost content without saying so. In one of the real files,
+"(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
+2007)", because every save with page numbers or an index wrote the citations again from their first
+source. The sources lost the fields that Leaf doesn't show (institution, website, kind of thesis…), and the
+bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
+now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
+`tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
+
 ## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without

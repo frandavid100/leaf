@@ -426,6 +426,18 @@ craft-docx, on top of all the others. In DOC files it reads:
 Its writer writes the same. In craft-docx, a frame without size or place cancels the one of the style
 (`without_frame`), and VML gradients have their direction and shades (`mso_gradient`).
 
+### Word's sources and bibliography
+
+[craft-libs-0.22-word-sources.patch](craft-libs-0.22-word-sources.patch) changes craft-docx, on top of all
+the others. The model holds some fields of a source; saving lost the rest (`b:Institution`,
+`b:InternetSiteTitle`, `b:ThesisType`, `b:Guid`, a book's author…). The reader now keeps them in
+`Document::passthrough`, as the other parts it has no model for, and the writer puts back whole each source
+that hasn't changed, and what it doesn't know of the ones that have. The name of the style stays while the
+style is the same. Sources added to a document whose store is empty, as Word leaves it, take its place.
+
+`BIBLIOGRAPHY`, `INDEX` and `TOA` fields are read around their entries, as tables of contents are. The
+entries were left outside an empty field, so updating it in Word wrote the whole list again above them.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at
