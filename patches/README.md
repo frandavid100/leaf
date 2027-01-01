@@ -395,7 +395,7 @@ craft-wordmodel and craft-odf, on top of all the others. A negative top or botto
 or footer overlaps the text instead of pushing it); its sign was dropped on reading, and so on saving.
 ODT has no such margin and gets its size. An object that the text wraps around can be behind the others
 (`Float::behind`), which was lost too; it goes with the engine's `Float::is_under`. The letters of older
-WordArt have the outline of their shape, and inside a group they are sized to the group's own box.
+WordArt have the outline of their shape, and inside a group they are sized to the group's own box. Older pictures have their outline (`stroked`).
 
 ## Historical: WordCraft 0.17.0
 

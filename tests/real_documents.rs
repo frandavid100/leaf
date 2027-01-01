@@ -981,3 +981,21 @@ fn older_wordart_in_a_group_fits_its_box_and_keeps_its_outline() {
     assert!(saved.contains("<w14:textOutline"), "{saved}");
     assert!(saved.contains("FF0000"), "{saved}");
 }
+
+#[test]
+fn an_older_picture_keeps_its_outline() {
+    let picture = |outline: &str| {
+        let run = format!(
+            r#"<w:r><w:pict><v:shape style="width:40pt;height:40pt" {outline}><v:imagedata r:href="rId4"/></v:shape></w:pict></w:r>"#
+        );
+        match &drawings_and_saved("outlined.docx", &run).0[0] {
+            InlineObject::Image { fx, .. } => fx.outline.map(|o| (o.color, o.width)),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(picture(""), None);
+    assert_eq!(
+        picture(r##"stroked="t" strokecolor="#FF0000" strokeweight="2.25pt""##),
+        Some((Rgb(0xFF, 0, 0), 28_575))
+    );
+}

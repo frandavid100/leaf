@@ -305,6 +305,12 @@ impl Reader<'_> {
             fx.recolor.clear = img.attr("chromakey").and_then(vml_color);
             fx.recolor.gray = on("grayscale");
             fx.recolor.black_white = on("bilevel").then_some(50_000);
+            // Its own outline only: a picture's shapetype has none, and isn't always written here.
+            if shape.attr("stroked").is_some_and(|v| matches!(v.trim(), "t" | "true" | "1")) {
+                let color = vml_stroke_prop(shape, None, "color", Some("strokecolor")).map_or(Some(Rgb::BLACK), vml_color);
+                let width = shape.attr("strokeweight").and_then(|v| measure(v, 1.0)).unwrap_or(0.75);
+                fx.outline = color.map(|c| craft_wordmodel::picfx::PicOutline::new(c, width, Default::default(), Default::default()));
+            }
             let crop =
                 ["cropleft", "croptop", "cropright", "cropbottom"].map(|key| img.attr(key).and_then(vml_fraction).unwrap_or(0.0).clamp(0.0, 1.0));
             return Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None });
