@@ -4468,6 +4468,9 @@ msgstr "Partes no compatibles"
 msgid "Leaf does not show these parts as Word does, and saving the document leaves them out:"
 msgstr "Leaf no muestra estas partes como Word, y al guardar el documento se pierden:"
 
+msgid "Leaf saves a new DOCX file, and the original stays as it is."
+msgstr "Leaf guarda un archivo DOCX nuevo, y el original se queda como está."
+
 msgid "Save a copy to keep the original as it is."
 msgstr "Guarda una copia para conservar el original tal como está."
 

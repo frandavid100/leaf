@@ -328,6 +328,8 @@ pub(crate) struct Props {
     pub(crate) adjust: [Option<i64>; 2],
     pub(crate) fill_color: Option<Rgb>,
     pub(crate) filled: Option<bool>,
+    /// `fillType` (MSOFILLTYPE): 0 is one colour.
+    pub(crate) fill_type: u32,
     pub(crate) line_color: Option<Rgb>,
     /// Line width in EMUs.
     pub(crate) line_width: Option<u32>,
@@ -355,6 +357,9 @@ pub(crate) struct Props {
     /// `fLayoutInCell` of the Group Shape Boolean Properties, when its use bit is set: Layout in
     /// table cell (None = the default, on).
     pub(crate) layout_in_cell: Option<bool>,
+    /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
+    pub(crate) shadow: bool,
+    pub(crate) solid_3d: bool,
     /// `wzDescription`: the alternative text.
     pub(crate) alt: String,
 }
@@ -400,6 +405,7 @@ impl Props {
                 0x0104 => self.pib = Some(op),
                 0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
                 0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
+                0x0180 => self.fill_type = op,
                 0x0181 => self.fill_color = color(op),
                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
@@ -412,6 +418,9 @@ impl Props {
                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
                 0x01FF => {}
+                // fShadow (bit 1) is valid with fUsefShadow (bit 17), f3D (bit 3) with fUsef3D (bit 19).
+                0x023F if op & (1 << 17) != 0 => self.shadow = op & (1 << 1) != 0,
+                0x02BF if op & (1 << 19) != 0 => self.solid_3d = op & (1 << 3) != 0,
                 0x0384..=0x0387 => self.wrap_dist[(pid - 0x0384) as usize] = Some(op),
                 0x038F => self.posh = Some(op),
                 0x0390 => self.posrelh = Some(op),

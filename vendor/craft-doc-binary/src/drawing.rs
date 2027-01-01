@@ -193,8 +193,14 @@ thread_local! {
     pub(crate) static LEAVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// One shape as a picture or a drawn shape, `w` × `h` points.
+/// One shape as a picture or a drawn shape, `w` × `h` points, noting what it loses.
 fn leaf(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -> Option<InlineObject> {
+    let obj = draw(sp, w, h, float, b, pics);
+    pics.unread.shape(sp, obj.is_some());
+    obj
+}
+
+fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -> Option<InlineObject> {
     #[cfg(test)]
     LEAVES.with(|n| n.set(n.get() + 1));
     let p = &sp.props;

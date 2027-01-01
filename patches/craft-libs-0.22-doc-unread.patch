@@ -1,0 +1,386 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -193,8 +193,14 @@
+     pub(crate) static LEAVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+ }
+ 
+-/// One shape as a picture or a drawn shape, `w` × `h` points.
++/// One shape as a picture or a drawn shape, `w` × `h` points, noting what it loses.
+ fn leaf(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -> Option<InlineObject> {
++    let obj = draw(sp, w, h, float, b, pics);
++    pics.unread.shape(sp, obj.is_some());
++    obj
++}
++
++fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -> Option<InlineObject> {
+     #[cfg(test)]
+     LEAVES.with(|n| n.set(n.get() + 1));
+     let p = &sp.props;
+--- a/craft-doc-binary/src/fib.rs
++++ b/craft-doc-binary/src/fib.rs
+@@ -24,6 +24,8 @@
+     pub(crate) const STSHF: usize = 1;
+     pub(crate) const PLCF_FND_REF: usize = 2;
+     pub(crate) const PLCF_FND_TXT: usize = 3;
++    /// `fcPlcfandRef`: where the comments are.
++    pub(crate) const PLCF_AND_REF: usize = 4;
+     pub(crate) const PLCF_SED: usize = 6;
+     pub(crate) const PLCF_HDD: usize = 11;
+     pub(crate) const PLCF_BTE_CHPX: usize = 12;
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -36,9 +36,11 @@
+ mod sprm;
+ mod stsh;
+ mod table;
++mod unread;
+ mod word6;
+ mod write;
+ 
++pub use unread::Unread;
+ pub use write::write;
+ 
+ use std::sync::Arc;
+@@ -127,11 +129,13 @@
+ struct Work {
+     left: std::cell::Cell<u64>,
+     dropped: std::cell::Cell<[bool; Cost::ALL.len()]>,
++    /// The fields met whose contents aren't read.
++    fields: std::cell::Cell<Unread>,
+ }
+ 
+ impl Work {
+     fn new(budget: u64) -> Self {
+-        Work { left: std::cell::Cell::new(budget), dropped: std::cell::Cell::new([false; Cost::ALL.len()]) }
++        Work { left: std::cell::Cell::new(budget), dropped: std::cell::Cell::new([false; Cost::ALL.len()]), fields: Default::default() }
+     }
+ 
+     /// Spends `cost` bytes on `what`: false (and `what` noted as left out) when they aren't left.
+@@ -152,6 +156,12 @@
+         }
+     }
+ 
++    fn field(&self, instr: &str) {
++        let mut fields = self.fields.get();
++        fields.field(instr);
++        self.fields.set(fields);
++    }
++
+     /// The kinds of work left out so far, in [`Cost::ALL`] order.
+     fn dropped(&self) -> Vec<Cost> {
+         Cost::ALL.iter().zip(self.dropped.get()).filter(|(_, d)| *d).map(|(c, _)| *c).collect()
+@@ -175,6 +185,12 @@
+ }
+ /// `sprmCPicLocation`: the fc of a picture in the Data stream.
+ const C_PIC_LOCATION: u16 = 0x6A03;
++/// `sprmCFSpec`, and what makes a special character 0x01 something else than a picture: the data of
++/// a form field (`sprmCFData`) or an object (`sprmCFOle2`, `sprmCFObj`).
++const C_SPEC: u16 = 0x0855;
++const C_DATA: u16 = 0x0806;
++const C_OLE2: u16 = 0x080A;
++const C_OBJ: u16 = 0x0856;
+ /// `sprmCSymbol`: the record font and character of a symbol character ([MS-DOC] §2.6.1); the
+ /// text stream holds the placeholder U+0028 at its position.
+ const C_SYMBOL: u16 = 0x6A09;
+@@ -273,6 +289,15 @@
+ /// [`read_with_password`] with caller-chosen [`Limits`]. The caps are not clamped to the
+ /// defaults, so a caller may raise them above what [`read`] allows.
+ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<Document, DocbinError> {
++    read_all(bytes, password, limits).map(|(doc, _)| doc)
++}
++
++/// What [`read_with_password`] leaves out of this file.
++pub fn unread(bytes: &[u8], password: Option<&str>) -> Result<Unread, DocbinError> {
++    read_all(bytes, password, Limits::default()).map(|(_, unread)| unread)
++}
++
++fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Document, Unread), DocbinError> {
+     let comp = open_container(bytes)?;
+     let mut word = stream(&comp, "WordDocument")?.ok_or_else(|| DocbinError::NotWord("no WordDocument stream".into()))?;
+     if word.len() as u64 > MAX_STREAM {
+@@ -497,19 +522,27 @@
+         doc.last_section = l;
+     }
+ 
++    let fields = work.fields.get();
++    let unread = Unread {
++        embedded: fields.embedded,
++        equations: fields.equations,
++        form_fields: fields.form_fields,
++        comments: notes::comments(&table, &fib),
++        ..pics.unread
++    };
+     doc.media.extend(pics.media);
+     doc.revisions = revs.take();
+     doc.body = table::assemble(paras);
+     doc.ensure_nonempty();
+     work.log();
+-    Ok(doc)
++    Ok((doc, unread))
+ }
+ 
+ /// Read a Word 6.0/95 file ([`word6`]): its main text, with its character and paragraph
+ /// formatting and table rows translated to Word 97 sprms, through the same walk as a Word 97 file.
+ /// Its paragraph styles are read too; character styles and the other stories are not yet, and a
+ /// section mark reads as a page break.
+-fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -> Result<Document, DocbinError> {
++fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -> Result<(Document, Unread), DocbinError> {
+     let fib = word6::Fib6::parse(word)?;
+     let content = word6::content(word, &fib)?;
+     let mut doc = Document::new();
+@@ -552,7 +585,14 @@
+     doc.body = table::assemble(paras);
+     doc.ensure_nonempty();
+     work.log();
+-    Ok(doc)
++    let fields = work.fields.get();
++    let unread = Unread {
++        embedded: fields.embedded,
++        equations: fields.equations,
++        form_fields: fields.form_fields,
++        ..fib.unread(word)
++    };
++    Ok((doc, unread))
+ }
+ 
+ /// Walks one story into blocks. A walk that spent a shared budget is refused before its partial
+@@ -1089,7 +1129,10 @@
+                             ole: None,
+                         });
+                     }
+-                    None => pics.dropped(cp),
++                    None => {
++                        pics.dropped(cp);
++                        pics.unread.pictures += usize::from(is_picture(chpx));
++                    }
+                 }
+             }
+             '\u{8}' => {
+@@ -1315,6 +1358,7 @@
+ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
+     let instr = f.instr.trim().to_string();
+     let result = f.sep.unwrap_or_default();
++    work.field(&instr);
+     if let Some(target) = hyperlink_target(&instr) {
+         let cost = target.len() as u64;
+         let mut chars = result.text.chars();
+@@ -1359,6 +1403,7 @@
+         f.sep = Some(FieldResult::default());
+         return Some(f);
+     }
++    work.field(&instr);
+     ranges.push(Marker::at(para, pb));
+     pb.push('\u{FFFC}', f.anchor);
+     pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
+@@ -1374,6 +1419,12 @@
+     None
+ }
+ 
++/// The special character 0x01 with this CHPX stands for a picture.
++fn is_picture(chpx: &[u8]) -> bool {
++    let on = |op| sprm::iter(chpx).any(|p| p.op == op && p.operand.first() == Some(&1));
++    on(C_SPEC) && !on(C_DATA) && !on(C_OLE2) && !on(C_OBJ)
++}
++
+ /// `sprmCPicLocation` from a CHPX grpprl: the fc of the picture in the Data stream.
+ fn pic_location(chpx: &[u8]) -> Option<u32> {
+     for prl in sprm::iter(chpx) {
+--- a/craft-doc-binary/src/media.rs
++++ b/craft-doc-binary/src/media.rs
+@@ -59,6 +59,8 @@
+     pub(crate) work: officeart::Decode,
+     /// Anchors whose picture was dropped (only the first few are logged).
+     dropped: usize,
++    /// What the file has and the reader leaves out.
++    pub(crate) unread: crate::unread::Unread,
+     /// Pictures kept as placeholders (formats we can't draw).
+     placeholders: usize,
+ }
+@@ -74,6 +76,7 @@
+             limit: MAX_MEDIA_BYTES,
+             work: officeart::Decode::new(MAX_DECODE_WORK),
+             dropped: 0,
++            unread: Default::default(),
+             placeholders: 0,
+         }
+     }
+--- a/craft-doc-binary/src/notes.rs
++++ b/craft-doc-binary/src/notes.rs
+@@ -33,6 +33,13 @@
+     out
+ }
+ 
++/// How many comments the document has (`PlcfandRef`, whose `ATRDPre10` elements are 30 bytes). Their
++/// text and place aren't read.
++pub(crate) fn comments(table: &[u8], fib: &crate::fib::Fib) -> usize {
++    let refs = fib.pair(crate::fib::pair::PLCF_AND_REF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 30));
++    refs.map_or(0, |cps| cps.len().saturating_sub(1))
++}
++
+ /// The CPs of a PLC (the trailing element is a limit and is kept so callers can pair
+ /// range ends) plus the data-element size check. Returns the CPs only.
+ fn plc_of(table: &[u8], fc: u32, lcb: u32, data_size: usize) -> Option<Vec<u32>> {
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -328,6 +328,8 @@
+     pub(crate) adjust: [Option<i64>; 2],
+     pub(crate) fill_color: Option<Rgb>,
+     pub(crate) filled: Option<bool>,
++    /// `fillType` (MSOFILLTYPE): 0 is one colour.
++    pub(crate) fill_type: u32,
+     pub(crate) line_color: Option<Rgb>,
+     /// Line width in EMUs.
+     pub(crate) line_width: Option<u32>,
+@@ -355,6 +357,9 @@
+     /// `fLayoutInCell` of the Group Shape Boolean Properties, when its use bit is set: Layout in
+     /// table cell (None = the default, on).
+     pub(crate) layout_in_cell: Option<bool>,
++    /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
++    pub(crate) shadow: bool,
++    pub(crate) solid_3d: bool,
+     /// `wzDescription`: the alternative text.
+     pub(crate) alt: String,
+ }
+@@ -400,6 +405,7 @@
+                 0x0104 => self.pib = Some(op),
+                 0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
+                 0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
++                0x0180 => self.fill_type = op,
+                 0x0181 => self.fill_color = color(op),
+                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
+                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
+@@ -412,6 +418,9 @@
+                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
+                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
+                 0x01FF => {}
++                // fShadow (bit 1) is valid with fUsefShadow (bit 17), f3D (bit 3) with fUsef3D (bit 19).
++                0x023F if op & (1 << 17) != 0 => self.shadow = op & (1 << 1) != 0,
++                0x02BF if op & (1 << 19) != 0 => self.solid_3d = op & (1 << 3) != 0,
+                 0x0384..=0x0387 => self.wrap_dist[(pid - 0x0384) as usize] = Some(op),
+                 0x038F => self.posh = Some(op),
+                 0x0390 => self.posrelh = Some(op),
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -683,3 +683,30 @@
+     assert!(officeart::blip(&big, 64 << 20, &mut work).is_none());
+     assert_eq!(work.left, dib_len - 1);
+ }
++
++#[test]
++fn what_is_left_out_is_counted() {
++    // A freeform, one with neither line nor fill, a rectangle with a shadow and a pattern, one
++    // that is only white, and WordArt.
++    let shapes = [
++        sp(&[fsp(0, 1025, 0xA00)]),
++        sp(&[fsp(0, 1026, 0xA00), fopt(&[(0x01BF, 1 << 20), (0x01FF, 1 << 19)], &[])]),
++        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x023F, 1 << 17 | 1 << 1)], &[])]),
++        sp(&[fsp(1, 1028, 0xA00), fopt(&[(0x0180, 0), (0x023F, 1 << 17)], &[])]),
++        sp(&[fsp(136, 1029, 0xA00)]),
++    ];
++    let art = art_content(&[], &shapes);
++    let spas: Vec<u8> = (1025..1030).flat_map(|spid| spa(spid, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false))).collect();
++    let text = "\u{8}\u{8}\u{8}\u{8}\u{8}\u{13}EMBED Excel.Sheet.8\u{14}\u{15}\u{13} EMBED Equation.3 \u{14}\u{15}\u{13}FORMTEXT\u{14}Name\u{15}\u{13}PAGE\u{14}1\u{15}\r";
++    let comments = plc(&[0, 2, 9], &[0u8; 60]);
++    let ccp = text.chars().count() as u32;
++    let spec = StructSpec {
++        text,
++        extra_pairs: vec![(4, comments), (40, plc(&[0, 1, 2, 3, 4, 5], &spas)), (50, art)],
++        ..structured_spec(text, ccp)
++    };
++    let found = crate::unread(&struct_doc(&spec), None).expect("opens");
++    let expected =
++        crate::Unread { shapes: 2, effects: 1, patterns: 1, embedded: 1, equations: 1, form_fields: 1, comments: 2, ..Default::default() };
++    assert_eq!(found, expected);
++}
+--- a/craft-doc-binary/src/unread.rs
++++ b/craft-doc-binary/src/unread.rs
+@@ -0,0 +1,65 @@
++//! What a file has that the reader leaves out, so that an editor can say so.
++
++use crate::officeart::Sp;
++
++/// How many of each thing [`crate::read`] left out of the document it gave.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct Unread {
++    /// Pictures whose bytes could not be read.
++    pub pictures: usize,
++    /// Freely drawn shapes, and the text of WordArt.
++    pub shapes: usize,
++    /// Shadows, 3D and fills of several colours or with a picture.
++    pub effects: usize,
++    /// Fills with a pattern.
++    pub patterns: usize,
++    /// Files and equations behind a picture, which stays.
++    pub embedded: usize,
++    pub equations: usize,
++    /// The options and state of a form's fields, whose text stays.
++    pub form_fields: usize,
++    pub comments: usize,
++    /// Only in Word 6.0/95 files, whose main text alone is read.
++    pub headers_footers: usize,
++    pub notes: usize,
++}
++
++impl Unread {
++    /// The shape `sp`, drawn or not.
++    pub(crate) fn shape(&mut self, sp: &Sp, drawn: bool) {
++        let p = &sp.props;
++        if !drawn {
++            // A picture that can't be read, or a freeform that shows something.
++            if p.pib.is_some() {
++                self.pictures += 1;
++            } else if p.line != Some(false) || p.filled != Some(false) {
++                self.shapes += 1;
++            }
++            return;
++        }
++        if matches!(sp.spt, 24..=31 | 136..=175) {
++            self.shapes += 1;
++        }
++        if p.shadow || p.solid_3d {
++            self.effects += 1;
++        }
++        if p.pib.is_none() && p.filled != Some(false) {
++            match p.fill_type {
++                0 => {}
++                1 => self.patterns += 1,
++                _ => self.effects += 1,
++            }
++        }
++    }
++
++    /// A field whose instruction is `instr`.
++    pub(crate) fn field(&mut self, instr: &str) {
++        let mut words = instr.split_whitespace();
++        match words.next().map(str::to_ascii_uppercase).as_deref() {
++            Some("EMBED") if words.next().is_some_and(|w| w.to_ascii_uppercase().starts_with("EQUATION")) => self.equations += 1,
++            Some("EMBED") => self.embedded += 1,
++            Some("FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN" | "CONTROL") => self.form_fields += 1,
++            _ => {}
++        }
++    }
++}
+--- a/craft-doc-binary/src/word6.rs
++++ b/craft-doc-binary/src/word6.rs
+@@ -217,6 +217,21 @@
+         })
+     }
+ 
++    /// What the file has besides its main text, from the lengths that follow the main text's as in
++    /// Word 97's `FibRgLw97`, and the pictures anchored in it.
++    pub(crate) fn unread(&self, word: &[u8]) -> crate::Unread {
++        let has = |i: usize| word.get(OFF_CCP_TEXT + i * 4..).and_then(|b| b.first_chunk()).is_some_and(|b| u32::from_le_bytes(*b) > 0);
++        let text = word.get(self.fc_min as usize..self.fc_mac as usize).unwrap_or_default();
++        crate::Unread {
++            pictures: text.iter().filter(|b| !self.wide && **b == 1).count(),
++            shapes: usize::from(has(6) || has(7)),
++            comments: usize::from(has(4)),
++            headers_footers: usize::from(has(2)),
++            notes: usize::from(has(1) || has(5)),
++            ..Default::default()
++        }
++    }
++
+     /// The (fc, lcb) pair at index `i`, if it points at anything.
+     fn pair(&self, i: usize) -> Option<(u32, u32)> {
+         self.pairs.get(i).copied().filter(|&(_, lcb)| lcb > 0)
