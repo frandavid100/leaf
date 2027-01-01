@@ -4,6 +4,7 @@
 Usage: check_macos_open.py LEAF.APP
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -72,7 +73,15 @@ def own_language():
     for name, value in settings.items():
         subprocess.run(["defaults", "write", ID, name, *value], check=True)
     try:
-        subprocess.run(["open", "--env=GSK_RENDERER=cairo", "-a", str(APP)], check=True)
+        # `open` hands its variables down, and GitHub's Macs say American English. Finder has none.
+        finder = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in ("LANG", "LANGUAGE") and not name.startswith("LC_")
+        }
+        subprocess.run(
+            ["open", "--env=GSK_RENDERER=cairo", "-a", str(APP)], check=True, env=finder
+        )
         time.sleep(20)
         names = keys.script(
             keys.MENU + "get name of every menu item of menu 1 of menu bar item 2 of menu bar 1"
