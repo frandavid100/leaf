@@ -7,7 +7,7 @@ use wordcraft_doc::{
     graphic::GraphicKind,
     para::InlineObject,
 };
-use wordcraft_engine::{Session, cmd::chart, cmd::objects};
+use wordcraft_engine::{Session, cmd::chart, cmd::chart::PartChart, cmd::objects};
 
 /// The types in the order the person sees them.
 pub const TYPES: [ChartType; 9] = [
@@ -30,15 +30,29 @@ pub struct Series {
     pub from: Option<usize>,
 }
 
+/// The places that the rows and the columns of a table had in the chart, whose look they keep.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Origins {
+    pub rows: Vec<Option<usize>>,
+    pub series: Vec<Option<usize>>,
+}
+
 /// What a person can choose about a chart.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chart {
-    pub kind: ChartType,
+    /// `None` is a type that is not in [`TYPES`], such as columns with a line over them.
+    pub kind: Option<ChartType>,
     pub categories: Vec<String>,
+    /// The place that each category had in the chart.
+    pub rows: Vec<Option<usize>>,
     pub series: Vec<Series>,
     pub title: Option<String>,
     pub legend: Option<LegendPos>,
     pub labels: bool,
+    /// Whether a table can hold its data.
+    pub editable_data: bool,
+    /// Whether its data come from another file, which new data would leave behind.
+    pub linked: bool,
 }
 
 fn failed(error: impl ToString) -> String {
@@ -51,8 +65,9 @@ fn nothing() -> String {
 impl Chart {
     fn of(spec: &ChartSpec) -> Self {
         Self {
-            kind: spec.kind,
+            kind: Some(spec.kind),
             categories: spec.categories.clone(),
+            rows: (0..spec.categories.len()).map(Some).collect(),
             series: spec
                 .series
                 .iter()
@@ -66,6 +81,37 @@ impl Chart {
             title: spec.title.clone(),
             legend: spec.legend,
             labels: spec.data_labels,
+            editable_data: true,
+            linked: false,
+        }
+    }
+
+    /// A chart made by another program.
+    fn of_part(part: PartChart) -> Self {
+        Self {
+            kind: part.kind,
+            rows: (0..part.categories.len()).map(Some).collect(),
+            categories: part.categories,
+            series: (part.series.into_iter().enumerate())
+                .map(|(i, (name, values))| Series {
+                    name,
+                    values,
+                    from: Some(i),
+                })
+                .collect(),
+            title: part.title,
+            legend: part.legend,
+            labels: part.data_labels,
+            editable_data: part.editable_data,
+            linked: part.linked,
+        }
+    }
+
+    /// Where its rows and columns are in the chart.
+    pub fn origins(&self) -> Origins {
+        Origins {
+            rows: self.rows.clone(),
+            series: self.series.iter().map(|s| s.from).collect(),
         }
     }
 
@@ -76,10 +122,11 @@ impl Chart {
         };
         let values = [[4.3, 2.5, 3.5, 4.5], [2.4, 4.4, 1.8, 2.8]];
         Self {
-            kind: ChartType::Column,
+            kind: Some(ChartType::Column),
             categories: (0..4)
                 .map(|i| numbered(crate::t!("Category {number}"), i))
                 .collect(),
+            rows: vec![None; 4],
             series: (0..values.len())
                 .map(|i| Series {
                     name: numbered(crate::t!("Series {number}"), i),
@@ -90,12 +137,15 @@ impl Chart {
             title: None,
             legend: Some(LegendPos::Bottom),
             labels: false,
+            editable_data: true,
+            linked: false,
         }
     }
 
     fn data(&self) -> Value {
         json!({
             "categories": self.categories,
+            "categoriesFrom": self.rows,
             "series": self.series.iter().map(|s| {
                 json!({"name": s.name, "values": s.values, "from": s.from})
             }).collect::<Vec<_>>(),
@@ -119,12 +169,12 @@ impl Chart {
         rows
     }
 
-    /// Take the data of a table. `origins` are the places that its columns had in the chart.
+    /// Take the data of a table. `origins` are the places that its rows and columns had.
     /// Empty rows and columns are left out. The error is the cell that is not a number.
     pub fn set_table(
         &mut self,
         table: &[Vec<String>],
-        origins: &[Option<usize>],
+        origins: &Origins,
         separator: char,
     ) -> Result<(), (usize, usize)> {
         let cell = |row: usize, column: usize| {
@@ -134,26 +184,55 @@ impl Chart {
                 .map_or("", |text| text.trim())
         };
         let columns = table.iter().map(Vec::len).max().unwrap_or(0);
+        let was = |row: usize| origins.rows.get(row - 1).copied().flatten();
+        let old_row =
+            |row: usize| was(row).and_then(|i| self.rows.iter().position(|r| *r == Some(i)));
+        let old_series = |column: usize| {
+            let from = origins.series.get(column - 1).copied().flatten()?;
+            self.series.iter().find(|s| s.from == Some(from))
+        };
+        // The spaces around a text of the file are not shown, and stay.
+        let text = |row: usize, column: usize, old: Option<&String>| -> String {
+            let now = cell(row, column);
+            match old.filter(|old| old.trim() == now) {
+                Some(old) => old.clone(),
+                None => now.chars().take(MAX_TEXT).collect(),
+            }
+        };
+        // One that was empty in the chart already stays there.
+        let kept = |row: usize| {
+            old_row(row).is_some_and(|i| {
+                self.categories[i].trim().is_empty()
+                    && (self.series.iter()).all(|s| s.values.get(i).copied().flatten().is_none())
+            })
+        };
         // Rows between others stay, because an empty one leaves room in the chart.
         let last = (1..table.len())
             .rev()
-            .find(|&row| (0..columns).any(|column| !cell(row, column).is_empty()))
+            .find(|&row| kept(row) || (0..columns).any(|column| !cell(row, column).is_empty()))
             .unwrap_or(0);
         let mut series = Vec::new();
         for column in 1..columns {
-            if (0..table.len()).all(|row| cell(row, column).is_empty()) {
+            let before = old_series(column);
+            let empty = before
+                .is_some_and(|s| s.name.trim().is_empty() && s.values.iter().all(Option::is_none));
+            if !empty && (0..table.len()).all(|row| cell(row, column).is_empty()) {
                 continue;
             }
             let values = (1..=last)
                 .map(|row| number(cell(row, column), separator).map_err(|()| (row, column)))
                 .collect::<Result<_, _>>()?;
             series.push(Series {
-                name: cell(0, column).chars().take(MAX_TEXT).collect(),
+                name: text(0, column, before.map(|s| &s.name)),
                 values,
-                from: origins.get(column - 1).copied().flatten(),
+                from: origins.series.get(column - 1).copied().flatten(),
             });
         }
-        self.categories = (1..=last).map(|row| cell(row, 0).to_owned()).collect();
+        let categories = (1..=last)
+            .map(|row| text(row, 0, old_row(row).map(|i| &self.categories[i])))
+            .collect();
+        self.categories = categories;
+        self.rows = (1..=last).map(was).collect();
         self.series = series;
         Ok(())
     }
@@ -252,7 +331,15 @@ pub fn is_chart(object: &InlineObject) -> bool {
 /// What can be changed about the selected chart, when Leaf can change it without losses.
 pub fn current(s: &Session) -> Option<Chart> {
     selected(s)?;
-    chart::selected_chart(s).map(|spec| Chart::of(&spec))
+    match chart::selected_chart(s) {
+        Some(spec) => Some(Chart::of(&spec)),
+        None => chart::selected_part(s).map(Chart::of_part),
+    }
+}
+
+/// Whether the selection is a chart that can be changed, without reading it.
+pub fn can_edit(s: &Session) -> bool {
+    selected(s).is_some() && chart::can_edit(s)
 }
 
 /// Put a new chart after the selection, and select it.
@@ -263,7 +350,7 @@ pub fn insert(s: &mut Session, new: &Chart) -> Result<(), String> {
         s.run(
             "insert.chart",
             &json!({
-                "type": new.kind.id(),
+                "type": new.kind.unwrap_or_default().id(),
                 "data": new.data(),
                 "title": new.title,
                 "legend": new.legend.map_or("none", LegendPos::id),
@@ -279,11 +366,12 @@ pub fn insert(s: &mut Session, new: &Chart) -> Result<(), String> {
 pub fn change(s: &mut Session, new: &Chart) -> Result<bool, String> {
     let old = current(s).ok_or_else(nothing)?;
     let mut edits = Vec::new();
-    if new.kind != old.kind {
-        edits.push(("chart.type", json!({"type": new.kind.id()})));
-    }
-    if (&new.categories, &new.series) != (&old.categories, &old.series) {
+    // The data first: they may be in the file's own way, which another type would change.
+    if (&new.categories, &new.rows, &new.series) != (&old.categories, &old.rows, &old.series) {
         edits.push(("chart.editData", json!({"data": new.data()})));
+    }
+    if let Some(kind) = new.kind.filter(|_| new.kind != old.kind) {
+        edits.push(("chart.type", json!({"type": kind.id()})));
     }
     if new.title != old.title {
         edits.push(("chart.title", json!({"text": new.title})));
@@ -316,10 +404,14 @@ pub fn delete(s: &mut Session) -> Result<(), String> {
 pub fn preview(from: &Session, chart: &Chart, new: bool, scale: f32) -> Option<crate::PageImage> {
     let mut apart = Session::new(wordcraft_doc::Document::from_text(""));
     apart.doc.settings.theme_colors = from.doc.settings.theme_colors.clone();
+    // The letters of a chart without its own are those of the document.
+    apart.doc.styles = from.doc.styles.clone();
     match selected(from).filter(|_| !new) {
         Some((_, object)) => {
             // The parts of a chart made in Word are beside the text.
             apart.doc.passthrough = from.doc.passthrough.clone();
+            // Changing its workbook, which can be large, would show nothing.
+            (apart.doc.passthrough).retain(|name, _| !name.starts_with("word/embeddings/"));
             let at = apart.sel.focus.clone();
             let end = apart
                 .doc

@@ -197,7 +197,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: src/gnome/charts.rs:394 src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:342 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:445
+#: src/gnome/charts.rs:402 src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:342 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:445
 msgid "Apply"
 msgstr ""
 
@@ -259,6 +259,10 @@ msgstr ""
 
 #: src/gnome/insert_text.rs:81
 msgid "Arrows"
+msgstr ""
+
+#: src/gnome/charts.rs:432
+msgid "As in the Document"
 msgstr ""
 
 #: src/gnome/table_data.rs:85
@@ -441,7 +445,7 @@ msgstr ""
 msgid "Borders of the Selected Cells"
 msgstr ""
 
-#: src/gnome/charts.rs:437 src/gnome/document_properties_dialog.rs:189 src/gnome/document_properties_dialog.rs:353 src/gnome/paragraph.rs:1225 src/gnome/table_borders.rs:264 src/gnome/table_margins.rs:64 src/gnome/tables.rs:483
+#: src/gnome/charts.rs:444 src/gnome/document_properties_dialog.rs:189 src/gnome/document_properties_dialog.rs:353 src/gnome/paragraph.rs:1225 src/gnome/table_borders.rs:264 src/gnome/table_margins.rs:64 src/gnome/tables.rs:483
 msgid "Bottom"
 msgstr ""
 
@@ -493,7 +497,7 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
-#: src/gnome/annotation_dialog.rs:70 src/gnome/charts.rs:383 src/gnome/close_group.rs:135 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/disk_watch.rs:143 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:23 src/gnome/files.rs:92 src/gnome/files.rs:291 src/gnome/files.rs:421 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:37 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:433
+#: src/gnome/annotation_dialog.rs:70 src/gnome/charts.rs:391 src/gnome/close_group.rs:135 src/gnome/comment_composer.rs:71 src/gnome/diagnostics/alpha43.rs:632 src/gnome/diagnostics/alpha43.rs:797 src/gnome/dialogs.rs:53 src/gnome/disk_watch.rs:143 src/gnome/document_properties_dialog.rs:109 src/gnome/file_actions.rs:23 src/gnome/files.rs:23 src/gnome/files.rs:92 src/gnome/files.rs:291 src/gnome/files.rs:421 src/gnome/forms.rs:491 src/gnome/headers.rs:131 src/gnome/image_options.rs:37 src/gnome/links.rs:67 src/gnome/page_jump.rs:25 src/gnome/passwords.rs:36 src/gnome/passwords.rs:84 src/gnome/pdf_dialog.rs:45 src/gnome/pdf_dialog.rs:283 src/gnome/picture_controls.rs:307 src/gnome/progress.rs:36 src/gnome/references.rs:114 src/gnome/simple_format.rs:123 src/gnome/templates.rs:433
 msgid "Cancel"
 msgstr ""
 
@@ -537,7 +541,7 @@ msgstr ""
 msgid "Category"
 msgstr ""
 
-#: src/charts.rs:81 src/gnome/charts.rs:154
+#: src/charts.rs:127 src/gnome/charts.rs:154
 msgid "Category {number}"
 msgstr ""
 
@@ -1173,7 +1177,7 @@ msgstr ""
 msgid "Dashes"
 msgstr ""
 
-#: src/gnome/charts.rs:460 src/gnome/tables.rs:1004
+#: src/gnome/charts.rs:467 src/gnome/tables.rs:1004
 msgid "Data"
 msgstr ""
 
@@ -1561,7 +1565,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: src/charts.rs:301 src/gnome/charts.rs:374
+#: src/charts.rs:362 src/gnome/charts.rs:382
 msgid "Edit Chart"
 msgstr ""
 
@@ -2365,7 +2369,7 @@ msgstr ""
 msgid "Inline images move with the text automatically."
 msgstr ""
 
-#: src/gnome/charts.rs:392 src/gnome/context.rs:556 src/gnome/diagnostics/annotations.rs:157 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:926 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
+#: src/gnome/charts.rs:400 src/gnome/context.rs:556 src/gnome/diagnostics/annotations.rs:157 src/gnome/diagnostics/context.rs:225 src/gnome/diagnostics/issues.rs:74 src/gnome/headers.rs:133 src/gnome/links.rs:71 src/gnome/menus.rs:926 src/gnome/references.rs:116 src/gnome/tables.rs:84 src/gnome/tables.rs:794
 msgid "Insert"
 msgstr ""
 
@@ -2389,7 +2393,7 @@ msgstr ""
 msgid "Insert Below"
 msgstr ""
 
-#: src/charts.rs:260 src/gnome/charts.rs:372
+#: src/charts.rs:320 src/gnome/charts.rs:380
 msgid "Insert Chart"
 msgstr ""
 
@@ -2693,7 +2697,7 @@ msgstr ""
 msgid "Leaf writes the full text when you type the short one and a space."
 msgstr ""
 
-#: src/gnome/charts.rs:439 src/gnome/document_properties_dialog.rs:194 src/gnome/paragraph.rs:1226 src/gnome/paragraph_options.rs:322 src/gnome/picture_controls.rs:558 src/gnome/table_borders.rs:265 src/gnome/table_margins.rs:65 src/gnome/tables.rs:297
+#: src/gnome/charts.rs:446 src/gnome/document_properties_dialog.rs:194 src/gnome/paragraph.rs:1226 src/gnome/paragraph_options.rs:322 src/gnome/picture_controls.rs:558 src/gnome/table_borders.rs:265 src/gnome/table_margins.rs:65 src/gnome/tables.rs:297
 msgid "Left"
 msgstr ""
 
@@ -2713,7 +2717,7 @@ msgstr ""
 msgid "Left-to-Right Text Direction"
 msgstr ""
 
-#: src/gnome/charts.rs:444
+#: src/gnome/charts.rs:451
 msgid "Legend"
 msgstr ""
 
@@ -3145,7 +3149,7 @@ msgstr ""
 msgid "Nonbreaking Space"
 msgstr ""
 
-#: src/gnome/charts.rs:436 src/gnome/list_options.rs:441 src/gnome/paragraph.rs:598 src/gnome/paragraph.rs:610 src/gnome/paragraph.rs:621 src/gnome/paragraph.rs:858 src/gnome/paragraph_options.rs:349 src/gnome/paragraph_options.rs:688
+#: src/gnome/charts.rs:443 src/gnome/list_options.rs:441 src/gnome/paragraph.rs:598 src/gnome/paragraph.rs:610 src/gnome/paragraph.rs:621 src/gnome/paragraph.rs:858 src/gnome/paragraph_options.rs:349 src/gnome/paragraph_options.rs:688
 msgid "None"
 msgstr ""
 
@@ -3557,7 +3561,7 @@ msgstr ""
 msgid "Preserve Capitalization"
 msgstr ""
 
-#: src/gnome/charts.rs:413
+#: src/gnome/charts.rs:421
 msgid "Preview"
 msgstr ""
 
@@ -3913,7 +3917,7 @@ msgstr ""
 msgid "Rich Text (.rtf)"
 msgstr ""
 
-#: src/gnome/charts.rs:440 src/gnome/document_properties_dialog.rs:199 src/gnome/paragraph.rs:1227 src/gnome/paragraph_options.rs:334 src/gnome/picture_controls.rs:560 src/gnome/table_borders.rs:266 src/gnome/table_margins.rs:66 src/gnome/tables.rs:299
+#: src/gnome/charts.rs:447 src/gnome/document_properties_dialog.rs:199 src/gnome/paragraph.rs:1227 src/gnome/paragraph_options.rs:334 src/gnome/picture_controls.rs:560 src/gnome/table_borders.rs:266 src/gnome/table_margins.rs:66 src/gnome/tables.rs:299
 msgid "Right"
 msgstr ""
 
@@ -4245,7 +4249,7 @@ msgstr ""
 msgid "Select Table Cells by Clicking"
 msgstr ""
 
-#: src/charts.rs:48
+#: src/charts.rs:62
 msgid "Select a chart"
 msgstr ""
 
@@ -4337,7 +4341,7 @@ msgstr ""
 msgid "Sentence case"
 msgstr ""
 
-#: src/charts.rs:85
+#: src/charts.rs:132
 msgid "Series {number}"
 msgstr ""
 
@@ -4409,7 +4413,7 @@ msgstr ""
 msgid "Show Page Numbers"
 msgstr ""
 
-#: src/gnome/charts.rs:455
+#: src/gnome/charts.rs:462
 msgid "Show Values"
 msgstr ""
 
@@ -4957,6 +4961,10 @@ msgstr ""
 msgid "The columns of the two tables are different."
 msgstr ""
 
+#: src/gnome/charts.rs:557
+msgid "The data of this chart cannot be changed here. You can change the rest."
+msgstr ""
+
 #: src/gnome/document_fonts.rs:183
 msgid "The document changed. Reopen the font list."
 msgstr ""
@@ -5061,7 +5069,7 @@ msgstr ""
 msgid "The file name must end in .docx or .odt"
 msgstr ""
 
-#: src/gnome/charts.rs:557
+#: src/gnome/charts.rs:568
 msgid "The first column has the horizontal position of each point."
 msgstr ""
 
@@ -5121,7 +5129,7 @@ msgstr ""
 msgid "The margins leave insufficient room for text"
 msgstr ""
 
-#: src/gnome/charts.rs:552
+#: src/gnome/charts.rs:563
 msgid "The marked cell is not a number."
 msgstr ""
 
@@ -5245,6 +5253,10 @@ msgstr ""
 msgid "There is no table right after this one."
 msgstr ""
 
+#: src/gnome/charts.rs:572
+msgid "These data come from another file. If you change them, the chart will no longer follow that file."
+msgstr ""
+
 #: src/gnome/paragraph_options.rs:1007 src/gnome/table_borders.rs:324 src/gnome/text_palette.rs:434
 msgid "Thick"
 msgstr ""
@@ -5269,7 +5281,7 @@ msgstr ""
 msgid "This change is out of date. Refresh Review."
 msgstr ""
 
-#: src/gnome/charts.rs:549
+#: src/gnome/charts.rs:560
 msgid "This chart has too much data to edit here. You can change the rest."
 msgstr ""
 
@@ -5329,7 +5341,7 @@ msgstr ""
 msgid "This selection contains different links. Enter a destination to replace them all."
 msgstr ""
 
-#: src/gnome/charts.rs:554
+#: src/gnome/charts.rs:565
 msgid "This type of chart shows only the first column of values."
 msgstr ""
 
@@ -5341,7 +5353,7 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
-#: src/gnome/charts.rs:430 src/gnome/document_properties_dialog.rs:443 src/gnome/references.rs:258
+#: src/gnome/charts.rs:437 src/gnome/document_properties_dialog.rs:443 src/gnome/references.rs:258
 msgid "Title"
 msgstr ""
 
@@ -5357,7 +5369,7 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: src/gnome/charts.rs:438 src/gnome/document_properties_dialog.rs:184 src/gnome/document_properties_dialog.rs:350 src/gnome/paragraph.rs:1224 src/gnome/table_borders.rs:263 src/gnome/table_margins.rs:63 src/gnome/tables.rs:481
+#: src/gnome/charts.rs:445 src/gnome/document_properties_dialog.rs:184 src/gnome/document_properties_dialog.rs:350 src/gnome/paragraph.rs:1224 src/gnome/table_borders.rs:263 src/gnome/table_margins.rs:63 src/gnome/tables.rs:481
 msgid "Top"
 msgstr ""
 
@@ -5429,7 +5441,7 @@ msgstr ""
 msgid "Two Pages"
 msgstr ""
 
-#: src/gnome/charts.rs:419
+#: src/gnome/charts.rs:434
 msgid "Type"
 msgstr ""
 
@@ -5705,7 +5717,7 @@ msgstr ""
 msgid "Write pages as 1-3,5"
 msgstr ""
 
-#: src/gnome/charts.rs:561
+#: src/gnome/charts.rs:575
 msgid "You can paste cells from a spreadsheet. The last row and column are for new data."
 msgstr ""
 

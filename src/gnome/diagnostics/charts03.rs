@@ -157,7 +157,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         shot("chart-edit").await;
         named::<gtk::Button>(&open, "chart-apply").emit_clicked();
         until("the line chart", || {
-            current(&ui).is_some_and(|c| c.kind == ChartType::Line)
+            current(&ui).is_some_and(|c| c.kind == Some(ChartType::Line))
         })
         .await;
         let chart = current(&ui).unwrap();
@@ -197,6 +197,49 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         act(&window, "chart-delete");
         pause(300).await;
         assert!(current(&ui).is_none());
+
+        // A chart made by another program: what is not asked for stays.
+        let document = include_bytes!("../../../tests/fixtures/charts/combined.docx");
+        let path = std::env::temp_dir().join(format!("leaf-charts03-{}.docx", std::process::id()));
+        std::fs::write(&path, document).unwrap();
+        opened(
+            &ui,
+            wordcraft_gnome::open_document(&path).unwrap(),
+            "Combined",
+        );
+        std::fs::remove_file(&path).unwrap();
+        pause(500).await;
+        act(&window, "select-all");
+        if let Some(d) = ui.current.borrow_mut().as_mut() {
+            let mut at = d.session.doc.start_of(wordcraft_doc::StoryRef::Body);
+            at.path = wordcraft_doc::Path::top(1);
+            wordcraft_gnome::drawings::select(&mut d.session, &at).unwrap();
+        }
+        until("the other chart", || current(&ui).is_some()).await;
+        let old = current(&ui).unwrap();
+        act(&window, "chart-edit");
+        let open = dialog(&window).await;
+        let kinds: adw::ComboRow = named(&open, "chart-type");
+        assert_eq!(kinds.selected(), 0);
+        assert_eq!(
+            kinds.model().unwrap().n_items() as usize,
+            charts::TYPES.len() + 1
+        );
+        named::<gtk::Entry>(&open, "chart-cell-2-2").set_text("450");
+        named::<adw::EntryRow>(&open, "chart-title").set_text(say("Changed", "Visitas y ventas"));
+        pause(500).await;
+        shot("chart-other-edit").await;
+        named::<gtk::Button>(&open, "chart-apply").emit_clicked();
+        until("the changed chart", || {
+            current(&ui).is_some_and(|c| c.title != old.title)
+        })
+        .await;
+        let chart = current(&ui).unwrap();
+        assert_eq!(chart.kind, None);
+        assert_eq!(chart.series[1].values[1], Some(450.));
+        assert_eq!(chart.series[0], old.series[0]);
+        pause(700).await;
+        shot("chart-other-changed").await;
         eprintln!("CHARTS03_UI_OK");
         std::process::exit(0);
     });

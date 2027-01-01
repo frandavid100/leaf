@@ -5118,3 +5118,12 @@ msgstr "Gráfico"
 
 msgid "Insert Chart…"
 msgstr "Insertar gráfico…"
+
+msgid "As in the Document"
+msgstr "Como en el documento"
+
+msgid "The data of this chart cannot be changed here. You can change the rest."
+msgstr "Los datos de este gráfico no se pueden cambiar aquí. Puedes cambiar lo demás."
+
+msgid "These data come from another file. If you change them, the chart will no longer follow that file."
+msgstr "Estos datos vienen de otro archivo. Si los cambias, el gráfico dejará de depender de ese archivo."

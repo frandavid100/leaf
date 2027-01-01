@@ -5137,3 +5137,12 @@ msgstr "Chart"
 
 msgid "Insert Chart…"
 msgstr "Insert Chart…"
+
+msgid "As in the Document"
+msgstr "As in the Document"
+
+msgid "The data of this chart cannot be changed here. You can change the rest."
+msgstr "The data of this chart cannot be changed here. You can change the rest."
+
+msgid "These data come from another file. If you change them, the chart will no longer follow that file."
+msgstr "These data come from another file. If you change them, the chart will no longer follow that file."

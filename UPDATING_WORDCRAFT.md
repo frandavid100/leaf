@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `3f7190643a7d55575e2d3021d435cf32c74d731c` of
+- Engine/doc/render: `ae52e62144ea203c12f14f7305312a976e31069f` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -123,7 +123,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Wrapped objects on the paper, and behind the others | Own, not proposed yet; the second goes with the exact margins patch in `vendor/`: change both together | An object with the text around it, placed from its column or character, is moved onto the paper sideways too. One marked as behind is drawn under the other objects. | The engine's layout tests, `tests/real_documents.rs` |
 | Header objects with square wrapping, mode 14 | Own, not proposed yet | The body keeps clear of them too, as of the tight ones: a table that goes on on the next page starts below the logo, where Word's saved breaks put it. | The engine's layout tests |
 | Page breaks after a kept paragraph, and objects placed from the margin | Own, not proposed yet | A kept paragraph needs only the line of the page break after it on its page, so no empty page is left. An object of the body placed from the margin is placed from where the body starts, below a header taller than the margin. | The engine's layout tests |
-| Charts | Own, not proposed upstream yet | Charts are moved, resized and wrapped like pictures, drawn again for their size. `chart.editData` takes the series each one comes from, whose formatting it keeps. | `tests/charts.rs` |
+| Charts | Own, not proposed upstream yet | Charts are moved, resized and wrapped like pictures, drawn again for their size. `chart.editData` takes the series each one comes from, whose formatting it keeps. The same commands change a chart made by another program in its own part and its workbook (`wordcraft-docx/src/chart_part.rs`), and leave everything else there as it was. | `tests/charts.rs` |
 
 In an upgrade, start `leaf/<new version>` from the new tag, drop what upstream now
 includes and cherry-pick the rest. Run the engine's own tests for each commit (layout and

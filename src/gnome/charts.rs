@@ -1,7 +1,7 @@
 //! Create a chart, and change what the selected one says: its data, its type and its texts.
 use super::*;
 use wordcraft_doc::chart::{ChartType, LegendPos};
-use wordcraft_gnome::charts::{self, Chart};
+use wordcraft_gnome::charts::{self, Chart, Origins};
 
 /// Past this many cells the table is not shown, so that opening the dialog takes no time.
 const MOST_CELLS: usize = 4000;
@@ -34,7 +34,7 @@ pub(super) const EDIT: [(fn() -> &'static str, &str); 4] = [
 /// Whether an action of [`EDIT`] can be used with the selection.
 pub(super) fn usable(s: &Session, action: &str) -> bool {
     match action {
-        "chart-edit" => charts::current(s).is_some(),
+        "chart-edit" => charts::can_edit(s),
         _ => charts::selected(s).is_some(),
     }
 }
@@ -43,14 +43,14 @@ pub(super) fn usable(s: &Session, action: &str) -> bool {
 struct Sheet {
     grid: gtk::Grid,
     cells: RefCell<Vec<Vec<gtk::Entry>>>,
-    /// The place that each column had in the chart, whose colors it keeps.
-    origins: RefCell<Vec<Option<usize>>>,
+    /// The places that the rows and columns had in the chart, whose look they keep.
+    origins: RefCell<Origins>,
     changed: RefCell<Option<Rc<dyn Fn()>>>,
     filling: Cell<bool>,
 }
 
 impl Sheet {
-    fn new(table: Vec<Vec<String>>, origins: Vec<Option<usize>>) -> Rc<Self> {
+    fn new(table: Vec<Vec<String>>, origins: Origins) -> Rc<Self> {
         let grid = gtk::Grid::new();
         grid.add_css_class("chart-data");
         grid.set_widget_name("chart-data");
@@ -89,7 +89,7 @@ impl Sheet {
     }
 
     /// Show a table, with room for one more series and one more category.
-    fn fill(self: &Rc<Self>, table: Vec<Vec<String>>, origins: Vec<Option<usize>>) {
+    fn fill(self: &Rc<Self>, table: Vec<Vec<String>>, origins: Origins) {
         self.filling.set(true);
         while let Some(child) = self.grid.first_child() {
             self.grid.remove(&child);
@@ -283,21 +283,29 @@ impl Sheet {
     fn edit(self: &Rc<Self>, action: &str, row: usize, column: usize) {
         let mut table = self.table();
         let mut origins = self.origins.borrow().clone();
-        origins.resize(self.size().1.max(1) - 1, None);
+        let (rows, columns) = self.size();
+        origins.rows.resize(rows.max(1) - 1, None);
+        origins.series.resize(columns.max(1) - 1, None);
         match action {
-            "row-add" => table.insert(row, Vec::new()),
-            "row-delete" => drop(table.remove(row)),
+            "row-add" => {
+                table.insert(row, Vec::new());
+                origins.rows.insert(row - 1, None);
+            }
+            "row-delete" => {
+                table.remove(row);
+                origins.rows.remove(row - 1);
+            }
             "column-add" => {
                 for texts in &mut table {
                     texts.insert(column, String::new());
                 }
-                origins.insert(column - 1, None);
+                origins.series.insert(column - 1, None);
             }
             _ => {
                 for texts in &mut table {
                     texts.remove(column);
                 }
-                origins.remove(column - 1);
+                origins.series.remove(column - 1);
             }
         }
         self.show(table, origins, (row, column));
@@ -307,7 +315,7 @@ impl Sheet {
     fn show(
         self: &Rc<Self>,
         mut table: Vec<Vec<String>>,
-        origins: Vec<Option<usize>>,
+        origins: Origins,
         (row, column): (usize, usize),
     ) {
         while table.len() > 2 && table.last().is_some_and(|r| r.iter().all(String::is_empty)) {
@@ -414,18 +422,14 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
     content.append(&picture);
 
     let group = adw::PreferencesGroup::new();
-    let kind = combo(
-        &group,
-        wordcraft_gnome::t!("Type"),
-        "chart-type",
-        &charts::TYPES.map(type_name),
-    );
-    kind.set_selected(
-        charts::TYPES
-            .iter()
-            .position(|k| *k == old.kind)
-            .unwrap_or(0) as u32,
-    );
+    // A type that Leaf does not offer stays while nobody chooses another.
+    let own = old.kind.is_none().then_some(None);
+    let kinds: Vec<_> = own.into_iter().chain(charts::TYPES.map(Some)).collect();
+    let names: Vec<_> = (kinds.iter())
+        .map(|k| k.map_or(wordcraft_gnome::t!("As in the Document"), type_name))
+        .collect();
+    let kind = combo(&group, wordcraft_gnome::t!("Type"), "chart-type", &names);
+    kind.set_selected(kinds.iter().position(|k| *k == old.kind).unwrap_or(0) as u32);
     let title = adw::EntryRow::new();
     title.set_title(wordcraft_gnome::t!("Title"));
     title.set_widget_name("chart-title");
@@ -468,10 +472,11 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
     hint.add_css_class("dim-label");
     data.append(&hint);
     let cells = (old.categories.len() + 1) * (old.series.len() + 1);
-    let sheet = (cells <= MOST_CELLS).then(|| {
+    let (editable, linked) = (old.editable_data, old.linked);
+    let sheet = (editable && cells <= MOST_CELLS).then(|| {
         Sheet::new(
             old.table(wordcraft_gnome::i18n::decimal_separator()),
-            old.series.iter().map(|s| s.from).collect(),
+            old.origins(),
         )
     });
     if let Some(sheet) = &sheet {
@@ -505,7 +510,7 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
         let (labels, sheet) = (labels.clone(), sheet.clone());
         Rc::new(move || {
             let mut chart = old.clone();
-            chart.kind = charts::TYPES[kind.selected() as usize % charts::TYPES.len()];
+            chart.kind = kinds[kind.selected() as usize % kinds.len()];
             let text = title.text();
             // An untouched title keeps its spaces and lines.
             if text != untouched {
@@ -544,20 +549,28 @@ pub(super) fn show_chart(ui: &Rc<Ui>, parent: &ApplicationWindow, new: bool) {
             if let Some(sheet) = &sheet {
                 sheet.mark(chart.as_ref().err().copied());
             }
-            apply.set_sensitive(chart.as_ref().is_ok_and(Chart::has_data));
+            apply.set_sensitive(chart.as_ref().is_ok_and(|c| !editable || c.has_data()));
             let text = match &chart {
+                _ if !editable => wordcraft_gnome::t!(
+                    "The data of this chart cannot be changed here. You can change the rest."
+                ),
                 _ if sheet.is_none() => wordcraft_gnome::t!(
                     "This chart has too much data to edit here. You can change the rest."
                 ),
                 Err(_) => wordcraft_gnome::t!("The marked cell is not a number."),
-                Ok(chart) if chart.kind.is_round() && chart.series.len() > 1 => {
+                Ok(chart)
+                    if chart.kind.is_some_and(ChartType::is_round) && chart.series.len() > 1 =>
+                {
                     wordcraft_gnome::t!("This type of chart shows only the first column of values.")
                 }
-                Ok(chart) if chart.kind == ChartType::Scatter => {
+                Ok(chart) if chart.kind == Some(ChartType::Scatter) => {
                     wordcraft_gnome::t!(
                         "The first column has the horizontal position of each point."
                     )
                 }
+                Ok(_) if linked => wordcraft_gnome::t!(
+                    "These data come from another file. If you change them, the chart will no longer follow that file."
+                ),
                 Ok(_) => wordcraft_gnome::t!(
                     "You can paste cells from a spreadsheet. The last row and column are for new data."
                 ),
