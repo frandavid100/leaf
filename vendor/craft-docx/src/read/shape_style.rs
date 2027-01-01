@@ -308,8 +308,8 @@ pub(crate) fn shape_paint(sppr: Option<&El>, style: Option<&El>, theme: &[Rgb], 
 
 /// A VML shape's fill: `fillcolor` (white by default) and its `v:fill`: opacity, and a linear
 /// (`type="gradient"`) or circular (`gradientRadial`) gradient to `color2`, or through `colors`.
-/// A gradient's `focus` (−100%–100%) and `angle` are approximated: 0 and 100% run `color` to
-/// `color2`, −100% the other way, and a focus between mirrors the gradient there (`color2`
+/// A gradient's `focus` (−100%–100%) and `angle` are approximated: 100% runs `color` to
+/// `color2`, 0 and −100% the other way, and a focus between mirrors the gradient there (`color2`
 /// there for a positive focus, `color` for a negative one). `None` when not filled.
 pub(crate) fn vml_fill(shape: &El, shapetype: Option<&El>) -> Option<Fill> {
     // What the shape leaves out comes from its shapetype (#1377).
@@ -332,23 +332,55 @@ pub(crate) fn vml_fill(shape: &El, shapetype: Option<&El>) -> Option<Fill> {
         Some("gradientRadial") => true,
         _ => return Fill::Solid { color: c1, transparency: t1 }.sanitized(),
     };
-    let c2 = attr("color2").and_then(vml_color).unwrap_or(Rgb::WHITE);
+    // The other colour can be a shade of the first: `fill lighten(227)`.
+    let shade = |v: &str| {
+        let (way, amount) = v.trim().strip_prefix("fill ")?.trim_end_matches(')').split_once('(')?;
+        Some(mso_shade(c1, way.trim() == "darken", amount.trim().parse().ok()?))
+    };
+    let c2 = attr("color2").and_then(|v| shade(v).or_else(|| vml_color(v))).unwrap_or(Rgb::WHITE);
     let t2 = 100.0 - attr("o:opacity2").and_then(vml_fraction).unwrap_or(1.0) * 100.0;
-    let stop = |pos: f32, (color, transparency): (Rgb, f32)| GradStop { pos, color, transparency };
-    let (a, b) = ((c1, t1), (c2, t2));
-    let focus = attr("focus").and_then(vml_fraction).unwrap_or(0.0).clamp(-1.0, 1.0) * 100.0;
+    let focus = attr("focus").and_then(vml_fraction).unwrap_or(0.0) * 100.0;
     let colors: Vec<GradStop> = attr("colors")
         .into_iter()
         .flat_map(|v| v.split(';'))
         .take(MAX_STOPS)
         .filter_map(|s| {
             let (pos, c) = s.trim().split_once(' ')?;
-            Some(stop(vml_fraction(pos)? * 100.0, (vml_color(c)?, t1)))
+            Some(GradStop { pos: vml_fraction(pos)? * 100.0, color: vml_color(c)?, transparency: t1 })
         })
         .collect();
+    // `focusposition` "x,y" (fractions of the shape) is the centre of a circular one.
+    let centre = radial.then(|| {
+        let fp = attr("focusposition").unwrap_or("0.5,0.5");
+        let (x, y) = fp.split_once(',').unwrap_or((fp, fp));
+        [x, y].map(|v| vml_fraction(v).unwrap_or(0.5) * 100.0)
+    });
+    let angle = attr("angle").and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(0.0);
+    mso_gradient([(c1, t1), (c2, t2)], colors, focus, centre, angle)
+}
+
+/// A darker or lighter shade of `c`, as Office's drawings name one: `amount` (of 255) is how much
+/// of the colour is left beside the black or the white.
+pub fn mso_shade(c: Rgb, darken: bool, amount: u8) -> Rgb {
+    let part = |v: u8| (u32::from(v) * u32::from(amount) / 255) as u8;
+    let of = |v: u8| if darken { part(v) } else { 255 - part(255 - v) };
+    Rgb(of(c.0), of(c.1), of(c.2))
+}
+
+/// Office's two-colour gradient, as VML and the drawings of DOC files give it: from the first
+/// colour (with its transparency, percent) to the second, or through `colors` when there are two
+/// or more. `focus` runs from -100 to 100 and `angle` counter-clockwise from a top-to-bottom
+/// gradient; one with a `centre` (percent of the shape) is circular.
+pub fn mso_gradient([a, b]: [(Rgb, f32); 2], colors: Vec<GradStop>, focus: f32, centre: Option<[f32; 2]>, angle: f32) -> Option<Fill> {
+    let stop = |pos: f32, (color, transparency): (Rgb, f32)| GradStop { pos, color, transparency };
+    let focus = if focus.is_finite() { focus.clamp(-100.0, 100.0) } else { 0.0 };
+    let angle = if angle.is_finite() { angle } else { 0.0 };
+    // Word writes 100 for a gradient from the first colour to the second, and nothing (0) for one
+    // the other way.
+    let back = centre.is_none() && focus == 0.0;
     let stops = if colors.len() >= 2 {
-        colors
-    } else if focus <= -100.0 {
+        if back { colors.into_iter().rev().map(|s| GradStop { pos: 100.0 - s.pos, ..s }).collect() } else { colors }
+    } else if focus <= -100.0 || back {
         vec![stop(0.0, b), stop(100.0, a)]
     } else if focus >= 100.0 || focus == 0.0 {
         vec![stop(0.0, a), stop(100.0, b)]
@@ -357,16 +389,9 @@ pub(crate) fn vml_fill(shape: &El, shapetype: Option<&El>) -> Option<Fill> {
     } else {
         vec![stop(0.0, b), stop(-focus, a), stop(100.0, b)]
     };
-    let kind = if radial {
-        // `focusposition` "x,y" (fractions of the shape) is the centre.
-        let fp = attr("focusposition").unwrap_or("0.5,0.5");
-        let (x, y) = fp.split_once(',').unwrap_or((fp, fp));
-        let (x, y) = (vml_fraction(x).unwrap_or(0.5) * 100.0, vml_fraction(y).unwrap_or(0.5) * 100.0);
-        GradientKind::Path { shape: PathShape::Circle, focus: [x, y, 100.0 - x, 100.0 - y] }
-    } else {
-        // VML's angle is counter-clockwise from a top-to-bottom gradient.
-        let ang = attr("angle").and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0);
-        GradientKind::Linear { angle: 90.0 - ang, scaled: false }
+    let kind = match centre {
+        Some([x, y]) => GradientKind::Path { shape: PathShape::Circle, focus: [x, y, 100.0 - x, 100.0 - y] },
+        None => GradientKind::Linear { angle: 90.0 - angle, scaled: false },
     };
     Fill::Gradient(Arc::new(Gradient { stops, kind, tile: None, rot_with_shape: true, flip: GradientFlip::None })).sanitized()
 }
@@ -627,6 +652,13 @@ mod tests {
         assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue" focus="100%"/>"##)), [(0.0, red), (100.0, blue)]);
         assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue" focus="-100%"/>"##)), [(0.0, blue), (100.0, red)]);
         assert_eq!(v("", r##"<v:fill opacity="-2"/>"##), Some(Fill::Solid { color: Rgb::WHITE, transparency: 100.0 }));
+        // Word writes no focus for the gradient that runs the other way.
+        assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue"/>"##)), [(0.0, blue), (100.0, red)]);
+        // The other colour as a shade of the first.
+        let shaded = stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="fill darken(51)" focus="100%"/>"##));
+        assert_eq!(shaded, [(0.0, red), (100.0, Rgb(51, 0, 0))]);
+        let shaded = stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="fill lighten(51)" focus="100%"/>"##));
+        assert_eq!(shaded, [(0.0, red), (100.0, Rgb(255, 204, 204))]);
         // `colors` lists the stops (fractions or 65536ths).
         assert_eq!(stops(v("", r##"<v:fill type="gradient" colors="0 red;32768f blue;1 red"/>"##)), [(0.0, red), (50.0, blue), (100.0, red)]);
         let Some(Fill::Gradient(g)) = v(r##"fillcolor="red""##, r##"<v:fill type="gradientRadial" color2="blue" focusposition=".25,.75"/>"##) else {

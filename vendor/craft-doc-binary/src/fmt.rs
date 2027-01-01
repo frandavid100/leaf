@@ -2,7 +2,7 @@
 
 use craft_wordmodel::Rgb;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
+    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
     VertAlign,
 };
 use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
@@ -127,15 +127,18 @@ const ICO: [Rgb; 17] = [
     Rgb(192, 192, 192),
 ];
 
-/// Highlight palette ([MS-DOC] §2.9.135 Highlight, order of Word's highlighter row).
-const HL: [Highlight; 17] = [
+/// The highlight of each `Ico`, which `sprmCHighlight` takes ([MS-DOC] §2.6.1): the order of [`ICO`],
+/// not that of Word's highlighter menu.
+pub(crate) const HL: [Highlight; 17] = [
     Highlight::None,
-    Highlight::Yellow,
-    Highlight::BrightGreen,
-    Highlight::Turquoise,
-    Highlight::Pink,
+    Highlight::Black,
     Highlight::Blue,
+    Highlight::Turquoise,
+    Highlight::BrightGreen,
+    Highlight::Pink,
     Highlight::Red,
+    Highlight::Yellow,
+    Highlight::White,
     Highlight::DarkBlue,
     Highlight::Teal,
     Highlight::Green,
@@ -144,8 +147,6 @@ const HL: [Highlight; 17] = [
     Highlight::DarkYellow,
     Highlight::Gray50,
     Highlight::Gray25,
-    Highlight::None,
-    Highlight::None,
 ];
 
 /// The `Ico` palette colour (0 = automatic → `None`).
@@ -192,7 +193,7 @@ fn brc_width(t: u8, dpt: u8) -> f32 {
 /// truncated operand is ignored.
 pub(crate) fn brc80(op: &[u8]) -> Option<Border> {
     let [dpt, ty, ico_index, tail, ..] = op else { return None };
-    if [*dpt, *ty, *ico_index, *tail] == [0xFF; 4] {
+    if *ty == 0xFF {
         return Some(Border::default());
     }
     Some(Border { style: brc_style(*ty), width: brc_width(*ty, *dpt), color: ico(*ico_index), space: f32::from(tail & 0x1F) })
@@ -203,16 +204,19 @@ pub(crate) fn brc(op: &[u8]) -> Option<Border> {
     if op.first() != Some(&8) {
         return None;
     }
-    let b = op.get(1..9)?;
-    if b.iter().all(|x| *x == 0xFF) {
-        return Some(Border::default());
+    op.get(1..)?.first_chunk().map(brc_full)
+}
+
+/// One border from a `Brc` ([MS-DOC] §2.9.16): `COLORREF`, width, type and space. A type
+/// with all its bits set means "no border": Word may clear some of the `NilBrc`'s other bits.
+pub(crate) fn brc_full(b: &[u8; 8]) -> Border {
+    let [red, green, blue, auto, width, kind, tail, _] = *b;
+    if kind == 0xFF {
+        return Border::default();
     }
-    let color = match b.get(..4) {
-        Some([0, 0, 0, 0]) => None, // automatic
-        Some(px) => Some(Rgb(px[0], px[1], px[2])),
-        None => None,
-    };
-    Some(Border { style: brc_style(b[5]), width: brc_width(b[5], b[4]), color, space: f32::from(b[6] & 0x1F) })
+    // `cvAuto` is 0xFF000000; some writers leave the colour at zero instead.
+    let color = (auto == 0 && [red, green, blue] != [0; 3]).then_some(Rgb(red, green, blue));
+    Border { style: brc_style(kind), width: brc_width(kind, width), color, space: f32::from(tail & 0x1F) }
 }
 
 /// Put a decoded border on the side its sprm names (`between` = the border between this
@@ -278,11 +282,12 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
                 0x0A => Some(Underline::DotDotDash),
                 0x0B => Some(Underline::Wave),
                 0x14 => Some(Underline::Dotted),
-                0x17 => Some(Underline::DashHeavy),
-                0x18 => Some(Underline::Dash),
+                0x17 | 0x37 => Some(Underline::DashHeavy),
+                0x18 | 0x27 => Some(Underline::Dash),
                 0x19 => Some(Underline::DotDash),
                 0x1A => Some(Underline::DotDotDash),
-                0x1B => Some(Underline::DoubleWave),
+                0x1B => Some(Underline::Wave),
+                0x2B => Some(Underline::DoubleWave),
                 _ => Some(Underline::Single),
             };
         }
@@ -475,6 +480,11 @@ pub(crate) fn place_down(v: i16) -> Result<f32, &'static str> {
     }
 }
 
+/// Whether `op` says something of a text frame.
+pub(crate) fn is_frame_sprm(op: u16) -> bool {
+    matches!(op, P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT)
+}
+
 /// Apply one of a text frame's sprms. A paragraph is in a frame once one of them says anything.
 fn change_frame(p: &mut ParaProps, prl: &Prl) {
     let Some(&first) = prl.operand.first() else { return };
@@ -546,9 +556,6 @@ fn pattern_cover(ipat: u16) -> Option<f32> {
 /// `paper` (white). Clear shows the paper, and so do the stripes and crosses.
 fn pattern_colour(ink: Option<Rgb>, paper: Option<Rgb>, ipat: u16) -> Option<Rgb> {
     let Some(cover) = pattern_cover(ipat) else { return paper };
-    if ipat == 1 && ink.is_none() {
-        return None;
-    }
     let (ink, paper) = (ink.unwrap_or(Rgb(0, 0, 0)), paper.unwrap_or(Rgb(255, 255, 255)));
     let mix = |i: u8, p: u8| (f32::from(p) + (cover / 100.0 * (f32::from(i) - f32::from(p))).round()) as u8;
     Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
@@ -668,7 +675,7 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
         P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
         P_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
         P_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
-        P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
+        op if is_frame_sprm(op) => change_frame(p, prl),
         P_OUTLVL => {
             if let Some(&l) = prl.operand.first() {
                 p.outline_level = Some(l.min(8));
@@ -702,24 +709,28 @@ pub(crate) fn stylesheet(raw: &[crate::stsh::RawStyle], fonts: &[String], standa
     if sheet.default_chr.size.is_none() {
         sheet.default_chr.size = Some(10.0);
     }
-    for (istd, st) in raw.iter().enumerate() {
+    let ids = style_ids(raw);
+    for (istd, (st, id)) in raw.iter().zip(&ids).enumerate() {
         if st.name.is_empty() {
             continue;
         }
-        let id = style_id(&st.name);
+        let canonical = style_id(&st.name) == *id;
         let kind = match st.stk {
             2 => StyleKind::Character,
             3 => StyleKind::Table,
             4 => StyleKind::Numbering,
             _ => StyleKind::Paragraph,
         };
-        let base = base_of(raw, istd).and_then(|i| raw.get(i)).map(|b| style_id(&b.name));
+        let base = base_of(raw, istd).and_then(|i| ids.get(i)).cloned();
         // Inherit: properties come from the base chain, root first, then our own grpprls.
         let mut chr = CharProps::default();
         let mut para = ParaProps::default();
         for s in style_chain(raw, istd).into_iter().filter_map(|i| raw.get(i)) {
             apply_chain(&mut chr, &s.chpx, fonts);
             apply_chain_para(&mut para, &s.papx);
+            let mut list = ListSprms::default();
+            sprm::iter(&s.papx).for_each(|prl| list.apply(&prl));
+            para.numbering = list.of(Some(&para)).or(para.numbering);
         }
         if para.outline_level.is_none() && kind == StyleKind::Paragraph {
             let h = heading_level(&st.name);
@@ -727,7 +738,8 @@ pub(crate) fn stylesheet(raw: &[crate::stsh::RawStyle], fonts: &[String], standa
                 para.outline_level = Some(h - 1);
             }
         }
-        sheet.styles.push(Style { id, name: display_name(&st.name), kind, based_on: base, chr, para, ..Default::default() });
+        let name = if canonical { display_name(&st.name) } else { st.name.trim().to_string() };
+        sheet.styles.push(Style { id: id.clone(), name, kind, based_on: base, chr, para, ..Default::default() });
     }
     sheet
 }
@@ -758,6 +770,26 @@ fn style_chain(raw: &[crate::stsh::RawStyle], istd: usize) -> Vec<usize> {
     }
     chain.reverse();
     chain
+}
+
+/// The id each raw style has in the model: [`style_id`]'s, unless two names differ only in their
+/// capitals ("Body Text" and "Body text"). Word's own spelling keeps it then, and the other style
+/// gets one of its own, so that neither is taken for the other.
+pub(crate) fn style_ids(raw: &[crate::stsh::RawStyle]) -> Vec<String> {
+    let mut ids = vec![String::new(); raw.len()];
+    let mut taken = std::collections::HashSet::new();
+    for own_spelling in [true, false] {
+        for (istd, (st, slot)) in raw.iter().zip(&mut ids).enumerate() {
+            let name = st.name.trim();
+            if name.is_empty() || (display_name(name) == name) != own_spelling {
+                continue;
+            }
+            let free = [style_id(name), name.to_string(), format!("{name} ({istd})")].into_iter().find(|id| !taken.contains(id));
+            *slot = free.unwrap_or_default();
+            taken.insert(slot.clone());
+        }
+    }
+    ids
 }
 
 /// The style-id form of a stored (lower-case) built-in name, matching the docx reader's ids.
@@ -818,6 +850,51 @@ fn apply_chain(chr: &mut CharProps, grpprl: &[u8], fonts: &[String]) {
     for prl in sprm::iter(grpprl) {
         if prl.sgc() == 2 {
             apply_char(chr, &prl, &base, fonts);
+        }
+    }
+}
+
+pub(crate) const P_ILVL: u16 = 0x260A;
+pub(crate) const P_ILFO: u16 = 0x460B;
+
+/// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the
+/// paragraph is in a list. 0x0001-0x07FE is a 1-based LFO index; 0xF802-0xFFFF (-2046..=-1)
+/// is the negation of one and keeps the paragraph's own indents, which we do by leaving the
+/// level's indents out of the paragraph (they never enter `ParaProps` anyway). 0 and 0xF801
+/// mean "not in a list".
+pub(crate) fn num_of(ilfo: i32) -> Option<u32> {
+    match ilfo {
+        0x0001..=0x07FE | -0x07FE..=-1 => Some(ilfo.unsigned_abs()),
+        _ => None,
+    }
+}
+
+/// What paragraph sprms say of a list: its number (`ilfo`) and the level in it, each on its own.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ListSprms {
+    ilfo: Option<i32>,
+    ilvl: Option<u8>,
+}
+
+impl ListSprms {
+    pub(crate) fn apply(&mut self, prl: &Prl) {
+        match prl.op {
+            P_ILVL => self.ilvl = Some(prl.operand.first().copied().unwrap_or(0).min(8)),
+            P_ILFO => self.ilfo = s16_of(prl).map(i32::from),
+            _ => {}
+        }
+    }
+
+    /// The list and level, with what they don't say from `style`. Number 0 takes a paragraph out of
+    /// its style's list.
+    pub(crate) fn of(self, style: Option<&ParaProps>) -> Option<NumRef> {
+        let style = style.and_then(|s| s.numbering).filter(|n| n.num != 0);
+        let level = self.ilvl.or(style.map(|n| n.level)).unwrap_or(0);
+        match (self.ilfo, style) {
+            (Some(ilfo), _) if num_of(ilfo).is_some() => num_of(ilfo).map(|num| NumRef { num, level }),
+            (Some(_), Some(_)) => Some(NumRef { num: 0, level: 0 }),
+            (None, Some(style)) if self.ilvl.is_some_and(|l| l != style.level) => Some(NumRef { num: style.num, level }),
+            _ => None,
         }
     }
 }

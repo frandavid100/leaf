@@ -45,7 +45,8 @@ impl Unread {
         }
         if p.pib.is_none() && p.filled != Some(false) {
             match p.fill_type {
-                0 => {}
+                0 | 4..=8 => {}
+                3 if p.fill_pib.is_some() => {}
                 1 => self.patterns += 1,
                 _ => self.effects += 1,
             }

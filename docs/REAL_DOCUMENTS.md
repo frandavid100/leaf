@@ -339,3 +339,13 @@ notes with a mark of their own (13 DOC) were lost with no warning; they are kept
 Repeated again the same day with the drawings of DOC files, what is drawn over a chart and the order in
 which objects cover one another: 10,000 without a failure, 1,459 of 1,542 DOCX with Word's number of
 pages, and the same differences after saving as before.
+
+## Formatting of DOC files, 1/1/2027, after beta.3
+
+The pages of 1,600 DOC were compared with LibreOffice's, and the formatting codes that Leaf didn't read
+were counted in all 5,000. Lost or changed with no warning, and right now: cells without borders (986),
+yellow highlighting read as dark blue (367), form fields read as plain text (489, 49 left), notes without
+their number (about 300), bookmarks that ended where another did (265), numbers and bullets that come
+from the paragraph's style (190), cropped pictures shown whole (81), cells shaded black (31), and bullets
+where a list shows nothing (19). Leaf tells of something it doesn't read in 423 of the 5,000, not 838:
+embedded files (306), shadows and 3D (66), form fields (49), patterns (7), equations (4) and pictures (2).

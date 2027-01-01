@@ -357,6 +357,8 @@ pub(crate) struct Props {
     /// `fLayoutInCell` of the Group Shape Boolean Properties, when its use bit is set: Layout in
     /// table cell (None = the default, on).
     pub(crate) layout_in_cell: Option<bool>,
+    /// Behind the document's text, for shapes that say so.
+    pub(crate) behind: Option<bool>,
     /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
     pub(crate) shadow: bool,
     pub(crate) solid_3d: bool,
@@ -371,6 +373,19 @@ pub(crate) struct Props {
     pub(crate) art_italic: bool,
     /// `fillOpacity`, 0 to 1.
     pub(crate) fill_opacity: Option<f32>,
+    /// The other end of a gradient: its colour and opacity, which way it runs (degrees), how far
+    /// along the other colour stands (percent), its centre (parts of the shape) and, instead of
+    /// two colours, those it goes through (`fillShadeColors`) with their places.
+    pub(crate) fill_back: Option<Rgb>,
+    /// That colour as a shade of the first: whether darker, and how much of it is left.
+    pub(crate) fill_shade: Option<(bool, u8)>,
+    pub(crate) fill_back_opacity: Option<f32>,
+    pub(crate) fill_angle: f32,
+    pub(crate) fill_focus: i32,
+    pub(crate) fill_centre: [f32; 2],
+    pub(crate) fill_shades: Vec<(Rgb, f32)>,
+    /// `fillBlip`: the picture that fills the shape, by its place in the BLIP store.
+    pub(crate) fill_pib: Option<u32>,
     pub(crate) path: Drawn,
 }
 
@@ -391,6 +406,9 @@ impl Default for Drawn {
         Drawn { space: [0, 0, 21_600, 21_600], join: 1, points: Vec::new(), segments: Vec::new() }
     }
 }
+
+/// Most colours of a gradient kept.
+const MAX_SHADES: usize = 64;
 
 /// The elements of an `IMsoArray` and their size (§2.2.51): count, count allocated, size, data.
 fn array(data: &[u8]) -> Option<(&[u8], usize)> {
@@ -483,6 +501,18 @@ impl Drawn {
 impl Props {
     /// Apply one property table (`OfficeArtFOPT` or a secondary/tertiary one): `count` 6-byte
     /// entries, then the complex data of the entries flagged complex, in order.
+    /// The `MSOSHADECOLOR`s of a gradient: a colour and where it stands, 16.16.
+    fn read_shades(&mut self, data: &[u8]) {
+        let Some((items, 8)) = array(data) else { return };
+        let each = items.as_chunks::<8>().0.iter().take(MAX_SHADES);
+        self.fill_shades = each
+            .filter_map(|c| {
+                let [colour, at] = [[c[0], c[1], c[2], c[3]], [c[4], c[5], c[6], c[7]]].map(u32::from_le_bytes);
+                Some((color(colour)?, (at as f32 / 65_536.0).clamp(0.0, 1.0)))
+            })
+            .collect();
+    }
+
     pub(crate) fn apply(&mut self, body: &[u8], count: u16) {
         let n = (count as usize).min(body.len() / 6);
         let mut complex_at = n * 6;
@@ -502,6 +532,7 @@ impl Props {
                     match pid {
                         0x0145 => self.path.read_points(data),
                         0x0146 => self.path.read_segments(data),
+                        0x0197 => self.read_shades(data),
                         _ => {}
                     }
                 }
@@ -550,6 +581,16 @@ impl Props {
                 0x0180 => self.fill_type = op,
                 0x0181 => self.fill_color = color(op),
                 0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
+                // A colour taken from the shape's own fill (0xF0), darkened (1) or lightened (2).
+                0x0183 => match op.to_le_bytes() {
+                    [0xF0, way @ (1 | 2), amount, 0x10] => self.fill_shade = Some((way == 1, amount)),
+                    _ => self.fill_back = color(op),
+                },
+                0x0184 => self.fill_back_opacity = Some(fixed(op).clamp(0.0, 1.0)),
+                0x0186 => self.fill_pib = Some(op),
+                0x018B => self.fill_angle = fixed(op),
+                0x018C => self.fill_focus = op as i32,
+                0x018D | 0x018E => self.fill_centre[(pid - 0x018D) as usize] = fixed(op).clamp(0.0, 1.0),
                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
                 0x01BF => {}
@@ -571,7 +612,15 @@ impl Props {
                 0x0392 => self.posrelv = Some(op),
                 // Group Shape Boolean Properties: fLayoutInCell (bit 15) is valid when
                 // fUsefLayoutInCell (bit 31) is set.
-                0x03BF if op & (1 << 31) != 0 => self.layout_in_cell = Some(op & (1 << 15) != 0),
+                // So are fBehindDocument (bit 5) and fUsefBehindDocument (bit 21).
+                0x03BF => {
+                    if op & (1 << 31) != 0 {
+                        self.layout_in_cell = Some(op & (1 << 15) != 0);
+                    }
+                    if op & (1 << 21) != 0 {
+                        self.behind = Some(op & (1 << 5) != 0);
+                    }
+                }
                 _ => {}
             }
         }
@@ -614,6 +663,10 @@ impl Sp {
     }
     pub(crate) fn flip_v(&self) -> bool {
         self.flags & (1 << 7) != 0
+    }
+    /// `fBackground`: the background of the document, not one of its shapes.
+    fn background(&self) -> bool {
+        self.flags & (1 << 10) != 0
     }
     fn deleted(&self) -> bool {
         self.flags & (1 << 3) != 0
@@ -696,6 +749,8 @@ pub(crate) struct Content<'a> {
     /// The main document's shapes (`dgglbl` 0) and the headers' (`dgglbl` 1), by spid.
     pub(crate) main: HashMap<u32, Node>,
     pub(crate) header: HashMap<u32, Node>,
+    /// The shape behind every page, which gives them their colour.
+    pub(crate) background: Option<Sp>,
 }
 
 /// Parse `OfficeArtContent` (the `fcDggInfo` blob of the Table stream): an
@@ -720,6 +775,9 @@ pub(crate) fn content(blob: &[u8]) -> Content<'_> {
         }
         let into = if label == 0 { &mut out.main } else { &mut out.header };
         for rec in children(dg.body, &mut budget) {
+            if rec.typ == rt::SP_CONTAINER && label == 0 && out.background.is_none() {
+                out.background = Some(shape(rec.body, &mut budget)).filter(Sp::background);
+            }
             if rec.typ != rt::SPGR_CONTAINER {
                 continue;
             }

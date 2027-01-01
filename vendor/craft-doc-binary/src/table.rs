@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use craft_wordmodel::Rgb;
 use craft_wordmodel::para::{Anchor, FloatAlign, Paragraph};
-use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableFloat, TableProps, VAlign, VMerge};
+use craft_wordmodel::props::{
+    Align, Border, Borders, CellProps, CellSpacing, CellSpacingKind, HeightRule, PropChange, RowProps, TableFloat, TableProps, TextDirection, VAlign, VMerge,
+};
 use craft_wordmodel::table::{Cell, Row, Table};
 use craft_wordmodel::{Block, Blocks, para_block};
 
@@ -23,13 +25,21 @@ const P_INNER_TTP: u16 = 0x244C;
 
 // Table sprms ([MS-DOC] §2.6.3).
 const T_JC: u16 = 0x5400;
+const T_ISTD: u16 = 0x563A;
 const T_JC_90: u16 = 0x548A;
 const T_DXA_LEFT: u16 = 0x9601;
 const T_DXA_GAP_HALF: u16 = 0x9602;
 const T_TABLE_HEADER: u16 = 0x3404;
 const T_TABLE_BORDERS_80: u16 = 0xD605;
+/// The same six borders with full colours, after the `80` ones in files newer than Word 97.
+const T_TABLE_BORDERS: u16 = 0xD613;
 const T_ROW_HEIGHT: u16 = 0x9407;
 const T_DEF_TABLE: u16 = 0xD608;
+/// The full colours of each cell's top, left, bottom and right border.
+const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
+/// A border for some sides of some cells: `Brc80`, and with a full colour.
+const T_SET_BRC_80: u16 = 0xD620;
+const T_SET_BRC: u16 = 0xD62F;
 const T_DEF_TABLE_SHD_80: u16 = 0xD609;
 /// `sprmTDefTableShd` / `Shd2nd` / `Shd3rd`: 10-byte `Shd`s for cells 0-21, 22-43, 44-62.
 const T_DEF_TABLE_SHD: u16 = 0xD612;
@@ -50,6 +60,11 @@ const T_VERT_ALIGN: u16 = 0xD62C;
 const T_SET_SHD: u16 = 0xD62D;
 const T_CANT_SPLIT: u16 = 0x3466;
 const T_CELL_WIDTH: u16 = 0xD635;
+const T_CELL_SPACING: u16 = 0xD633;
+const T_TEXT_FLOW: u16 = 0x7629;
+const T_FIT_TEXT: u16 = 0xF636;
+const T_NO_WRAP: u16 = 0xD639;
+const T_HIDE_MARK: u16 = 0xD642;
 /// `sprmTCellPadding` and `sprmTCellPaddingDefault`: the cell margins of some cells and of all.
 const T_CELL_PADDING: u16 = 0xD632;
 const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
@@ -98,6 +113,10 @@ pub(crate) struct RowInfo {
     paddings: Vec<(u8, [Option<f32>; 4])>,
     float: Option<TableFloat>,
     borders: Option<Borders>,
+    /// The sides some cells draw otherwise than the table's borders say.
+    cell_borders: Vec<(u8, Borders)>,
+    /// The row takes a table style, whose borders this reader does not know.
+    styled: bool,
     /// Horizontal merges: (itcFirst, itcLim) cell-index ranges.
     merges: Vec<(u8, u8)>,
     /// Per-cell overrides keyed by (pre-merge) cell index.
@@ -108,6 +127,10 @@ pub(crate) struct RowInfo {
     widths: Vec<(u8, f32)>,
     width_pcts: Vec<(u8, f32)>,
     valign: Vec<(u8, VAlign)>,
+    /// Each cell's [`LOOK_BITS`].
+    looks: Vec<(u8, u16)>,
+    /// The space between cells, in twips.
+    spacing: Option<u32>,
     fmt_rev: Option<u32>,
     old: Option<Box<RowInfo>>,
 }
@@ -130,6 +153,16 @@ impl RowInfo {
                 && !self.valign.iter().any(|(k, _)| *k == f.cell)
             {
                 self.valign.push((f.cell, v));
+            }
+        }
+    }
+
+    /// Sets the `bits` of a `TCGRF` in the cells `first..lim`.
+    fn change_looks(&mut self, first: u8, lim: u8, bits: u16, value: u16) {
+        for cell in first..lim.min(MAX_COLS as u8) {
+            match self.looks.iter_mut().find(|(k, _)| *k == cell) {
+                Some((_, look)) => *look = *look & !bits | value & bits,
+                None => self.looks.push((cell, value & bits)),
             }
         }
     }
@@ -200,10 +233,16 @@ impl RowInfo {
         self.valign.iter().rfind(|(k, _)| *k == i).map(|(_, v)| *v)
     }
 
+    /// The borders cell `i` has of its own, for tests.
+    #[cfg(test)]
+    pub(crate) fn borders_of(&self, i: u8) -> Option<Borders> {
+        self.cell_borders.iter().find(|(k, _)| *k == i).map(|(_, b)| *b)
+    }
+
     /// How many per-cell overrides the row keeps, for tests.
     #[cfg(test)]
     pub(crate) fn overrides(&self) -> usize {
-        self.vmerge.len() + self.shading.len() + self.widths.len() + self.width_pcts.len() + self.valign.len() + self.merges.len()
+        self.vmerge.len() + self.cell_borders.len() + self.shading.len() + self.widths.len() + self.width_pcts.len() + self.valign.len() + self.looks.len() + self.merges.len()
     }
 
     /// The width percentage cell `i` ends up with, for tests.
@@ -259,6 +298,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
             T_DEF_TABLE => {
                 r.edges = def_table_edges(prl.operand);
                 tc_flags = def_table_cell_flags(prl.operand);
+                r.looks = tc_flags.iter().filter(|f| f.look != 0).map(|f| (f.cell, f.look)).collect();
+                r.cell_borders = def_table_cell_borders(prl.operand);
                 columns = None;
             }
             T_INSERT | T_DELETE | T_DXA_COL => {
@@ -314,6 +355,21 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
                 }
             }
             T_TABLE_BORDERS_80 => r.borders = table_borders(prl.operand),
+            T_TABLE_BORDERS => r.borders = table_borders_full(prl.operand).or(r.borders),
+            T_SET_BRC_80 | T_SET_BRC => set_cell_borders(&mut r.cell_borders, &prl),
+            T_ISTD => r.styled = true,
+            op if T_BRC_CV.contains(&op) => {
+                let side = usize::from(op - T_BRC_CV[0]);
+                let colors = prl.operand.get(1..).unwrap_or(&[]).as_chunks::<4>().0;
+                for (c, b) in &mut r.cell_borders {
+                    if let Some(&[red, green, blue, 0]) = colors.get(usize::from(*c))
+                        && let Some(b) = border_side(b, side)
+                        && b.is_drawn()
+                    {
+                        b.color = Some(Rgb(red, green, blue));
+                    }
+                }
+            }
             T_MERGE => {
                 // Rows apply only the first MAX_COLS merges.
                 if let [a, b, ..] = prl.operand
@@ -401,6 +457,24 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
                     for c in *a..(*b).min(MAX_COLS as u8) {
                         set(&mut r.valign, c, v);
                     }
+                }
+            }
+            T_TEXT_FLOW | T_FIT_TEXT => {
+                if let [a, b, v, ..] = prl.operand {
+                    let (bits, value) = if prl.op == T_FIT_TEXT { (FIT_TEXT, u16::from(*v != 0) * FIT_TEXT) } else { (TEXT_FLOW, u16::from(*v) << 2) };
+                    r.change_looks(*a, *b, bits, value);
+                }
+            }
+            T_NO_WRAP | T_HIDE_MARK => {
+                if let [_, a, b, v, ..] = prl.operand {
+                    let bit = if prl.op == T_NO_WRAP { NO_WRAP } else { HIDE_MARK };
+                    r.change_looks(*a, *b, bit, if *v != 0 { bit } else { 0 });
+                }
+            }
+            // One space for the whole table, in twips (`ftsWidth` 3; 0x13 in the same unit).
+            T_CELL_SPACING => {
+                if let [_, _, _, _, 0x03 | 0x13, w0, w1, ..] = prl.operand {
+                    r.spacing = Some(u32::from(u16::from_le_bytes([*w0, *w1]))).filter(|w| (1..=31680).contains(w));
                 }
             }
             _ => {}
@@ -523,8 +597,21 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
         if let Some((_, s)) = info.shading.iter().rfind(|(k, _)| *k == i) {
             props.shading = *s;
         }
+        if let Some((_, b)) = info.cell_borders.iter().find(|(k, _)| *k == i) {
+            props.borders = Some(*b);
+        }
         if let Some((_, v)) = info.valign.iter().rfind(|(k, _)| *k == i) {
             props.valign = Some(*v);
+        }
+        if let Some((_, look)) = info.looks.iter().find(|(k, _)| *k == i) {
+            props.text_direction = match (look & TEXT_FLOW) >> 2 {
+                1 | 5 => TextDirection::Down,
+                3 => TextDirection::Up,
+                _ => TextDirection::Horizontal,
+            };
+            props.fit_text = (look & FIT_TEXT != 0).then_some(true);
+            props.no_wrap = look & NO_WRAP != 0;
+            props.hide_mark = look & HIDE_MARK != 0;
         }
         if let Some((_, sides)) = info.paddings.iter().find(|(k, _)| *k == i) {
             set_margins(props, *sides);
@@ -653,6 +740,12 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
         if rows.is_empty() {
             return;
         }
+        for row in rows.iter_mut() {
+            let own = row.props.exceptions.as_ref().and_then(|x| x.borders);
+            if own == props.borders || props.borders.is_none() && own.is_some_and(|b| !b.any_drawn()) {
+                row.props.exceptions = None;
+            }
+        }
         let aligned = align_rows(rows, row_edges);
         let mut props = props.clone();
         // The indent is the first row's; the grid starts at the row furthest out.
@@ -730,6 +823,7 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
         }
         if info.ttp && props.cell_margins.is_none() {
             props.cell_margins = info.margins;
+            props.cell_spacing = info.spacing.map(|width| CellSpacing { width, kind: CellSpacingKind::Dxa });
             props.float = info.float;
         }
         if info.cell_mark {
@@ -774,6 +868,12 @@ fn assemble_level(items: Vec<Item>) -> Blocks {
                             c.props.margins = Some(std::array::from_fn(|i| sides[i].unwrap_or(own[i])));
                         }
                     }
+                }
+                // Every row states its borders; `flush_table` keeps those that aren't the table's.
+                // A row without any draws none, unless its table style gives them.
+                let none = Borders::all(Border::default());
+                if let Some(own) = info.borders.or((!info.styled).then_some(none)) {
+                    row.props.exceptions = Some(Box::new(TableProps { borders: Some(own), ..Default::default() }));
                 }
                 rows.push(row);
                 row_edges.push(info.edges.clone());
@@ -983,7 +1083,15 @@ struct TcFlags {
     cell: u8,
     vmerge: Option<VMerge>,
     valign: Option<VAlign>,
+    look: u16,
 }
+
+/// The bits of a `TCGRF` that turn a cell's text, fit it in, keep it in one line and hide its mark.
+const LOOK_BITS: u16 = TEXT_FLOW | FIT_TEXT | NO_WRAP | HIDE_MARK;
+const TEXT_FLOW: u16 = 7 << 2;
+const FIT_TEXT: u16 = 1 << 12;
+const NO_WRAP: u16 = 1 << 13;
+const HIDE_MARK: u16 = 1 << 14;
 
 /// Bytes in one `TC80`: `TCGRF` (u16), `wWidth` (u16), then four `Brc80MayBeNil`s.
 const TC80_LEN: usize = 20;
@@ -1015,8 +1123,9 @@ fn def_table_cell_flags(operand: &[u8]) -> Vec<TcFlags> {
             2 => Some(VAlign::Bottom),
             _ => None,
         };
-        if vmerge.is_some() || valign.is_some() {
-            out.push(TcFlags { cell: i as u8, vmerge, valign });
+        let look = rgf & LOOK_BITS;
+        if vmerge.is_some() || valign.is_some() || look != 0 {
+            out.push(TcFlags { cell: i as u8, vmerge, valign, look });
         }
     }
     out
@@ -1027,6 +1136,57 @@ fn def_table_cell_flags(operand: &[u8]) -> Vec<TcFlags> {
 fn table_borders(operand: &[u8]) -> Option<Borders> {
     let b = |i: usize| operand.get(1 + i * 4..1 + i * 4 + 4).and_then(fmt::brc80);
     Some(Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: b(4), inside_v: b(5) })
+}
+
+/// Table borders from `sprmTTableBorders`: cb (0x30) then the same six as `Brc`s.
+fn table_borders_full(operand: &[u8]) -> Option<Borders> {
+    let sides = operand.get(1..49)?.as_chunks::<8>().0;
+    let b = |i: usize| sides.get(i).map(fmt::brc_full);
+    Some(Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: b(4), inside_v: b(5) })
+}
+
+/// The top, left, bottom or right border of `b`, in the order DOC files name them.
+fn border_side(b: &mut Borders, side: usize) -> Option<&mut Border> {
+    match side {
+        0 => b.top.as_mut(),
+        1 => b.left.as_mut(),
+        2 => b.bottom.as_mut(),
+        _ => b.right.as_mut(),
+    }
+}
+
+/// The borders in the `TC80`s of a `sprmTDefTable` operand, top, left, bottom and right
+/// (`Brc80MayBeNil`, [MS-DOC] §2.9.18). A side with no border type takes the table's border, and
+/// one with all its bits set draws none; cells that take all four from the table are left out.
+fn def_table_cell_borders(operand: &[u8]) -> Vec<(u8, Borders)> {
+    let itc = usize::from(operand.get(2).copied().unwrap_or(0));
+    let cells = operand.get(3 + (itc + 1) * 2..).unwrap_or(&[]).as_chunks::<TC80_LEN>().0;
+    let mut out = Vec::new();
+    for (i, tc) in cells.iter().take(itc.min(MAX_COLS)).enumerate() {
+        let b = |side: usize| tc.get(4 + side * 4..8 + side * 4).filter(|b| b.get(1) != Some(&0)).and_then(fmt::brc80);
+        let own = Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: None, inside_v: None };
+        if own != Borders::default() {
+            out.push((i as u8, own));
+        }
+    }
+    out
+}
+
+/// Apply `sprmTSetBrc80` or `sprmTSetBrc`: cb, the first cell and the one after the last, the
+/// sides (1 top, 2 left, 4 bottom, 8 right), and their border.
+fn set_cell_borders(cells: &mut Vec<(u8, Borders)>, prl: &Prl) {
+    let [_, first, lim, sides, brc @ ..] = prl.operand else { return };
+    let border = if prl.op == T_SET_BRC { brc.first_chunk::<8>().map(fmt::brc_full) } else { fmt::brc80(brc) };
+    let Some(border) = border else { return };
+    for c in *first..(*lim).min(MAX_COLS as u8) {
+        let mut own = cells.iter().find(|(k, _)| *k == c).map_or_else(Borders::default, |(_, b)| *b);
+        for (bit, slot) in [(1, &mut own.top), (2, &mut own.left), (4, &mut own.bottom), (8, &mut own.right)] {
+            if sides & bit != 0 {
+                *slot = Some(border);
+            }
+        }
+        set(cells, c, own);
+    }
 }
 
 fn u16_of(p: &Prl) -> Option<u16> {

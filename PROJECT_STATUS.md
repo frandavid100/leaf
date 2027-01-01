@@ -1,5 +1,19 @@
 # Current state of Leaf
 
+## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
+
+Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without
+their borders (986), yellow highlighting read as dark blue (367), notes without their number (about 300),
+bookmarks that ended where another did (265), lists that come from the paragraph's style without numbers
+or bullets (190), cropped pictures shown whole (81), cells shaded black (31), and form fields read as plain
+text. Lists whose numbers are hidden showed a bullet (19). All are read now, and written in DOC. Patch `patches/craft-libs-0.22-doc-formatting.patch`; tests:
+the vendored readers'.
+
+A note pasted into another note, a header or a text box leaves its mark out, as in Word: its text was lost
+on reopening (#428). Layout, from the pages Word saved: turned text in merged cells leaves the last row's
+minimum height, a hanging paragraph joins the box before it, and an empty paragraph that only closes a
+section ignores its page break before. Tests: the engine's.
+
 ## 01/01/2027 — the save question and the language on a Mac, after beta.3
 
 - On a Mac the window that asks about unsaved changes comes to the front first

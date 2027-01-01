@@ -1,1594 +1,2423 @@
-diff --git a/craft-doc-binary/src/dop.rs b/craft-doc-binary/src/dop.rs
-new file mode 100644
-index 0000000..a1f8b21
---- /dev/null
+--- a/craft-doc-binary/src/dop.rs
 +++ b/craft-doc-binary/src/dop.rs
-@@ -0,0 +1,35 @@
-+//! The document's own settings, from the document properties (`Dop`, [MS-DOC] §2.7).
+@@ -1,6 +1,7 @@
+ //! The document's own settings, from the document properties (`Dop`, [MS-DOC] §2.7).
+ 
+ use craft_wordmodel::Settings;
++use craft_wordmodel::section::{NotePos, NoteProps, NoteRestart, NumFormat};
+ 
+ /// Bytes of the `DopBase` that every version writes.
+ const BASE_LEN: usize = 84;
+@@ -9,12 +10,61 @@
+ /// Where the second half of the `Dop2000`'s `Copts` starts.
+ const COPTS_2: usize = 512;
+ 
++/// The byte of the `Dop2003` whose last bit is `fDispBkSpSaved`.
++const SHOW_BACKGROUND: usize = 598;
 +
-+use craft_wordmodel::Settings;
++/// Where the `Dop97` has the number formats of footnotes and of endnotes.
++const NOTE_FORMATS: usize = 492;
 +
-+/// Bytes of the `DopBase` that every version writes.
-+const BASE_LEN: usize = 84;
-+/// Bytes of the `Dop2000`, the first with the newer compatibility options (`Copts`).
-+const DOP_2000_LEN: usize = 544;
-+/// Where the second half of the `Dop2000`'s `Copts` starts.
-+const COPTS_2: usize = 512;
-+
-+/// Take from `dop` the settings that change how the document looks, and whether changes are
-+/// being tracked. One cut short says nothing.
-+pub(crate) fn read(dop: &[u8], settings: &mut Settings) {
-+    let Some(base) = dop.get(..BASE_LEN) else { return };
-+    let bit = |byte: usize, bit: u8| base[byte] >> bit & 1 == 1;
-+    let twips = |at: usize| f32::from(u16::from_le_bytes([base[at], base[at + 1]])) / 20.0;
-+    settings.even_odd_headers = bit(0, 0);
-+    settings.hyphenate_caps = bit(5, 3);
-+    settings.auto_hyphenation = bit(5, 4);
-+    settings.track_changes = bit(5, 7);
-+    settings.mirror_margins = bit(6, 5);
-+    // Word never lays text out with stops at no distance from each other.
-+    if twips(10) > 0.0 {
-+        settings.default_tab = twips(10);
-+    }
-+    if twips(14) > 0.0 {
-+        settings.hyphenation_zone = twips(14);
-+    }
-+    settings.consecutive_hyphen_limit = u32::from(u16::from_le_bytes([base[16], base[17]]));
-+    // Word 97 always adds the space after a paragraph to the space before the next.
-+    let newer = dop.get(COPTS_2).copied().filter(|_| dop.len() >= DOP_2000_LEN);
-+    settings.sum_paragraph_spacing = newer.is_none_or(|c| c & 4 != 0);
-+    settings.adjust_line_height_in_table = newer.is_some_and(|c| c & 8 == 0);
++/// Where footnotes go (`fpc`): an endnote's place is the document's alone.
++pub(crate) fn footnote_place(fpc: u8) -> NotePos {
++    if fpc == 2 { NotePos::BeneathText } else { NotePos::PageBottom }
 +}
-diff --git a/craft-doc-binary/src/fib.rs b/craft-doc-binary/src/fib.rs
-index 4224f69..954519d 100644
---- a/craft-doc-binary/src/fib.rs
-+++ b/craft-doc-binary/src/fib.rs
-@@ -32,6 +32,7 @@ pub(crate) mod pair {
-     pub(crate) const STTBF_BKMK: usize = 21;
-     pub(crate) const PLCF_BKF: usize = 22;
-     pub(crate) const PLCF_BKL: usize = 23;
-+    pub(crate) const DOP: usize = 31;
-     pub(crate) const CLX: usize = 33;
-     /// `fcPlcSpaMom` / `fcPlcSpaHdr`: floating shape anchors of the main document / headers.
-     pub(crate) const PLC_SPA_MOM: usize = 40;
-diff --git a/craft-doc-binary/src/fmt.rs b/craft-doc-binary/src/fmt.rs
-index 3a26cfd..8c39c1a 100644
++
++/// Where the numbers of notes start again (`rncFtn`, `rncEdn`).
++pub(crate) fn note_restart(rnc: u8) -> NoteRestart {
++    match rnc {
++        1 => NoteRestart::EachSect,
++        2 => NoteRestart::EachPage,
++        _ => NoteRestart::Continuous,
++    }
++}
++
++/// The document's notes: their place, number format, first number and where they start again.
++fn notes(dop: &[u8], base: &[u8], settings: &mut Settings) {
++    let props = |at: usize, pos: NotePos| {
++        let v = u16::from_le_bytes([base[at], base[at + 1]]);
++        let (restart, start) = (note_restart((v & 3) as u8), u32::from(v >> 2));
++        // What is as Word has it in a new document stays unsaid.
++        NoteProps {
++            pos: (!matches!(pos, NotePos::PageBottom | NotePos::DocEnd)).then_some(pos),
++            num_fmt: None,
++            num_start: (start > 1).then_some(start),
++            num_restart: (restart != NoteRestart::Continuous).then_some(restart),
++        }
++    };
++    settings.footnote_pr = props(2, footnote_place(base[0] >> 5 & 3));
++    settings.endnote_pr = props(52, if base[54] & 3 == 0 { NotePos::SectEnd } else { NotePos::DocEnd });
++    let format = |at: usize, default: NumFormat| match dop.get(at..at + 2) {
++        Some(&[nfc, 0]) => crate::list::num_format(nfc),
++        _ => default,
++    };
++    settings.footnote_format = format(NOTE_FORMATS, NumFormat::Decimal);
++    settings.endnote_format = format(NOTE_FORMATS + 2, NumFormat::LowerRoman);
++}
++
++/// Whether the document shows the colour behind its pages: only in the web view before Word 2003.
++pub(crate) fn shows_background(dop: &[u8]) -> bool {
++    dop.get(SHOW_BACKGROUND).is_some_and(|b| b & 0x80 != 0)
++}
++
+ /// Take from `dop` the settings that change how the document looks, and whether changes are
+ /// being tracked. One cut short says nothing.
+ pub(crate) fn read(dop: &[u8], settings: &mut Settings) {
+     let Some(base) = dop.get(..BASE_LEN) else { return };
+     let bit = |byte: usize, bit: u8| base[byte] >> bit & 1 == 1;
+     let twips = |at: usize| f32::from(u16::from_le_bytes([base[at], base[at + 1]])) / 20.0;
++    notes(dop, base, settings);
+     settings.even_odd_headers = bit(0, 0);
+     settings.hyphenate_caps = bit(5, 3);
+     settings.auto_hyphenation = bit(5, 4);
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -170,7 +170,8 @@
+     let bx = (flags >> 1) & 3;
+     let by = (flags >> 3) & 3;
+     let wr = (flags >> 5) & 0xF;
+-    let below = flags & (1 << 14) != 0;
++    // Word can leave fBelowText off in the `Spa` of a shape whose own properties put it behind.
++    let below = p.behind.unwrap_or(flags & (1 << 14) != 0);
+     let wrap = match wr {
+         1 => Wrap::TopAndBottom,
+         3 => {
+@@ -218,6 +219,8 @@
+         dist_bottom: emu(db, 0.0),
+         // Layout in table cell off: placed outside the cell the shape is anchored in.
+         outside_cell: p.layout_in_cell == Some(false),
++        // With text around it, it can still be under that text and the other objects.
++        behind: below && wr != 3,
+         ..Float::default()
+     }
+ }
+@@ -301,7 +304,7 @@
+     // Brackets and braces (85 to 88, bracket and brace pairs 185, 186) are unfilled unless
+     // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`).
+     let unfilled = p.filled == Some(false) || (matches!(sp.spt, 85..=88 | 185 | 186) && p.filled != Some(true));
+-    let fill = if line || unfilled { None } else { Some(Fill::solid(p.fill_color.unwrap_or(Rgb::WHITE))) };
++    let fill = if line || unfilled { None } else { fill(p) };
+     let stroke = if p.line == Some(false) { None } else { Some(p.line_color.unwrap_or(Rgb::BLACK)) };
+     // Line widths are EMUs; Word's default is 0.75 pt.
+     let stroke_width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
+@@ -321,19 +324,41 @@
+     } else if freeform.is_some() {
+         kind = ShapeKind::Freeform;
+     }
+-    Some(InlineObject::Shape {
++    // A picture that fills the shape is a member of its own under it, as in a DOCX.
++    let picture = p.fill_pib.filter(|_| fill.is_some() && matches!(p.fill_type, 2 | 3)).and_then(|pib| pics.bse(pib, b.bstore, b.delay));
++    let (fill, own, group) = if picture.is_some() { (None, Float::default(), Some(float)) } else { (fill, float, None) };
++    let shape = InlineObject::Shape {
+         kind,
+         w,
+         h,
+         fill,
+         stroke,
+         stroke_width,
+-        float,
++        float: own,
+         story,
+         freeform,
+         effects: Default::default(),
+         extra: line_look(p, preset),
+-    })
++    };
++    let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
++    let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
++    let children = [picture, shape].map(|obj| GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() }).into();
++    Some(InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: None })
++}
++
++/// What fills a shape ([MS-ODRAW] §2.3.7): one colour or a gradient. Patterns show their colour.
++pub(crate) fn fill(p: &Props) -> Option<Fill> {
++    let clear = |opacity: Option<f32>| 100.0 - opacity.unwrap_or(1.0) * 100.0;
++    let first = (p.fill_color.unwrap_or(Rgb::WHITE), clear(p.fill_opacity));
++    if !(4..=8).contains(&p.fill_type) {
++        return Fill::Solid { color: first.0, transparency: first.1 }.sanitized();
++    }
++    let shade = p.fill_shade.map(|(darken, amount)| craft_docx::mso_shade(first.0, darken, amount));
++    let second = (shade.or(p.fill_back).unwrap_or(Rgb::WHITE), clear(p.fill_back_opacity));
++    let through = p.fill_shades.iter().map(|&(color, at)| craft_wordmodel::wordart::GradStop { pos: at * 100.0, color, transparency: first.1 }).collect();
++    // From the centre or the shape's edges; the others run along a line.
++    let centre = matches!(p.fill_type, 5 | 6).then(|| p.fill_centre.map(|v| v * 100.0));
++    craft_docx::mso_gradient([first, second], through, p.fill_focus as f32, centre, p.fill_angle)
+ }
+ 
+ /// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top
 --- a/craft-doc-binary/src/fmt.rs
 +++ b/craft-doc-binary/src/fmt.rs
-@@ -2,7 +2,8 @@
+@@ -2,7 +2,7 @@
  
  use craft_wordmodel::Rgb;
  use craft_wordmodel::props::{
--    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, Underline, VertAlign,
-+    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
-+    VertAlign,
+-    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
++    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
+     VertAlign,
  };
  use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
+@@ -127,15 +127,18 @@
+     Rgb(192, 192, 192),
+ ];
  
-@@ -28,6 +29,26 @@ const C_FTC0: u16 = 0x4A4F; // font index (ASCII)
- const C_FTC1: u16 = 0x4A50; // East Asian font index (sprmCRgFtc1)
- const C_FTC_BI: u16 = 0x4A5E; // complex-script font index (sprmCFtcBi)
- const C_HIGHLIGHT: u16 = 0x2A0C;
-+const C_EMBOSS: u16 = 0x0858;
-+const C_RTL: u16 = 0x085A;
-+const C_BOLD_BI: u16 = 0x085C;
-+const C_ITALIC_BI: u16 = 0x085D;
-+const C_NO_PROOF: u16 = 0x0875;
-+const C_COMPLEX: u16 = 0x0882;
-+const C_DSTRIKE: u16 = 0x2A53;
-+const C_HPS_BI: u16 = 0x4A61;
-+const C_CV_UL: u16 = 0x6877; // underline colour
-+// Languages, as Windows names them: of the text, of its East Asian and of its complex-script part.
-+const C_LID0_80: u16 = 0x486D;
-+const C_LID1_80: u16 = 0x486E;
-+const C_LID0: u16 = 0x4873;
-+const C_LID1: u16 = 0x4874;
-+const C_LID_BI: u16 = 0x485F;
-+// Background and border, by palette and exact.
-+const C_SHD_80: u16 = 0x4866;
-+const C_SHD: u16 = 0xCA71;
-+const C_BRC_80: u16 = 0x6865;
-+const C_BRC: u16 = 0xCA72;
- const C_ISTD: u16 = 0x4A30; // character style
+-/// Highlight palette ([MS-DOC] §2.9.135 Highlight, order of Word's highlighter row).
+-const HL: [Highlight; 17] = [
++/// The highlight of each `Ico`, which `sprmCHighlight` takes ([MS-DOC] §2.6.1): the order of [`ICO`],
++/// not that of Word's highlighter menu.
++pub(crate) const HL: [Highlight; 17] = [
+     Highlight::None,
+-    Highlight::Yellow,
+-    Highlight::BrightGreen,
++    Highlight::Black,
++    Highlight::Blue,
+     Highlight::Turquoise,
++    Highlight::BrightGreen,
+     Highlight::Pink,
+-    Highlight::Blue,
+     Highlight::Red,
++    Highlight::Yellow,
++    Highlight::White,
+     Highlight::DarkBlue,
+     Highlight::Teal,
+     Highlight::Green,
+@@ -144,8 +147,6 @@
+     Highlight::DarkYellow,
+     Highlight::Gray50,
+     Highlight::Gray25,
+-    Highlight::None,
+-    Highlight::None,
+ ];
  
- // Paragraph sprms ([MS-DOC] §2.6.2).
-@@ -49,6 +70,28 @@ const P_DYA_LINE: u16 = 0x6412;
- const P_KEEP: u16 = 0x2405; // keep lines together
- const P_KEEP_FOLLOW: u16 = 0x2406; // keep with next
- const P_PAGE_BREAK_BEFORE: u16 = 0x2407;
-+/// The automatic space of web pages, before and after.
-+const P_BEFORE_AUTO: u16 = 0x245B;
-+const P_AFTER_AUTO: u16 = 0x245C;
-+/// No space between paragraphs of the same style.
-+const P_CONTEXTUAL_SPACING: u16 = 0x246D;
-+const P_WIDOW_CONTROL: u16 = 0x2431;
-+const P_NO_LINE_NUMB: u16 = 0x240C;
-+const P_NO_AUTO_HYPH: u16 = 0x242A;
-+const P_BIDI: u16 = 0x2441;
-+const P_MIRROR_INDENTS: u16 = 0x2470;
-+const P_SHD_80: u16 = 0x442D;
-+const P_SHD: u16 = 0xC64D;
-+// A text frame: what its place is measured from, its place, its size, its wrapping and how far
-+// the text stays.
-+const P_PC: u16 = 0x261B;
-+const P_DXA_ABS: u16 = 0x8418;
-+const P_DYA_ABS: u16 = 0x8419;
-+const P_DXA_WIDTH: u16 = 0x841A;
-+const P_W_HEIGHT_ABS: u16 = 0x442B;
-+const P_WR: u16 = 0x2423;
-+const P_DXA_FROM_TEXT: u16 = 0x842F;
-+const P_DYA_FROM_TEXT: u16 = 0x842E;
- const P_OUTLVL: u16 = 0x2640;
- // Paragraph borders ([MS-DOC] §2.6.2). The 80 forms carry a Brc80 (palette colour), the
- // newer ones a BrcOperand: cb(1) + Brc(8, with a full COLORREF).
-@@ -156,7 +199,7 @@ pub(crate) fn brc80(op: &[u8]) -> Option<Border> {
- }
- 
- /// One border from a `BrcOperand` ([MS-DOC] §2.9.21): cb(1, MUST be 8) + Brc(8).
--fn brc(op: &[u8]) -> Option<Border> {
-+pub(crate) fn brc(op: &[u8]) -> Option<Border> {
+ /// The `Ico` palette colour (0 = automatic → `None`).
+@@ -192,7 +193,7 @@
+ /// truncated operand is ignored.
+ pub(crate) fn brc80(op: &[u8]) -> Option<Border> {
+     let [dpt, ty, ico_index, tail, ..] = op else { return None };
+-    if [*dpt, *ty, *ico_index, *tail] == [0xFF; 4] {
++    if *ty == 0xFF {
+         return Some(Border::default());
+     }
+     Some(Border { style: brc_style(*ty), width: brc_width(*ty, *dpt), color: ico(*ico_index), space: f32::from(tail & 0x1F) })
+@@ -203,16 +204,19 @@
      if op.first() != Some(&8) {
          return None;
      }
-@@ -197,6 +240,11 @@ fn s16_of(p: &Prl) -> Option<i16> {
-     u16_of(p).map(|v| v as i16)
- }
- 
-+/// A paragraph's yes or no: off is an answer too, against a style that says on.
-+fn flag(p: &Prl) -> Option<bool> {
-+    p.operand.first().map(|v| *v != 0)
+-    let b = op.get(1..9)?;
+-    if b.iter().all(|x| *x == 0xFF) {
+-        return Some(Border::default());
+-    }
+-    let color = match b.get(..4) {
+-        Some([0, 0, 0, 0]) => None, // automatic
+-        Some(px) => Some(Rgb(px[0], px[1], px[2])),
+-        None => None,
+-    };
+-    Some(Border { style: brc_style(b[5]), width: brc_width(b[5], b[4]), color, space: f32::from(b[6] & 0x1F) })
++    op.get(1..)?.first_chunk().map(brc_full)
 +}
 +
- fn set(props: &mut Option<bool>, t: Toggle, base: bool) {
-     *props = Some(match t {
-         Toggle::On => true,
-@@ -305,6 +353,31 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts:
-                 p.highlight = Some(*h);
++/// One border from a `Brc` ([MS-DOC] §2.9.16): `COLORREF`, width, type and space. A type
++/// with all its bits set means "no border": Word may clear some of the `NilBrc`'s other bits.
++pub(crate) fn brc_full(b: &[u8; 8]) -> Border {
++    let [red, green, blue, auto, width, kind, tail, _] = *b;
++    if kind == 0xFF {
++        return Border::default();
++    }
++    // `cvAuto` is 0xFF000000; some writers leave the colour at zero instead.
++    let color = (auto == 0 && [red, green, blue] != [0; 3]).then_some(Rgb(red, green, blue));
++    Border { style: brc_style(kind), width: brc_width(kind, width), color, space: f32::from(tail & 0x1F) }
+ }
+ 
+ /// Put a decoded border on the side its sprm names (`between` = the border between this
+@@ -278,11 +282,12 @@
+                 0x0A => Some(Underline::DotDotDash),
+                 0x0B => Some(Underline::Wave),
+                 0x14 => Some(Underline::Dotted),
+-                0x17 => Some(Underline::DashHeavy),
+-                0x18 => Some(Underline::Dash),
++                0x17 | 0x37 => Some(Underline::DashHeavy),
++                0x18 | 0x27 => Some(Underline::Dash),
+                 0x19 => Some(Underline::DotDash),
+                 0x1A => Some(Underline::DotDotDash),
+-                0x1B => Some(Underline::DoubleWave),
++                0x1B => Some(Underline::Wave),
++                0x2B => Some(Underline::DoubleWave),
+                 _ => Some(Underline::Single),
+             };
+         }
+@@ -475,6 +480,11 @@
+     }
+ }
+ 
++/// Whether `op` says something of a text frame.
++pub(crate) fn is_frame_sprm(op: u16) -> bool {
++    matches!(op, P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT)
++}
++
+ /// Apply one of a text frame's sprms. A paragraph is in a frame once one of them says anything.
+ fn change_frame(p: &mut ParaProps, prl: &Prl) {
+     let Some(&first) = prl.operand.first() else { return };
+@@ -546,9 +556,6 @@
+ /// `paper` (white). Clear shows the paper, and so do the stripes and crosses.
+ fn pattern_colour(ink: Option<Rgb>, paper: Option<Rgb>, ipat: u16) -> Option<Rgb> {
+     let Some(cover) = pattern_cover(ipat) else { return paper };
+-    if ipat == 1 && ink.is_none() {
+-        return None;
+-    }
+     let (ink, paper) = (ink.unwrap_or(Rgb(0, 0, 0)), paper.unwrap_or(Rgb(255, 255, 255)));
+     let mix = |i: u8, p: u8| (f32::from(p) + (cover / 100.0 * (f32::from(i) - f32::from(p))).round()) as u8;
+     Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
+@@ -668,7 +675,7 @@
+         P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
+         P_SHD_80 => (p.shading, p.no_shading) = said(shd80_rgb(prl.operand)),
+         P_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
+-        P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
++        op if is_frame_sprm(op) => change_frame(p, prl),
+         P_OUTLVL => {
+             if let Some(&l) = prl.operand.first() {
+                 p.outline_level = Some(l.min(8));
+@@ -702,24 +709,28 @@
+     if sheet.default_chr.size.is_none() {
+         sheet.default_chr.size = Some(10.0);
+     }
+-    for (istd, st) in raw.iter().enumerate() {
++    let ids = style_ids(raw);
++    for (istd, (st, id)) in raw.iter().zip(&ids).enumerate() {
+         if st.name.is_empty() {
+             continue;
+         }
+-        let id = style_id(&st.name);
++        let canonical = style_id(&st.name) == *id;
+         let kind = match st.stk {
+             2 => StyleKind::Character,
+             3 => StyleKind::Table,
+             4 => StyleKind::Numbering,
+             _ => StyleKind::Paragraph,
+         };
+-        let base = base_of(raw, istd).and_then(|i| raw.get(i)).map(|b| style_id(&b.name));
++        let base = base_of(raw, istd).and_then(|i| ids.get(i)).cloned();
+         // Inherit: properties come from the base chain, root first, then our own grpprls.
+         let mut chr = CharProps::default();
+         let mut para = ParaProps::default();
+         for s in style_chain(raw, istd).into_iter().filter_map(|i| raw.get(i)) {
+             apply_chain(&mut chr, &s.chpx, fonts);
+             apply_chain_para(&mut para, &s.papx);
++            let mut list = ListSprms::default();
++            sprm::iter(&s.papx).for_each(|prl| list.apply(&prl));
++            para.numbering = list.of(Some(&para)).or(para.numbering);
+         }
+         if para.outline_level.is_none() && kind == StyleKind::Paragraph {
+             let h = heading_level(&st.name);
+@@ -727,7 +738,8 @@
+                 para.outline_level = Some(h - 1);
              }
          }
-+        C_EMBOSS => set(&mut p.emboss, sprm::toggle(prl), base.emboss.unwrap_or(false)),
-+        C_BOLD_BI => set(&mut p.bold_cs, sprm::toggle(prl), base.bold_cs.unwrap_or(false)),
-+        C_ITALIC_BI => set(&mut p.italic_cs, sprm::toggle(prl), base.italic_cs.unwrap_or(false)),
-+        C_NO_PROOF => p.no_proof = flag(prl).or(p.no_proof),
-+        C_RTL => p.rtl = flag(prl).or(p.rtl),
-+        C_COMPLEX => p.cs = flag(prl).or(p.cs),
-+        C_DSTRIKE => p.double_strike = flag(prl).or(p.double_strike),
-+        C_HPS_BI => {
-+            if let Some(hps) = u16_of(prl) {
-+                p.size_cs = Some((f32::from(hps) / 2.0).clamp(1.0, 1638.0));
-+            }
-+        }
-+        C_CV_UL => {
-+            if let [r, g, b, auto, ..] = *prl.operand {
-+                p.underline_color = (auto != 0xFF).then_some(Rgb(r, g, b));
-+            }
-+        }
-+        // Word writes "no language" (0x0400) in the older sprm of text it does not proof.
-+        C_LID0_80 | C_LID0 => p.lang = language(prl).or(p.lang.take()),
-+        C_LID1_80 | C_LID1 => p.lang_ea = language(prl).or(p.lang_ea.take()),
-+        C_LID_BI => p.lang_bidi = language(prl).or(p.lang_bidi.take()),
-+        C_SHD_80 => p.shading = shd80_rgb(prl.operand),
-+        C_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
-+        C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
-+        C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
-         C_ISTD => {} // resolved separately through the style table
-         _ => {}
+-        sheet.styles.push(Style { id, name: display_name(&st.name), kind, based_on: base, chr, para, ..Default::default() });
++        let name = if canonical { display_name(&st.name) } else { st.name.trim().to_string() };
++        sheet.styles.push(Style { id: id.clone(), name, kind, based_on: base, chr, para, ..Default::default() });
      }
-@@ -361,6 +434,156 @@ fn change_tabs(p: &mut ParaProps, prl: &Prl) {
-     p.tabs = Some(tabs);
+     sheet
+ }
+@@ -760,6 +772,26 @@
+     chain
  }
  
-+/// What a place is measured from across and down, as OOXML names it, from a `PositionCodeOperand`.
-+pub(crate) fn anchors(pc: u8) -> (&'static str, &'static str) {
-+    let across = match pc >> 6 {
-+        1 => "margin",
-+        2 => "page",
-+        _ => "text",
-+    };
-+    let down = match pc >> 4 & 3 {
-+        0 => "margin",
-+        1 => "page",
-+        _ => "text",
-+    };
-+    (across, down)
-+}
-+
-+/// A place across (`XAS_plusOne`): an alignment, or points. Word stores one twip more, because
-+/// 0, -4, -8… are the alignments.
-+pub(crate) fn place_across(v: i16) -> Result<f32, &'static str> {
-+    match v {
-+        0 => Err("left"),
-+        -4 => Err("center"),
-+        -8 => Err("right"),
-+        -12 => Err("inside"),
-+        -16 => Err("outside"),
-+        v => Ok((f32::from(v) - 1.0) / 20.0),
-+    }
-+}
-+
-+/// A place down (`YAS_plusOne`), as [`place_across`]; 0 is where the text stands.
-+pub(crate) fn place_down(v: i16) -> Result<f32, &'static str> {
-+    match v {
-+        0 => Ok(0.0),
-+        -4 => Err("top"),
-+        -8 => Err("center"),
-+        -12 => Err("bottom"),
-+        -16 => Err("inside"),
-+        -20 => Err("outside"),
-+        v => Ok((f32::from(v) - 1.0) / 20.0),
-+    }
-+}
-+
-+/// Apply one of a text frame's sprms. A paragraph is in a frame once one of them says anything.
-+fn change_frame(p: &mut ParaProps, prl: &Prl) {
-+    let Some(&first) = prl.operand.first() else { return };
-+    let value = u16_of(prl).unwrap_or(u16::from(first));
-+    if value == 0 && p.frame.is_none() {
-+        return;
-+    }
-+    let frame = p.frame.get_or_insert_with(|| TextFrame {
-+        h_anchor: "text".into(),
-+        v_anchor: "margin".into(),
-+        wrap: "auto".into(),
-+        x_align: Some("left".into()),
-+        ..Default::default()
-+    });
-+    let points = f32::from(value as i16) / 20.0;
-+    match prl.op {
-+        P_PC => {
-+            let (across, down) = anchors(first);
-+            (frame.h_anchor, frame.v_anchor) = (across.into(), down.into());
-+        }
-+        P_DXA_ABS => match place_across(value as i16) {
-+            Ok(x) => (frame.x, frame.x_align) = (x, None),
-+            Err(side) => (frame.x, frame.x_align) = (0.0, Some(side.into())),
-+        },
-+        P_DYA_ABS => match place_down(value as i16) {
-+            Ok(y) => (frame.y, frame.y_align) = (y, None),
-+            Err(side) => (frame.y, frame.y_align) = (0.0, Some(side.into())),
-+        },
-+        P_DXA_WIDTH => frame.w = (value != 0).then_some(points.max(0.0)),
-+        // The high bit asks for at least the height, not exactly it.
-+        P_W_HEIGHT_ABS => {
-+            let height = f32::from(value & 0x7FFF) / 20.0;
-+            frame.h = (height > 0.0).then_some(height);
-+            frame.h_exact = value & 0x8000 == 0;
-+        }
-+        P_WR => {
-+            frame.wrap = match first {
-+                1 => "notBeside",
-+                2 => "around",
-+                3 => "none",
-+                4 => "tight",
-+                5 => "through",
-+                _ => "auto",
++/// The id each raw style has in the model: [`style_id`]'s, unless two names differ only in their
++/// capitals ("Body Text" and "Body text"). Word's own spelling keeps it then, and the other style
++/// gets one of its own, so that neither is taken for the other.
++pub(crate) fn style_ids(raw: &[crate::stsh::RawStyle]) -> Vec<String> {
++    let mut ids = vec![String::new(); raw.len()];
++    let mut taken = std::collections::HashSet::new();
++    for own_spelling in [true, false] {
++        for (istd, (st, slot)) in raw.iter().zip(&mut ids).enumerate() {
++            let name = st.name.trim();
++            if name.is_empty() || (display_name(name) == name) != own_spelling {
++                continue;
 +            }
-+            .into();
++            let free = [style_id(name), name.to_string(), format!("{name} ({istd})")].into_iter().find(|id| !taken.contains(id));
++            *slot = free.unwrap_or_default();
++            taken.insert(slot.clone());
 +        }
-+        P_DXA_FROM_TEXT => frame.h_space = points.max(0.0),
-+        _ => frame.v_space = points.max(0.0),
 +    }
++    ids
 +}
 +
-+/// How much of an area a pattern (`Ipat`, [MS-DOC] 2.9.121) covers in its own colour, in percent.
-+/// The stripes and crosses give `None`.
-+fn pattern_cover(ipat: u16) -> Option<f32> {
-+    const LIGHT: [u8; 12] = [5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90];
-+    const FINE: [f32; 28] = [
-+        2.5, 7.5, 12.5, 15.0, 17.5, 22.5, 27.5, 32.5, 35.0, 37.5, 42.5, 45.0, 47.5, 52.5, 55.0, 57.5, 62.5, 65.0, 67.5, 72.5, 77.5, 82.5, 85.0, 87.5,
-+        92.5, 95.0, 97.5, 97.0,
-+    ];
-+    match ipat {
-+        1 => Some(100.0),
-+        2..=13 => LIGHT.get(usize::from(ipat) - 2).map(|v| f32::from(*v)),
-+        0x23.. => FINE.get(usize::from(ipat) - 0x23).copied(),
+ /// The style-id form of a stored (lower-case) built-in name, matching the docx reader's ids.
+ pub(crate) fn style_id(name: &str) -> String {
+     let lower = name.trim().to_ascii_lowercase();
+@@ -821,6 +853,51 @@
+         }
+     }
+ }
++
++pub(crate) const P_ILVL: u16 = 0x260A;
++pub(crate) const P_ILFO: u16 = 0x460B;
++
++/// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the
++/// paragraph is in a list. 0x0001-0x07FE is a 1-based LFO index; 0xF802-0xFFFF (-2046..=-1)
++/// is the negation of one and keeps the paragraph's own indents, which we do by leaving the
++/// level's indents out of the paragraph (they never enter `ParaProps` anyway). 0 and 0xF801
++/// mean "not in a list".
++pub(crate) fn num_of(ilfo: i32) -> Option<u32> {
++    match ilfo {
++        0x0001..=0x07FE | -0x07FE..=-1 => Some(ilfo.unsigned_abs()),
 +        _ => None,
 +    }
 +}
 +
-+/// The flat colour a pattern averages to, as Word draws it: `ink` (black when automatic) over
-+/// `paper` (white). Clear shows the paper, and so do the stripes and crosses.
-+fn pattern_colour(ink: Option<Rgb>, paper: Option<Rgb>, ipat: u16) -> Option<Rgb> {
-+    let Some(cover) = pattern_cover(ipat) else { return paper };
-+    if ipat == 1 && ink.is_none() {
-+        return None;
-+    }
-+    let (ink, paper) = (ink.unwrap_or(Rgb(0, 0, 0)), paper.unwrap_or(Rgb(255, 255, 255)));
-+    let mix = |i: u8, p: u8| (f32::from(p) + (cover / 100.0 * (f32::from(i) - f32::from(p))).round()) as u8;
-+    Some(Rgb(mix(ink.0, paper.0), mix(ink.1, paper.1), mix(ink.2, paper.2)))
++/// What paragraph sprms say of a list: its number (`ilfo`) and the level in it, each on its own.
++#[derive(Clone, Copy, Default)]
++pub(crate) struct ListSprms {
++    ilfo: Option<i32>,
++    ilvl: Option<u8>,
 +}
 +
-+/// The fill a 10-byte `Shd` draws: cvFore, cvBack (COLORREFs), ipat. Nil (0xFFFF) and automatic
-+/// colours are no fill.
-+pub(crate) fn shd_rgb(b: &[u8]) -> Option<Rgb> {
-+    let cv = |b: &[u8]| -> Option<Rgb> {
-+        match b {
-+            [_, _, _, 0xFF] => None, // fAuto
-+            [r, g, bl, _] => Some(Rgb(*r, *g, *bl)),
++impl ListSprms {
++    pub(crate) fn apply(&mut self, prl: &Prl) {
++        match prl.op {
++            P_ILVL => self.ilvl = Some(prl.operand.first().copied().unwrap_or(0).min(8)),
++            P_ILFO => self.ilfo = s16_of(prl).map(i32::from),
++            _ => {}
++        }
++    }
++
++    /// The list and level, with what they don't say from `style`. Number 0 takes a paragraph out of
++    /// its style's list.
++    pub(crate) fn of(self, style: Option<&ParaProps>) -> Option<NumRef> {
++        let style = style.and_then(|s| s.numbering).filter(|n| n.num != 0);
++        let level = self.ilvl.or(style.map(|n| n.level)).unwrap_or(0);
++        match (self.ilfo, style) {
++            (Some(ilfo), _) if num_of(ilfo).is_some() => num_of(ilfo).map(|num| NumRef { num, level }),
++            (Some(_), Some(_)) => Some(NumRef { num: 0, level: 0 }),
++            (None, Some(style)) if self.ilvl.is_some_and(|l| l != style.level) => Some(NumRef { num: style.num, level }),
 +            _ => None,
 +        }
-+    };
-+    let ipat = b.get(8..10).map(|x| u16::from_le_bytes([x[0], x[1]]))?;
-+    pattern_colour(cv(b.get(0..4)?), cv(b.get(4..8)?), ipat).filter(|_| ipat != 0xFFFF)
++    }
++}
+ 
+ /// Apply a grpprl of paragraph sprms.
+ fn apply_chain_para(para: &mut ParaProps, grpprl: &[u8]) {
+--- a/craft-doc-binary/src/form.rs
++++ b/craft-doc-binary/src/form.rs
+@@ -0,0 +1,215 @@
++//! The fields of older Word forms (`FORMTEXT`, `FORMCHECKBOX`, `FORMDROPDOWN`): their definition
++//! and state, an `FFData` in the Data stream ([MS-DOC] §2.9.78), as the `w:ffData` the model keeps.
++
++use std::fmt::Write;
++
++/// Bytes of the `NilPICFAndBinData` header before its data.
++const HEADER: usize = 0x44;
++/// Most entries of a drop-down, and the longest text in a definition (Word's own limits).
++const MAX_ENTRIES: usize = 25;
++const MAX_TEXT: usize = 255;
++/// An `iRes` that says nothing: the default counts.
++const UNDEFINED: u16 = 25;
++
++/// A definition read piece by piece from its start.
++struct Cursor<'a>(&'a [u8]);
++
++impl Cursor<'_> {
++    fn u16(&mut self) -> Option<u16> {
++        let (head, rest) = self.0.split_first_chunk::<2>()?;
++        self.0 = rest;
++        Some(u16::from_le_bytes(*head))
++    }
++
++    /// A counted UTF-16 text, cut at [`MAX_TEXT`].
++    fn xst(&mut self) -> Option<String> {
++        let units = usize::from(self.u16()?);
++        let (text, rest) = self.0.split_at_checked(units * 2)?;
++        self.0 = rest;
++        let units = text.as_chunks::<2>().0.iter().take(MAX_TEXT).map(|b| u16::from_le_bytes(*b));
++        Some(char::decode_utf16(units).filter_map(Result::ok).collect())
++    }
++
++    /// The same with the zero that ends an `Xstz`.
++    fn xstz(&mut self) -> Option<String> {
++        let text = self.xst()?;
++        self.u16()?;
++        Some(text)
++    }
 +}
 +
-+/// The fill a 2-byte `Shd80` draws (icoFore, icoBack, ipat bit-fields), by palette; ico 0 is
-+/// automatic.
-+pub(crate) fn shd80_rgb(b: &[u8]) -> Option<Rgb> {
-+    let v = u16::from_le_bytes([*b.first()?, *b.get(1)?]);
-+    let (fore, back) = (v & 0x1F, v >> 5 & 0x1F);
-+    if fore == 0x1F && back == 0x1F {
++/// The `w:ffData` of the form field whose data is at `fc` of the Data stream, or `None` when there
++/// is none there.
++pub(crate) fn ff_data(data: &[u8], fc: u32) -> Option<String> {
++    let at = data.get(usize::try_from(fc).ok()?..)?;
++    let size = usize::try_from(u32::from_le_bytes(*at.first_chunk()?)).ok()?;
++    if at.get(4..6)? != (HEADER as u16).to_le_bytes() {
 +        return None;
 +    }
-+    pattern_colour(ico(fore as u8), ico(back as u8), v >> 10)
++    let body = at.get(HEADER..size.min(at.len()))?;
++    let (version, body) = body.split_first_chunk::<4>()?;
++    if *version != [0xFF; 4] {
++        return None;
++    }
++    let mut c = Cursor(body);
++    let bits = c.u16()?;
++    let (kind, state) = (bits & 3, bits >> 2 & 0x1F);
++    let flag = |bit: u16| bits >> bit & 1 != 0;
++    let max_len = c.u16()?;
++    let half_points = c.u16()?;
++    let name = c.xstz()?;
++    let text = if kind == 0 { c.xstz()? } else { String::new() };
++    let default = if kind == 0 { 0 } else { c.u16()? };
++    let format = c.xstz()?;
++    let help = c.xstz()?;
++    let status = c.xstz()?;
++    let (entry, exit) = (c.xstz()?, c.xstz()?);
++
++    let mut x = String::from("<w:ffData>");
++    val(&mut x, "w:name", &name);
++    val(&mut x, "w:enabled", if flag(9) { "0" } else { "1" });
++    val(&mut x, "w:calcOnExit", if flag(14) { "1" } else { "0" });
++    for (tag, macro_name) in [("w:entryMacro", entry), ("w:exitMacro", exit)] {
++        if !macro_name.is_empty() {
++            val(&mut x, tag, &macro_name);
++        }
++    }
++    for (tag, own, said) in [("w:helpText", flag(7), help), ("w:statusText", flag(8), status)] {
++        if !said.is_empty() {
++            let _ = write!(x, "<{tag} w:type=\"{}\" w:val=\"{}\"/>", if own { "text" } else { "autoText" }, escape(&said));
++        }
++    }
++    match kind {
++        0 => {
++            x.push_str("<w:textInput>");
++            let of = ["", "number", "date", "currentDate", "currentTime", "calculated"];
++            if let Some(t) = of.get(usize::from(bits >> 11 & 7)).filter(|t| !t.is_empty()) {
++                val(&mut x, "w:type", t);
++            }
++            if !text.is_empty() {
++                val(&mut x, "w:default", &text);
++            }
++            if max_len > 0 {
++                val(&mut x, "w:maxLength", &max_len.to_string());
++            }
++            if !format.is_empty() {
++                val(&mut x, "w:format", &format);
++            }
++            x.push_str("</w:textInput>");
++        }
++        1 => {
++            x.push_str("<w:checkBox>");
++            // `iSize`: real files have other sizes than Word's default 10 pt only with it set.
++            if flag(10) {
++                val(&mut x, "w:size", &half_points.clamp(2, 3168).to_string());
++            } else {
++                x.push_str("<w:sizeAuto/>");
++            }
++            val(&mut x, "w:default", if default == 1 { "1" } else { "0" });
++            if state != UNDEFINED {
++                val(&mut x, "w:checked", if state == 1 { "1" } else { "0" });
++            }
++            x.push_str("</w:checkBox>");
++        }
++        2 => {
++            x.push_str("<w:ddList>");
++            if state != UNDEFINED {
++                val(&mut x, "w:result", &state.to_string());
++            }
++            val(&mut x, "w:default", &default.to_string());
++            // An STTB of Unicode strings with no extra data.
++            if c.u16() == Some(0xFFFF) {
++                let entries = c.u16().unwrap_or(0);
++                c.u16();
++                for _ in 0..usize::from(entries).min(MAX_ENTRIES) {
++                    let Some(entry) = c.xst() else { break };
++                    val(&mut x, "w:listEntry", &entry);
++                }
++            }
++            x.push_str("</w:ddList>");
++        }
++        _ => return None,
++    }
++    x.push_str("</w:ffData>");
++    Some(x)
 +}
 +
-+/// The language a sprm names; `None` for none, and for one we have no name for.
-+fn language(prl: &Prl) -> Option<String> {
-+    u16_of(prl).and_then(crate::lang::tag).map(str::to_string)
++/// `<tag w:val="text"/>`.
++fn val(x: &mut String, tag: &str, text: &str) {
++    let _ = write!(x, "<{tag} w:val=\"{}\"/>", escape(text));
 +}
 +
- /// Apply a paragraph-property sprm.
- pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
-     let tw = |v: i32| (v as f32 / 20.0).clamp(-1000.0, 1000.0);
-@@ -427,21 +650,20 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
-                 });
-             }
-         }
--        P_KEEP => {
--            if matches!(sprm::toggle(prl), Toggle::On) {
--                p.keep_lines = Some(true);
--            }
--        }
--        P_KEEP_FOLLOW => {
--            if matches!(sprm::toggle(prl), Toggle::On) {
--                p.keep_next = Some(true);
--            }
--        }
--        P_PAGE_BREAK_BEFORE => {
--            if matches!(sprm::toggle(prl), Toggle::On) {
--                p.page_break_before = Some(true);
--            }
--        }
-+        P_KEEP => p.keep_lines = flag(prl).or(p.keep_lines),
-+        P_KEEP_FOLLOW => p.keep_next = flag(prl).or(p.keep_next),
-+        P_PAGE_BREAK_BEFORE => p.page_break_before = flag(prl).or(p.page_break_before),
-+        P_WIDOW_CONTROL => p.widow_control = flag(prl).or(p.widow_control),
-+        P_BEFORE_AUTO => p.space_before_auto = flag(prl).or(p.space_before_auto),
-+        P_AFTER_AUTO => p.space_after_auto = flag(prl).or(p.space_after_auto),
-+        P_CONTEXTUAL_SPACING => p.contextual_spacing = flag(prl).or(p.contextual_spacing),
-+        P_NO_LINE_NUMB => p.suppress_line_numbers = flag(prl).or(p.suppress_line_numbers),
-+        P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
-+        P_BIDI => p.bidi = flag(prl).or(p.bidi),
-+        P_MIRROR_INDENTS => p.mirror_indents = flag(prl).or(p.mirror_indents),
-+        P_SHD_80 => p.shading = shd80_rgb(prl.operand),
-+        P_SHD => p.shading = prl.operand.get(1..).and_then(shd_rgb),
-+        P_PC | P_DXA_ABS | P_DYA_ABS | P_DXA_WIDTH | P_W_HEIGHT_ABS | P_WR | P_DXA_FROM_TEXT | P_DYA_FROM_TEXT => change_frame(p, prl),
-         P_OUTLVL => {
-             if let Some(&l) = prl.operand.first() {
-                 p.outline_level = Some(l.min(8));
-diff --git a/craft-doc-binary/src/lang.rs b/craft-doc-binary/src/lang.rs
-new file mode 100644
-index 0000000..3e88eff
---- /dev/null
-+++ b/craft-doc-binary/src/lang.rs
-@@ -0,0 +1,94 @@
-+//! Windows' names of languages (LCIDs) as language tags.
-+
-+/// Languages Word text is marked with, by their LCID.
-+const TAGS: &[(u16, &str)] = &[
-+    (0x0401, "ar-SA"),
-+    (0x0402, "bg-BG"),
-+    (0x0403, "ca-ES"),
-+    (0x0404, "zh-TW"),
-+    (0x0405, "cs-CZ"),
-+    (0x0406, "da-DK"),
-+    (0x0407, "de-DE"),
-+    (0x0408, "el-GR"),
-+    (0x0409, "en-US"),
-+    (0x040A, "es-ES"), // the traditional sort
-+    (0x040B, "fi-FI"),
-+    (0x040C, "fr-FR"),
-+    (0x040D, "he-IL"),
-+    (0x040E, "hu-HU"),
-+    (0x040F, "is-IS"),
-+    (0x0410, "it-IT"),
-+    (0x0411, "ja-JP"),
-+    (0x0412, "ko-KR"),
-+    (0x0413, "nl-NL"),
-+    (0x0414, "nb-NO"),
-+    (0x0415, "pl-PL"),
-+    (0x0416, "pt-BR"),
-+    (0x0418, "ro-RO"),
-+    (0x0419, "ru-RU"),
-+    (0x041A, "hr-HR"),
-+    (0x041B, "sk-SK"),
-+    (0x041C, "sq-AL"),
-+    (0x041D, "sv-SE"),
-+    (0x041E, "th-TH"),
-+    (0x041F, "tr-TR"),
-+    (0x0420, "ur-PK"),
-+    (0x0421, "id-ID"),
-+    (0x0422, "uk-UA"),
-+    (0x0423, "be-BY"),
-+    (0x0424, "sl-SI"),
-+    (0x0425, "et-EE"),
-+    (0x0426, "lv-LV"),
-+    (0x0427, "lt-LT"),
-+    (0x0429, "fa-IR"),
-+    (0x042A, "vi-VN"),
-+    (0x042D, "eu-ES"),
-+    (0x042F, "mk-MK"),
-+    (0x0436, "af-ZA"),
-+    (0x0438, "fo-FO"),
-+    (0x0439, "hi-IN"),
-+    (0x043A, "mt-MT"),
-+    (0x043E, "ms-MY"),
-+    (0x0445, "bn-IN"),
-+    (0x0446, "pa-IN"),
-+    (0x0447, "gu-IN"),
-+    (0x0449, "ta-IN"),
-+    (0x0452, "cy-GB"),
-+    (0x0456, "gl-ES"),
-+    (0x0461, "ne-NP"),
-+    (0x0491, "gd-GB"),
-+    (0x0804, "zh-CN"),
-+    (0x0807, "de-CH"),
-+    (0x0809, "en-GB"),
-+    (0x080A, "es-MX"),
-+    (0x080C, "fr-BE"),
-+    (0x0810, "it-CH"),
-+    (0x0813, "nl-BE"),
-+    (0x0814, "nn-NO"),
-+    (0x0816, "pt-PT"),
-+    (0x081A, "sr-Latn-RS"),
-+    (0x083C, "ga-IE"),
-+    (0x0C04, "zh-HK"),
-+    (0x0C07, "de-AT"),
-+    (0x0C09, "en-AU"),
-+    (0x0C0A, "es-ES"),
-+    (0x0C0C, "fr-CA"),
-+    (0x0C1A, "sr-Cyrl-RS"),
-+    (0x1009, "en-CA"),
-+    (0x100C, "fr-CH"),
-+    (0x1409, "en-NZ"),
-+    (0x1809, "en-IE"),
-+    (0x1C09, "en-ZA"),
-+    (0x241A, "sr-Latn-RS"),
-+    (0x281A, "sr-Cyrl-RS"),
-+    (0x2C0A, "es-AR"),
-+    (0x340A, "es-CL"),
-+    (0x380A, "es-UY"),
-+    (0x240A, "es-CO"),
-+    (0x580A, "es-419"),
-+];
-+
-+/// The tag of the language `lcid`; `None` for one not listed (the text keeps its style's).
-+pub(crate) fn tag(lcid: u16) -> Option<&'static str> {
-+    TAGS.iter().find(|(id, _)| *id == lcid).map(|(_, tag)| *tag)
++/// `text` for an XML attribute, without the control characters XML can't hold.
++fn escape(text: &str) -> String {
++    let mut out = String::with_capacity(text.len());
++    for c in text.chars() {
++        match c {
++            '&' => out.push_str("&amp;"),
++            '<' => out.push_str("&lt;"),
++            '>' => out.push_str("&gt;"),
++            '"' => out.push_str("&quot;"),
++            '\t' | '\n' | '\r' => {
++                let _ = write!(out, "&#{};", u32::from(c));
++            }
++            '\u{0}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}' => {}
++            c => out.push(c),
++        }
++    }
++    out
 +}
-diff --git a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
-index b4779ab..b6f7323 100644
++
++#[cfg(test)]
++pub(crate) mod tests {
++    use craft_wordmodel::legacy_form::LegacyForm;
++
++    fn xst(s: &str) -> Vec<u8> {
++        let units: Vec<u16> = s.encode_utf16().collect();
++        [vec![units.len() as u16], units].concat().iter().flat_map(|u| u.to_le_bytes()).collect()
++    }
++
++    /// A form field's data as Word stores it: `bits`, what follows the name, and the entries.
++    pub(crate) fn nil_picf(bits: u16, half_points: u16, name: &str, after: &[u8], entries: &[&str]) -> Vec<u8> {
++        let xstz = |s: &str| [xst(s), vec![0, 0]].concat();
++        let mut body = [vec![0xFF; 4], bits.to_le_bytes().to_vec(), vec![0, 0], half_points.to_le_bytes().to_vec(), xstz(name), after.to_vec()].concat();
++        for s in ["", "Help & \"more\"", "", "", ""] {
++            body.extend(xstz(s));
++        }
++        if bits & 3 == 2 {
++            body.extend([0xFFFF, entries.len() as u16, 0].iter().flat_map(|u: &u16| u.to_le_bytes()));
++            entries.iter().for_each(|e| body.extend(xst(e)));
++        }
++        let mut out = ((super::HEADER + body.len()) as u32).to_le_bytes().to_vec();
++        out.extend([0x44, 0]);
++        out.resize(super::HEADER, 0);
++        out.extend(body);
++        out
++    }
++
++    /// Each kind gives the definition the model reads: a box that is ticked, or follows its
++    /// default when nobody touched it, and a list's entries with the one chosen.
++    #[test]
++    fn form_fields_keep_their_state() {
++        let form = |bits, size, after: &[u8], entries: &[&str]| {
++            super::ff_data(&nil_picf(bits, size, "F1", after, entries), 0).and_then(|x| LegacyForm::parse(&x))
++        };
++        let name = || "F1".to_string();
++        assert_eq!(form(1 | 1 << 2, 20, &[0, 0], &[]), Some(LegacyForm::CheckBox { name: name(), checked: true, size: None }));
++        assert_eq!(form(1 | 25 << 2 | 1 << 10, 24, &[1, 0], &[]), Some(LegacyForm::CheckBox { name: name(), checked: true, size: Some(12.0) }));
++        assert_eq!(form(1 | 1 << 10, 24, &[1, 0], &[]), Some(LegacyForm::CheckBox { name: name(), checked: false, size: Some(12.0) }));
++        let list = form(2 | 1 << 2 | 1 << 15, 0, &[0, 0], &["One", "Two <2>"]).expect("a list");
++        assert_eq!(list.shown_text(), Some("Two <2>"));
++        assert!(matches!(form(0, 0, &[xst("Write here"), vec![0, 0]].concat(), &[]), Some(LegacyForm::Text { .. })));
++    }
++
++    /// A cut definition, or a place with something else, gives none and doesn't panic.
++    #[test]
++    fn broken_form_data_is_ignored() {
++        let whole = nil_picf(2 | 1 << 15, 0, "F1", &[0, 0], &["One", "Two"]);
++        for end in 0..whole.len() {
++            let _ = super::ff_data(&whole[..end], 0);
++        }
++        assert_eq!(super::ff_data(&whole[..0x50], 0), None);
++        assert_eq!(super::ff_data(&whole, 3), None);
++        assert_eq!(super::ff_data(&whole, u32::MAX), None);
++    }
++}
 --- a/craft-doc-binary/src/lib.rs
 +++ b/craft-doc-binary/src/lib.rs
-@@ -19,10 +19,12 @@
- struct ReadmeExamples;
- 
- mod crypt;
-+mod dop;
- mod drawing;
+@@ -24,6 +24,7 @@
  mod fib;
  mod fkp;
  mod fmt;
-+mod lang;
++mod form;
+ mod lang;
  mod list;
  mod media;
- mod metadata;
-@@ -331,6 +333,11 @@ pub fn read_with_limits(bytes: &[u8], password: Option<&str>, limits: Limits) ->
-     // Word opens Word 97-2003 files in compatibility mode 11 (Word 2003); the model's default
+@@ -51,7 +52,6 @@
+ use craft_wordmodel::para::Paragraph;
+ use craft_wordmodel::para::Run;
+ use craft_wordmodel::props::CharProps;
+-use craft_wordmodel::props::NumRef;
+ use craft_wordmodel::section::HeaderSet;
+ use craft_wordmodel::styles::StyleSheet;
+ use craft_wordmodel::{Document, PartKind};
+@@ -106,10 +106,13 @@
+     /// A paragraph's properties read from the Data stream (`sprmPHugePapx`), once per mark: past
+     /// it a mark keeps the properties its own PAPX holds.
+     ParagraphProps,
++    /// A form field's definition: past it the field keeps only its text.
++    FormField,
+ }
+ 
+ impl Cost {
+-    const ALL: [Cost; 6] = [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark, Cost::ParagraphProps];
++    const ALL: [Cost; 7] =
++        [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark, Cost::ParagraphProps, Cost::FormField];
+ 
+     /// What is left out, for the log.
+     fn left_out(self) -> &'static str {
+@@ -120,6 +123,7 @@
+             Cost::FloatingObject => "some floating shapes and pictures are left out",
+             Cost::Bookmark => "some bookmarks are left out",
+             Cost::ParagraphProps => "some paragraphs and table rows keep only the properties their own PAPX holds",
++            Cost::FormField => "some form fields keep only their text",
+         }
+     }
+ }
+@@ -195,8 +199,7 @@
+ /// text stream holds the placeholder U+0028 at its position.
+ const C_SYMBOL: u16 = 0x6A09;
+ /// `sprmPIlvl` / `sprmPIlfo`: the paragraph's list level and list.
+-const P_ILVL: u16 = 0x260A;
+-const P_ILFO: u16 = 0x460B;
++use fmt::{P_ILFO, P_ILVL};
+ /// `sprmPHugePapx`: the whole PAPX of a paragraph that is too large for its FKP page (a table row with
+ /// many cells) is this one sprm, whose operand is the offset of the real properties in the Data stream.
+ const P_HUGE_PAPX: u16 = 0x6646;
+@@ -359,9 +362,12 @@
      // 15 would apply Word 2013+ justification and line-breaking rules to them.
      doc.settings.compat_mode = Some(11);
-+    doc.settings.split_page_break_mark = true;
-+    if let Some((f, l)) = fib.pair(fib::pair::DOP) {
-+        let from = f as usize;
-+        dop::read(table.get(from..from.saturating_add(l as usize)).unwrap_or_default(), &mut doc.settings);
-+    }
+     doc.settings.split_page_break_mark = true;
++    let mut page_colour = false;
+     if let Some((f, l)) = fib.pair(fib::pair::DOP) {
+         let from = f as usize;
+-        dop::read(table.get(from..from.saturating_add(l as usize)).unwrap_or_default(), &mut doc.settings);
++        let dop = table.get(from..from.saturating_add(l as usize)).unwrap_or_default();
++        dop::read(dop, &mut doc.settings);
++        page_colour = dop::shows_background(dop);
+     }
      if let Some(core) = metadata::read(&comp) {
          doc.core = core;
-     }
-@@ -503,6 +510,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
-     let mut doc = Document::new();
-     // Word opens these files in compatibility mode 11 too.
-     doc.settings.compat_mode = Some(11);
-+    doc.settings.split_page_break_mark = true;
-     if let Some(core) = metadata::read(comp) {
-         doc.core = core;
-     }
-@@ -957,7 +965,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
-                 apply_para_sprms(&mut pb.props, papx, ctx.revs);
-                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
-                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
--                pb.mark = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
-+                let mark_prm = ctx.pieces.piece_prm(cp);
-+                let base = if inverts(chpx, mark_prm) { style_chars(ctx, istd) } else { None };
-+                pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
-                 let done = std::mem::take(&mut pb);
-                 out.push(ParaOut {
-                     para: Paragraph {
-@@ -1141,11 +1151,15 @@ fn keep_whole_ranges(out: &mut [ParaOut], open: Vec<Marker>, closed: Vec<(Marker
-     let mut cells = Vec::with_capacity(out.len() + 1);
-     let mut plain = Vec::with_capacity(out.len() + 1);
-     let (mut c, mut n) = (0usize, 0usize);
-+    let mut depth = 0;
-     for p in out.iter() {
-+        // A table inside a cell has cells of its own.
-+        let own = p.row.as_ref().map_or(0, |r| r.depth);
-+        c += usize::from(own.max(1) != std::mem::replace(&mut depth, own).max(1));
-         cells.push(c);
-         plain.push(n);
-         match &p.row {
--            Some(r) => c += usize::from(r.cell_mark),
-+            Some(r) => c += usize::from(r.cell_mark || r.inner_cell || r.inner_ttp),
-             None => n += 1,
+@@ -370,6 +376,7 @@
+     doc.styles = Arc::new(fmt::stylesheet(&raw_styles, &fonts, standard_fonts));
+     doc.numbering = Arc::new(list::parse(&table, &fib, &fonts));
+     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
++    let style_ids = fmt::style_ids(&raw_styles);
+     let revs = rmark::Revisions::new(&table, &fib);
+     let sects = sections::parse(&word, &table, &fib, &revs);
+     let stories = sections::header_stories(&table, &fib);
+@@ -400,7 +407,7 @@
+         chpx_bins: &chpx_bins,
+         papx_bins: &papx_bins,
+         fonts: &fonts,
+-        raw_styles: &raw_styles,
++        style_ids: &style_ids,
+         sheet: &sheet,
+         notes: &[],
+         comments: &[],
+@@ -433,6 +440,9 @@
+             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
          }
      }
-@@ -1400,20 +1414,18 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
-     };
-     let grpprl = run.grpprl;
-     let prm = span.map_or(0, |s| s.prm());
--    let style = pb.props.style.as_deref();
--    let hit = st.memo.as_ref().is_some_and(|m| std::ptr::eq(m.chpx, grpprl) && m.prm == prm && m.style.as_deref() == style);
-+    let hit = st.memo.as_ref().is_some_and(|m| std::ptr::eq(m.chpx, grpprl) && m.prm == prm && m.until.is_none_or(|end| cp <= end));
-     if !hit {
--        let default;
--        let base = match style.and_then(|id| ctx.sheet.get(id)) {
--            Some(sty) => &sty.chr,
--            None => {
--                default = CharProps::default();
--                &default
--            }
--        };
-         let piece_prm = ctx.pieces.piece_prm(cp);
--        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base, ctx.work, ctx.revs);
--        st.memo = Some(FmtMemo { chpx: grpprl, prm, style: style.map(str::to_owned), props });
-+        // Only an inverted toggle needs the paragraph's style, which its mark carries.
-+        let (base, until) = if inverts(grpprl, piece_prm) {
-+            let (istd, mark) = paragraph_style(ctx, cp);
-+            (istd.and_then(|i| style_chars(ctx, i)), Some(mark))
-+        } else {
-+            (None, None)
-+        };
-+        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
-+        st.memo = Some(FmtMemo { chpx: grpprl, prm, until, props });
-         st.generation += 1;
++    if let Some(behind) = art.background.as_ref().map(|sp| &sp.props).filter(|p| page_colour && p.filled != Some(false)) {
++        doc.settings.page_color = behind.fill_color.filter(|c| *c != craft_wordmodel::Rgb::WHITE);
++    }
+     let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, doc: std::cell::RefCell::new(&mut doc) };
+     let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, false, &build, &mut pics);
+     drawn.extend(drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_HDR), hdd_base, &art.header, true, &build, &mut pics));
+@@ -467,7 +477,8 @@
+     let mut note_links: Vec<(u32, NoteKind, u32)> = Vec::new();
+     for (cp, ab) in notes::parse_notes(&table, &fib, fib::pair::PLCF_FND_REF, fib::pair::PLCF_FND_TXT) {
+         let Some((a, b)) = story(ftn_base, fib.ccp.ftn, ab) else { continue };
+-        let blocks = story_blocks(&ctx, a, b, &mut pics)?;
++        let own = own_mark(&ctx, a, b).map(|at| (at, NoteKind::Footnote, next_part(&doc)));
++        let blocks = story_blocks(&WalkCtx { notes: own.as_slice(), ..ctx }, a, b, &mut pics)?;
+         if !blocks.is_empty() && doc.parts.len() < MAX_PARTS {
+             let id = doc.add_part(PartKind::Footnote, blocks);
+             note_links.push((cp, NoteKind::Footnote, id));
+@@ -475,7 +486,8 @@
      }
-     let Some(m) = st.memo.as_ref() else { return };
-@@ -1458,18 +1470,53 @@ struct FmtState<'a> {
-     generation: u64,
+     for (cp, ab) in notes::parse_notes(&table, &fib, fib::pair::PLCF_END_REF, fib::pair::PLCF_END_TXT) {
+         let Some((a, b)) = story(edn_base, fib.ccp.edn, ab) else { continue };
+-        let blocks = story_blocks(&ctx, a, b, &mut pics)?;
++        let own = own_mark(&ctx, a, b).map(|at| (at, NoteKind::Endnote, next_part(&doc)));
++        let blocks = story_blocks(&WalkCtx { notes: own.as_slice(), ..ctx }, a, b, &mut pics)?;
+         if !blocks.is_empty() && doc.parts.len() < MAX_PARTS {
+             let id = doc.add_part(PartKind::Endnote, blocks);
+             note_links.push((cp, NoteKind::Endnote, id));
+@@ -572,6 +584,7 @@
+     // The paragraph styles, built as for Word 97 files from their translated formatting.
+     doc.styles = Arc::new(fmt::stylesheet(&content.styles, &content.fonts, stsh::StandardFonts::default()));
+     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
++    let style_ids = fmt::style_ids(&content.styles);
+     // As for Word 97 files: the text read can't exceed twice the stream, nor `limits.max_chars`.
+     let chars = CharBudget::new(word.len(), limits.max_chars);
+     let work = Work::new(MAX_WORK);
+@@ -585,7 +598,7 @@
+         chpx_bins: &content.chpx,
+         papx_bins: &content.papx,
+         fonts: &content.fonts,
+-        raw_styles: &content.styles,
++        style_ids: &style_ids,
+         sheet: &sheet,
+         notes: &[],
+         comments: &[],
+@@ -612,6 +625,25 @@
+     Ok((doc, unread))
  }
  
--/// The last character formatting resolved, reused while the CHPX, the piece's Prm and the
--/// paragraph style stay the same, so a Prm grpprl (up to 64 KB) is interpreted once per
-+/// The last character formatting resolved, reused while the CHPX, the piece's Prm and, if
-+/// it matters, the paragraph stay the same, so a Prm grpprl (up to 64 KB) is interpreted once per
- /// formatting change, not once per character (#3692).
- struct FmtMemo<'a> {
-     /// The CHPX grpprl, compared by address: a slice of the WordDocument stream, or of a Word 6.0/95
-     /// file's translated runs, both of which stay put for the walk.
-     chpx: &'a [u8],
-     prm: u16,
--    style: Option<String>,
-+    /// The mark of the paragraph whose style the formatting inverts: the next one may have another.
-+    until: Option<u32>,
-     props: CharProps,
- }
- 
-+/// Whether some character formatting may be the opposite of the paragraph style's (a toggle of
-+/// 0x81, [MS-DOC] §2.9.327).
-+fn inverts(grpprl: &[u8], prm: PrmRef<'_>) -> bool {
-+    let any = |g: &[u8]| g.contains(&0x81);
-+    any(grpprl)
-+        || match prm {
-+            PrmRef::Sprm0 { val, .. } => val == 0x81,
-+            PrmRef::Grpprl { grpprl: Some(g), .. } => any(g),
-+            _ => false,
-+        }
++/// The id [`Document::add_part`] gives the next part.
++fn next_part(doc: &Document) -> u32 {
++    doc.parts.keys().next_back().map_or(1, |last| last.saturating_add(1))
 +}
 +
-+/// The character formatting of a style, with that of the styles it is based on.
-+fn style_chars<'c>(ctx: &'c WalkCtx<'_>, istd: u16) -> Option<&'c CharProps> {
-+    let name = &ctx.raw_styles.get(istd as usize)?.name;
-+    ctx.sheet.get(&fmt::style_id(name)).map(|s| &s.chr)
-+}
-+
-+/// The style of the paragraph `cp` is in, and the CP of its mark.
-+fn paragraph_style(ctx: &WalkCtx<'_>, mut cp: u32) -> (Option<u16>, u32) {
-+    let end = ctx.pieces.cp_end();
-+    while cp < end {
++/// Where the note in `a..b` has its own number: the 0x02 that its text starts with.
++fn own_mark(ctx: &WalkCtx<'_>, a: u32, b: u32) -> Option<u32> {
++    let mut cp = a;
++    while cp < b {
 +        match ctx.pieces.char_at(ctx.word, cp) {
-+            Ok(('\r' | '\u{7}', _)) => break,
-+            Ok(('\u{C}', _)) if ctx.sect_ends.binary_search(&cp.saturating_add(1)).is_ok() => break,
-+            Ok((_, units)) => cp = cp.saturating_add(units.max(1)),
-+            Err(next) => cp = next.max(cp.saturating_add(1)),
++            Ok(('\u{2}', _)) => return Some(cp),
++            // Other special characters and spaces may come before it, no text.
++            Ok((c, units)) if c <= ' ' && c != '\r' => cp = cp.saturating_add(units.max(1)),
++            _ => return None,
 +        }
 +    }
-+    let Some(fc) = ctx.pieces.fc_of_cp(cp) else { return (None, cp) };
-+    let (istd, papx) = ctx.papx_bins.papx(ctx.word, fc);
-+    (Some(expand_papx(ctx.data, papx, ctx.work).and_then(papx_istd).unwrap_or(istd)), cp)
++    None
 +}
 +
- /// The paragraph and table sprms (sgc 1 and 5) of a piece's Prm, as Prls to append to a
- /// paragraph's PAPX: a Prm0's single sprm, or those of the Prm1's grpprl. A Prm1 grpprl is
- /// charged to `work`, as for [`apply_prm`].
-@@ -1543,9 +1590,10 @@ fn apply_para_sprms(props: &mut craft_wordmodel::props::ParaProps, papx: &[u8],
+ /// Walks one story into blocks. A walk that spent a shared budget is refused before its partial
+ /// list is assembled, so a flood does not build blocks it will throw away.
+ fn story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -> Result<craft_wordmodel::Blocks, DocbinError> {
+@@ -717,7 +749,8 @@
+     chpx_bins: &'a Bins,
+     papx_bins: &'a Bins,
+     fonts: &'a [String],
+-    raw_styles: &'a [stsh::RawStyle],
++    /// The model's id of each style, by its index.
++    style_ids: &'a [String],
+     sheet: &'a StyleSheet,
+     /// (reference CP in the main document, kind, part id) for notes.
+     notes: &'a [(u32, NoteKind, u32)],
+@@ -1044,15 +1077,16 @@
+                     combined = v;
+                     &combined
+                 };
+-                if let Some(st) = ctx.raw_styles.get(istd as usize).filter(|s| !s.name.is_empty()) {
+-                    pb.props.style = Some(fmt::style_id(&st.name));
++                if let Some(id) = ctx.style_ids.get(istd as usize).filter(|id| !id.is_empty()) {
++                    pb.props.style = Some(id.clone());
+                 }
+                 let mut row = table::decode_with_revs(papx, Some(ctx.revs));
+                 row.cell_mark = c == '\u{7}';
+                 // Only table marks keep their table context; a plain paragraph would carry
+                 // a `RowInfo` (about 300 bytes) it never uses.
+                 let row = row.is_table().then(|| Box::new(row));
+-                apply_para_sprms(&mut pb.props, papx, ctx.revs);
++                let style = pb.props.style.as_deref().and_then(|id| ctx.sheet.get(id));
++                apply_para_sprms(&mut pb.props, papx, ctx.revs, style.map(|s| &s.para));
+                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
+                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
+                 let mark_prm = ctx.pieces.piece_prm(cp);
+@@ -1082,7 +1116,7 @@
+                             f.hide_from = Some(f.depth);
+                         }
+                     }
+-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp) }),
++                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new() }),
+                 }
+                 cp = cp.saturating_add(1);
+                 continue;
+@@ -1097,7 +1131,7 @@
+                             instr: f.instr.trim().to_string(),
+                             locked: false,
+                             dirty: false,
+-                            form: String::new(),
++                            form: f.form,
+                         });
+                     }
+                     Some(mut f) => {
+@@ -1139,6 +1173,16 @@
+                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
+                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
+                 let fc_pic = pic_location(chpx);
++                // In a form field's code it stands for the field's definition instead.
++                if let Some(f) = field.as_mut().filter(|f| f.depth == 1 && f.sep.is_none() && is_form_instr(&f.instr)) {
++                    if let Some(form) = fc_pic.and_then(|at| form::ff_data(ctx.data, at))
++                        && ctx.work.charge(form.len() as u64, Cost::FormField)
++                    {
++                        f.form = form;
++                    }
++                    cp = cp.saturating_add(1);
++                    continue;
++                }
+                 match fc_pic.and_then(|at| pics.get(ctx.data, at)) {
+                     Some(p) => {
+                         // Every anchor of a picture gets its own copy of the alt text; the
+@@ -1197,7 +1241,7 @@
+                 // Footnote or endnote reference, with an automatic number.
+                 let at = ctx.notes.partition_point(|(c, _, _)| *c < cp);
+                 if let Some((_, kind, id)) = ctx.notes.get(at).filter(|(c, _, _)| *c == cp) {
+-                    pb.push('\u{FFFC}', anchor_props(ctx, cp));
++                    pb.push('\u{FFFC}', field_props(ctx, cp));
+                     pb.objects.push(InlineObject::NoteRef { kind: *kind, id: *id, custom: String::new() });
+                 }
+             }
+@@ -1344,6 +1388,8 @@
+     hide_from: Option<u32>,
+     /// The begin character's revision marks, for the field object's anchor.
+     anchor: CharProps,
++    /// A form field's definition, as `w:ffData`; empty for the others.
++    form: String,
  }
  
- /// Character props from a CHPX grpprl and a piece's Prm, including tracked insertions,
--/// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`).
-+/// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`). `base` is the
-+/// paragraph style's formatting, which toggles may invert.
- fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: &CharProps, work: &Work, revs: &rmark::Revisions) -> CharProps {
--    let mut p = base.clone();
-+    let mut p = CharProps::default();
-     let mut old: Option<CharProps> = None;
-     let mut prop_rmark = rmark::PropRMark::default();
-     let mut apply = |prl: &Prl<'_>| {
-diff --git a/craft-doc-binary/src/sections.rs b/craft-doc-binary/src/sections.rs
-index d6f9b00..73c104a 100644
+ /// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
+@@ -1353,6 +1399,11 @@
+     instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC") || k.eq_ignore_ascii_case("ADDIN"))
+ }
+ 
++/// The fields of older forms, which have a definition beside their code.
++fn is_form_instr(instr: &str) -> bool {
++    matches!(instr.split_whitespace().next(), Some("FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN"))
++}
++
+ /// A field's cached result: its text and, as runs, the formatting of that text. A run is added
+ /// only when the formatting changes, so a result of millions of equally formatted characters
+ /// costs one `CharProps`, not one per character (365 bytes each).
+@@ -1445,7 +1496,9 @@
+ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
+     let instr = f.instr.trim().to_string();
+     let result = f.sep.unwrap_or_default();
+-    work.field(&instr);
++    if f.form.is_empty() {
++        work.field(&instr);
++    }
+     if let Some(target) = hyperlink_target(&instr) {
+         let cost = target.len() as u64;
+         let mut chars = result.text.chars();
+@@ -1475,7 +1528,7 @@
+         text.push_str(shown);
+     }
+     pb.push('\u{FFFC}', props);
+-    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: String::new() });
++    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: f.form });
+ }
+ 
+ /// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
+@@ -1494,14 +1547,16 @@
+             f.sep = Some(result);
+             return Some(f);
+         }
+-        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default() }, work);
++        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() }, work);
+         f.sep = Some(FieldResult::default());
+         return Some(f);
+     }
+-    work.field(&instr);
++    if f.form.is_empty() {
++        work.field(&instr);
++    }
+     ranges.push(Marker::at(para, pb));
+     pb.push('\u{FFFC}', CharProps::default());
+-    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
++    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: f.form });
+     let mut text = result.text.chars();
+     for (len, props) in result.runs {
+         let mut left = len;
+@@ -1546,18 +1601,6 @@
+     None
+ }
+ 
+-/// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the
+-/// paragraph is in a list. 0x0001-0x07FE is a 1-based LFO index; 0xF802-0xFFFF (-2046..=-1)
+-/// is the negation of one and keeps the paragraph's own indents, which we do by leaving the
+-/// level's indents out of the paragraph (they never enter `ParaProps` anyway). 0 and 0xF801
+-/// mean "not in a list".
+-fn num_of(ilfo: i32) -> Option<u32> {
+-    match ilfo {
+-        0x0001..=0x07FE | -0x07FE..=-1 => Some(ilfo.unsigned_abs()),
+-        _ => None,
+-    }
+-}
+-
+ /// Resolve the character properties for the character at `cp`: the CHPX grpprl of its FC,
+ /// plus the piece's Prm, over the paragraph style's base character props. Inside a field,
+ /// the character is recorded into the instruction or the cached result instead of (or as
+@@ -1665,8 +1708,7 @@
+ 
+ /// The character formatting of a style, with that of the styles it is based on.
+ fn style_chars<'c>(ctx: &'c WalkCtx<'_>, istd: u16) -> Option<&'c CharProps> {
+-    let name = &ctx.raw_styles.get(istd as usize)?.name;
+-    ctx.sheet.get(&fmt::style_id(name)).map(|s| &s.chr)
++    ctx.sheet.get(ctx.style_ids.get(istd as usize)?).map(|s| &s.chr)
+ }
+ 
+ /// The style of the paragraph `cp` is in, and the CP of its mark.
+@@ -1714,40 +1756,42 @@
+ }
+ 
+ /// Apply paragraph sprms from `papx`, including numbering and tracked formatting revisions
+-/// (`sprmPWall` + `sprmPPropRMark`).
+-fn apply_para_sprms(props: &mut craft_wordmodel::props::ParaProps, papx: &[u8], revs: &rmark::Revisions) {
+-    let mut ilvl = 0u8;
+-    let mut ilfo = 0i32;
++/// (`sprmPWall` + `sprmPPropRMark`). What they leave unsaid of a text frame or of a
++/// list is as in the paragraph's `style`.
++fn apply_para_sprms(
++    props: &mut craft_wordmodel::props::ParaProps,
++    papx: &[u8],
++    revs: &rmark::Revisions,
++    style: Option<&craft_wordmodel::props::ParaProps>,
++) {
++    let style_frame = style.and_then(|s| s.frame.as_ref());
++    let mut list = fmt::ListSprms::default();
+     let mut old_para: Option<craft_wordmodel::props::ParaProps> = None;
+     let mut para_rmark = rmark::PropRMark::default();
+     for prl in sprm::iter(papx) {
+         match prl.op {
+-            P_ILVL => ilvl = prl.operand.first().copied().unwrap_or(0).min(8),
+-            P_ILFO => {
+-                ilfo = match prl.operand {
+-                    [b0, b1, ..] => i16::from_le_bytes([*b0, *b1]) as i32,
+-                    _ => 0,
+-                };
+-            }
++            P_ILVL | P_ILFO => list.apply(&prl),
+             rmark::P_WALL => {
+                 old_para = if rmark::wall_on(prl.operand) {
+                     let mut snap = props.clone();
+-                    if let Some(num) = num_of(ilfo) {
+-                        snap.numbering = Some(NumRef { num, level: ilvl });
+-                    }
++                    snap.numbering = list.of(style);
+                     Some(snap)
+                 } else {
+                     None
+                 };
+             }
+             rmark::P_PROP_RMARK | rmark::P_PROP_RMARK_90 => para_rmark.apply(prl.operand),
+-            _ if prl.sgc() == 1 => fmt::apply_para(props, &prl),
++            _ if prl.sgc() == 1 => {
++                if props.frame.is_none() && fmt::is_frame_sprm(prl.op) {
++                    props.frame = style_frame.cloned();
++                }
++                fmt::apply_para(props, &prl);
++            }
+             _ => {}
+         }
+     }
+-    if let Some(num) = num_of(ilfo) {
+-        props.numbering = Some(NumRef { num, level: ilvl });
+-    }
++    props.frame = props.frame.take().map(craft_docx::without_frame);
++    props.numbering = list.of(style);
+     if let Some(mut prev) = old_para
+         && let Some(rev) = para_rmark.revision(revs)
+     {
+--- a/craft-doc-binary/src/list.rs
++++ b/craft-doc-binary/src/list.rs
+@@ -265,7 +265,8 @@
+             text.push(bullet_char(c));
+         }
+     }
+-    if text.is_empty() {
++    // Only a bullet without a character gets one; any other level without text shows nothing.
++    if text.is_empty() && l.nfc == 0x17 {
+         text.push('\u{2022}');
+     }
+     // Indents from the level's grpprlPapx.
+--- a/craft-doc-binary/src/media.rs
++++ b/craft-doc-binary/src/media.rs
+@@ -238,11 +238,11 @@
+             at = at.checked_add(1 + *pic.get(at)? as usize)?;
+         }
+         let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
+-        // The goal size is before cropping; the crop fractions take their share off it.
+-        // The room of a canvas is written as a picture cropped to nothing, at its whole size.
+-        let [cl, ct, cr, cb] = if picture.is_some() { props.crop } else { [0.0; 4] };
+-        let w = (dxa_goal / 20.0 * (1.0 - cl - cr).max(0.01) * scale(mx)).clamp(1.0, 1584.0);
+-        let h = (dya_goal / 20.0 * (1.0 - ct - cb).max(0.01) * scale(my)).clamp(1.0, 1584.0);
++        // The scale is that of what is left of a cropped picture against the whole one's goal size:
++        // 119 cropped pictures of real files keep their proportions only this way, and the signature
++        // at the foot of a letter its size.
++        let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
++        let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
+         return Some(match picture {
+             Some(key) => Found::Shape { w, h, key, props },
+             None => Found::Room { w, h },
+--- a/craft-doc-binary/src/notes.rs
++++ b/craft-doc-binary/src/notes.rs
+@@ -27,7 +27,8 @@
+     let mut out = Vec::new();
+     let mut kept_to = 0u32;
+     // The reference PLC's aFtnIdx order matches the story order; pair them by index.
+-    for (i, &cp) in refs.iter().enumerate() {
++    // The last CP of it is the limit of the PLC, not a reference.
++    for (i, &cp) in refs.iter().enumerate().take(refs.len().saturating_sub(1)) {
+         if let (Some(&a), Some(&b)) = (txts.get(i), txts.get(i + 1))
+             && b > a
+             && a >= kept_to
+@@ -167,9 +168,19 @@
+     let starts = fib.pair(crate::fib::pair::PLCF_BKF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 4)).unwrap_or_default();
+     let ends = fib.pair(crate::fib::pair::PLCF_BKL).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 0)).unwrap_or_default();
+     let n = starts.len().saturating_sub(1).min(ends.len().saturating_sub(1)).min(names.len()).min(MAX);
++    // The ends are sorted too: which one is a bookmark's is in the number (`FBKF.ibkl`) after the
++    // starts. Where two have the same one the numbers say nothing, and the order is kept.
++    let after = fib.pair(crate::fib::pair::PLCF_BKF).and_then(|(fc, _)| table.get(fc as usize + starts.len() * 4..)).unwrap_or_default();
++    let mut numbers: Vec<usize> = after.as_chunks::<4>().0.iter().take(n).map(|b| usize::from(u16::from_le_bytes([b[0], b[1]]))).collect();
++    let mut sorted = numbers.clone();
++    sorted.sort_unstable();
++    sorted.dedup();
++    if sorted.len() < n || sorted.last().is_some_and(|l| *l >= ends.len() - 1) {
++        numbers = (0..n).collect();
++    }
+     let mut out = Vec::with_capacity(n * 2);
+     for i in 0..n {
+-        let (Some(&a), Some(&b)) = (starts.get(i), ends.get(i)) else { break };
++        let (Some(&a), Some(&b)) = (starts.get(i), numbers.get(i).and_then(|e| ends.get(*e))) else { break };
+         if b < a {
+             continue;
+         }
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -357,6 +357,8 @@
+     /// `fLayoutInCell` of the Group Shape Boolean Properties, when its use bit is set: Layout in
+     /// table cell (None = the default, on).
+     pub(crate) layout_in_cell: Option<bool>,
++    /// Behind the document's text, for shapes that say so.
++    pub(crate) behind: Option<bool>,
+     /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
+     pub(crate) shadow: bool,
+     pub(crate) solid_3d: bool,
+@@ -371,6 +373,19 @@
+     pub(crate) art_italic: bool,
+     /// `fillOpacity`, 0 to 1.
+     pub(crate) fill_opacity: Option<f32>,
++    /// The other end of a gradient: its colour and opacity, which way it runs (degrees), how far
++    /// along the other colour stands (percent), its centre (parts of the shape) and, instead of
++    /// two colours, those it goes through (`fillShadeColors`) with their places.
++    pub(crate) fill_back: Option<Rgb>,
++    /// That colour as a shade of the first: whether darker, and how much of it is left.
++    pub(crate) fill_shade: Option<(bool, u8)>,
++    pub(crate) fill_back_opacity: Option<f32>,
++    pub(crate) fill_angle: f32,
++    pub(crate) fill_focus: i32,
++    pub(crate) fill_centre: [f32; 2],
++    pub(crate) fill_shades: Vec<(Rgb, f32)>,
++    /// `fillBlip`: the picture that fills the shape, by its place in the BLIP store.
++    pub(crate) fill_pib: Option<u32>,
+     pub(crate) path: Drawn,
+ }
+ 
+@@ -392,6 +407,9 @@
+     }
+ }
+ 
++/// Most colours of a gradient kept.
++const MAX_SHADES: usize = 64;
++
+ /// The elements of an `IMsoArray` and their size (§2.2.51): count, count allocated, size, data.
+ fn array(data: &[u8]) -> Option<(&[u8], usize)> {
+     let n = u16_at(data, 0)? as usize;
+@@ -483,6 +501,18 @@
+ impl Props {
+     /// Apply one property table (`OfficeArtFOPT` or a secondary/tertiary one): `count` 6-byte
+     /// entries, then the complex data of the entries flagged complex, in order.
++    /// The `MSOSHADECOLOR`s of a gradient: a colour and where it stands, 16.16.
++    fn read_shades(&mut self, data: &[u8]) {
++        let Some((items, 8)) = array(data) else { return };
++        let each = items.as_chunks::<8>().0.iter().take(MAX_SHADES);
++        self.fill_shades = each
++            .filter_map(|c| {
++                let [colour, at] = [[c[0], c[1], c[2], c[3]], [c[4], c[5], c[6], c[7]]].map(u32::from_le_bytes);
++                Some((color(colour)?, (at as f32 / 65_536.0).clamp(0.0, 1.0)))
++            })
++            .collect();
++    }
++
+     pub(crate) fn apply(&mut self, body: &[u8], count: u16) {
+         let n = (count as usize).min(body.len() / 6);
+         let mut complex_at = n * 6;
+@@ -502,6 +532,7 @@
+                     match pid {
+                         0x0145 => self.path.read_points(data),
+                         0x0146 => self.path.read_segments(data),
++                        0x0197 => self.read_shades(data),
+                         _ => {}
+                     }
+                 }
+@@ -550,6 +581,16 @@
+                 0x0180 => self.fill_type = op,
+                 0x0181 => self.fill_color = color(op),
+                 0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
++                // A colour taken from the shape's own fill (0xF0), darkened (1) or lightened (2).
++                0x0183 => match op.to_le_bytes() {
++                    [0xF0, way @ (1 | 2), amount, 0x10] => self.fill_shade = Some((way == 1, amount)),
++                    _ => self.fill_back = color(op),
++                },
++                0x0184 => self.fill_back_opacity = Some(fixed(op).clamp(0.0, 1.0)),
++                0x0186 => self.fill_pib = Some(op),
++                0x018B => self.fill_angle = fixed(op),
++                0x018C => self.fill_focus = op as i32,
++                0x018D | 0x018E => self.fill_centre[(pid - 0x018D) as usize] = fixed(op).clamp(0.0, 1.0),
+                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
+                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
+                 0x01BF => {}
+@@ -571,7 +612,15 @@
+                 0x0392 => self.posrelv = Some(op),
+                 // Group Shape Boolean Properties: fLayoutInCell (bit 15) is valid when
+                 // fUsefLayoutInCell (bit 31) is set.
+-                0x03BF if op & (1 << 31) != 0 => self.layout_in_cell = Some(op & (1 << 15) != 0),
++                // So are fBehindDocument (bit 5) and fUsefBehindDocument (bit 21).
++                0x03BF => {
++                    if op & (1 << 31) != 0 {
++                        self.layout_in_cell = Some(op & (1 << 15) != 0);
++                    }
++                    if op & (1 << 21) != 0 {
++                        self.behind = Some(op & (1 << 5) != 0);
++                    }
++                }
+                 _ => {}
+             }
+         }
+@@ -615,6 +664,10 @@
+     pub(crate) fn flip_v(&self) -> bool {
+         self.flags & (1 << 7) != 0
+     }
++    /// `fBackground`: the background of the document, not one of its shapes.
++    fn background(&self) -> bool {
++        self.flags & (1 << 10) != 0
++    }
+     fn deleted(&self) -> bool {
+         self.flags & (1 << 3) != 0
+     }
+@@ -696,6 +749,8 @@
+     /// The main document's shapes (`dgglbl` 0) and the headers' (`dgglbl` 1), by spid.
+     pub(crate) main: HashMap<u32, Node>,
+     pub(crate) header: HashMap<u32, Node>,
++    /// The shape behind every page, which gives them their colour.
++    pub(crate) background: Option<Sp>,
+ }
+ 
+ /// Parse `OfficeArtContent` (the `fcDggInfo` blob of the Table stream): an
+@@ -720,6 +775,9 @@
+         }
+         let into = if label == 0 { &mut out.main } else { &mut out.header };
+         for rec in children(dg.body, &mut budget) {
++            if rec.typ == rt::SP_CONTAINER && label == 0 && out.background.is_none() {
++                out.background = Some(shape(rec.body, &mut budget)).filter(Sp::background);
++            }
+             if rec.typ != rt::SPGR_CONTAINER {
+                 continue;
+             }
 --- a/craft-doc-binary/src/sections.rs
 +++ b/craft-doc-binary/src/sections.rs
-@@ -1,8 +1,8 @@
- //! Sections and headers/footers: `PlcfSed` → `Sed` → `Sepx` (grpprls of section sprms) and
- //! the `Plcfhdd` stories of the header subdocument ([MS-DOC] §2.8.25, §2.9.244).
- 
--use craft_wordmodel::props::PropChange;
--use craft_wordmodel::section::{Columns, SectionProps, SectionStart};
-+use craft_wordmodel::props::{BorderStyle, Borders, PropChange};
-+use craft_wordmodel::section::{SectionProps, SectionStart};
- 
- use crate::fib::{Fib, pair};
- use crate::rmark::{self, PropRMark, Revisions};
-@@ -15,6 +15,15 @@ const MAX_SECTIONS: usize = 1024;
- const S_BKC: u16 = 0x3009;
- const S_TITLE_PAGE: u16 = 0x300A; // sprmSFTitlePage
- const S_CCOLUMNS: u16 = 0x500B;
-+/// The space between columns, and a column's own width and space where they differ.
-+const S_DXA_COLUMNS: u16 = 0x900C;
-+const S_EVENLY_SPACED: u16 = 0x3005;
-+const S_DXA_COL_WIDTH: u16 = 0xF203;
-+const S_DXA_COL_SPACING: u16 = 0xF204;
-+const S_LINE_BETWEEN: u16 = 0x3019;
-+/// Page borders (top, left, bottom, right), by palette and exact.
-+const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
-+const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
- const S_NFC_PGN: u16 = 0x300E; // sprmSNfcPgn
+@@ -28,6 +28,14 @@
  const S_PGN_RESTART: u16 = 0x3011; // sprmSFPgnRestart
  const S_PGN_START97: u16 = 0x501C; // sprmSPgnStart97
-@@ -106,6 +115,11 @@ pub(crate) fn parse(word: &[u8], table: &[u8], fib: &Fib, revs: &Revisions) -> V
+ const S_PGN_START: u16 = 0x7044; // sprmSPgnStart
++// Footnotes and endnotes: place, where the numbers start again, first number and number format.
++const S_FPC: u16 = 0x303B;
++const S_RNC_FTN: u16 = 0x303C;
++const S_RNC_EDN: u16 = 0x303E;
++const S_N_FTN: u16 = 0x503F;
++const S_NFC_FTN: u16 = 0x5040;
++const S_N_EDN: u16 = 0x5041;
++const S_NFC_EDN: u16 = 0x5042;
+ const S_ORIENTATION: u16 = 0x301D; // sprmSBOrientation
+ const S_HDR_TOP: u16 = 0xB017;
+ const S_HDR_BOTTOM: u16 = 0xB018;
+@@ -213,6 +221,19 @@
+                 s.page_num_format = crate::list::num_format(format);
              }
          }
-         props.page_num_start = restart.then_some(page_num_start);
-+        // Widths only count when every column has one; borders, when one is drawn.
-+        if props.columns.widths.len() != props.columns.count as usize || props.columns.widths.iter().any(|w| w.0 <= 0.0) {
-+            props.columns.widths.clear();
-+        }
-+        props.page_borders = props.page_borders.filter(|b| *b != Borders::default());
-         let infer_orient = |p: &mut SectionProps, explicit: bool| {
-             if !explicit {
-                 if p.page_w < p.page_h {
-@@ -155,7 +169,43 @@ fn apply_section(s: &mut SectionProps, prl: &Prl) {
-         S_TITLE_PAGE => s.title_page = prl.operand.first().is_some_and(|&v| v != 0),
-         S_CCOLUMNS => {
-             if let Some(c) = s16(prl) {
--                s.columns = Columns { count: (c as u32).saturating_add(1).min(44), ..Default::default() };
-+                s.columns.count = u32::try_from(c).unwrap_or(0).saturating_add(1).min(44);
++        S_FPC | S_RNC_FTN | S_RNC_EDN | S_N_FTN | S_N_EDN | S_NFC_FTN | S_NFC_EDN => {
++            let Some(&v) = prl.operand.first() else { return };
++            let number = s16(prl).and_then(|n| u32::try_from(n).ok());
++            match prl.op {
++                S_FPC => s.footnote_pr.pos = Some(crate::dop::footnote_place(v)),
++                S_RNC_FTN => s.footnote_pr.num_restart = Some(crate::dop::note_restart(v)),
++                S_RNC_EDN => s.endnote_pr.num_restart = Some(crate::dop::note_restart(v)),
++                S_N_FTN => s.footnote_pr.num_start = number,
++                S_N_EDN => s.endnote_pr.num_start = number,
++                S_NFC_FTN => s.footnote_pr.num_fmt = Some(crate::list::num_format(v)),
++                _ => s.endnote_pr.num_fmt = Some(crate::list::num_format(v)),
 +            }
 +        }
-+        S_DXA_COLUMNS => {
-+            if let Some(v) = s16(prl) {
-+                s.columns.space = tw(v as i32);
-+            }
-+        }
-+        S_LINE_BETWEEN => s.columns.separator = prl.operand.first().is_some_and(|&v| v != 0),
-+        S_EVENLY_SPACED => {
-+            if prl.operand.first() != Some(&0) {
-+                s.columns.widths.clear();
-+            }
-+        }
-+        S_DXA_COL_WIDTH | S_DXA_COL_SPACING => {
-+            if let [column, a, b, ..] = *prl.operand
-+                && column < 44
-+            {
-+                let at = usize::from(column);
-+                if s.columns.widths.len() <= at {
-+                    s.columns.widths.resize(at + 1, (0.0, 0.0));
-+                }
-+                if let Some(own) = s.columns.widths.get_mut(at) {
-+                    let points = tw(i32::from(i16::from_le_bytes([a, b])));
-+                    *(if prl.op == S_DXA_COL_WIDTH { &mut own.0 } else { &mut own.1 }) = points;
-+                }
-+            }
-+        }
-+        op if S_BRC_80.contains(&op) || S_BRC.contains(&op) => {
-+            let border = if S_BRC.contains(&op) { crate::fmt::brc(prl.operand) } else { crate::fmt::brc80(prl.operand) };
-+            let borders = s.page_borders.get_or_insert_default();
-+            let border = border.filter(|b| b.style != BorderStyle::None);
-+            match S_BRC.iter().position(|o| *o == op).or_else(|| S_BRC_80.iter().position(|o| *o == op)) {
-+                Some(0) => borders.top = border,
-+                Some(1) => borders.left = border,
-+                Some(2) => borders.bottom = border,
-+                _ => borders.right = border,
-             }
-         }
-         S_NFC_PGN => {
-diff --git a/craft-doc-binary/src/table.rs b/craft-doc-binary/src/table.rs
-index a4804c3..d6411ab 100644
+         // SBOrientationOperand ([MS-DOC] §2.9.236): 1 portrait, 2 landscape.
+         S_ORIENTATION => match prl.operand.first() {
+             Some(1) => s.landscape = false,
 --- a/craft-doc-binary/src/table.rs
 +++ b/craft-doc-binary/src/table.rs
-@@ -4,20 +4,22 @@
- use std::sync::Arc;
+@@ -5,7 +5,9 @@
  
  use craft_wordmodel::Rgb;
--use craft_wordmodel::para::Paragraph;
--use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableProps, VAlign, VMerge};
-+use craft_wordmodel::para::{Anchor, FloatAlign, Paragraph};
-+use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableFloat, TableProps, VAlign, VMerge};
+ use craft_wordmodel::para::{Anchor, FloatAlign, Paragraph};
+-use craft_wordmodel::props::{Align, Borders, CellProps, HeightRule, PropChange, RowProps, TableFloat, TableProps, VAlign, VMerge};
++use craft_wordmodel::props::{
++    Align, Border, Borders, CellProps, CellSpacing, CellSpacingKind, HeightRule, PropChange, RowProps, TableFloat, TableProps, TextDirection, VAlign, VMerge,
++};
  use craft_wordmodel::table::{Cell, Row, Table};
  use craft_wordmodel::{Block, Blocks, para_block};
  
--use crate::fmt;
-+use crate::fmt::{self, shd_rgb, shd80_rgb};
- use crate::rmark::{self, PropRMark, Revisions};
- use crate::sprm::{self, Prl};
- 
- // Paragraph sprms for table membership.
- const P_IN_TABLE: u16 = 0x2416;
- const P_TTP: u16 = 0x2417;
--/// `sprmPItap`: table depth (we only model depth 1; deeper rows fall back to paragraphs).
-+/// `sprmPItap`: table depth, 1 for a table in the text.
- const P_ITAP: u16 = 0x6649;
-+const P_INNER_TABLE_CELL: u16 = 0x244B;
-+const P_INNER_TTP: u16 = 0x244C;
+@@ -23,13 +25,21 @@
  
  // Table sprms ([MS-DOC] §2.6.3).
  const T_JC: u16 = 0x5400;
-@@ -38,7 +40,6 @@ const T_DEF_TABLE_SHD_3RD: u16 = 0xD60C;
- const T_DEF_TABLE_SHD_RAW: u16 = 0xD670;
- const T_DEF_TABLE_SHD_RAW_2ND: u16 = 0xD671;
- const T_DEF_TABLE_SHD_RAW_3RD: u16 = 0xD672;
--const T_CANT_SPLIT_90: u16 = 0x3403;
- const T_MERGE: u16 = 0x5624;
- /// `sprmTDelete`, `sprmTInsert` and `sprmTDxaCol`: a row's cells removed, added and resized.
- const T_DELETE: u16 = 0x5622;
-@@ -49,6 +50,19 @@ const T_VERT_ALIGN: u16 = 0xD62C;
++const T_ISTD: u16 = 0x563A;
+ const T_JC_90: u16 = 0x548A;
+ const T_DXA_LEFT: u16 = 0x9601;
+ const T_DXA_GAP_HALF: u16 = 0x9602;
+ const T_TABLE_HEADER: u16 = 0x3404;
+ const T_TABLE_BORDERS_80: u16 = 0xD605;
++/// The same six borders with full colours, after the `80` ones in files newer than Word 97.
++const T_TABLE_BORDERS: u16 = 0xD613;
+ const T_ROW_HEIGHT: u16 = 0x9407;
+ const T_DEF_TABLE: u16 = 0xD608;
++/// The full colours of each cell's top, left, bottom and right border.
++const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
++/// A border for some sides of some cells: `Brc80`, and with a full colour.
++const T_SET_BRC_80: u16 = 0xD620;
++const T_SET_BRC: u16 = 0xD62F;
+ const T_DEF_TABLE_SHD_80: u16 = 0xD609;
+ /// `sprmTDefTableShd` / `Shd2nd` / `Shd3rd`: 10-byte `Shd`s for cells 0-21, 22-43, 44-62.
+ const T_DEF_TABLE_SHD: u16 = 0xD612;
+@@ -50,6 +60,11 @@
  const T_SET_SHD: u16 = 0xD62D;
  const T_CANT_SPLIT: u16 = 0x3466;
  const T_CELL_WIDTH: u16 = 0xD635;
-+/// `sprmTCellPadding` and `sprmTCellPaddingDefault`: the cell margins of some cells and of all.
-+const T_CELL_PADDING: u16 = 0xD632;
-+const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
-+
-+// A floating table: what its place is measured from, its place, and how far the text stays.
-+const T_PC: u16 = 0x360D;
-+const T_DXA_ABS: u16 = 0x940E;
-+const T_DYA_ABS: u16 = 0x940F;
-+const T_DXA_FROM_TEXT: u16 = 0x9410;
-+const T_DYA_FROM_TEXT: u16 = 0x9411;
-+const T_DXA_FROM_TEXT_RIGHT: u16 = 0x941E;
-+const T_DYA_FROM_TEXT_BOTTOM: u16 = 0x941F;
-+const T_NO_ALLOW_OVERLAP: u16 = 0x3465;
- 
- /// Most grid columns we build from a `sprmTDefTable` (the model's own cap is 63; one more
- /// edge is fine but merged rows can sum spans slightly over, so clamp when assembling).
-@@ -61,7 +75,11 @@ pub(crate) struct RowInfo {
-     pub(crate) ttp: bool,
-     /// The mark itself was 0x07 (a cell end), set by the walker.
-     pub(crate) cell_mark: bool,
--    /// Table depth from `sprmPItap` (0 or 1 supported; deeper tables degrade to paragraphs).
-+    /// `sprmPFInnerTableCell` and `sprmPFInnerTtp`: a paragraph mark that ends a cell or a row of
-+    /// a table inside another.
-+    pub(crate) inner_cell: bool,
-+    pub(crate) inner_ttp: bool,
-+    /// Table depth from `sprmPItap`: 1 for a table in the text.
-     pub(crate) depth: u32,
-     /// Cell-edge positions (points) from `sprmTDefTable` — [MS-DOC] defines them per row,
-     /// so each row keeps its own; ascending in well-formed rows, the first edge usually 0
-@@ -70,9 +88,15 @@ pub(crate) struct RowInfo {
-     height: Option<f32>,
-     height_rule: HeightRule,
-     header: bool,
--    cant_split: bool,
-+    pub(crate) cant_split: bool,
-     align: Option<Align>,
-+    /// Where the row's first text stands (points from the margin), as the model's indent says in
-+    /// these files: its first edge and its first cell's left margin.
-     indent: Option<f32>,
-+    /// The margins (top, left, bottom, right) of every cell, and the sides some cells change.
-+    margins: Option<[f32; 4]>,
-+    paddings: Vec<(u8, [Option<f32>; 4])>,
-+    float: Option<TableFloat>,
++const T_CELL_SPACING: u16 = 0xD633;
++const T_TEXT_FLOW: u16 = 0x7629;
++const T_FIT_TEXT: u16 = 0xF636;
++const T_NO_WRAP: u16 = 0xD639;
++const T_HIDE_MARK: u16 = 0xD642;
+ /// `sprmTCellPadding` and `sprmTCellPaddingDefault`: the cell margins of some cells and of all.
+ const T_CELL_PADDING: u16 = 0xD632;
+ const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
+@@ -98,6 +113,10 @@
+     paddings: Vec<(u8, [Option<f32>; 4])>,
+     float: Option<TableFloat>,
      borders: Option<Borders>,
++    /// The sides some cells draw otherwise than the table's borders say.
++    cell_borders: Vec<(u8, Borders)>,
++    /// The row takes a table style, whose borders this reader does not know.
++    styled: bool,
      /// Horizontal merges: (itcFirst, itcLim) cell-index ranges.
      merges: Vec<(u8, u8)>,
-@@ -123,6 +147,24 @@ impl RowInfo {
+     /// Per-cell overrides keyed by (pre-merge) cell index.
+@@ -108,6 +127,10 @@
+     widths: Vec<(u8, f32)>,
+     width_pcts: Vec<(u8, f32)>,
+     valign: Vec<(u8, VAlign)>,
++    /// Each cell's [`LOOK_BITS`].
++    looks: Vec<(u8, u16)>,
++    /// The space between cells, in twips.
++    spacing: Option<u32>,
+     fmt_rev: Option<u32>,
+     old: Option<Box<RowInfo>>,
+ }
+@@ -134,6 +157,16 @@
          }
      }
  
-+    /// Take the row's cell margins and, from them, its indent. Half the gap between cells is the
-+    /// left and right margin, unless a `sprmTCellPaddingDefault` says other.
-+    fn place(&mut self, padding: [Option<f32>; 4], dxa_left: Option<i16>, gap_half: Option<i16>) {
-+        let gap = f32::from(gap_half.unwrap_or(0).max(0)) / 20.0;
-+        let margins = [padding[0].unwrap_or(0.0), padding[1].unwrap_or(gap), padding[2].unwrap_or(0.0), padding[3].unwrap_or(gap)];
-+        let known = gap_half.is_some() || padding.iter().any(Option::is_some) || !self.edges.is_empty();
-+        self.margins = known.then_some(margins);
-+        let edge = match dxa_left {
-+            Some(l) => f32::from(l) / 20.0 - gap,
-+            None => match self.edges.first() {
-+                Some(e) => *e,
-+                None => return,
-+            },
-+        };
-+        let own = self.paddings.iter().find(|(k, _)| *k == 0).and_then(|(_, p)| p[1]);
-+        self.indent = Some((edge + own.unwrap_or(margins[1])).clamp(-1584.0, 1584.0));
++    /// Sets the `bits` of a `TCGRF` in the cells `first..lim`.
++    fn change_looks(&mut self, first: u8, lim: u8, bits: u16, value: u16) {
++        for cell in first..lim.min(MAX_COLS as u8) {
++            match self.looks.iter_mut().find(|(k, _)| *k == cell) {
++                Some((_, look)) => *look = *look & !bits | value & bits,
++                None => self.looks.push((cell, value & bits)),
++            }
++        }
 +    }
 +
-     /// Does the mark belong to a table: inside one, ending a row, or ending a cell?
-     pub(crate) fn is_table(&self) -> bool {
-         self.in_table || self.ttp || self.cell_mark
-@@ -193,6 +235,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
-     let mut prop_rmark = PropRMark::default();
-     let mut tc_flags: Vec<TcFlags> = Vec::new();
-     let mut columns: Option<Vec<f32>> = None;
-+    let mut padding: [Option<f32>; 4] = [None; 4];
-+    let mut floats = false;
-     for prl in sprm::iter(papx) {
-         // The membership sprms are paragraph sprms (sgc 1); the rest here are table sprms
-         // (sgc 5), so match opcodes directly.
-@@ -200,10 +244,7 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
-             rmark::T_WALL => {
-                 old_snap = if rmark::wall_on(prl.operand) {
-                     let mut snap = r.clone();
--                    if let Some(l) = dxa_left {
--                        let gap = gap_half.unwrap_or(0) as f32 / 20.0;
--                        snap.indent = Some(((l as f32 / 20.0) - gap).clamp(-1584.0, 1584.0));
--                    }
-+                    snap.place(padding, dxa_left, gap_half);
-                     Some(Box::new(snap))
-                 } else {
-                     None
-@@ -212,6 +253,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
-             rmark::T_PROP_RMARK => prop_rmark.apply(prl.operand),
-             P_IN_TABLE => r.in_table = prl.operand.first().copied().unwrap_or(0) != 0,
-             P_TTP => r.ttp = prl.operand.first().copied().unwrap_or(0) != 0,
-+            P_INNER_TABLE_CELL => r.inner_cell = prl.operand.first().copied().unwrap_or(0) != 0,
-+            P_INNER_TTP => r.inner_ttp = prl.operand.first().copied().unwrap_or(0) != 0,
-             P_ITAP => r.depth = i32_of(&prl).unwrap_or(0).max(0) as u32,
+     /// Give the row the cell widths (points) that its sprms changed or, in a row without a
+     /// `sprmTDefTable`, made. Such a row starts where `sprmTDxaLeft` puts its text, less the gap.
+     fn resize(&mut self, columns: Option<Vec<f32>>, dxa_left: Option<i16>, gap_half: Option<i16>) {
+@@ -200,10 +233,16 @@
+         self.valign.iter().rfind(|(k, _)| *k == i).map(|(_, v)| *v)
+     }
+ 
++    /// The borders cell `i` has of its own, for tests.
++    #[cfg(test)]
++    pub(crate) fn borders_of(&self, i: u8) -> Option<Borders> {
++        self.cell_borders.iter().find(|(k, _)| *k == i).map(|(_, b)| *b)
++    }
++
+     /// How many per-cell overrides the row keeps, for tests.
+     #[cfg(test)]
+     pub(crate) fn overrides(&self) -> usize {
+-        self.vmerge.len() + self.shading.len() + self.widths.len() + self.width_pcts.len() + self.valign.len() + self.merges.len()
++        self.vmerge.len() + self.cell_borders.len() + self.shading.len() + self.widths.len() + self.width_pcts.len() + self.valign.len() + self.looks.len() + self.merges.len()
+     }
+ 
+     /// The width percentage cell `i` ends up with, for tests.
+@@ -259,6 +298,8 @@
              T_DEF_TABLE => {
                  r.edges = def_table_edges(prl.operand);
-@@ -223,7 +266,8 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
-                 change_columns(columns, &prl);
+                 tc_flags = def_table_cell_flags(prl.operand);
++                r.looks = tc_flags.iter().filter(|f| f.look != 0).map(|f| (f.cell, f.look)).collect();
++                r.cell_borders = def_table_cell_borders(prl.operand);
+                 columns = None;
              }
-             T_TABLE_HEADER => r.header = prl.operand.first().copied().unwrap_or(0) != 0,
--            T_CANT_SPLIT | T_CANT_SPLIT_90 => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
-+            // Word 97's own mark for it (0x3403), alone, doesn't keep a row whole: Word splits it.
-+            T_CANT_SPLIT => r.cant_split = prl.operand.first().copied().unwrap_or(0) != 0,
-             T_ROW_HEIGHT => {
-                 if let Some(v) = s16(&prl) {
-                     if v < 0 {
-@@ -244,6 +288,31 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
+             T_INSERT | T_DELETE | T_DXA_COL => {
+@@ -314,6 +355,21 @@
+                 }
              }
-             T_DXA_LEFT => dxa_left = s16(&prl),
-             T_DXA_GAP_HALF => gap_half = s16(&prl),
-+            T_PC
-+            | T_DXA_ABS
-+            | T_DYA_ABS
-+            | T_DXA_FROM_TEXT
-+            | T_DYA_FROM_TEXT
-+            | T_DXA_FROM_TEXT_RIGHT
-+            | T_DYA_FROM_TEXT_BOTTOM
-+            | T_NO_ALLOW_OVERLAP => {
-+                change_float(&mut r.float, &prl);
-+                floats |= matches!(prl.op, T_PC | T_DXA_ABS | T_DYA_ABS) && r.float.is_some();
-+            }
-+            T_CELL_PADDING_DEFAULT => {
-+                if let Some((_, p)) = cell_padding(prl.operand) {
-+                    merge_padding(&mut padding, p);
-+                }
-+            }
-+            T_CELL_PADDING => {
-+                if let Some((cells, p)) = cell_padding(prl.operand) {
-+                    for c in cells {
-+                        let mut own = r.paddings.iter().find(|(k, _)| *k == c).map_or([None; 4], |(_, p)| *p);
-+                        merge_padding(&mut own, p);
-+                        set(&mut r.paddings, c, own);
+             T_TABLE_BORDERS_80 => r.borders = table_borders(prl.operand),
++            T_TABLE_BORDERS => r.borders = table_borders_full(prl.operand).or(r.borders),
++            T_SET_BRC_80 | T_SET_BRC => set_cell_borders(&mut r.cell_borders, &prl),
++            T_ISTD => r.styled = true,
++            op if T_BRC_CV.contains(&op) => {
++                let side = usize::from(op - T_BRC_CV[0]);
++                let colors = prl.operand.get(1..).unwrap_or(&[]).as_chunks::<4>().0;
++                for (c, b) in &mut r.cell_borders {
++                    if let Some(&[red, green, blue, 0]) = colors.get(usize::from(*c))
++                        && let Some(b) = border_side(b, side)
++                        && b.is_drawn()
++                    {
++                        b.color = Some(Rgb(red, green, blue));
 +                    }
 +                }
 +            }
-             T_TABLE_BORDERS_80 => r.borders = table_borders(prl.operand),
              T_MERGE => {
                  // Rows apply only the first MAX_COLS merges.
-@@ -339,11 +408,9 @@ pub(crate) fn decode_with_revs(papx: &[u8], revs: Option<&Revisions>) -> RowInfo
-     }
-     r.resize(columns, dxa_left, gap_half);
-     r.start_from(tc_flags);
--    // The table indent is the row origin minus half the cell gap.
--    if let Some(l) = dxa_left {
--        let gap = gap_half.unwrap_or(0) as f32 / 20.0;
--        r.indent = Some(((l as f32 / 20.0) - gap).clamp(-1584.0, 1584.0));
--    }
-+    r.place(padding, dxa_left, gap_half);
-+    // Distances from the text alone don't make a table float.
-+    r.float = r.float.filter(|_| floats);
-     if r.is_table()
-         && let Some(snap) = old_snap
-         && let Some(revs) = revs
-@@ -364,10 +431,63 @@ pub(crate) struct ParaOut {
-     pub(crate) row: Option<Box<RowInfo>>,
- }
- 
--/// Group consecutive in-table paragraphs into [`Table`] blocks; the rest pass through.
--/// Rows that never close (or tables nested deeper than we model) degrade to paragraphs so
--/// no text is lost.
-+/// Tables inside one another, at most; one deeper joins the last.
-+const MAX_DEPTH: u32 = 16;
-+
-+/// What a table is put together from: a paragraph, or a table already put together inside a cell.
-+enum Item {
-+    Para(Box<ParaOut>),
-+    Inner(Blocks),
-+}
-+
-+/// Group consecutive in-table paragraphs into [`Table`] blocks, the innermost tables first; the
-+/// rest pass through. A row that never closes ends with the table, so no text is lost.
- pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-+    let depth = |p: &ParaOut| p.row.as_ref().map_or(0, |r| r.depth.min(MAX_DEPTH));
-+    let deepest = paras.iter().map(depth).max().unwrap_or(0);
-+    let mut items: Vec<Item> = paras.into_iter().map(|p| Item::Para(Box::new(p))).collect();
-+    for level in (2..=deepest).rev() {
-+        let mut out = Vec::with_capacity(items.len());
-+        let mut inner: Vec<Item> = Vec::new();
-+        for item in items {
-+            match item {
-+                Item::Para(p) if depth(&p) < level => {
-+                    if !inner.is_empty() {
-+                        out.push(Item::Inner(assemble_level(std::mem::take(&mut inner))));
-+                    }
-+                    out.push(Item::Para(p));
+                 if let [a, b, ..] = prl.operand
+@@ -403,6 +459,24 @@
+                     }
+                 }
+             }
++            T_TEXT_FLOW | T_FIT_TEXT => {
++                if let [a, b, v, ..] = prl.operand {
++                    let (bits, value) = if prl.op == T_FIT_TEXT { (FIT_TEXT, u16::from(*v != 0) * FIT_TEXT) } else { (TEXT_FLOW, u16::from(*v) << 2) };
++                    r.change_looks(*a, *b, bits, value);
 +                }
-+                Item::Para(mut p) => {
-+                    // Inside another table a paragraph mark ends the cell or the row, and its sprms
-+                    // say so.
-+                    if let Some(row) = p.row.as_mut() {
-+                        row.cell_mark = row.inner_cell || row.inner_ttp;
-+                        row.ttp = row.inner_ttp;
-+                    }
-+                    inner.push(Item::Para(p));
-+                }
-+                Item::Inner(blocks) => inner.push(Item::Inner(blocks)),
 +            }
++            T_NO_WRAP | T_HIDE_MARK => {
++                if let [_, a, b, v, ..] = prl.operand {
++                    let bit = if prl.op == T_NO_WRAP { NO_WRAP } else { HIDE_MARK };
++                    r.change_looks(*a, *b, bit, if *v != 0 { bit } else { 0 });
++                }
++            }
++            // One space for the whole table, in twips (`ftsWidth` 3; 0x13 in the same unit).
++            T_CELL_SPACING => {
++                if let [_, _, _, _, 0x03 | 0x13, w0, w1, ..] = prl.operand {
++                    r.spacing = Some(u32::from(u16::from_le_bytes([*w0, *w1]))).filter(|w| (1..=31680).contains(w));
++                }
++            }
+             _ => {}
+         }
+     }
+@@ -523,9 +597,22 @@
+         if let Some((_, s)) = info.shading.iter().rfind(|(k, _)| *k == i) {
+             props.shading = *s;
+         }
++        if let Some((_, b)) = info.cell_borders.iter().find(|(k, _)| *k == i) {
++            props.borders = Some(*b);
 +        }
-+        if !inner.is_empty() {
-+            out.push(Item::Inner(assemble_level(inner)));
-+        }
-+        items = out;
-+    }
-+    assemble_level(items)
-+}
-+
-+/// A cell's own margins: all four, or the sides that differ from the table's.
-+fn set_margins(props: &mut CellProps, sides: [Option<f32>; 4]) {
-+    if sides.iter().all(Option::is_some) {
-+        props.margins = Some(sides.map(Option::unwrap_or_default));
-+    } else {
-+        props.partial_margins = Some(sides);
-+    }
-+}
-+
-+/// Put together the tables of one level, those inside their cells being ready.
-+fn assemble_level(items: Vec<Item>) -> Blocks {
-     let mut out: Blocks = Vec::new();
-     let mut rows: Vec<Row> = Vec::new();
-     let mut cells: Vec<Cell> = Vec::new();
-@@ -381,7 +501,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-     let mut old_align: Option<Option<Align>> = None;
-     let mut old_indent: Option<Option<f32>> = None;
-     let mut open = false;
--    let mut depth_seen = 0u32;
- 
-     /// Close the open cell: its blocks (an empty paragraph when it has none) go onto the row's cells.
-     fn flush_cell(cells: &mut Vec<Cell>, cell: &mut Blocks) {
-@@ -407,6 +526,9 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
          if let Some((_, v)) = info.valign.iter().rfind(|(k, _)| *k == i) {
              props.valign = Some(*v);
          }
-+        if let Some((_, sides)) = info.paddings.iter().find(|(k, _)| *k == i) {
-+            set_margins(props, *sides);
++        if let Some((_, look)) = info.looks.iter().find(|(k, _)| *k == i) {
++            props.text_direction = match (look & TEXT_FLOW) >> 2 {
++                1 | 5 => TextDirection::Down,
++                3 => TextDirection::Up,
++                _ => TextDirection::Horizontal,
++            };
++            props.fit_text = (look & FIT_TEXT != 0).then_some(true);
++            props.no_wrap = look & NO_WRAP != 0;
++            props.hide_mark = look & HIDE_MARK != 0;
 +        }
-     }
-     fn row_props_of(info: &RowInfo) -> RowProps {
-         RowProps { height: info.height, height_rule: info.height_rule, header: info.header, cant_split: info.cant_split, ..Default::default() }
-@@ -507,8 +629,7 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-         Row { props: row_props, cells, controls: Default::default() }
-     }
-     /// Close the open table: the pending cell and row first, then the rows go out as a [`Table`]
--    /// block (or as plain paragraphs when the table is nested deeper than the model goes). The rows
--    /// come with each one's own `sprmTDefTable` edges.
-+    /// block. The rows come with each one's own `sprmTDefTable` edges.
-     fn flush_table(
-         out: &mut Blocks,
-         (rows, row_edges): (&mut Vec<Row>, &mut Vec<Vec<f32>>),
-@@ -516,7 +637,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-         cell: &mut Blocks,
-         grid: &[f32],
-         props: &TableProps,
--        nested: bool,
-     ) {
-         if !cells.is_empty() || !cell.is_empty() {
-             flush_cell(cells, cell);
-@@ -533,34 +653,35 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
+         if let Some((_, sides)) = info.paddings.iter().find(|(k, _)| *k == i) {
+             set_margins(props, *sides);
+         }
+@@ -653,6 +740,12 @@
          if rows.is_empty() {
              return;
          }
--        if nested {
--            // Unclosed or nested deeper than we model: keep the text, drop the table shape.
--            for r in rows.iter() {
--                for c in &r.cells {
--                    out.extend(c.blocks.iter().cloned());
--                }
--            }
--        } else {
--            let aligned = align_rows(rows, row_edges);
--            let mut table = Table {
--                props: props.clone(),
--                grid: aligned.unwrap_or_else(|| grid.to_vec()),
--                rows: std::mem::take(rows),
--                controls: Default::default(),
--            };
--            // The edges are those of the last layout, autofit included.
--            table.mark_laid(|_| true);
--            out.push(Arc::new(Block::Table(table)));
-+        let aligned = align_rows(rows, row_edges);
-+        let mut props = props.clone();
-+        // The indent is the first row's; the grid starts at the row furthest out.
-+        if let (true, Some(indent), Some(edges)) = (aligned.is_some(), props.indent.as_mut(), row_edges.first()) {
-+            let first = |e: &Vec<f32>| e.first().copied();
-+            let out = row_edges.iter().filter_map(first).fold(f32::INFINITY, f32::min);
-+            *indent += first(edges).map_or(0.0, |own| out - own).clamp(-1584.0, 0.0);
-         }
-+        let mut table = Table { props, grid: aligned.unwrap_or_else(|| grid.to_vec()), rows: std::mem::take(rows), controls: Default::default() };
-+        // The edges are those of the last layout, autofit included.
-+        table.mark_laid(|_| true);
-+        out.push(Arc::new(Block::Table(table)));
-         rows.clear();
-         row_edges.clear();
-     }
- 
--    for p in paras {
-+    for item in items {
-+        let p = match item {
-+            Item::Para(p) => *p,
-+            Item::Inner(blocks) => {
-+                open = true;
-+                cell.extend(blocks);
-+                continue;
++        for row in rows.iter_mut() {
++            let own = row.props.exceptions.as_ref().and_then(|x| x.borders);
++            if own == props.borders || props.borders.is_none() && own.is_some_and(|b| !b.any_drawn()) {
++                row.props.exceptions = None;
 +            }
-+        };
-         let Some(info) = p.row else {
-             if open {
-                 finalize_table_change(&mut props, tbl_rev.take(), old_borders.take(), old_align.take(), old_indent.take());
--                flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
-+                flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props);
-                 grid.clear();
-                 // Table props are per-table (first row carrying the sprm wins within the
-                 // table): reset the accumulator so one table's borders, align, indent and
-@@ -569,7 +690,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-                 // change history with its own 40-twip gap — inherited 5.4 pt margins).
-                 props = TableProps::default();
-                 open = false;
--                depth_seen = 0;
-             }
-             out.push(para_block(p.para));
-             continue;
-@@ -577,7 +697,6 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-         if !open {
-             open = true;
-         }
--        depth_seen = depth_seen.max(info.depth);
-         if grid.is_empty() {
-             // Column widths from the table's first `sprmTDefTable`.
-             grid = info.edges.windows(2).take(MAX_COLS).map(|w| (w[1] - w[0]).max(0.0)).collect();
-@@ -609,6 +728,10 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-                 old_indent.get_or_insert(old_info.indent);
-             }
-         }
-+        if info.ttp && props.cell_margins.is_none() {
-+            props.cell_margins = info.margins;
-+            props.float = info.float;
 +        }
+         let aligned = align_rows(rows, row_edges);
+         let mut props = props.clone();
+         // The indent is the first row's; the grid starts at the row furthest out.
+@@ -730,6 +823,7 @@
+         }
+         if info.ttp && props.cell_margins.is_none() {
+             props.cell_margins = info.margins;
++            props.cell_spacing = info.spacing.map(|width| CellSpacing { width, kind: CellSpacingKind::Dxa });
+             props.float = info.float;
+         }
          if info.cell_mark {
-             // A row-end (TTP) mark terminates the row. Word writes rows as N content
-             // cells each ended by their own cell mark, followed by an empty row-end mark
-@@ -623,14 +746,35 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-             let row_end_only = info.ttp && p.para.text.is_empty() && cell.is_empty() && !info.edges.is_empty() && cells.len() + 1 >= info.edges.len();
-             // ...but a row-end mark with no cells before it still makes a (one-cell) row.
-             let row_end_only = row_end_only && !cells.is_empty();
--            if !p.para.text.is_empty() {
--                cell.push(para_block(p.para));
--            }
-+            // The mark ends the cell's last paragraph, which stays also when it is empty: a line of
-+            // its own size below the text, or all an empty cell has.
-             if !row_end_only {
-+                cell.push(para_block(p.para));
-                 flush_cell(&mut cells, &mut cell);
-             }
-             if info.ttp {
--                let row = build_row(std::mem::take(&mut cells), &info);
-+                let mut row = build_row(std::mem::take(&mut cells), &info);
-+                // Word repeats a floating table's place in its paragraphs: they aren't in frames.
-+                if info.float.is_some() {
-+                    for c in &mut row.cells {
-+                        for b in &mut c.blocks {
-+                            if b.as_para().is_some_and(|p| p.props.frame.is_some())
-+                                && let Block::Para(p) = Arc::make_mut(b)
-+                            {
-+                                p.props.frame = None;
-+                            }
-+                        }
-+                    }
-+                }
-+                // A row may have other margins than the table's.
-+                if let Some(own) = info.margins.filter(|m| props.cell_margins != Some(*m)) {
-+                    for c in &mut row.cells {
-+                        if c.props.margins.is_none() {
-+                            let sides = c.props.partial_margins.take().unwrap_or_default();
-+                            c.props.margins = Some(std::array::from_fn(|i| sides[i].unwrap_or(own[i])));
-+                        }
-+                    }
+@@ -775,6 +869,12 @@
+                         }
+                     }
+                 }
++                // Every row states its borders; `flush_table` keeps those that aren't the table's.
++                // A row without any draws none, unless its table style gives them.
++                let none = Borders::all(Border::default());
++                if let Some(own) = info.borders.or((!info.styled).then_some(none)) {
++                    row.props.exceptions = Some(Box::new(TableProps { borders: Some(own), ..Default::default() }));
 +                }
                  rows.push(row);
                  row_edges.push(info.edges.clone());
              }
-@@ -640,11 +784,82 @@ pub(crate) fn assemble(paras: Vec<ParaOut>) -> Blocks {
-     }
-     if open {
-         finalize_table_change(&mut props, tbl_rev, old_borders, old_align, old_indent);
--        flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props, depth_seen > 1);
-+        flush_table(&mut out, (&mut rows, &mut row_edges), &mut cells, &mut cell, &grid, &props);
-     }
-     out
+@@ -983,8 +1083,16 @@
+     cell: u8,
+     vmerge: Option<VMerge>,
+     valign: Option<VAlign>,
++    look: u16,
  }
  
-+/// Apply one of a floating table's sprms. One that says nothing doesn't make the table float.
-+fn change_float(float: &mut Option<TableFloat>, prl: &Prl) {
-+    let Some(&first) = prl.operand.first() else { return };
-+    let value = s16(prl).unwrap_or(i16::from(first));
-+    if float.is_none() && value == 0 {
-+        return;
-+    }
-+    let float = float.get_or_insert_with(|| TableFloat {
-+        h_rel: Anchor::Column,
-+        v_rel: Anchor::Margin,
-+        x: 0.0,
-+        y: 0.0,
-+        h_align: Some(FloatAlign::Start),
-+        v_align: None,
-+        dist: [0.0; 4],
-+        overlap: true,
-+    });
-+    let side = |name: &str| match name {
-+        "center" => FloatAlign::Center,
-+        "right" | "bottom" => FloatAlign::End,
-+        "inside" => FloatAlign::Inside,
-+        "outside" => FloatAlign::Outside,
-+        _ => FloatAlign::Start,
-+    };
-+    let points = (f32::from(value) / 20.0).max(0.0);
-+    match prl.op {
-+        T_PC => {
-+            let rel = |name: &str, text: Anchor| match name {
-+                "margin" => Anchor::Margin,
-+                "page" => Anchor::Page,
-+                _ => text,
-+            };
-+            let (across, down) = fmt::anchors(first);
-+            (float.h_rel, float.v_rel) = (rel(across, Anchor::Column), rel(down, Anchor::Paragraph));
-+        }
-+        T_DXA_ABS => match fmt::place_across(value) {
-+            Ok(x) => (float.x, float.h_align) = (x, None),
-+            Err(name) => (float.x, float.h_align) = (0.0, Some(side(name))),
-+        },
-+        T_DYA_ABS => match fmt::place_down(value) {
-+            Ok(y) => (float.y, float.v_align) = (y, None),
-+            Err(name) => (float.y, float.v_align) = (0.0, Some(side(name))),
-+        },
-+        T_DXA_FROM_TEXT => float.dist[0] = points,
-+        T_DYA_FROM_TEXT => float.dist[1] = points,
-+        T_DXA_FROM_TEXT_RIGHT => float.dist[2] = points,
-+        T_DYA_FROM_TEXT_BOTTOM => float.dist[3] = points,
-+        _ => float.overlap = value == 0,
-+    }
-+}
++/// The bits of a `TCGRF` that turn a cell's text, fit it in, keep it in one line and hide its mark.
++const LOOK_BITS: u16 = TEXT_FLOW | FIT_TEXT | NO_WRAP | HIDE_MARK;
++const TEXT_FLOW: u16 = 7 << 2;
++const FIT_TEXT: u16 = 1 << 12;
++const NO_WRAP: u16 = 1 << 13;
++const HIDE_MARK: u16 = 1 << 14;
 +
-+/// The cells and the sides (top, left, bottom, right; points) a cell padding operand
-+/// (`CSSAOperand`) sets: size, first cell, cell after the last, sides, unit, width.
-+fn cell_padding(operand: &[u8]) -> Option<(std::ops::Range<u8>, [Option<f32>; 4])> {
-+    let [_, first, lim, sides, unit, a, b, ..] = *operand else { return None };
-+    let width = match unit {
-+        0 => 0.0,
-+        3 => (f32::from(u16::from_le_bytes([a, b])) / 20.0).min(1584.0),
-+        _ => return None,
-+    };
-+    let side = |bit: u8| (sides & bit != 0).then_some(width);
-+    Some((first..lim.min(MAX_COLS as u8), [side(1), side(2), side(4), side(8)]))
-+}
-+
-+/// Set the sides `new` names in `old`.
-+fn merge_padding(old: &mut [Option<f32>; 4], new: [Option<f32>; 4]) {
-+    for (o, n) in old.iter_mut().zip(new) {
-+        *o = n.or(*o);
-+    }
-+}
-+
- /// Apply a `sprmTInsert`, `sprmTDelete` or `sprmTDxaCol` to a row's column widths (points). Word
- /// can store a row as these alone, with no `sprmTDefTable`. At most [`MAX_COLS`] are kept.
- fn change_columns(columns: &mut Vec<f32>, prl: &Prl) {
-@@ -814,39 +1029,6 @@ fn table_borders(operand: &[u8]) -> Option<Borders> {
+ /// Bytes in one `TC80`: `TCGRF` (u16), `wWidth` (u16), then four `Brc80MayBeNil`s.
+ const TC80_LEN: usize = 20;
+ 
+@@ -1015,8 +1123,9 @@
+             2 => Some(VAlign::Bottom),
+             _ => None,
+         };
+-        if vmerge.is_some() || valign.is_some() {
+-            out.push(TcFlags { cell: i as u8, vmerge, valign });
++        let look = rgf & LOOK_BITS;
++        if vmerge.is_some() || valign.is_some() || look != 0 {
++            out.push(TcFlags { cell: i as u8, vmerge, valign, look });
+         }
+     }
+     out
+@@ -1029,6 +1138,57 @@
      Some(Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: b(4), inside_v: b(5) })
  }
  
--/// Background colour from a 10-byte `Shd`: cvFore, cvBack (COLORREFs), ipat. Solid patterns
--/// show the foreground; clear (0) and the other patterns show the background (Word writes a
--/// plain cell fill as clear with cvBack); nil (0xFFFF) and automatic colours are no fill.
--fn shd_rgb(b: &[u8]) -> Option<Rgb> {
--    let cv = |b: &[u8]| -> Option<Rgb> {
--        match b {
--            [_, _, _, 0xFF] => None, // fAuto
--            [r, g, bl, _] => Some(Rgb(*r, *g, *bl)),
--            _ => None,
--        }
--    };
--    let ipat = b.get(8..10).map(|x| u16::from_le_bytes([x[0], x[1]]))?;
--    match ipat {
--        0xFFFF => None,
--        1 => cv(b.get(0..4)?),
--        _ => cv(b.get(4..8)?),
--    }
--}
--
--/// Background colour from a 2-byte `Shd80` (icoFore, icoBack, ipat bit-fields). As in
--/// [`shd_rgb`], solid shows the foreground and clear (0) the background, which is how Word
--/// 97 writes a plain fill; ico 0 is automatic (no fill).
--fn shd80_rgb(b: &[u8]) -> Option<Rgb> {
--    let v = u16::from_le_bytes([*b.first()?, *b.get(1)?]);
--    let fore = v & 0x1F;
--    let back = (v >> 5) & 0x1F;
--    let ipat = v >> 10;
--    if fore == 0x1F && back == 0x1F {
--        return None;
--    }
--    fmt::ico(if ipat == 1 { fore as u8 } else { back as u8 })
--}
--
- fn u16_of(p: &Prl) -> Option<u16> {
-     match p.operand {
-         [b0, b1, ..] => Some(u16::from_le_bytes([*b0, *b1])),
-diff --git a/craft-doc-binary/src/tests.rs b/craft-doc-binary/src/tests.rs
-index 67f6078..a8a51a1 100644
---- a/craft-doc-binary/src/tests.rs
-+++ b/craft-doc-binary/src/tests.rs
-@@ -9,6 +9,7 @@ use super::read;
- 
- mod drawing;
- mod encrypted;
-+mod formatting;
- mod metadata;
- mod section_page_numbers;
- mod word6;
-@@ -2298,10 +2299,7 @@ fn a_table_of_contents_keeps_its_entries_as_paragraphs() {
- #[test]
- fn a_field_over_several_paragraphs_keeps_them() {
-     use craft_wordmodel::para::InlineObject;
--    let text = concat!(
--        "\u{13} FORMTEXT \u{14}First\rSecond\u{15} after\r",
--        "\u{13} HYPERLINK \"http://x\" \u{14}Third\rFourth\u{15}\rBody\r",
--    );
-+    let text = concat!("\u{13} FORMTEXT \u{14}First\rSecond\u{15} after\r", "\u{13} HYPERLINK \"http://x\" \u{14}Third\rFourth\u{15}\rBody\r",);
-     let doc = read(&text_doc(&[Piece { compressed: false, text: text.into() }], &[], 0)).expect("opens");
-     let paras: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).collect();
-     let texts: Vec<String> = paras.iter().map(|p| p.text.replace('\u{FFFC}', "")).collect();
-@@ -3122,6 +3120,23 @@ fn style_inherits_its_declared_base() {
-     }
- }
- 
-+/// A toggle of 0x81 is the opposite of the paragraph style's, which only the paragraph's mark
-+/// names: the same run is regular in a bold style and bold in a regular one.
-+#[test]
-+fn an_inverted_toggle_is_the_opposite_of_the_paragraph_style() {
-+    let spec = RichSpec {
-+        text: "Heading\rText\r",
-+        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Title", Vec::new(), grpprl(&[(0x0835, &[0x01])]))],
-+        fonts: vec!["Times New Roman"],
-+        chpx_runs: vec![(0, grpprl(&[(0x0835, &[0x81])]))],
-+        papx_entries: vec![(0, 1, Vec::new()), (8, 0, Vec::new())],
-+    };
-+    let doc = read(&rich_doc(&spec)).expect("opens");
-+    let bold = |i: usize| doc.body[i].as_para().map(|p| (p.runs[0].props.bold, p.mark.bold)).unwrap();
-+    assert_eq!(bold(0), (Some(false), Some(false)), "in a bold style");
-+    assert_eq!(bold(1), (Some(true), Some(true)), "in a regular style");
++/// Table borders from `sprmTTableBorders`: cb (0x30) then the same six as `Brc`s.
++fn table_borders_full(operand: &[u8]) -> Option<Borders> {
++    let sides = operand.get(1..49)?.as_chunks::<8>().0;
++    let b = |i: usize| sides.get(i).map(fmt::brc_full);
++    Some(Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: b(4), inside_v: b(5) })
 +}
 +
- #[test]
- fn alternate_font_name_keeps_later_entries() {
-     // #463. An STTB entry's length is its cchData ([MS-DOC] §2.2.4), which covers the FFN's
-@@ -3506,7 +3521,7 @@ fn second_table_gets_its_own_grid() {
-     assert!(tables[0].props.borders.is_some() && tables[0].props.align.is_some() && tables[0].props.indent.is_some());
-     assert_eq!(tables[1].props.borders, None, "borders reset");
-     assert_eq!(tables[1].props.align, None, "alignment reset");
--    assert_eq!(tables[1].props.indent, None, "indent reset");
-+    assert_eq!(tables[1].props.indent, Some(0.0), "its own first edge, not the first table's");
- }
- 
- #[test]
-diff --git a/craft-doc-binary/src/tests/formatting.rs b/craft-doc-binary/src/tests/formatting.rs
-new file mode 100644
-index 0000000..e282603
---- /dev/null
-+++ b/craft-doc-binary/src/tests/formatting.rs
-@@ -0,0 +1,156 @@
-+//! What a file says of its paragraphs, tables, sections and settings beyond the plain formatting:
-+//! one original synthetic document from [MS-DOC] 2.6 (the sprms) and 2.7 (the `Dop`), built with
-+//! the `StructSpec` compound-file builder.
++/// The top, left, bottom or right border of `b`, in the order DOC files name them.
++fn border_side(b: &mut Borders, side: usize) -> Option<&mut Border> {
++    match side {
++        0 => b.top.as_mut(),
++        1 => b.left.as_mut(),
++        2 => b.bottom.as_mut(),
++        _ => b.right.as_mut(),
++    }
++}
 +
-+use craft_wordmodel::para::{Anchor, FloatAlign};
-+use craft_wordmodel::{Document, Rgb, Settings};
-+
-+use super::{grpprl, one_section, sprm_cb, struct_doc};
-+use crate::read;
-+
-+/// `itcMac` cells between `edges` (twips), with no more to say of them.
-+fn def_table(edges: &[i16]) -> Vec<u8> {
-+    let cells = edges.len() - 1;
-+    let mut op = vec![cells as u8];
-+    op.extend(edges.iter().flat_map(|e| e.to_le_bytes()));
-+    op.extend(std::iter::repeat_n(0, 20 * cells));
-+    let mut out = 0xD608u16.to_le_bytes().to_vec();
-+    out.extend((op.len() as u16 + 1).to_le_bytes());
-+    out.extend(op);
++/// The borders in the `TC80`s of a `sprmTDefTable` operand, top, left, bottom and right
++/// (`Brc80MayBeNil`, [MS-DOC] §2.9.18). A side with no border type takes the table's border, and
++/// one with all its bits set draws none; cells that take all four from the table are left out.
++fn def_table_cell_borders(operand: &[u8]) -> Vec<(u8, Borders)> {
++    let itc = usize::from(operand.get(2).copied().unwrap_or(0));
++    let cells = operand.get(3 + (itc + 1) * 2..).unwrap_or(&[]).as_chunks::<TC80_LEN>().0;
++    let mut out = Vec::new();
++    for (i, tc) in cells.iter().take(itc.min(MAX_COLS)).enumerate() {
++        let b = |side: usize| tc.get(4 + side * 4..8 + side * 4).filter(|b| b.get(1) != Some(&0)).and_then(fmt::brc80);
++        let own = Borders { top: b(0), left: b(1), bottom: b(2), right: b(3), between: None, inside_v: None };
++        if own != Borders::default() {
++            out.push((i as u8, own));
++        }
++    }
 +    out
 +}
 +
-+/// A `Dop` that differs from Word's own in what the reader takes.
-+fn dop() -> Vec<u8> {
-+    let mut dop = vec![0u8; 544];
-+    dop[0] = 1; // even pages have their own headers
-+    dop[5] = 1 << 3; // capitals may be hyphenated
-+    dop[10..12].copy_from_slice(&567u16.to_le_bytes());
-+    dop[14..16].copy_from_slice(&360u16.to_le_bytes());
-+    dop[512] = 0b1100; // no HTML-style spacing, no line grid in tables
-+    dop
-+}
-+
-+fn sample() -> Document {
-+    let i = |v: i16| v.to_le_bytes();
-+    let shaded = [
-+        // Automatic space before, a style's keep with next turned off, and a 10% pattern.
-+        grpprl(&[(0xA413, &i(100)), (0x245B, &[1]), (0x2406, &[0]), (0x246D, &[1])]),
-+        sprm_cb(0xC64D, &[0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 3, 0]),
-+    ]
-+    .concat();
-+    // At the right margin, one twip down, with text around.
-+    let framed = grpprl(&[(0x261B, &[0x60]), (0x8418, &i(-8)), (0x8419, &i(1)), (0x2423, &[2])]);
-+    let in_cell = grpprl(&[(0x2416, &[1]), (0x6649, &1i32.to_le_bytes()), (0x261B, &[0x60]), (0x8419, &i(181))]);
-+    let row = [
-+        grpprl(&[(0x2416, &[1]), (0x2417, &[1]), (0x6649, &1i32.to_le_bytes()), (0x9601, &i(-108)), (0x9602, &i(108))]),
-+        def_table(&[-216, 2784, 5784]),
-+        grpprl(&[(0x360D, &[0x60]), (0x940E, &i(-4)), (0x940F, &i(181)), (0x9410, &i(180)), (0x941E, &i(180))]),
-+        // The first cell's left margin, 10 pt.
-+        sprm_cb(0xD632, &[0, 1, 2, 3, 200, 0]),
-+    ]
-+    .concat();
-+    let section = [grpprl(&[(0x500B, &i(1)), (0x900C, &i(400))]), sprm_cb(0xD234, &[0, 0, 255, 0, 8, 1, 24, 0])].concat();
-+    let mut spec = one_section(
-+        "Shaded\rNumber\rone\r\u{7}\u{7}\u{7}\u{C}\rEnd\r",
-+        section,
-+        vec![(0, 0, shaded), (7, 0, framed), (14, 0, in_cell), (20, 0, row), (21, 0, Vec::new())],
-+    );
-+    // Welsh, and text not to be checked.
-+    spec.chpx_runs = vec![
-+        (
-+            0,
-+            [
-+                grpprl(&[(0x486D, &0x0400u16.to_le_bytes()), (0x4873, &0x0452u16.to_le_bytes()), (0x0875, &[1])]),
-+                sprm_cb(0xCA71, &[0, 0, 0, 0xFF, 1, 2, 3, 0, 0, 0]),
-+            ]
-+            .concat(),
-+        ),
-+        (7, Vec::new()),
-+    ];
-+    spec.extra_pairs = vec![(31, dop())];
-+    read(&struct_doc(&spec)).expect("original DOC opens")
-+}
-+
-+#[test]
-+fn paragraphs_keep_their_shading_language_spacing_and_frame() {
-+    let doc = sample();
-+    let p = doc.body[0].as_para().unwrap();
-+    assert_eq!(p.props.shading, Some(Rgb(229, 229, 229)));
-+    assert_eq!((p.props.space_before_auto, p.props.keep_next, p.props.contextual_spacing), (Some(true), Some(false), Some(true)));
-+    let run = &p.runs[0].props;
-+    assert_eq!((run.lang.as_deref(), run.no_proof, run.shading), (Some("cy-GB"), Some(true), Some(Rgb(1, 2, 3))));
-+    let frame = doc.body[1].as_para().unwrap().props.frame.clone().expect("in a frame");
-+    assert_eq!((frame.h_anchor.as_str(), frame.v_anchor.as_str(), frame.wrap.as_str()), ("margin", "text", "around"));
-+    assert_eq!((frame.x_align.as_deref(), frame.y, frame.y_align), (Some("right"), 0.0, None));
-+}
-+
-+#[test]
-+fn a_table_keeps_its_place_its_margins_and_its_empty_lines() {
-+    let doc = sample();
-+    let t = doc.body[2].as_table().unwrap();
-+    // `sprmTDxaLeft` places the first cell's text, half the gap in from its edge.
-+    let edge = -108.0 / 20.0 - 5.4;
-+    assert_eq!(t.props.indent, Some(edge + 10.0));
-+    assert_eq!(t.props.cell_margins, Some([0.0, 5.4, 0.0, 5.4]));
-+    assert_eq!(t.rows[0].cells[0].props.partial_margins, Some([None, Some(10.0), None, None]));
-+    let float = t.props.float.expect("it floats");
-+    assert_eq!((float.h_rel, float.v_rel, float.h_align, float.y), (Anchor::Margin, Anchor::Paragraph, Some(FloatAlign::Center), 9.0));
-+    assert_eq!(float.dist, [9.0, 0.0, 9.0, 0.0]);
-+    // The cell mark ends an empty paragraph below "one"; the paragraphs aren't in frames too.
-+    assert_eq!(t.rows[0].cells.iter().map(|c| c.blocks.len()).collect::<Vec<_>>(), [2, 1]);
-+    assert!(t.rows[0].cells[0].blocks.iter().all(|b| b.as_para().unwrap().props.frame.is_none()));
-+}
-+
-+#[test]
-+fn a_section_keeps_its_columns_and_borders() {
-+    let s = sample().last_section;
-+    assert_eq!((s.columns.count, s.columns.space), (2, 20.0));
-+    let borders = s.page_borders.expect("a border");
-+    assert_eq!(borders.top.map(|b| (b.color, b.space)), Some((Some(Rgb(0, 0, 255)), 24.0)));
-+    assert_eq!(borders.left, None);
-+}
-+
-+#[test]
-+fn the_documents_settings_are_read() {
-+    let s = sample().settings;
-+    assert!(s.even_odd_headers && s.sum_paragraph_spacing && s.split_page_break_mark && s.hyphenate_caps);
-+    assert!(!s.mirror_margins && !s.track_changes && !s.auto_hyphenation && !s.adjust_line_height_in_table);
-+    assert_eq!(s.default_tab, 567.0 / 20.0);
-+    // One cut short says nothing.
-+    let mut untouched = Settings::default();
-+    crate::dop::read(&dop()[..40], &mut untouched);
-+    assert_eq!(untouched.default_tab, Settings::default().default_tab);
-+    assert!(!untouched.even_odd_headers);
-+}
-+
-+/// A table inside another's cell is a table there, with the paragraph after it in the cell.
-+#[test]
-+fn a_table_inside_a_cell_stays_a_table() {
-+    let at = |depth: i32, more: &[(u16, &[u8])]| [grpprl(&[(0x2416, &[1]), (0x6649, &depth.to_le_bytes())]), grpprl(more)].concat();
-+    let inner_end = [at(2, &[(0x244B, &[1]), (0x244C, &[1])]), def_table(&[0, 1000, 2000])].concat();
-+    let outer_end = [at(1, &[(0x2417, &[1])]), def_table(&[0, 4000])].concat();
-+    let spec = one_section(
-+        "Above\ra\rb\r\rBelow\u{7}\u{7}End\r",
-+        Vec::new(),
-+        vec![(0, 0, at(1, &[])), (6, 0, at(2, &[(0x244B, &[1])])), (10, 0, inner_end), (11, 0, at(1, &[])), (17, 0, outer_end), (18, 0, Vec::new())],
-+    );
-+    let doc = read(&struct_doc(&spec)).expect("opens");
-+    assert_eq!(doc.body.len(), 2, "a table and the text after it");
-+    let outer = doc.body[0].as_table().unwrap();
-+    assert_eq!((outer.rows.len(), outer.rows[0].cells.len()), (1, 1));
-+    let cell = &outer.rows[0].cells[0].blocks;
-+    let text = |b: &craft_wordmodel::Block| b.as_para().map(|p| p.text.clone());
-+    assert_eq!((text(&cell[0]).as_deref(), text(&cell[2]).as_deref()), (Some("Above"), Some("Below")));
-+    let inner = cell[1].as_table().unwrap();
-+    assert_eq!(inner.rows.len(), 1);
-+    assert_eq!(inner.rows[0].cells.iter().map(|c| text(&c.blocks[0]).unwrap()).collect::<Vec<_>>(), ["a", "b"]);
-+}
-+
-+/// Word splits a row that only has Word 97's mark not to.
-+#[test]
-+fn only_the_current_mark_keeps_a_row_whole() {
-+    let cant_split = |marks: &[(u16, &[u8])]| crate::table::decode(&grpprl(marks)).cant_split;
-+    assert!(!cant_split(&[(0x3403, &[1])]));
-+    assert!(cant_split(&[(0x3403, &[1]), (0x3466, &[1])]));
-+}
-diff --git a/craft-doc-binary/src/write/tables.rs b/craft-doc-binary/src/write/tables.rs
-index 43476b1..641918c 100644
---- a/craft-doc-binary/src/write/tables.rs
-+++ b/craft-doc-binary/src/write/tables.rs
-@@ -51,7 +51,8 @@ pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<B
-     }
-     let gap = tp.cell_margins.map_or(DEFAULT_GAP, |m| m[1]).clamp(0.0, 100.0);
-     g.i16(T_DXA_GAP_HALF, twips(gap));
--    let indent = tp.indent.unwrap_or(0.0);
-+    // These files open as Word 2003's, whose indent places the first cell's text.
-+    let indent = tp.indent.unwrap_or(0.0) - gap;
-     g.i16(T_DXA_LEFT, twips(indent + gap));
-     if let Some(m) = tp.cell_margins {
-         // CSSAOperand: itcFirst, itcLim, grfbrc (top 1, left 2, bottom 4, right 8), ftsWidth
-diff --git a/craft-docx/src/read/meta.rs b/craft-docx/src/read/meta.rs
-index 472f77c..4fb2aab 100644
---- a/craft-docx/src/read/meta.rs
-+++ b/craft-docx/src/read/meta.rs
-@@ -52,6 +52,7 @@ impl Reader<'_> {
-                     }
-                     s.sum_paragraph_spacing = k.children("w:doNotUseHTMLParagraphAutoSpacing").any(on_off);
-                     s.do_not_expand_shift_return = k.children("w:doNotExpandShiftReturn").any(on_off);
-+                    s.split_page_break_mark = k.children("w:splitPgBreakAndParaMark").any(on_off);
-                     s.adjust_line_height_in_table = k.children("w:adjustLineHeightInTable").any(on_off);
-                 }
-                 "w:trackRevisions" => s.track_changes = on_off(k),
-@@ -189,7 +190,8 @@ impl Reader<'_> {
-         let Some(path) = root_rels.by_type(crate::read::rt::APP).filter(|x| !x.external).map(|x| x.target.clone()) else { return false };
-         let Ok(Some(root)) = self.xml(&path) else { return false };
-         let value = |name: &str| root.els().find(|e| e.local() == name).map(|e| e.text());
--        value("Application").is_some_and(|a| a.starts_with("Microsoft ")) && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
-+        value("Application").is_some_and(|a| a.starts_with("Microsoft "))
-+            && value("Words").is_some_and(|w| w.trim().parse::<u32>().is_ok_and(|n| n > 0))
-     }
- 
-     /// The extended properties a save carries over ([`crate::package::APP_KEPT_PROPS`]).
-diff --git a/craft-docx/src/write/settings.rs b/craft-docx/src/write/settings.rs
-index 4731f4e..8a6c313 100644
---- a/craft-docx/src/write/settings.rs
-+++ b/craft-docx/src/write/settings.rs
-@@ -157,6 +157,7 @@ fn write_compatibility_settings(w: &mut W, doc: &Document) {
-         || doc.settings.adjust_line_height_in_table
-         || doc.settings.sum_paragraph_spacing
-         || doc.settings.allow_space_of_same_style_in_table
-+        || doc.settings.split_page_break_mark
-         || doc.settings.compat_mode.is_some();
-     if !has_compat {
-         return;
-@@ -175,6 +176,9 @@ fn write_compatibility_settings(w: &mut W, doc: &Document) {
-     if doc.settings.allow_space_of_same_style_in_table {
-         w.empty("w:allowSpaceOfSameStyleInTable", &[]);
-     }
-+    if doc.settings.split_page_break_mark {
-+        w.empty("w:splitPgBreakAndParaMark", &[]);
++/// Apply `sprmTSetBrc80` or `sprmTSetBrc`: cb, the first cell and the one after the last, the
++/// sides (1 top, 2 left, 4 bottom, 8 right), and their border.
++fn set_cell_borders(cells: &mut Vec<(u8, Borders)>, prl: &Prl) {
++    let [_, first, lim, sides, brc @ ..] = prl.operand else { return };
++    let border = if prl.op == T_SET_BRC { brc.first_chunk::<8>().map(fmt::brc_full) } else { fmt::brc80(brc) };
++    let Some(border) = border else { return };
++    for c in *first..(*lim).min(MAX_COLS as u8) {
++        let mut own = cells.iter().find(|(k, _)| *k == c).map_or_else(Borders::default, |(_, b)| *b);
++        for (bit, slot) in [(1, &mut own.top), (2, &mut own.left), (4, &mut own.bottom), (8, &mut own.right)] {
++            if sides & bit != 0 {
++                *slot = Some(border);
++            }
++        }
++        set(cells, c, own);
 +    }
-     if let Some(mode) = doc.settings.compat_mode {
-         let mode = mode.clamp(11, 15).to_string();
-         w.empty("w:compatSetting", &[("w:name", "compatibilityMode"), ("w:uri", "http://schemas.microsoft.com/office/word"), ("w:val", &mode)]);
-diff --git a/craft-docx/src/write/settings_merge.rs b/craft-docx/src/write/settings_merge.rs
-index 17b061d..fb5c666 100644
---- a/craft-docx/src/write/settings_merge.rs
-+++ b/craft-docx/src/write/settings_merge.rs
-@@ -234,8 +234,13 @@ fn children(xml: &str, root: &str) -> Option<(usize, usize, Vec<Child>)> {
++}
++
+ fn u16_of(p: &Prl) -> Option<u16> {
+     match p.operand {
+         [b0, b1, ..] => Some(u16::from_le_bytes([*b0, *b1])),
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -1344,6 +1344,31 @@
+     }
  }
  
- /// The `w:compat` switches the model writes (`super::settings`).
--const OWNED_COMPAT_SWITCHES: &[&str] =
--    &["w:doNotExpandShiftReturn", "w:adjustLineHeightInTable", "w:doNotUseHTMLParagraphAutoSpacing", "w:allowSpaceOfSameStyleInTable"];
-+const OWNED_COMPAT_SWITCHES: &[&str] = &[
-+    "w:doNotExpandShiftReturn",
-+    "w:adjustLineHeightInTable",
-+    "w:doNotUseHTMLParagraphAutoSpacing",
-+    "w:allowSpaceOfSameStyleInTable",
-+    "w:splitPgBreakAndParaMark",
-+];
++/// The borders of single cells, as Word writes them: in the TC80s, where a side without a type
++/// follows the table and one with all its bits set has no line, in the colours that come after, and
++/// in `sprmTSetBrc`, whose "no border" keeps some bits clear (the bytes of a real file).
++#[test]
++fn cells_keep_their_own_borders() {
++    let mut papx = t_def_table_tcgrf(&[0, 1000, 2000, 3000], &[0, 0, 0]);
++    // The first TC80 starts after the opcode, cb, itcMac and four edges; its borders 4 bytes on.
++    let at = 2 + 2 + 1 + 8 + 4;
++    papx[at..at + 8].copy_from_slice(&[12, 1, 6, 0, 0xFF, 0xFF, 0xFF, 0xFF]);
++    papx.extend_from_slice(&[0x1A, 0xD6, 4, 0xC0, 0x10, 0x20, 0]);
++    papx.extend_from_slice(&[0x2F, 0xD6, 11, 1, 3, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0xFF]);
++    papx.extend_from_slice(&[0x2F, 0xD6, 11, 1, 2, 0x0C, 0, 0, 0, 0xFF, 4, 1, 0, 0]);
++    let row = crate::table::decode(&papx);
++    let first = row.borders_of(0).expect("the first cell's");
++    assert_eq!(first.top.map(|b| (b.style, b.width, b.color)), Some((craft_wordmodel::props::BorderStyle::Single, 1.5, Some(craft_wordmodel::Rgb(0xC0, 0x10, 0x20)))));
++    assert!(first.left.is_some_and(|b| !b.is_drawn()), "{first:?}");
++    assert_eq!((first.bottom, first.right), (None, None));
++    let second = row.borders_of(1).expect("the second cell's");
++    assert!(second.top.is_some_and(|b| !b.is_drawn()), "{second:?}");
++    assert_eq!(second.right.map(|b| (b.width, b.color)), Some((0.5, None)));
++    assert_eq!(second.bottom, second.right);
++    assert_eq!(second.left, None);
++    assert!(row.borders_of(2).expect("the third cell's").top.is_some_and(|b| !b.is_drawn()));
++}
++
+ /// TC80s are read only as far as the operand holds whole ones: a cut-off TC80 and the cells
+ /// after it get nothing, and a `sprmTDefTable` with edges only (as the Word 6.0/95 translation
+ /// writes) keeps every cell as it was.
+@@ -2030,9 +2055,11 @@
  
- /// CT_Compat's sequence (ECMA-376 §17.15.3.9), for placing inserted switches.
- const CT_COMPAT_ORDER: &[&str] = &[
-diff --git a/craft-wordmodel/src/settings.rs b/craft-wordmodel/src/settings.rs
-index e09a312..60250ec 100644
---- a/craft-wordmodel/src/settings.rs
-+++ b/craft-wordmodel/src/settings.rs
-@@ -145,6 +145,10 @@ pub struct Settings {
-     /// natural spacing; by default Word stretches it to the margin like a wrapped line.
-     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-     pub do_not_expand_shift_return: bool,
-+    /// `w:splitPgBreakAndParaMark`: a paragraph mark right after a page break goes to the new page
-+    /// as an empty line, as in Word 2003 and earlier; later ones keep it with the break.
-+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-+    pub split_page_break_mark: bool,
-     /// `w:adjustLineHeightInTable`: the section's document grid sets the line pitch of text in
-     /// table cells too; without it, Word lays out cell text off the grid.
-     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-@@ -342,6 +346,7 @@ impl Default for Settings {
-             roman_fonts: Vec::new(),
-             sum_paragraph_spacing: false,
-             do_not_expand_shift_return: false,
-+            split_page_break_mark: false,
-             adjust_line_height_in_table: false,
-             allow_space_of_same_style_in_table: false,
-             grid_h: DEFAULT_GRID,
+ #[test]
+ fn list_numbering_parsed() {
+-    let levels: Vec<Vec<u8>> = (0..9)
++    let mut levels: Vec<Vec<u8>> = (0..9)
+         .map(|_| lvl(1, 0x00, &[0x0000, 0x002E], true)) // "%1." style, decimal
+         .collect();
++    // No number, and a bullet: both without a text.
++    (levels[1], levels[2]) = (lvl(1, 0xFF, &[], true), lvl(1, 0x17, &[], true));
+     let text = "one\rtwo\rplain\r";
+     let listed = |off: bool| {
+         if off { grpprl(&[(0x460B, &[0x00, 0x00])]) } else { [grpprl(&[(0x260A, &[0x00])]), grpprl(&[(0x460B, &[0x01, 0x00])])].concat() }
+@@ -2060,6 +2087,8 @@
+     assert_eq!(l0.indent, 36.0);
+     assert_eq!(l0.hanging, 18.0);
+     assert_eq!(l0.suffix, craft_wordmodel::numbering::LevelSuffix::Space);
++    let shown = |i| doc.numbering.level(1, i).map(|l| l.text.as_str());
++    assert_eq!((shown(1), shown(2)), (Some(""), Some("\u{2022}")));
+     // Paragraphs 1-2 are in the list, paragraph 3 is not.
+     let n = |i: usize| doc.body.get(i).and_then(|b| b.as_para()).and_then(|p| p.props.numbering);
+     assert_eq!(n(0), Some(craft_wordmodel::props::NumRef { num: 1, level: 0 }));
+@@ -2071,6 +2100,40 @@
+     assert_eq!(c.next_label(&doc.numbering, 1, 0).unwrap().0, "2.");
+ }
+ 
++/// What a style says of a list and of a frame holds in its paragraphs, which say only what
++/// differs; and a style whose name differs from Word's only in its capitals is another style.
++#[test]
++fn a_paragraph_takes_its_list_and_frame_from_its_style() {
++    let in_list = [grpprl(&[(0x260A, &[1])]), grpprl(&[(0x460B, &[1, 0])])].concat();
++    let framed = grpprl(&[(0x841A, &2000u16.to_le_bytes()), (0x261B, &[0x60]), (0x2423, &[2])]);
++    let styles = [
++        std_bytes(1, 0x0FFF, "Normal", &[], &[]),
++        std_bytes(1, 0, "Body text", &[], &[]),
++        std_bytes(1, 0, "Body Text", &[in_list, framed].concat(), &[]),
++    ];
++    let text = "a\rb\rc\rd\r";
++    let spec = StructSpec {
++        papx_entries: vec![
++            (0, 2, Vec::new()),
++            (2, 2, grpprl(&[(0x460B, &[0, 0]), (0x8419, &201u16.to_le_bytes())])),
++            (4, 2, grpprl(&[(0x260A, &[0]), (0x841A, &[0, 0]), (0x261B, &[0]), (0x2423, &[0])])),
++            (6, 1, Vec::new()),
++        ],
++        plf_lst: plf_lst(0x1000, false, &[(); 9].map(|()| lvl(1, 0x00, &[0x0000, 0x002E], true))),
++        plf_lfo: plf_lfo(0x1000),
++        extra_pairs: vec![(1, stsh_bytes(&styles))],
++        ..structured_spec(text, 8)
++    };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let paras: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).map(|p| doc.styles.resolve_para(&p.props)).collect();
++    let lists: Vec<_> = paras.iter().map(|p| p.numbering.map(|n| (n.num, n.level))).collect();
++    assert_eq!(lists, [Some((1, 1)), None, Some((1, 0)), None]);
++    let frames: Vec<_> = paras.iter().map(|p| p.frame.as_ref().map(|f| (f.w, f.y, f.wrap.as_str()))).collect();
++    assert_eq!(frames, [Some((Some(100.0), 0.0, "around")), Some((Some(100.0), 10.0, "around")), None, None]);
++    let names: Vec<_> = doc.styles.styles.iter().map(|s| s.name.as_str()).collect();
++    assert_eq!(names, ["Normal", "Body text", "Body Text"]);
++}
++
+ #[test]
+ fn more_than_the_list_cap_keeps_the_first_lists() {
+     // 2001 simple lists: the 2001st is dropped, the numbering of the others stays.
+@@ -3494,6 +3557,16 @@
+     }
+ }
+ 
++/// A solid pattern in the automatic colour is black, as `solid` is in a DOCX: Word's forms write
++/// white numbers and headings on it.
++#[test]
++fn a_solid_automatic_shading_is_black() {
++    let solid = [0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 1, 0];
++    for papx in [sprm_cb(0xD612, &solid), sprm_cb(0xD609, &[0x00, 0x04])] {
++        assert_eq!(crate::table::decode(&papx).shading_of(0), Some(craft_wordmodel::Rgb(0, 0, 0)), "{papx:02X?}");
++    }
++}
++
+ #[test]
+ fn hostile_table_shading_and_spans_are_safe() {
+     // SHD arrays longer than the row, odd lengths, empty ones; itcMac past 63; edges that
+@@ -3825,7 +3898,7 @@
+         instr: format!("HYPERLINK \"http://{target}\""),
+         sep: Some(result),
+         hide_from: None,
+-        anchor: craft_wordmodel::props::CharProps::default(),
++        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
+     };
+     let work = super::Work::new(u64::MAX);
+     super::finish_field(&mut super::ParaBuild::default(), f, &work);
+@@ -3845,7 +3918,7 @@
+         instr: format!("HYPERLINK \"{}\"", "u".repeat(100)),
+         sep: Some(result),
+         hide_from: None,
+-        anchor: craft_wordmodel::props::CharProps::default(),
++        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
+     };
+     let mut pb = super::ParaBuild::default();
+     let budget = super::Work::new(10_000);
+@@ -3985,7 +4058,7 @@
+     {
+         result.push(c, p);
+     }
+-    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default() };
++    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() };
+     let mut pb = super::ParaBuild::default();
+     super::finish_field(&mut pb, f, &super::Work::new(u64::MAX));
+     assert_eq!(pb.text, "a\u{e9}\u{20ac}bc");
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -121,7 +121,9 @@
+     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
+     assert_eq!(p0.text, "Pic\u{FFFC}!");
+     let Some(InlineObject::Image { media, w, h, alt, crop, float, .. }) = p0.objects.first() else { panic!("no image: {:?}", p0.objects) };
+-    assert_eq!((*w, *h), (54.0, 36.0)); // 72 pt less a quarter, × 36 pt
++    // The scale (100 %) is that of what is left, against the whole picture's 72 × 36 pt: where
++    // Word broke the pages of letters with a cropped signature.
++    assert_eq!((*w, *h), (72.0, 36.0));
+     assert_eq!(*crop, [0.25, 0.0, 0.0, 0.0]);
+     assert_eq!(alt, "Logo");
+     assert_eq!(float.wrap, Wrap::Inline);
+@@ -178,6 +180,30 @@
+     }
+ }
+ 
++/// A shape's own fBehindDocument says whether it is behind the text, whatever fBelowText its
++/// anchor has: Word can leave that one off, and a page's frame then hid the page's text.
++#[test]
++fn a_shape_says_itself_that_it_is_behind_the_text() {
++    for (own, below, wr, wrap, behind) in [
++        (Some(0x0020_0020), false, 3, Wrap::BehindText, false),
++        (Some(0x0020_0000), true, 3, Wrap::InFrontOfText, false),
++        (None, true, 3, Wrap::BehindText, false),
++        (Some(0x0020_0020), false, 1, Wrap::TopAndBottom, true),
++    ] {
++        let mut props = vec![(0x0181, 0x0000_00FF)];
++        props.extend(own.map(|b| (0x03BF, b)));
++        let art = art_content(&[], &[sp(&[fsp(1, 1025, 0xA00), fopt(&props, &[])])]);
++        let spas = plc(&[1, 3], &spa(1025, [1440, 720, 4320, 2160], spa_flags(2, 2, wr, below)));
++        let text = "A\u{8}B\r";
++        let ccp = text.chars().count() as u32;
++        let spec = StructSpec { text, extra_pairs: vec![(40, spas), (50, art)], ..structured_spec(text, ccp) };
++        let doc = read(&struct_doc(&spec)).expect("opens");
++        let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
++        let Some(InlineObject::Shape { float, .. }) = p0.objects.first() else { panic!("no shape: {:?}", p0.objects) };
++        assert_eq!((float.wrap, float.behind), (wrap, behind), "{own:?} {below} {wr}");
++    }
++}
++
+ #[test]
+ fn shapes_keep_kind_colours_wrap_and_text_box_text() {
+     // A red ellipse with a 2 pt blue outline behind the text, and an unfilled text box.
+@@ -684,6 +710,45 @@
+     assert_eq!(work.left, dib_len - 1);
+ }
+ 
++/// A shape filled with a gradient keeps it: its two colours (the second can be a shade of the
++/// first), or those it goes through.
++#[test]
++fn gradient_fills_are_read() {
++    use craft_wordmodel::fill::{Fill, GradientKind};
++    let props = |more: &[(u16, u32)]| {
++        let shape = sp(&[fsp(1, 1025, 0xA00), fopt(&[&[(0x0180, 7), (0x0181, 0x0000_00FF)], more].concat(), &[])]);
++        let (rec, _) = officeart::record(&shape).unwrap();
++        officeart::shape(rec.body, &mut 100).props
++    };
++    let stops = |p: &officeart::Props| match crate::drawing::fill(p) {
++        Some(Fill::Gradient(g)) => (g.stops.iter().map(|s| (s.pos, s.color)).collect::<Vec<_>>(), g.kind),
++        other => panic!("{other:?}"),
++    };
++    let red = Rgb(255, 0, 0);
++    let (colours, kind) = stops(&props(&[(0x0183, 0x00FF_0000), (0x018B, 90 << 16), (0x018C, 100)]));
++    assert_eq!((colours, kind), (vec![(0.0, red), (100.0, Rgb(0, 0, 255))], GradientKind::Linear { angle: 0.0, scaled: false }));
++    let (colours, _) = stops(&props(&[(0x0183, 0x1033_01F0)]));
++    assert_eq!(colours, [(0.0, Rgb(0x33, 0, 0)), (100.0, red)]);
++    let mut through = props(&[(0x018C, 100)]);
++    through.fill_shades = vec![(red, 0.0), (Rgb(0, 255, 0), 0.5), (red, 1.0)];
++    assert_eq!(stops(&through).0.get(1), Some(&(50.0, Rgb(0, 255, 0))));
++}
++
++/// The colour behind the pages is the background shape's, in files that say it shows on them.
++#[test]
++fn the_page_has_its_background_colour() {
++    let ground = sp(&[fsp(1, 1025, 0xC00), fopt(&[(0x0181, 0x00F1_E5DB)], &[])]);
++    let dg = container(0xF002, &[ground]);
++    let blob = [container(0xF000, &[]), vec![0], dg].concat();
++    for (len, last, colour) in [(600, 0x80, Some(Rgb(0xDB, 0xE5, 0xF1))), (600, 0, None), (544, 0x80, None)] {
++        let mut dop = vec![0u8; 600];
++        dop[598] = last;
++        dop.truncate(len);
++        let spec = StructSpec { text: "A\r", extra_pairs: vec![(31, dop), (50, blob.clone())], ..structured_spec("A\r", 2) };
++        assert_eq!(read(&struct_doc(&spec)).expect("opens").settings.page_color, colour, "{len} {last}");
++    }
++}
++
+ #[test]
+ fn what_is_left_out_is_counted() {
+     // A freeform, one with neither line nor fill, a rectangle with a shadow and a pattern, one
+--- a/craft-doc-binary/src/unread.rs
++++ b/craft-doc-binary/src/unread.rs
+@@ -45,7 +45,8 @@
+         }
+         if p.pib.is_none() && p.filled != Some(false) {
+             match p.fill_type {
+-                0 => {}
++                0 | 4..=8 => {}
++                3 if p.fill_pib.is_some() => {}
+                 1 => self.patterns += 1,
+                 _ => self.effects += 1,
+             }
+--- a/craft-doc-binary/src/write/grpprl.rs
++++ b/craft-doc-binary/src/write/grpprl.rs
+@@ -6,7 +6,7 @@
+ use craft_wordmodel::props::{
+     Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TextColor, Underline, VertAlign,
+ };
+-use craft_wordmodel::section::{NumFormat, PageVAlign, SectionProps, SectionStart};
++use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageVAlign, SectionProps, SectionStart};
+ 
+ /// A grpprl being built: Prls appended one by one.
+ #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+@@ -660,6 +660,13 @@
+ const S_DXA_COLUMNS: u16 = 0x900C;
+ const S_NFC_PGN: u16 = 0x300E;
+ const S_PGN_RESTART: u16 = 0x3011;
++const S_FPC: u16 = 0x303B;
++const S_RNC_FTN: u16 = 0x303C;
++const S_RNC_EDN: u16 = 0x303E;
++const S_N_FTN: u16 = 0x503F;
++const S_NFC_FTN: u16 = 0x5040;
++const S_N_EDN: u16 = 0x5041;
++const S_NFC_EDN: u16 = 0x5042;
+ const S_LNC: u16 = 0x3013;
+ const S_NLNN_MOD: u16 = 0x5015;
+ const S_DXA_LNN: u16 = 0x9016;
+@@ -680,6 +687,40 @@
+ const S_EVENLY_SPACED: u16 = 0x3005;
+ const S_BIDI: u16 = 0x3228;
+ 
++/// The place, numbers and number formats of a section's notes, where Word's aren't the default ones.
++pub(crate) fn notes(g: &mut Grpprl, foot: &NoteOptions, end: &NoteOptions) {
++    if foot.pos == NotePos::BeneathText {
++        g.u8(S_FPC, fpc(foot));
++    }
++    for (o, restart, first, format, usual) in
++        [(foot, S_RNC_FTN, S_N_FTN, S_NFC_FTN, NumFormat::Decimal), (end, S_RNC_EDN, S_N_EDN, S_NFC_EDN, NumFormat::LowerRoman)]
++    {
++        if rnc(o) != 0 {
++            g.u8(restart, rnc(o));
++        }
++        if o.num_start != 1 {
++            g.u16(first, o.num_start.min(0x3FFF) as u16);
++        }
++        if o.num_fmt != usual {
++            g.u16(format, u16::from(nfc(o.num_fmt)));
++        }
++    }
++}
++
++/// Where footnotes go (`fpc`).
++pub(crate) fn fpc(o: &NoteOptions) -> u8 {
++    if o.pos == NotePos::BeneathText { 2 } else { 1 }
++}
++
++/// Where the numbers of notes start again (`rnc`).
++pub(crate) fn rnc(o: &NoteOptions) -> u8 {
++    match o.num_restart {
++        NoteRestart::Continuous => 0,
++        NoteRestart::EachSect => 1,
++        NoteRestart::EachPage => 2,
++    }
++}
++
+ /// The SEPX grpprl of a section: every page property, so the section reads the same whatever
+ /// the reader's defaults.
+ pub(crate) fn sepx(s: &SectionProps) -> Grpprl {
+--- a/craft-doc-binary/src/write/mod.rs
++++ b/craft-doc-binary/src/write/mod.rs
+@@ -25,7 +25,7 @@
+ 
+ use craft_wordmodel::Document;
+ use craft_wordmodel::para::{NoteKind, Paragraph};
+-use craft_wordmodel::section::SectionProps;
++use craft_wordmodel::section::{NoteOptions, NotePos, SectionProps};
+ 
+ use crate::DocbinError;
+ use crate::fib::pair;
+@@ -119,7 +119,8 @@
+     for (_, s) in &sections {
+         pad_to(&mut word, 2);
+         sepx_at.push(word.len() as u32);
+-        let g = grpprl::sepx(s);
++        let mut g = grpprl::sepx(s);
++        grpprl::notes(&mut g, &doc.note_options(s, false), &doc.note_options(s, true));
+         word.extend_from_slice(&(g.len() as u16).to_le_bytes());
+         word.extend_from_slice(&g.0);
+     }
+@@ -383,15 +384,17 @@
+     v
+ }
+ 
+-/// A Dop97 ([MS-DOC] §2.7.4): footnotes at the bottom of the page, endnotes at the end of the
+-/// document, both numbered from 1; the default tab stop, hyphenation zone and the settings the
++/// A Dop97 ([MS-DOC] §2.7.4): the place and numbers of the notes, the default tab stop, hyphenation zone and the settings the
+ /// document carries; 100 % zoom.
+ fn dop(doc: &Document) -> Vec<u8> {
+     let s = &doc.settings;
+     let mut v = vec![0u8; DOP97_LEN];
+-    // fFacingPages (different odd and even headers), fpc = 1 (bottom of page).
+-    v[0] = u8::from(s.even_odd_headers) | (1 << 5);
+-    v[2..4].copy_from_slice(&(1u16 << 2).to_le_bytes()); // rncFtn 0, nFtn 1
++    let (foot, end) = (doc.note_options(&doc.last_section, false), doc.note_options(&doc.last_section, true));
++    // fFacingPages (different odd and even headers), fpc.
++    v[0] = u8::from(s.even_odd_headers) | grpprl::fpc(&foot) << 5;
++    // rnc and the first number, of the footnotes here and of the endnotes below.
++    let numbers = |o: &NoteOptions| (u16::from(grpprl::rnc(o)) | (o.num_start.min(0x3FFF) as u16) << 2).to_le_bytes();
++    v[2..4].copy_from_slice(&numbers(&foot));
+     let mut flags: u32 = 0;
+     if s.auto_hyphenation {
+         flags |= 1 << 12; // fAutoHyphen
+@@ -413,8 +416,10 @@
+     v[20..24].copy_from_slice(&dttm(&doc.core.created).to_le_bytes());
+     v[24..28].copy_from_slice(&dttm(&doc.core.modified).to_le_bytes());
+     v[32..34].copy_from_slice(&(doc.core.revision.clamp(1, u16::MAX as u32) as u16).to_le_bytes());
+-    v[52..54].copy_from_slice(&(1u16 << 2).to_le_bytes()); // rncEdn 0, nEdn 1
+-    v[54..56].copy_from_slice(&3u16.to_le_bytes()); // epc: end of document
++    v[52..54].copy_from_slice(&numbers(&end));
++    v[54..56].copy_from_slice(&(if end.pos == NotePos::SectEnd { 0u16 } else { 3 }).to_le_bytes()); // epc
++    v[492] = grpprl::nfc(foot.num_fmt);
++    v[494] = grpprl::nfc(end.num_fmt);
+     v[82..84].copy_from_slice(&((100u16 << 3) | (1 << 12)).to_le_bytes()); // pctWwdSaved, zkSaved
+     v
+ }
+--- a/craft-doc-binary/src/write/picture.rs
++++ b/craft-doc-binary/src/write/picture.rs
+@@ -141,7 +141,7 @@
+         }
+         let blip = Blip::of(bytes)?;
+         let [cl, ct, cr, cb] = crop.map(|c| if c.is_finite() { c.clamp(0.0, 0.99) } else { 0.0 });
+-        // The goal size is the uncropped picture's: the crop takes its share off it.
++        // The goal size is the uncropped picture's; the scale is what is shown of it against that.
+         let gw = (w.max(1.0) / (1.0 - cl - cr).max(0.01)).min(1584.0);
+         let gh = (h.max(1.0) / (1.0 - ct - cb).max(0.01)).min(1584.0);
+         let emu = |pt: f32| (pt * 12_700.0).round() as i32;
+@@ -201,8 +201,9 @@
+         // PICMID: dxaGoal, dyaGoal, mx, my (1000 = 100 %).
+         picf[28..30].copy_from_slice(&super::grpprl::twips(gw).to_le_bytes());
+         picf[30..32].copy_from_slice(&super::grpprl::twips(gh).to_le_bytes());
+-        picf[32..34].copy_from_slice(&1000u16.to_le_bytes());
+-        picf[34..36].copy_from_slice(&1000u16.to_le_bytes());
++        let scale = |shown: f32, goal: f32| ((shown / goal * 1000.0).round().clamp(1.0, 65_535.0) as u16).to_le_bytes();
++        picf[32..34].copy_from_slice(&scale(w.max(1.0), gw));
++        picf[34..36].copy_from_slice(&scale(h.max(1.0), gh));
+         self.data.extend_from_slice(&picf);
+         self.data.extend_from_slice(&sp);
+         self.data.extend_from_slice(&fbse);
+--- a/craft-doc-binary/src/write/story.rs
++++ b/craft-doc-binary/src/write/story.rs
+@@ -511,7 +511,6 @@
+     fn table(&mut self, t: &Table) {
+         let was = self.in_cell;
+         self.in_cell = true;
+-        let rows = t.rows.len();
+         let style_borders = t.props.style.as_deref().and_then(|s| self.look.doc.styles.get(s)).and_then(|s| s.table.as_ref()).and_then(|p| p.borders);
+         for (ri, row) in t.rows.iter().enumerate() {
+             // A row has at most 63 cells: the text of any past them goes in the last one.
+@@ -535,7 +534,7 @@
+                     self.paragraph(p, false, Some((mark, &in_table)));
+                 }
+             }
+-            let tapx = tables::row_end(t, ri, rows, style_borders);
++            let tapx = tables::row_end(t, ri, style_borders);
+             let mut extra = Grpprl::default();
+             grpprl::in_table(&mut extra, true);
+             extra.extend(&tapx);
+--- a/craft-doc-binary/src/write/tables.rs
++++ b/craft-doc-binary/src/write/tables.rs
+@@ -2,8 +2,8 @@
+ //! edges and per-cell borders (`sprmTDefTable`), the table's borders, alignment and indent, row
+ //! height and flags, and the cells' shading, widths, vertical merges and alignment.
+ 
+-use craft_wordmodel::props::{Align, Border, Borders, HeightRule, VAlign, VMerge};
+-use craft_wordmodel::table::Table;
++use craft_wordmodel::props::{Align, Border, Borders, CellSpacingKind, HeightRule, TextDirection, VAlign, VMerge};
++use craft_wordmodel::table::{Cell, Table};
+ 
+ use super::grpprl::{Grpprl, brc, brc80, shd, twips};
+ 
+@@ -19,20 +19,22 @@
+ const T_DEF_TABLE: u16 = 0xD608;
+ const T_DEF_TABLE_SHD: [u16; 3] = [0xD612, 0xD616, 0xD60C];
+ const T_TABLE_BORDERS: u16 = 0xD613;
++const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
+ const T_TABLE_WIDTH: u16 = 0xF614;
+ const T_VERT_MERGE: u16 = 0xD62B;
+ const T_VERT_ALIGN: u16 = 0xD62C;
+ const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
+ const T_CELL_WIDTH: u16 = 0xD635;
++const T_CELL_SPACING: u16 = 0xD633;
+ 
+ /// Most cells a row holds (`itcMac` MUST be at most 63).
+ pub(crate) const MAX_CELLS: usize = 63;
+ /// Word's default space left of a cell's text (5.4 pt), when the table doesn't say.
+ const DEFAULT_GAP: f32 = 5.4;
+ 
+-/// The TAPX sprms of row `ri` of `t` (of `rows`), for its row-end mark; `style_borders` are
++/// The TAPX sprms of row `ri` of `t`, for its row-end mark; `style_borders` are
+ /// the borders of the table's style, for a table without its own.
+-pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<Borders>) -> Grpprl {
++pub(crate) fn row_end(t: &Table, ri: usize, style_borders: Option<Borders>) -> Grpprl {
+     let mut g = Grpprl::default();
+     let Some(row) = t.rows.get(ri) else { return g };
+     let cells = &row.cells.get(..row.cells.len().min(MAX_CELLS)).unwrap_or(&[]);
+@@ -64,6 +66,11 @@
+             g.var(T_CELL_PADDING_DEFAULT, &op);
+         }
+     }
++    if let Some(space) = tp.cell_spacing.filter(|s| s.kind == CellSpacingKind::Dxa) {
++        let mut op = vec![0, 1, 0x0F, 3];
++        op.extend_from_slice(&u16::try_from(space.width).unwrap_or(u16::MAX).to_le_bytes());
++        g.var(T_CELL_SPACING, &op);
++    }
+     if let Some(pct) = tp.width_pct {
+         // ftsWidth 2: fiftieths of a percent.
+         let mut op = vec![2u8];
+@@ -88,8 +95,9 @@
+         g.u8(T_CANT_SPLIT, 1);
+     }
+ 
+-    // The table's borders: its own, else its style's.
+-    let borders = tp.borders.or(style_borders).unwrap_or_default();
++    // The row's borders: its own, else the table's, else its style's.
++    let own = row.props.exceptions.as_ref().and_then(|x| x.borders);
++    let borders = own.or(tp.borders).or(style_borders).unwrap_or_default();
+     let six = [borders.top, borders.left, borders.bottom, borders.right, borders.between, borders.inside_v];
+     let mut b80 = Vec::with_capacity(24);
+     let mut b = Vec::with_capacity(48);
+@@ -124,14 +132,19 @@
+         }
+         grf |= valign_bits(cell.props.valign) << 7;
+         grf |= 3 << 9; // ftsWidth: twips
+-        if cell.props.no_wrap {
+-            grf |= 1 << 13;
++        grf |= match cell.props.text_direction {
++            TextDirection::Horizontal => 0,
++            TextDirection::Down | TextDirection::DownLeftToRight => 1 << 2,
++            TextDirection::Up => 3 << 2,
++        };
++        for (on, bit) in [(cell.props.fit_text == Some(true), 12), (cell.props.no_wrap, 13), (cell.props.hide_mark, 14)] {
++            grf |= u16::from(on) << bit;
+         }
+         body.extend_from_slice(&grf.to_le_bytes());
+         body.extend_from_slice(&(twips(widths.get(ci).copied().unwrap_or(0.0)) as u16).to_le_bytes());
+-        let cb = cell_borders(&borders, cell.props.borders.as_ref(), ri, rows, ci, n);
+-        for side in [cb.top, cb.left, cb.bottom, cb.right] {
+-            body.extend_from_slice(&side.as_ref().map_or([0; 4], brc80));
++        // No border type takes the table's border; all bits set draw none over it.
++        for side in cell_sides(cell) {
++            body.extend_from_slice(&side.as_ref().map_or([0; 4], |b| if b.is_drawn() { brc80(b) } else { [0xFF; 4] }));
+         }
+     }
+     let cb = u16::try_from(body.len() + 1).unwrap_or(u16::MAX);
+@@ -139,6 +152,17 @@
+     op.extend_from_slice(&body);
+     g.raw(T_DEF_TABLE, &op);
+ 
++    // The full colours of those borders, after the palette ones above.
++    if cells.iter().any(|c| cell_sides(c).iter().any(Option::is_some)) {
++        for (side, op) in T_BRC_CV.iter().enumerate() {
++            let colors = cells.iter().flat_map(|c| {
++                let color = cell_sides(c).get(side).copied().flatten().and_then(|b| b.color);
++                color.map_or([0, 0, 0, 0xFF], |c| [c.0, c.1, c.2, 0])
++            });
++            g.var(*op, &colors.collect::<Vec<u8>>());
++        }
++    }
++
+     // Cell shading, in three arrays of up to 22 cells each.
+     if cells.iter().any(|c| c.props.shading.is_some()) || tp.shading.is_some() {
+         for (k, op) in T_DEF_TABLE_SHD.iter().enumerate() {
+@@ -209,17 +233,8 @@
+     out
+ }
+ 
+-/// The borders cell `ci` of `n` in row `ri` of `rows` shows: the table's outer borders on the
+-/// table's edges, its inside ones between cells, the cell's own over both.
+-fn cell_borders(table: &Borders, own: Option<&Borders>, ri: usize, rows: usize, ci: usize, n: usize) -> Borders {
+-    let pick = |own: Option<Border>, edge: bool, outer: Option<Border>, inner: Option<Border>| own.or(if edge { outer } else { inner });
+-    let own = own.copied().unwrap_or_default();
+-    Borders {
+-        top: pick(own.top, ri == 0, table.top, table.between),
+-        bottom: pick(own.bottom, ri + 1 == rows, table.bottom, table.between),
+-        left: pick(own.left, ci == 0, table.left, table.inside_v),
+-        right: pick(own.right, ci + 1 == n, table.right, table.inside_v),
+-        between: None,
+-        inside_v: None,
+-    }
++/// The borders a cell has of its own: top, left, bottom and right, as DOC files order them.
++fn cell_sides(cell: &Cell) -> [Option<Border>; 4] {
++    let own = cell.props.borders.unwrap_or_default();
++    [own.top, own.left, own.bottom, own.right]
+ }
+--- a/craft-doc-binary/src/write/tests.rs
++++ b/craft-doc-binary/src/write/tests.rs
+@@ -5,7 +5,7 @@
+ 
+ use craft_wordmodel::para::{InlineObject, NoteKind, Paragraph};
+ use craft_wordmodel::props::*;
+-use craft_wordmodel::section::{Columns, SectionProps, SectionStart};
++use craft_wordmodel::section::{Columns, NotePos, NoteProps, NoteRestart, NumFormat, SectionProps, SectionStart};
+ use craft_wordmodel::table::{Cell, Row, Table};
+ use craft_wordmodel::{Block, Document, PartKind, para_block};
+ 
+@@ -215,6 +215,78 @@
+     assert_eq!(texts(&r), vec!["Before", "After"]);
+ }
+ 
++/// The borders a cell has of its own, a side it takes off the table's and a row without the table's
++/// borders all come back; the sides that follow the table stay unsaid.
++#[test]
++fn cell_and_row_borders_round_trip() {
++    let red = Border { color: Some(craft_wordmodel::Rgb(0xC0, 0x10, 0x20)), ..Border::single(1.5) };
++    let mut a = cell("A1");
++    a.props.borders = Some(Borders { top: Some(red), left: Some(Border::default()), ..Default::default() });
++    let plain = Borders::all(Border::default());
++    let row = |cells: Vec<Cell>| Row { props: RowProps::default(), cells, controls: Default::default() };
++    let mut bare = row(vec![cell("A3"), cell("B3")]);
++    bare.props.exceptions = Some(Box::new(TableProps { borders: Some(plain), ..Default::default() }));
++    let t = Table {
++        props: TableProps { borders: Some(Borders::all(Border::single(0.5))), ..Default::default() },
++        grid: vec![100.0, 100.0],
++        rows: vec![row(vec![a, cell("B1")]), row(vec![cell("A2"), cell("B2")]), bare],
++        controls: Default::default(),
++    };
++    let mut d = Document::new();
++    d.body = vec![Arc::new(Block::Table(t)), para_block(para("After"))];
++    let r = round(&d);
++    let t = r.body[0].as_table().expect("a table");
++    let own = t.rows[0].cells[0].props.borders.expect("its own borders");
++    assert_eq!(own.top, Some(red));
++    assert!(own.left.is_some_and(|b| !b.is_drawn()), "{own:?}");
++    assert_eq!((own.bottom, own.right), (None, None), "the other sides follow the table");
++    assert_eq!(t.rows[1].cells[0].props.borders, None);
++    assert!(t.rows[1].props.exceptions.is_none());
++    let bare = t.rows[2].props.exceptions.as_ref().and_then(|x| x.borders).expect("the row's own borders");
++    assert!(!bare.any_drawn(), "{bare:?}");
++}
++
++/// Where notes go, how they are numbered and where they start again, of the document and of a
++/// section.
++#[test]
++fn note_options_round_trip() {
++    let note = |pos, num_fmt, num_start, num_restart| NoteProps { pos, num_fmt, num_start, num_restart };
++    let mut d = Document::new();
++    d.settings.endnote_format = NumFormat::Decimal;
++    d.settings.endnote_pr = note(Some(NotePos::SectEnd), None, Some(4), None);
++    let mut first = para("one");
++    first.section = Some(Box::new(SectionProps {
++        footnote_pr: note(Some(NotePos::BeneathText), Some(NumFormat::UpperLetter), None, Some(NoteRestart::EachPage)),
++        ..Default::default()
++    }));
++    d.body = vec![para_block(first), para_block(para("two"))];
++    let r = round(&d);
++    let options = |d: &Document| -> Vec<_> { d.sections().iter().map(|(_, s)| (d.note_options(s, false), d.note_options(s, true))).collect() };
++    assert_eq!(options(&r), options(&d));
++    assert_ne!(options(&d)[0].0, options(&d)[1].0);
++    let plain = round(&doc_of(vec![para("plain")]));
++    assert_eq!(options(&plain), options(&Document::new()));
++}
++
++/// Turned and fitted text, a cell in one line, a hidden mark and the space between cells.
++#[test]
++fn cell_looks_and_spacing_round_trip() {
++    let mut up = cell("up");
++    (up.props.text_direction, up.props.hide_mark) = (TextDirection::Up, true);
++    let mut down = cell("down");
++    (down.props.text_direction, down.props.no_wrap, down.props.fit_text) = (TextDirection::Down, true, Some(true));
++    let mut t = table_of(vec![100.0, 100.0, 100.0], vec![vec![up, down, cell("plain")]]);
++    let spacing = CellSpacing { width: 15, kind: CellSpacingKind::Dxa };
++    t.props.cell_spacing = Some(spacing);
++    let mut d = Document::new();
++    d.body = vec![Arc::new(Block::Table(t)), para_block(para("After"))];
++    let r = round(&d);
++    let t = r.body[0].as_table().expect("a table");
++    assert_eq!(t.props.cell_spacing, Some(spacing));
++    let looks: Vec<_> = t.rows[0].cells.iter().map(|c| (c.props.text_direction, c.props.hide_mark, c.props.no_wrap, c.props.fit_text)).collect();
++    assert_eq!(looks, [(TextDirection::Up, true, false, None), (TextDirection::Down, false, true, Some(true)), (TextDirection::Horizontal, false, false, None)]);
++}
++
+ #[test]
+ fn sections_headers_and_footers_round_trip() {
+     let mut d = Document::new();
+@@ -254,13 +326,14 @@
+     let f = d.add_part(PartKind::Footnote, vec![para_block(para("The footnote."))]);
+     let e = d.add_part(PartKind::Endnote, vec![para_block(para("The endnote."))]);
+     let mut p = para("Text.");
+-    p.insert_object(5, InlineObject::NoteRef { kind: NoteKind::Footnote, id: f, custom: String::new() }, &CharProps::default()).unwrap();
++    p.insert_object(5, InlineObject::NoteRef { kind: NoteKind::Footnote, id: f, custom: String::new() }, &CharProps { size: Some(8.0), ..Default::default() }).unwrap();
+     let end = p.text.len();
+     p.insert_object(end, InlineObject::NoteRef { kind: NoteKind::Endnote, id: e, custom: String::new() }, &CharProps::default()).unwrap();
+     d.body = vec![para_block(p), para_block(para("After."))];
+     let r = round(&d);
+     assert_eq!(texts(&r)[1], "After.");
+     let q = r.body[0].as_para().unwrap();
++    assert_eq!(q.props_of_char(5).size, Some(8.0), "the mark keeps its size");
+     let notes: Vec<(NoteKind, String)> = q
+         .objects
+         .iter()
+@@ -272,6 +345,12 @@
+         })
+         .collect();
+     assert_eq!(notes, vec![(NoteKind::Footnote, "The footnote.".to_string()), (NoteKind::Endnote, "The endnote.".to_string())]);
++    assert_eq!(r.parts.len(), 2, "the end of the references is not another note");
++    // Each note's text starts with its own number, a reference to the note itself.
++    for (id, part) in &r.parts {
++        let objects = &part.blocks[0].as_para().unwrap().objects;
++        assert!(matches!(&objects[..], [InlineObject::NoteRef { id: own, .. }] if own == id), "{objects:?}");
++    }
+ }
+ 
+ #[test]
+@@ -319,7 +398,7 @@
+             h: 72.0,
+             alt: "A green bar".into(),
+             float: Default::default(),
+-            crop: [0.0; 4],
++            crop: [0.25, 0.0, 0.0, 0.5],
+             ole: None,
+             fx: Default::default(),
+         },
+@@ -329,8 +408,9 @@
+     d.body = vec![para_block(p)];
+     let r = round(&d);
+     let q = r.body[0].as_para().unwrap();
+-    let Some(InlineObject::Image { media, w, h, alt, .. }) = q.objects.first() else { panic!("no picture: {:?}", q.objects) };
++    let Some(InlineObject::Image { media, w, h, alt, crop, .. }) = q.objects.first() else { panic!("no picture: {:?}", q.objects) };
+     assert!((w - 144.0).abs() < 0.1 && (h - 72.0).abs() < 0.1, "{w}×{h}");
++    assert_eq!(*crop, [0.25, 0.0, 0.0, 0.5]);
+     assert_eq!(alt, "A green bar");
+     assert_eq!(r.media.get(media).map(|m| m.as_slice()), Some(bytes.as_slice()));
+ }
+@@ -488,7 +568,6 @@
+ }
+ 
+ #[test]
+-#[ignore = "the reader pairs bookmark ends through FBKF.ibkl once craft-libs#1817 is in"]
+ fn overlapping_bookmarks_keep_their_ends() {
+     // Outer starts first and ends last; inner ends before it: the ends sort apart from the starts.
+     let mut p = para("abcdef");
+@@ -516,7 +595,6 @@
+ /// `sprmCIss`, a raised or lowered position as `sprmCHpsPos`, character spacing as
+ /// `sprmCDxaSpace`. The reader reads `sprmCIss` and `sprmCHpsPos` once craft-libs#2920 is in.
+ #[test]
+-#[ignore = "the reader reads sprmCIss and sprmCHpsPos once craft-libs#2920 is in"]
+ fn position_and_spacing_round_trip() {
+     let mut p = para("sup sub up sp");
+     p.format(0, 3, &|c| c.vert_align = Some(VertAlign::Superscript)).unwrap();
+@@ -564,10 +642,8 @@
+     assert_eq!(q.props_at(5).underline, Some(Underline::DashHeavy), "{:?}", q.props_at(5).underline);
+ }
+ 
+-/// Double strikethrough, emboss and the double-wave underline. The reader reads them once
+-/// craft-libs#1969 is fixed.
++/// Double strikethrough, emboss and the double-wave underline.
+ #[test]
+-#[ignore = "the reader reads sprmCFDStrike, sprmCFEmboss and Kul 0x2B once craft-libs#1969 is fixed"]
+ fn character_effects_round_trip() {
+     let mut p = para("dbl emb");
+     p.format(0, 3, &|c| c.double_strike = Some(true)).unwrap();
+@@ -584,7 +660,6 @@
+ }
+ 
+ #[test]
+-#[ignore = "the reader reads sprmCHighlight as an Ico once craft-libs#1854 is in"]
+ fn every_highlight_colour_round_trips() {
+     for h in Highlight::ALL {
+         let mut p = para("x");
+@@ -605,11 +680,8 @@
+ }
+ 
+ /// The page-number start and format, the column spacing, and the paragraph's shading, widow
+-/// control and contextual spacing, as the writer writes them. Each needs a reader change that is
+-/// still open: page numbers craft-libs#1354, column spacing and widow control craft-libs#1799,
+-/// shading craft-libs#1808, contextual spacing craft-libs#1969.
++/// control and contextual spacing, as the writer writes them.
+ #[test]
+-#[ignore = "needs the reader changes in craft-libs#1354, #1799 and #1808, and craft-libs#1969"]
+ fn page_numbering_and_paragraph_shading_round_trip() {
+     let mut d = Document::new();
+     d.last_section.page_num_start = Some(5);
+--- a/craft-docx/src/lib.rs
++++ b/craft-docx/src/lib.rs
+@@ -52,8 +52,8 @@
+ };
+ pub use flat::{XmlKind, sniff_xml, write as write_flat, write_with_options as write_flat_with_options};
+ pub use fonts::{EmbeddedFont, embedded_fonts};
+-pub use read::{AltChunk, ChunkImporter, ReadOptions, lang_script, read};
+-pub use read::{MsoShape, Painted, WordArt, drawn_geom, mso_kind, mso_shape, mso_text_warp};
++pub use read::{AltChunk, ChunkImporter, ReadOptions, lang_script, read, without_frame};
++pub use read::{MsoShape, Painted, WordArt, drawn_geom, mso_gradient, mso_kind, mso_shade, mso_shape, mso_text_warp};
+ pub use smart_art::smart_art_items;
+ pub use wordml2003_write::write as write_wordml2003;
+ pub use write::{WriteOptions, write, write_as, write_as_with_options};
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -51,8 +51,8 @@
+ use chunk::ChunkState;
+ pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
+ pub use freeform::drawn_geom;
+-pub use props::lang_script;
+-pub use shape_style::{MsoShape, Painted, mso_kind, mso_shape};
++pub use props::{lang_script, without_frame};
++pub use shape_style::{MsoShape, Painted, mso_gradient, mso_kind, mso_shade, mso_shape};
+ pub use wordart::{WordArt, mso_text_warp};
+ 
+ /// Most fonts read from a font table, and the longest name (hostile files).
+--- a/craft-docx/src/read/props.rs
++++ b/craft-docx/src/read/props.rs
+@@ -23,7 +23,7 @@
+     let len = |name: &str| tw(k, name).filter(|v| v.is_finite()).map(|v| v.clamp(-1584.0, 1584.0));
+     let word = |name: &str, allowed: &[&str], default: &str| k.attr(name).filter(|v| allowed.contains(v)).unwrap_or(default).to_string();
+     let align = |name: &str, allowed: &[&str]| k.attr(name).filter(|v| allowed.contains(v)).map(str::to_string);
+-    craft_wordmodel::props::TextFrame {
++    let frame = craft_wordmodel::props::TextFrame {
+         // Leaf: 0 is automatic, as Word has it.
+         w: len("w:w").filter(|v| *v > 0.0),
+         h: len("w:h").map(f32::abs).filter(|v| *v > 0.0),
+@@ -38,7 +38,19 @@
+         anchor_lock: k.attr("w:anchorLock").map(|v| !matches!(v.trim(), "0" | "false" | "off" | "False" | "FALSE")),
+         h_space: len("w:hSpace").unwrap_or(0.0).max(0.0),
+         v_space: len("w:vSpace").unwrap_or(0.0).max(0.0),
++    };
++    without_frame(frame)
++}
++
++/// Leaf: `frame`, or the zero sizes that take a paragraph out of its style's frame when it says
++/// what Word says of a paragraph in none: no size, no place and no wrapping.
++pub fn without_frame(mut frame: craft_wordmodel::props::TextFrame) -> craft_wordmodel::props::TextFrame {
++    let sizeless = frame.w.is_none_or(|w| w == 0.0) && frame.h.is_none_or(|h| h == 0.0);
++    let placeless = (frame.x, frame.y) == (0.0, 0.0) && matches!(frame.x_align.as_deref(), None | Some("left")) && frame.y_align.is_none();
++    if sizeless && placeless && frame.wrap == "auto" && frame.h_anchor == "text" && frame.v_anchor == "margin" {
++        (frame.w, frame.h) = (Some(0.0), Some(0.0));
+     }
++    frame
+ }
+ use crate::xml::El;
+ 
+--- a/craft-docx/src/read/shape_style.rs
++++ b/craft-docx/src/read/shape_style.rs
+@@ -308,8 +308,8 @@
+ 
+ /// A VML shape's fill: `fillcolor` (white by default) and its `v:fill`: opacity, and a linear
+ /// (`type="gradient"`) or circular (`gradientRadial`) gradient to `color2`, or through `colors`.
+-/// A gradient's `focus` (−100%–100%) and `angle` are approximated: 0 and 100% run `color` to
+-/// `color2`, −100% the other way, and a focus between mirrors the gradient there (`color2`
++/// A gradient's `focus` (−100%–100%) and `angle` are approximated: 100% runs `color` to
++/// `color2`, 0 and −100% the other way, and a focus between mirrors the gradient there (`color2`
+ /// there for a positive focus, `color` for a negative one). `None` when not filled.
+ pub(crate) fn vml_fill(shape: &El, shapetype: Option<&El>) -> Option<Fill> {
+     // What the shape leaves out comes from its shapetype (#1377).
+@@ -332,23 +332,55 @@
+         Some("gradientRadial") => true,
+         _ => return Fill::Solid { color: c1, transparency: t1 }.sanitized(),
+     };
+-    let c2 = attr("color2").and_then(vml_color).unwrap_or(Rgb::WHITE);
++    // The other colour can be a shade of the first: `fill lighten(227)`.
++    let shade = |v: &str| {
++        let (way, amount) = v.trim().strip_prefix("fill ")?.trim_end_matches(')').split_once('(')?;
++        Some(mso_shade(c1, way.trim() == "darken", amount.trim().parse().ok()?))
++    };
++    let c2 = attr("color2").and_then(|v| shade(v).or_else(|| vml_color(v))).unwrap_or(Rgb::WHITE);
+     let t2 = 100.0 - attr("o:opacity2").and_then(vml_fraction).unwrap_or(1.0) * 100.0;
+-    let stop = |pos: f32, (color, transparency): (Rgb, f32)| GradStop { pos, color, transparency };
+-    let (a, b) = ((c1, t1), (c2, t2));
+-    let focus = attr("focus").and_then(vml_fraction).unwrap_or(0.0).clamp(-1.0, 1.0) * 100.0;
++    let focus = attr("focus").and_then(vml_fraction).unwrap_or(0.0) * 100.0;
+     let colors: Vec<GradStop> = attr("colors")
+         .into_iter()
+         .flat_map(|v| v.split(';'))
+         .take(MAX_STOPS)
+         .filter_map(|s| {
+             let (pos, c) = s.trim().split_once(' ')?;
+-            Some(stop(vml_fraction(pos)? * 100.0, (vml_color(c)?, t1)))
++            Some(GradStop { pos: vml_fraction(pos)? * 100.0, color: vml_color(c)?, transparency: t1 })
+         })
+         .collect();
++    // `focusposition` "x,y" (fractions of the shape) is the centre of a circular one.
++    let centre = radial.then(|| {
++        let fp = attr("focusposition").unwrap_or("0.5,0.5");
++        let (x, y) = fp.split_once(',').unwrap_or((fp, fp));
++        [x, y].map(|v| vml_fraction(v).unwrap_or(0.5) * 100.0)
++    });
++    let angle = attr("angle").and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(0.0);
++    mso_gradient([(c1, t1), (c2, t2)], colors, focus, centre, angle)
++}
++
++/// A darker or lighter shade of `c`, as Office's drawings name one: `amount` (of 255) is how much
++/// of the colour is left beside the black or the white.
++pub fn mso_shade(c: Rgb, darken: bool, amount: u8) -> Rgb {
++    let part = |v: u8| (u32::from(v) * u32::from(amount) / 255) as u8;
++    let of = |v: u8| if darken { part(v) } else { 255 - part(255 - v) };
++    Rgb(of(c.0), of(c.1), of(c.2))
++}
++
++/// Office's two-colour gradient, as VML and the drawings of DOC files give it: from the first
++/// colour (with its transparency, percent) to the second, or through `colors` when there are two
++/// or more. `focus` runs from -100 to 100 and `angle` counter-clockwise from a top-to-bottom
++/// gradient; one with a `centre` (percent of the shape) is circular.
++pub fn mso_gradient([a, b]: [(Rgb, f32); 2], colors: Vec<GradStop>, focus: f32, centre: Option<[f32; 2]>, angle: f32) -> Option<Fill> {
++    let stop = |pos: f32, (color, transparency): (Rgb, f32)| GradStop { pos, color, transparency };
++    let focus = if focus.is_finite() { focus.clamp(-100.0, 100.0) } else { 0.0 };
++    let angle = if angle.is_finite() { angle } else { 0.0 };
++    // Word writes 100 for a gradient from the first colour to the second, and nothing (0) for one
++    // the other way.
++    let back = centre.is_none() && focus == 0.0;
+     let stops = if colors.len() >= 2 {
+-        colors
+-    } else if focus <= -100.0 {
++        if back { colors.into_iter().rev().map(|s| GradStop { pos: 100.0 - s.pos, ..s }).collect() } else { colors }
++    } else if focus <= -100.0 || back {
+         vec![stop(0.0, b), stop(100.0, a)]
+     } else if focus >= 100.0 || focus == 0.0 {
+         vec![stop(0.0, a), stop(100.0, b)]
+@@ -357,16 +389,9 @@
+     } else {
+         vec![stop(0.0, b), stop(-focus, a), stop(100.0, b)]
+     };
+-    let kind = if radial {
+-        // `focusposition` "x,y" (fractions of the shape) is the centre.
+-        let fp = attr("focusposition").unwrap_or("0.5,0.5");
+-        let (x, y) = fp.split_once(',').unwrap_or((fp, fp));
+-        let (x, y) = (vml_fraction(x).unwrap_or(0.5) * 100.0, vml_fraction(y).unwrap_or(0.5) * 100.0);
+-        GradientKind::Path { shape: PathShape::Circle, focus: [x, y, 100.0 - x, 100.0 - y] }
+-    } else {
+-        // VML's angle is counter-clockwise from a top-to-bottom gradient.
+-        let ang = attr("angle").and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0);
+-        GradientKind::Linear { angle: 90.0 - ang, scaled: false }
++    let kind = match centre {
++        Some([x, y]) => GradientKind::Path { shape: PathShape::Circle, focus: [x, y, 100.0 - x, 100.0 - y] },
++        None => GradientKind::Linear { angle: 90.0 - angle, scaled: false },
+     };
+     Fill::Gradient(Arc::new(Gradient { stops, kind, tile: None, rot_with_shape: true, flip: GradientFlip::None })).sanitized()
+ }
+@@ -627,6 +652,13 @@
+         assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue" focus="100%"/>"##)), [(0.0, red), (100.0, blue)]);
+         assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue" focus="-100%"/>"##)), [(0.0, blue), (100.0, red)]);
+         assert_eq!(v("", r##"<v:fill opacity="-2"/>"##), Some(Fill::Solid { color: Rgb::WHITE, transparency: 100.0 }));
++        // Word writes no focus for the gradient that runs the other way.
++        assert_eq!(stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="blue"/>"##)), [(0.0, blue), (100.0, red)]);
++        // The other colour as a shade of the first.
++        let shaded = stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="fill darken(51)" focus="100%"/>"##));
++        assert_eq!(shaded, [(0.0, red), (100.0, Rgb(51, 0, 0))]);
++        let shaded = stops(v(r##"fillcolor="red""##, r##"<v:fill type="gradient" color2="fill lighten(51)" focus="100%"/>"##));
++        assert_eq!(shaded, [(0.0, red), (100.0, Rgb(255, 204, 204))]);
+         // `colors` lists the stops (fractions or 65536ths).
+         assert_eq!(stops(v("", r##"<v:fill type="gradient" colors="0 red;32768f blue;1 red"/>"##)), [(0.0, red), (50.0, blue), (100.0, red)]);
+         let Some(Fill::Gradient(g)) = v(r##"fillcolor="red""##, r##"<v:fill type="gradientRadial" color2="blue" focusposition=".25,.75"/>"##) else {

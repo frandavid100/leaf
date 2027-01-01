@@ -23,7 +23,7 @@ pub(crate) fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
     let len = |name: &str| tw(k, name).filter(|v| v.is_finite()).map(|v| v.clamp(-1584.0, 1584.0));
     let word = |name: &str, allowed: &[&str], default: &str| k.attr(name).filter(|v| allowed.contains(v)).unwrap_or(default).to_string();
     let align = |name: &str, allowed: &[&str]| k.attr(name).filter(|v| allowed.contains(v)).map(str::to_string);
-    craft_wordmodel::props::TextFrame {
+    let frame = craft_wordmodel::props::TextFrame {
         // Leaf: 0 is automatic, as Word has it.
         w: len("w:w").filter(|v| *v > 0.0),
         h: len("w:h").map(f32::abs).filter(|v| *v > 0.0),
@@ -38,7 +38,19 @@ pub(crate) fn text_frame(k: &El) -> craft_wordmodel::props::TextFrame {
         anchor_lock: k.attr("w:anchorLock").map(|v| !matches!(v.trim(), "0" | "false" | "off" | "False" | "FALSE")),
         h_space: len("w:hSpace").unwrap_or(0.0).max(0.0),
         v_space: len("w:vSpace").unwrap_or(0.0).max(0.0),
+    };
+    without_frame(frame)
+}
+
+/// Leaf: `frame`, or the zero sizes that take a paragraph out of its style's frame when it says
+/// what Word says of a paragraph in none: no size, no place and no wrapping.
+pub fn without_frame(mut frame: craft_wordmodel::props::TextFrame) -> craft_wordmodel::props::TextFrame {
+    let sizeless = frame.w.is_none_or(|w| w == 0.0) && frame.h.is_none_or(|h| h == 0.0);
+    let placeless = (frame.x, frame.y) == (0.0, 0.0) && matches!(frame.x_align.as_deref(), None | Some("left")) && frame.y_align.is_none();
+    if sizeless && placeless && frame.wrap == "auto" && frame.h_anchor == "text" && frame.v_anchor == "margin" {
+        (frame.w, frame.h) = (Some(0.0), Some(0.0));
     }
+    frame
 }
 use crate::xml::El;
 

@@ -121,7 +121,9 @@ fn inline_officeart_picture_with_crop_and_alt_text() {
     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
     assert_eq!(p0.text, "Pic\u{FFFC}!");
     let Some(InlineObject::Image { media, w, h, alt, crop, float, .. }) = p0.objects.first() else { panic!("no image: {:?}", p0.objects) };
-    assert_eq!((*w, *h), (54.0, 36.0)); // 72 pt less a quarter, × 36 pt
+    // The scale (100 %) is that of what is left, against the whole picture's 72 × 36 pt: where
+    // Word broke the pages of letters with a cropped signature.
+    assert_eq!((*w, *h), (72.0, 36.0));
     assert_eq!(*crop, [0.25, 0.0, 0.0, 0.0]);
     assert_eq!(alt, "Logo");
     assert_eq!(float.wrap, Wrap::Inline);
@@ -175,6 +177,30 @@ fn layout_in_table_cell_off_places_the_shape_outside_its_cell() {
         let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
         let Some(InlineObject::Image { float, .. }) = p0.objects.first() else { panic!("no image: {:?}", p0.objects) };
         assert_eq!((float.outside_cell, float.wrap), (outside, Wrap::TopAndBottom), "{bools:?}");
+    }
+}
+
+/// A shape's own fBehindDocument says whether it is behind the text, whatever fBelowText its
+/// anchor has: Word can leave that one off, and a page's frame then hid the page's text.
+#[test]
+fn a_shape_says_itself_that_it_is_behind_the_text() {
+    for (own, below, wr, wrap, behind) in [
+        (Some(0x0020_0020), false, 3, Wrap::BehindText, false),
+        (Some(0x0020_0000), true, 3, Wrap::InFrontOfText, false),
+        (None, true, 3, Wrap::BehindText, false),
+        (Some(0x0020_0020), false, 1, Wrap::TopAndBottom, true),
+    ] {
+        let mut props = vec![(0x0181, 0x0000_00FF)];
+        props.extend(own.map(|b| (0x03BF, b)));
+        let art = art_content(&[], &[sp(&[fsp(1, 1025, 0xA00), fopt(&props, &[])])]);
+        let spas = plc(&[1, 3], &spa(1025, [1440, 720, 4320, 2160], spa_flags(2, 2, wr, below)));
+        let text = "A\u{8}B\r";
+        let ccp = text.chars().count() as u32;
+        let spec = StructSpec { text, extra_pairs: vec![(40, spas), (50, art)], ..structured_spec(text, ccp) };
+        let doc = read(&struct_doc(&spec)).expect("opens");
+        let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
+        let Some(InlineObject::Shape { float, .. }) = p0.objects.first() else { panic!("no shape: {:?}", p0.objects) };
+        assert_eq!((float.wrap, float.behind), (wrap, behind), "{own:?} {below} {wr}");
     }
 }
 
@@ -682,6 +708,45 @@ fn a_dib_with_a_large_tail_is_charged_for_its_copy() {
     let mut work = officeart::Decode::new(dib_len - 1);
     assert!(officeart::blip(&big, 64 << 20, &mut work).is_none());
     assert_eq!(work.left, dib_len - 1);
+}
+
+/// A shape filled with a gradient keeps it: its two colours (the second can be a shade of the
+/// first), or those it goes through.
+#[test]
+fn gradient_fills_are_read() {
+    use craft_wordmodel::fill::{Fill, GradientKind};
+    let props = |more: &[(u16, u32)]| {
+        let shape = sp(&[fsp(1, 1025, 0xA00), fopt(&[&[(0x0180, 7), (0x0181, 0x0000_00FF)], more].concat(), &[])]);
+        let (rec, _) = officeart::record(&shape).unwrap();
+        officeart::shape(rec.body, &mut 100).props
+    };
+    let stops = |p: &officeart::Props| match crate::drawing::fill(p) {
+        Some(Fill::Gradient(g)) => (g.stops.iter().map(|s| (s.pos, s.color)).collect::<Vec<_>>(), g.kind),
+        other => panic!("{other:?}"),
+    };
+    let red = Rgb(255, 0, 0);
+    let (colours, kind) = stops(&props(&[(0x0183, 0x00FF_0000), (0x018B, 90 << 16), (0x018C, 100)]));
+    assert_eq!((colours, kind), (vec![(0.0, red), (100.0, Rgb(0, 0, 255))], GradientKind::Linear { angle: 0.0, scaled: false }));
+    let (colours, _) = stops(&props(&[(0x0183, 0x1033_01F0)]));
+    assert_eq!(colours, [(0.0, Rgb(0x33, 0, 0)), (100.0, red)]);
+    let mut through = props(&[(0x018C, 100)]);
+    through.fill_shades = vec![(red, 0.0), (Rgb(0, 255, 0), 0.5), (red, 1.0)];
+    assert_eq!(stops(&through).0.get(1), Some(&(50.0, Rgb(0, 255, 0))));
+}
+
+/// The colour behind the pages is the background shape's, in files that say it shows on them.
+#[test]
+fn the_page_has_its_background_colour() {
+    let ground = sp(&[fsp(1, 1025, 0xC00), fopt(&[(0x0181, 0x00F1_E5DB)], &[])]);
+    let dg = container(0xF002, &[ground]);
+    let blob = [container(0xF000, &[]), vec![0], dg].concat();
+    for (len, last, colour) in [(600, 0x80, Some(Rgb(0xDB, 0xE5, 0xF1))), (600, 0, None), (544, 0x80, None)] {
+        let mut dop = vec![0u8; 600];
+        dop[598] = last;
+        dop.truncate(len);
+        let spec = StructSpec { text: "A\r", extra_pairs: vec![(31, dop), (50, blob.clone())], ..structured_spec("A\r", 2) };
+        assert_eq!(read(&struct_doc(&spec)).expect("opens").settings.page_color, colour, "{len} {last}");
+    }
 }
 
 #[test]

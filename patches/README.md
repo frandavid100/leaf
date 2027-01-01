@@ -407,6 +407,25 @@ code that builds them (`drawn_geom`, `WordArt`). The length of some arrays of a 
 out their header, which lost the properties after them. Text boxes, lines and pictures drawn by hand over
 a chart (`c:userShapes`) are drawn with it; they were only kept on saving.
 
+### Formatting, forms and notes of DOC files
+
+[craft-libs-0.22-doc-formatting.patch](craft-libs-0.22-doc-formatting.patch) changes craft-doc-binary and
+craft-docx, on top of all the others. In DOC files it reads:
+
+- Lists and frames that come from the paragraph's style, and styles whose names differ only in capitals. A list level without text
+  shows nothing instead of a bullet, and a frame without size or place is none.
+- The borders of cells (`brc80`, `brc`), solid automatic shading, turned and fitted text, no wrap, hidden
+  end marks and the space between cells.
+- The highlighter's colours and the underlines in their right order.
+- Form fields (`form.rs`): check boxes, text and drop-down lists, as Word's own fields.
+- The number at the start of each note and the formatting of note marks, the place, format and start of
+  the numbers, and no empty note after the last one.
+- The ends of bookmarks by their number (`ibkl`), not by their order.
+- Cropped pictures in the text, objects behind the text, gradients, picture fills and the page's colour.
+
+Its writer writes the same. In craft-docx, a frame without size or place cancels the one of the style
+(`without_frame`), and VML gradients have their direction and shades (`mso_gradient`).
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

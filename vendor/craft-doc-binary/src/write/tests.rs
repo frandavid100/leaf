@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use craft_wordmodel::para::{InlineObject, NoteKind, Paragraph};
 use craft_wordmodel::props::*;
-use craft_wordmodel::section::{Columns, SectionProps, SectionStart};
+use craft_wordmodel::section::{Columns, NotePos, NoteProps, NoteRestart, NumFormat, SectionProps, SectionStart};
 use craft_wordmodel::table::{Cell, Row, Table};
 use craft_wordmodel::{Block, Document, PartKind, para_block};
 
@@ -215,6 +215,78 @@ fn tables_round_trip() {
     assert_eq!(texts(&r), vec!["Before", "After"]);
 }
 
+/// The borders a cell has of its own, a side it takes off the table's and a row without the table's
+/// borders all come back; the sides that follow the table stay unsaid.
+#[test]
+fn cell_and_row_borders_round_trip() {
+    let red = Border { color: Some(craft_wordmodel::Rgb(0xC0, 0x10, 0x20)), ..Border::single(1.5) };
+    let mut a = cell("A1");
+    a.props.borders = Some(Borders { top: Some(red), left: Some(Border::default()), ..Default::default() });
+    let plain = Borders::all(Border::default());
+    let row = |cells: Vec<Cell>| Row { props: RowProps::default(), cells, controls: Default::default() };
+    let mut bare = row(vec![cell("A3"), cell("B3")]);
+    bare.props.exceptions = Some(Box::new(TableProps { borders: Some(plain), ..Default::default() }));
+    let t = Table {
+        props: TableProps { borders: Some(Borders::all(Border::single(0.5))), ..Default::default() },
+        grid: vec![100.0, 100.0],
+        rows: vec![row(vec![a, cell("B1")]), row(vec![cell("A2"), cell("B2")]), bare],
+        controls: Default::default(),
+    };
+    let mut d = Document::new();
+    d.body = vec![Arc::new(Block::Table(t)), para_block(para("After"))];
+    let r = round(&d);
+    let t = r.body[0].as_table().expect("a table");
+    let own = t.rows[0].cells[0].props.borders.expect("its own borders");
+    assert_eq!(own.top, Some(red));
+    assert!(own.left.is_some_and(|b| !b.is_drawn()), "{own:?}");
+    assert_eq!((own.bottom, own.right), (None, None), "the other sides follow the table");
+    assert_eq!(t.rows[1].cells[0].props.borders, None);
+    assert!(t.rows[1].props.exceptions.is_none());
+    let bare = t.rows[2].props.exceptions.as_ref().and_then(|x| x.borders).expect("the row's own borders");
+    assert!(!bare.any_drawn(), "{bare:?}");
+}
+
+/// Where notes go, how they are numbered and where they start again, of the document and of a
+/// section.
+#[test]
+fn note_options_round_trip() {
+    let note = |pos, num_fmt, num_start, num_restart| NoteProps { pos, num_fmt, num_start, num_restart };
+    let mut d = Document::new();
+    d.settings.endnote_format = NumFormat::Decimal;
+    d.settings.endnote_pr = note(Some(NotePos::SectEnd), None, Some(4), None);
+    let mut first = para("one");
+    first.section = Some(Box::new(SectionProps {
+        footnote_pr: note(Some(NotePos::BeneathText), Some(NumFormat::UpperLetter), None, Some(NoteRestart::EachPage)),
+        ..Default::default()
+    }));
+    d.body = vec![para_block(first), para_block(para("two"))];
+    let r = round(&d);
+    let options = |d: &Document| -> Vec<_> { d.sections().iter().map(|(_, s)| (d.note_options(s, false), d.note_options(s, true))).collect() };
+    assert_eq!(options(&r), options(&d));
+    assert_ne!(options(&d)[0].0, options(&d)[1].0);
+    let plain = round(&doc_of(vec![para("plain")]));
+    assert_eq!(options(&plain), options(&Document::new()));
+}
+
+/// Turned and fitted text, a cell in one line, a hidden mark and the space between cells.
+#[test]
+fn cell_looks_and_spacing_round_trip() {
+    let mut up = cell("up");
+    (up.props.text_direction, up.props.hide_mark) = (TextDirection::Up, true);
+    let mut down = cell("down");
+    (down.props.text_direction, down.props.no_wrap, down.props.fit_text) = (TextDirection::Down, true, Some(true));
+    let mut t = table_of(vec![100.0, 100.0, 100.0], vec![vec![up, down, cell("plain")]]);
+    let spacing = CellSpacing { width: 15, kind: CellSpacingKind::Dxa };
+    t.props.cell_spacing = Some(spacing);
+    let mut d = Document::new();
+    d.body = vec![Arc::new(Block::Table(t)), para_block(para("After"))];
+    let r = round(&d);
+    let t = r.body[0].as_table().expect("a table");
+    assert_eq!(t.props.cell_spacing, Some(spacing));
+    let looks: Vec<_> = t.rows[0].cells.iter().map(|c| (c.props.text_direction, c.props.hide_mark, c.props.no_wrap, c.props.fit_text)).collect();
+    assert_eq!(looks, [(TextDirection::Up, true, false, None), (TextDirection::Down, false, true, Some(true)), (TextDirection::Horizontal, false, false, None)]);
+}
+
 #[test]
 fn sections_headers_and_footers_round_trip() {
     let mut d = Document::new();
@@ -254,13 +326,14 @@ fn notes_round_trip() {
     let f = d.add_part(PartKind::Footnote, vec![para_block(para("The footnote."))]);
     let e = d.add_part(PartKind::Endnote, vec![para_block(para("The endnote."))]);
     let mut p = para("Text.");
-    p.insert_object(5, InlineObject::NoteRef { kind: NoteKind::Footnote, id: f, custom: String::new() }, &CharProps::default()).unwrap();
+    p.insert_object(5, InlineObject::NoteRef { kind: NoteKind::Footnote, id: f, custom: String::new() }, &CharProps { size: Some(8.0), ..Default::default() }).unwrap();
     let end = p.text.len();
     p.insert_object(end, InlineObject::NoteRef { kind: NoteKind::Endnote, id: e, custom: String::new() }, &CharProps::default()).unwrap();
     d.body = vec![para_block(p), para_block(para("After."))];
     let r = round(&d);
     assert_eq!(texts(&r)[1], "After.");
     let q = r.body[0].as_para().unwrap();
+    assert_eq!(q.props_of_char(5).size, Some(8.0), "the mark keeps its size");
     let notes: Vec<(NoteKind, String)> = q
         .objects
         .iter()
@@ -272,6 +345,12 @@ fn notes_round_trip() {
         })
         .collect();
     assert_eq!(notes, vec![(NoteKind::Footnote, "The footnote.".to_string()), (NoteKind::Endnote, "The endnote.".to_string())]);
+    assert_eq!(r.parts.len(), 2, "the end of the references is not another note");
+    // Each note's text starts with its own number, a reference to the note itself.
+    for (id, part) in &r.parts {
+        let objects = &part.blocks[0].as_para().unwrap().objects;
+        assert!(matches!(&objects[..], [InlineObject::NoteRef { id: own, .. }] if own == id), "{objects:?}");
+    }
 }
 
 #[test]
@@ -319,7 +398,7 @@ fn inline_pictures_round_trip() {
             h: 72.0,
             alt: "A green bar".into(),
             float: Default::default(),
-            crop: [0.0; 4],
+            crop: [0.25, 0.0, 0.0, 0.5],
             ole: None,
             fx: Default::default(),
         },
@@ -329,8 +408,9 @@ fn inline_pictures_round_trip() {
     d.body = vec![para_block(p)];
     let r = round(&d);
     let q = r.body[0].as_para().unwrap();
-    let Some(InlineObject::Image { media, w, h, alt, .. }) = q.objects.first() else { panic!("no picture: {:?}", q.objects) };
+    let Some(InlineObject::Image { media, w, h, alt, crop, .. }) = q.objects.first() else { panic!("no picture: {:?}", q.objects) };
     assert!((w - 144.0).abs() < 0.1 && (h - 72.0).abs() < 0.1, "{w}×{h}");
+    assert_eq!(*crop, [0.25, 0.0, 0.0, 0.5]);
     assert_eq!(alt, "A green bar");
     assert_eq!(r.media.get(media).map(|m| m.as_slice()), Some(bytes.as_slice()));
 }
@@ -488,7 +568,6 @@ fn tracked_object_anchors_round_trip() {
 }
 
 #[test]
-#[ignore = "the reader pairs bookmark ends through FBKF.ibkl once craft-libs#1817 is in"]
 fn overlapping_bookmarks_keep_their_ends() {
     // Outer starts first and ends last; inner ends before it: the ends sort apart from the starts.
     let mut p = para("abcdef");
@@ -516,7 +595,6 @@ fn overlapping_bookmarks_keep_their_ends() {
 /// `sprmCIss`, a raised or lowered position as `sprmCHpsPos`, character spacing as
 /// `sprmCDxaSpace`. The reader reads `sprmCIss` and `sprmCHpsPos` once craft-libs#2920 is in.
 #[test]
-#[ignore = "the reader reads sprmCIss and sprmCHpsPos once craft-libs#2920 is in"]
 fn position_and_spacing_round_trip() {
     let mut p = para("sup sub up sp");
     p.format(0, 3, &|c| c.vert_align = Some(VertAlign::Superscript)).unwrap();
@@ -564,10 +642,8 @@ fn a_heavy_dash_underline_round_trips_at_its_weight() {
     assert_eq!(q.props_at(5).underline, Some(Underline::DashHeavy), "{:?}", q.props_at(5).underline);
 }
 
-/// Double strikethrough, emboss and the double-wave underline. The reader reads them once
-/// craft-libs#1969 is fixed.
+/// Double strikethrough, emboss and the double-wave underline.
 #[test]
-#[ignore = "the reader reads sprmCFDStrike, sprmCFEmboss and Kul 0x2B once craft-libs#1969 is fixed"]
 fn character_effects_round_trip() {
     let mut p = para("dbl emb");
     p.format(0, 3, &|c| c.double_strike = Some(true)).unwrap();
@@ -584,7 +660,6 @@ fn character_effects_round_trip() {
 }
 
 #[test]
-#[ignore = "the reader reads sprmCHighlight as an Ico once craft-libs#1854 is in"]
 fn every_highlight_colour_round_trips() {
     for h in Highlight::ALL {
         let mut p = para("x");
@@ -605,11 +680,8 @@ fn section_columns_round_trip() {
 }
 
 /// The page-number start and format, the column spacing, and the paragraph's shading, widow
-/// control and contextual spacing, as the writer writes them. Each needs a reader change that is
-/// still open: page numbers craft-libs#1354, column spacing and widow control craft-libs#1799,
-/// shading craft-libs#1808, contextual spacing craft-libs#1969.
+/// control and contextual spacing, as the writer writes them.
 #[test]
-#[ignore = "needs the reader changes in craft-libs#1354, #1799 and #1808, and craft-libs#1969"]
 fn page_numbering_and_paragraph_shading_round_trip() {
     let mut d = Document::new();
     d.last_section.page_num_start = Some(5);

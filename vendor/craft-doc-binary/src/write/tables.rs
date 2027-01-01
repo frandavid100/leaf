@@ -2,8 +2,8 @@
 //! edges and per-cell borders (`sprmTDefTable`), the table's borders, alignment and indent, row
 //! height and flags, and the cells' shading, widths, vertical merges and alignment.
 
-use craft_wordmodel::props::{Align, Border, Borders, HeightRule, VAlign, VMerge};
-use craft_wordmodel::table::Table;
+use craft_wordmodel::props::{Align, Border, Borders, CellSpacingKind, HeightRule, TextDirection, VAlign, VMerge};
+use craft_wordmodel::table::{Cell, Table};
 
 use super::grpprl::{Grpprl, brc, brc80, shd, twips};
 
@@ -19,20 +19,22 @@ const T_ROW_HEIGHT: u16 = 0x9407;
 const T_DEF_TABLE: u16 = 0xD608;
 const T_DEF_TABLE_SHD: [u16; 3] = [0xD612, 0xD616, 0xD60C];
 const T_TABLE_BORDERS: u16 = 0xD613;
+const T_BRC_CV: [u16; 4] = [0xD61A, 0xD61B, 0xD61C, 0xD61D];
 const T_TABLE_WIDTH: u16 = 0xF614;
 const T_VERT_MERGE: u16 = 0xD62B;
 const T_VERT_ALIGN: u16 = 0xD62C;
 const T_CELL_PADDING_DEFAULT: u16 = 0xD634;
 const T_CELL_WIDTH: u16 = 0xD635;
+const T_CELL_SPACING: u16 = 0xD633;
 
 /// Most cells a row holds (`itcMac` MUST be at most 63).
 pub(crate) const MAX_CELLS: usize = 63;
 /// Word's default space left of a cell's text (5.4 pt), when the table doesn't say.
 const DEFAULT_GAP: f32 = 5.4;
 
-/// The TAPX sprms of row `ri` of `t` (of `rows`), for its row-end mark; `style_borders` are
+/// The TAPX sprms of row `ri` of `t`, for its row-end mark; `style_borders` are
 /// the borders of the table's style, for a table without its own.
-pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<Borders>) -> Grpprl {
+pub(crate) fn row_end(t: &Table, ri: usize, style_borders: Option<Borders>) -> Grpprl {
     let mut g = Grpprl::default();
     let Some(row) = t.rows.get(ri) else { return g };
     let cells = &row.cells.get(..row.cells.len().min(MAX_CELLS)).unwrap_or(&[]);
@@ -64,6 +66,11 @@ pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<B
             g.var(T_CELL_PADDING_DEFAULT, &op);
         }
     }
+    if let Some(space) = tp.cell_spacing.filter(|s| s.kind == CellSpacingKind::Dxa) {
+        let mut op = vec![0, 1, 0x0F, 3];
+        op.extend_from_slice(&u16::try_from(space.width).unwrap_or(u16::MAX).to_le_bytes());
+        g.var(T_CELL_SPACING, &op);
+    }
     if let Some(pct) = tp.width_pct {
         // ftsWidth 2: fiftieths of a percent.
         let mut op = vec![2u8];
@@ -88,8 +95,9 @@ pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<B
         g.u8(T_CANT_SPLIT, 1);
     }
 
-    // The table's borders: its own, else its style's.
-    let borders = tp.borders.or(style_borders).unwrap_or_default();
+    // The row's borders: its own, else the table's, else its style's.
+    let own = row.props.exceptions.as_ref().and_then(|x| x.borders);
+    let borders = own.or(tp.borders).or(style_borders).unwrap_or_default();
     let six = [borders.top, borders.left, borders.bottom, borders.right, borders.between, borders.inside_v];
     let mut b80 = Vec::with_capacity(24);
     let mut b = Vec::with_capacity(48);
@@ -124,20 +132,36 @@ pub(crate) fn row_end(t: &Table, ri: usize, rows: usize, style_borders: Option<B
         }
         grf |= valign_bits(cell.props.valign) << 7;
         grf |= 3 << 9; // ftsWidth: twips
-        if cell.props.no_wrap {
-            grf |= 1 << 13;
+        grf |= match cell.props.text_direction {
+            TextDirection::Horizontal => 0,
+            TextDirection::Down | TextDirection::DownLeftToRight => 1 << 2,
+            TextDirection::Up => 3 << 2,
+        };
+        for (on, bit) in [(cell.props.fit_text == Some(true), 12), (cell.props.no_wrap, 13), (cell.props.hide_mark, 14)] {
+            grf |= u16::from(on) << bit;
         }
         body.extend_from_slice(&grf.to_le_bytes());
         body.extend_from_slice(&(twips(widths.get(ci).copied().unwrap_or(0.0)) as u16).to_le_bytes());
-        let cb = cell_borders(&borders, cell.props.borders.as_ref(), ri, rows, ci, n);
-        for side in [cb.top, cb.left, cb.bottom, cb.right] {
-            body.extend_from_slice(&side.as_ref().map_or([0; 4], brc80));
+        // No border type takes the table's border; all bits set draw none over it.
+        for side in cell_sides(cell) {
+            body.extend_from_slice(&side.as_ref().map_or([0; 4], |b| if b.is_drawn() { brc80(b) } else { [0xFF; 4] }));
         }
     }
     let cb = u16::try_from(body.len() + 1).unwrap_or(u16::MAX);
     let mut op = cb.to_le_bytes().to_vec();
     op.extend_from_slice(&body);
     g.raw(T_DEF_TABLE, &op);
+
+    // The full colours of those borders, after the palette ones above.
+    if cells.iter().any(|c| cell_sides(c).iter().any(Option::is_some)) {
+        for (side, op) in T_BRC_CV.iter().enumerate() {
+            let colors = cells.iter().flat_map(|c| {
+                let color = cell_sides(c).get(side).copied().flatten().and_then(|b| b.color);
+                color.map_or([0, 0, 0, 0xFF], |c| [c.0, c.1, c.2, 0])
+            });
+            g.var(*op, &colors.collect::<Vec<u8>>());
+        }
+    }
 
     // Cell shading, in three arrays of up to 22 cells each.
     if cells.iter().any(|c| c.props.shading.is_some()) || tp.shading.is_some() {
@@ -209,17 +233,8 @@ fn cell_widths(t: &Table, ri: usize) -> Vec<f32> {
     out
 }
 
-/// The borders cell `ci` of `n` in row `ri` of `rows` shows: the table's outer borders on the
-/// table's edges, its inside ones between cells, the cell's own over both.
-fn cell_borders(table: &Borders, own: Option<&Borders>, ri: usize, rows: usize, ci: usize, n: usize) -> Borders {
-    let pick = |own: Option<Border>, edge: bool, outer: Option<Border>, inner: Option<Border>| own.or(if edge { outer } else { inner });
-    let own = own.copied().unwrap_or_default();
-    Borders {
-        top: pick(own.top, ri == 0, table.top, table.between),
-        bottom: pick(own.bottom, ri + 1 == rows, table.bottom, table.between),
-        left: pick(own.left, ci == 0, table.left, table.inside_v),
-        right: pick(own.right, ci + 1 == n, table.right, table.inside_v),
-        between: None,
-        inside_v: None,
-    }
+/// The borders a cell has of its own: top, left, bottom and right, as DOC files order them.
+fn cell_sides(cell: &Cell) -> [Option<Border>; 4] {
+    let own = cell.props.borders.unwrap_or_default();
+    [own.top, own.left, own.bottom, own.right]
 }
