@@ -29,6 +29,7 @@
 //! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `citations377` | citations with one and several sources, their style, the bibliography and the sources |
+//! | `lists03` | lists of figures and of tables, inserted and changed from the panel |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
 //! | `drawings48` | Text boxes and shapes with the pointer |
 //! | `forms53` | Filling in a protected form and lifting its protection |
@@ -267,6 +268,8 @@ pub(super) mod gnome145_checks;
 pub(super) mod insert48_checks;
 #[path = "issues300.rs"]
 pub(super) mod issues300_checks;
+#[path = "lists03.rs"]
+pub(super) mod lists03_checks;
 #[path = "losses62.rs"]
 pub(super) mod losses62_checks;
 #[path = "maintenance45.rs"]

@@ -5208,3 +5208,33 @@ msgstr "Insertar cita…"
 
 msgid "Sources…"
 msgstr "Fuentes…"
+
+msgid "Current List"
+msgstr "Índice actual"
+
+msgid "Show Label and Number"
+msgstr "Mostrar rótulo y número"
+
+msgid "Insert List of Figures"
+msgstr "Insertar índice de ilustraciones"
+
+msgid "List of Figures"
+msgstr "Índice de ilustraciones"
+
+msgid "Insert List of Tables"
+msgstr "Insertar índice de tablas"
+
+msgid "List of Tables"
+msgstr "Índice de tablas"
+
+msgid "Insert List: {label}"
+msgstr "Insertar índice: {label}"
+
+msgid "Change List"
+msgstr "Cambiar índice"
+
+msgid "The list could not be found."
+msgstr "No se ha encontrado el índice."
+
+msgid "Place the cursor in the main text, outside tables."
+msgstr "Pon el cursor en el texto principal, fuera de las tablas."

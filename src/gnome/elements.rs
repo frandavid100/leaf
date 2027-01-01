@@ -302,7 +302,12 @@ impl ElementsPanel {
         let existing = ui.current.borrow().as_ref().and_then(|d| {
             wordcraft_gnome::references::toc_field_at(&d.session, &d.session.sel.focus)
         });
-        let targeted = existing.is_some();
+        let listed = ui
+            .current
+            .borrow()
+            .as_ref()
+            .and_then(|d| wordcraft_gnome::caption_lists::at(&d.session, &d.session.sel.focus));
+        let targeted = existing.is_some() || listed.is_some();
         let (contents, index) = ui.current.borrow().as_ref().map_or((false, false), |d| {
             (
                 wordcraft_gnome::references::toc_field(&d.session).is_some(),
@@ -338,7 +343,11 @@ impl ElementsPanel {
         options.append(&properties);
         scroll.set_child(Some(&options));
         self.toc.append(&scroll);
-        let label = gtk::Label::new(Some(wordcraft_gnome::t!("Current Table of Contents")));
+        let label = gtk::Label::new(Some(if listed.is_some() {
+            wordcraft_gnome::t!("Current List")
+        } else {
+            wordcraft_gnome::t!("Current Table of Contents")
+        }));
         label.set_xalign(0.);
         label.add_css_class("heading");
         properties.append(&label);
@@ -346,7 +355,10 @@ impl ElementsPanel {
         properties.append(&controls);
         let apply = style_menu_button(wordcraft_gnome::t!("Apply"));
         apply.set_widget_name("elements-toc-apply");
-        let action = contents_controls(ui, &controls, existing);
+        let action = match listed {
+            Some((start, options)) => super::references::list_controls(&controls, start, options),
+            None => contents_controls(ui, &controls, existing),
+        };
         properties.append(&apply);
         let hint = gtk::Label::new(Some(wordcraft_gnome::t!(
             "The document has changed; open this dialog again."
@@ -375,6 +387,7 @@ impl ElementsPanel {
             self.toc.append(&update);
         }
         self.toc.append(&insert);
+        super::references::list_buttons(ui, &self.toc, &self.pop);
         let can_caption = ui
             .current
             .borrow()

@@ -162,7 +162,7 @@ fn show_link_for(ui: &Rc<Ui>, pointer: Option<&Pos>) -> Option<LinkDialog> {
             let c = ui.current.borrow();
             let Some(d) = c.as_ref() else { return };
             let names = ["heading", "bookmark", "figure", "table"];
-            let values = wordcraft_engine::cmd::citations::ref_targets(
+            let values = wordcraft_gnome::caption_lists::reference_targets(
                 &d.session,
                 names[kind.selected() as usize - 1],
             );
@@ -249,7 +249,8 @@ fn show_link_for(ui: &Rc<Ui>, pointer: Option<&Pos>) -> Option<LinkDialog> {
                 let mut c=ui.current.borrow_mut();let s=&mut c.as_mut().unwrap().session;
                 let snap=s.edit_snapshot();
                 let result=selection::select_range(s,&target.anchor,&target.focus).and_then(|_| {
-                    s.run("insert.crossReference",&serde_json::json!({"to":(["heading","bookmark","figure","table"][kind.selected() as usize-1]),"target":name.string().as_str(),"show":if page_number.is_active(){"page"}else{"text"}})).map(|_|true).map_err(|e|e.to_string())
+                    let to=wordcraft_gnome::caption_lists::reference_kind(s,["heading","bookmark","figure","table"][kind.selected() as usize-1],&name.string());
+                    s.run("insert.crossReference",&serde_json::json!({"to":to,"target":name.string().as_str(),"show":if page_number.is_active(){"page"}else{"text"}})).map(|_|true).map_err(|e|e.to_string())
                 });
                 if result.is_err(){s.restore(snap)}result
             } else {Err(wordcraft_gnome::t!("No references of this type are available.").into())}

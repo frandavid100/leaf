@@ -1,5 +1,14 @@
 # Current state of Leaf
 
+## 01/01/2027 — lists of figures and of tables, for 0.3: NOT for main before 0.1
+
+The Table of Contents element also inserts a list of figures and one of tables, greyed while the document
+has no titles of that kind; a label of the document's own (Map, Equation) gets its row too. With the cursor
+in a list, the same panel changes what it shows. New titles are called as the document's other ones, or as
+Word calls them in its language ("Ilustración", "Tabla"): they said "Figure" and "Table" in any language,
+and cross-references only found those. Logic: `src/caption_lists.rs`. Tests: `tests/caption_lists.rs`,
+`--lists03-ui-test`.
+
 ## 01/01/2027 — citations and bibliography (#377), for 0.2: NOT for main before 0.1
 
 The element "Citation" has insertion and editing together: Insert Citation, Edit Citation, Sources, the

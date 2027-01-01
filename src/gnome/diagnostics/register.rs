@@ -103,6 +103,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--citations377-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, citations377_checks::run);
     }
+    if requested("--lists03-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, lists03_checks::start);
+    }
     if requested("--drawings48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, drawings48_checks::run);
     }

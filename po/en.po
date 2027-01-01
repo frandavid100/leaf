@@ -5227,3 +5227,33 @@ msgstr "Insert Citation…"
 
 msgid "Sources…"
 msgstr "Sources…"
+
+msgid "Current List"
+msgstr "Current List"
+
+msgid "Show Label and Number"
+msgstr "Show Label and Number"
+
+msgid "Insert List of Figures"
+msgstr "Insert List of Figures"
+
+msgid "List of Figures"
+msgstr "List of Figures"
+
+msgid "Insert List of Tables"
+msgstr "Insert List of Tables"
+
+msgid "List of Tables"
+msgstr "List of Tables"
+
+msgid "Insert List: {label}"
+msgstr "Insert List: {label}"
+
+msgid "Change List"
+msgstr "Change List"
+
+msgid "The list could not be found."
+msgstr "The list could not be found."
+
+msgid "Place the cursor in the main text, outside tables."
+msgstr "Place the cursor in the main text, outside tables."

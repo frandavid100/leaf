@@ -1,6 +1,6 @@
 use super::*;
 use serde_json::json;
-use wordcraft_gnome::references;
+use wordcraft_gnome::{caption_lists, references};
 
 pub(super) fn reference_action(
     ui: &Rc<Ui>,
@@ -326,6 +326,91 @@ pub(super) fn contents_controls(
     })
 }
 
+/// What a list of figures or of tables shows of each title.
+pub(super) fn list_controls(
+    root: &gtk::Box,
+    start: Pos,
+    options: caption_lists::Options,
+) -> ContentsAction {
+    let check = |label: &str, active: bool| {
+        let check = gtk::CheckButton::with_label(label);
+        check.set_active(active);
+        root.append(&check);
+        check
+    };
+    let label = check(wordcraft_gnome::t!("Show Label and Number"), options.label);
+    let pages = check(wordcraft_gnome::t!("Show Page Numbers"), options.pages);
+    let right = check(
+        wordcraft_gnome::t!("Right-align Page Numbers"),
+        options.right,
+    );
+    pages
+        .bind_property("active", &right, "sensitive")
+        .sync_create()
+        .build();
+    Box::new(move |s| {
+        let options = caption_lists::Options {
+            label: label.is_active(),
+            pages: pages.is_active(),
+            right: right.is_active(),
+        };
+        caption_lists::change(s, &start, &options)
+    })
+}
+
+/// A button for each list that the document's titles can make: those of figures and of tables
+/// are always there, greyed until there is something to list.
+pub(super) fn list_buttons(ui: &Rc<Ui>, root: &gtk::Box, pop: &gtk::Popover) {
+    use caption_lists::Kind;
+    let labels = ui
+        .current
+        .borrow()
+        .as_ref()
+        .map_or(Vec::new(), |d| caption_lists::labels(&d.session));
+    let last = |kind| labels.iter().rfind(|label| label.kind == kind).cloned();
+    let mut lists = vec![
+        (
+            "elements-insert-figures",
+            wordcraft_gnome::t!("Insert List of Figures").to_string(),
+            wordcraft_gnome::t!("List of Figures").to_string(),
+            last(Kind::Figures),
+        ),
+        (
+            "elements-insert-tables",
+            wordcraft_gnome::t!("Insert List of Tables").to_string(),
+            wordcraft_gnome::t!("List of Tables").to_string(),
+            last(Kind::Tables),
+        ),
+    ];
+    // Labels of the document's own are few: more would be numbers of another use.
+    for label in labels.iter().filter(|l| l.kind == Kind::Other).take(3) {
+        lists.push((
+            "elements-insert-list",
+            wordcraft_gnome::i18n::interpolate(
+                wordcraft_gnome::t!("Insert List: {label}"),
+                &[("label", label.shown.clone())],
+            ),
+            label.shown.clone(),
+            Some(label.clone()),
+        ));
+    }
+    for (name, text, title, label) in lists {
+        let button = style_menu_button(&text);
+        button.set_widget_name(name);
+        button.set_sensitive(label.is_some());
+        let (weak, pop) = (Rc::downgrade(ui), pop.downgrade());
+        button.connect_clicked(move |_| {
+            if let Some(pop) = pop.upgrade() {
+                close_format_popover(&pop);
+            }
+            if let (Some(ui), Some(label)) = (weak.upgrade(), label.as_ref()) {
+                reference_action(&ui, |s| caption_lists::insert(s, &label.ident, &title));
+            }
+        });
+        root.append(&button);
+    }
+}
+
 fn show_cross_reference_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let (w, root, apply) = reference_window(parent, wordcraft_gnome::t!("Cross-reference"), true);
     let kinds = ["heading", "figure", "table", "bookmark"];
@@ -349,12 +434,10 @@ fn show_cross_reference_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
         let Some(ui) = weak.upgrade() else { return };
         let current = ui.current.borrow();
         let Some(doc) = current.as_ref() else { return };
-        let targets = wordcraft_engine::cmd::citations::ref_targets(
-            &doc.session,
-            kinds[kind.selected() as usize],
-        );
         let model = gtk::StringList::new(&[]);
-        for (text, _) in targets {
+        for (text, _) in
+            caption_lists::reference_targets(&doc.session, kinds[kind.selected() as usize])
+        {
             model.append(&text);
         }
         t.set_model(Some(&model));
@@ -370,9 +453,10 @@ fn show_cross_reference_dialog(ui: &Rc<Ui>, parent: &ApplicationWindow) {
                 "No references of this type are available."
             ))?
             .string();
+        let to = caption_lists::reference_kind(s, kinds[kind.selected() as usize], &text);
         s.run(
             "insert.crossReference",
-            &json!({"to":kinds[kind.selected() as usize],"target":text.as_str(),
+            &json!({"to":to,"target":text.as_str(),
             "show":if show.selected()==0 {"text"} else {"page"}}),
         )
         .map_err(|e| e.to_string())?;
