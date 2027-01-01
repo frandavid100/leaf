@@ -43,6 +43,8 @@ to show the bars.
 - Every element has one menu, to insert it and to change it: images, tables, shapes, links,
   comments, notes, headers and footers, breaks, contents, bookmarks, equations, symbols, dates and
   other documents. What cannot be used at the cursor is greyed out.
+- **Equation (Alt+=)** shows the equation while you write it, in LaTeX or in UnicodeMath, Word's own
+  notation. The buttons add structures and signs; Tab goes to the next empty box and Enter inserts it.
 - The menus of **Image** and **Table** have a submenu for each subject, such as Size or Rows and
   Columns. The alignment buttons of the toolbar also move the selected image.
 - The pin in a format panel keeps it open. In a narrow window, panels open at the bottom.

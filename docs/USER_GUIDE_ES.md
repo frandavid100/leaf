@@ -334,11 +334,12 @@ pasar entre páginas o desplazar el documento. Esc cancela; cada gesto se deshac
 en un paso. Si el motor no puede colocar una imagen flotante en la página de un
 salto manual, Leaf rechaza el movimiento y conserva su posición original.
 
-Ecuación (Alt+=) abre el editor básico UnicodeMath. Admite fracciones,
-superíndices/subíndices, raíces y letras griegas. Doble clic o el menú contextual
-edita una ecuación existente. No interpreta comandos LaTeX. Las ecuaciones
-importadas demasiado complejas para este editor conservan su estructura sin
-permitir una edición que la pierda.
+Ecuación (Alt+=) abre la ventana de ecuaciones, que enseña cómo queda mientras se
+escribe. Admite LaTeX y UnicodeMath, la notación de Word, y pasa de una a otra. Los
+botones insertan estructuras y signos; Tab salta de un recuadro vacío al siguiente e
+Intro inserta la ecuación. Doble clic o el menú contextual edita una ecuación
+existente. Si una ecuación importada tiene algo que no se puede escribir, se
+conserva como está.
 
 En ODT, otras aplicaciones pueden no mostrar algunas de estas estructuras. Ajustar al ancho adapta cada
 sección a su papel; un porcentaje explícito mantiene la misma escala entre

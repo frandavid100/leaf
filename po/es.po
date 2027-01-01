@@ -5026,6 +5026,216 @@ msgstr "Protegido con contraseña"
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
 
+msgid "Fractions"
+msgstr "Fracciones"
+
+msgid "Binomial Coefficient"
+msgstr "Número combinatorio"
+
+msgid "Derivative"
+msgstr "Derivada"
+
+msgid "Partial Derivative"
+msgstr "Derivada parcial"
+
+msgid "Powers and Subscripts"
+msgstr "Potencias y subíndices"
+
+msgid "Subscript and Power"
+msgstr "Subíndice y potencia"
+
+msgid "Scripts on the Left"
+msgstr "Índices a la izquierda"
+
+msgid "Roots"
+msgstr "Raíces"
+
+msgid "Cube Root"
+msgstr "Raíz cúbica"
+
+msgid "Root of Any Degree"
+msgstr "Raíz de cualquier índice"
+
+msgid "Sums and Limits"
+msgstr "Sumatorios y límites"
+
+msgid "Sum with Lower Limit"
+msgstr "Sumatorio con límite inferior"
+
+msgid "Product"
+msgstr "Productorio"
+
+msgid "Union"
+msgstr "Unión"
+
+msgid "Intersection"
+msgstr "Intersección"
+
+msgid "Limit"
+msgstr "Límite"
+
+msgid "Integrals"
+msgstr "Integrales"
+
+msgid "Integral"
+msgstr "Integral"
+
+msgid "Integral with Limits"
+msgstr "Integral con límites"
+
+msgid "Double Integral"
+msgstr "Integral doble"
+
+msgid "Triple Integral"
+msgstr "Integral triple"
+
+msgid "Contour Integral"
+msgstr "Integral de contorno"
+
+msgid "Brackets"
+msgstr "Paréntesis y corchetes"
+
+msgid "Parentheses"
+msgstr "Paréntesis"
+
+msgid "Square Brackets"
+msgstr "Corchetes"
+
+msgid "Braces"
+msgstr "Llaves"
+
+msgid "Absolute Value"
+msgstr "Valor absoluto"
+
+msgid "Norm"
+msgstr "Norma"
+
+msgid "Angle Brackets"
+msgstr "Corchetes angulares"
+
+msgid "Round Down"
+msgstr "Redondeo hacia abajo"
+
+msgid "Round Up"
+msgstr "Redondeo hacia arriba"
+
+msgid "Functions"
+msgstr "Funciones"
+
+msgid "Sine"
+msgstr "Seno"
+
+msgid "Cosine"
+msgstr "Coseno"
+
+msgid "Tangent"
+msgstr "Tangente"
+
+msgid "Natural Logarithm"
+msgstr "Logaritmo natural"
+
+msgid "Logarithm with Base"
+msgstr "Logaritmo con base"
+
+msgid "Exponential"
+msgstr "Exponencial"
+
+msgid "Accents"
+msgstr "Acentos"
+
+msgid "Vector"
+msgstr "Vector"
+
+msgid "Hat"
+msgstr "Circunflejo"
+
+msgid "Tilde"
+msgstr "Virgulilla"
+
+msgid "Dot"
+msgstr "Punto"
+
+msgid "Two Dots"
+msgstr "Dos puntos encima"
+
+msgid "Line Above"
+msgstr "Línea encima"
+
+msgid "Line Below"
+msgstr "Línea debajo"
+
+msgid "Brace Above"
+msgstr "Llave encima"
+
+msgid "Brace Below"
+msgstr "Llave debajo"
+
+msgid "Matrices and Systems"
+msgstr "Matrices y sistemas"
+
+msgid "Matrix in Parentheses"
+msgstr "Matriz entre paréntesis"
+
+msgid "Matrix in Square Brackets"
+msgstr "Matriz entre corchetes"
+
+msgid "Determinant"
+msgstr "Determinante"
+
+msgid "Three by Three Matrix"
+msgstr "Matriz de tres por tres"
+
+msgid "Column Vector"
+msgstr "Vector columna"
+
+msgid "Cases"
+msgstr "Función a trozos"
+
+msgid "Aligned Equations"
+msgstr "Ecuaciones alineadas"
+
+msgid "Signs"
+msgstr "Signos"
+
+msgid "Write the equation."
+msgstr "Escribe la ecuación."
+
+msgid "The equation is too long."
+msgstr "La ecuación es demasiado larga."
+
+msgid "Fill in or delete the empty boxes."
+msgstr "Rellena o borra los recuadros vacíos."
+
+msgid "Equations cannot include {command}."
+msgstr "Las ecuaciones no admiten {command}."
+
+msgid "The equation has too many structures inside others."
+msgstr "La ecuación tiene demasiadas estructuras unas dentro de otras."
+
+msgid "This equation has something that the editor cannot write, so it can only be kept as it is."
+msgstr "Esta ecuación tiene algo que el editor no puede escribir, así que solo se puede conservar como está."
+
+msgid "This cannot be written in the other notation as it is."
+msgstr "Esto no se puede escribir tal cual en la otra notación."
+
+msgid "For example: (a+b)/(c+d), x^2, x_1, √(x)"
+msgstr "Por ejemplo: (a+b)/(c+d), x^2, x_1, √(x)"
+
+msgid "For example: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
+msgstr "Por ejemplo: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Notation"
+msgstr "Notación"
+
+msgid "This notation cannot say all that this equation has."
+msgstr "Esta notación no puede expresar todo lo que tiene esta ecuación."
+
+msgid "Summation"
+msgstr "Sumatorio"
+
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr "Tabla, filas: {rows}, columnas: {columns}"
 

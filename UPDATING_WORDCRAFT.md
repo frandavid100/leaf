@@ -11,6 +11,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
+- `craft-math`, which reads the [equations](docs/EQUATIONS.md): the same craft-libs revision.
 - Existing compatibility exception: [vendor/craft-odf](vendor/craft-odf) and
   [vendor/craft-flow](vendor/craft-flow), snapshots of the same craft-libs revision
   with a residual ODT compatibility delta documented in

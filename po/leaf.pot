@@ -37,6 +37,14 @@ msgstr ""
 msgid "Above the text (pt)"
 msgstr ""
 
+#: src/equation_palette.rs:199
+msgid "Absolute Value"
+msgstr ""
+
+#: src/equation_palette.rs:237
+msgid "Accents"
+msgstr ""
+
 #: src/gnome/review.rs:423 src/review.rs:98
 msgid "Accept"
 msgstr ""
@@ -99,6 +107,10 @@ msgstr ""
 
 #: src/gnome/format_bar.rs:857 src/gnome/menus.rs:897 src/gnome/paragraph.rs:510 src/gnome/paragraph.rs:922 src/gnome/paragraph_options.rs:232 src/gnome/paragraph_options.rs:682
 msgid "Align Right"
+msgstr ""
+
+#: src/equation_palette.rs:286
+msgid "Aligned Equations"
 msgstr ""
 
 #: src/gnome/diagnostics/format136.rs:71 src/gnome/paragraph.rs:816 src/history.rs:351 src/toolbar.rs:15
@@ -167,6 +179,10 @@ msgstr ""
 
 #: src/gnome/toolbar_preferences.rs:164
 msgid "Always in the Toolbar"
+msgstr ""
+
+#: src/equation_palette.rs:202
+msgid "Angle Brackets"
 msgstr ""
 
 #: src/gnome/adaptive.rs:770
@@ -373,6 +389,10 @@ msgstr ""
 msgid "Between paragraphs, the larger adjoining Before or After value is used. Styles can suppress this spacing."
 msgstr ""
 
+#: src/equation_palette.rs:125
+msgid "Binomial Coefficient"
+msgstr ""
+
 #: src/gnome/drawings.rs:13
 msgid "Block Arrow"
 msgstr ""
@@ -453,6 +473,22 @@ msgstr ""
 msgid "Bottom to Top"
 msgstr ""
 
+#: src/equation_palette.rs:247
+msgid "Brace Above"
+msgstr ""
+
+#: src/equation_palette.rs:248
+msgid "Brace Below"
+msgstr ""
+
+#: src/equation_palette.rs:198
+msgid "Braces"
+msgstr ""
+
+#: src/equation_palette.rs:193
+msgid "Brackets"
+msgstr ""
+
 #: src/gnome/elements.rs:202 src/toolbar.rs:202
 msgid "Break"
 msgstr ""
@@ -523,6 +559,10 @@ msgstr ""
 
 #: src/gnome/diagnostics/workflows36.rs:96 src/gnome/search.rs:398
 msgid "Case Sensitive"
+msgstr ""
+
+#: src/equation_palette.rs:281
+msgid "Cases"
 msgstr ""
 
 #: src/gnome/adaptive.rs:1046
@@ -805,6 +845,10 @@ msgstr ""
 msgid "Column Spacing"
 msgstr ""
 
+#: src/equation_palette.rs:276
+msgid "Column Vector"
+msgstr ""
+
 #: src/gnome/tables.rs:365 src/toolbar.rs:463
 msgid "Column Width"
 msgstr ""
@@ -869,7 +913,7 @@ msgstr ""
 msgid "Complete the column values before applying them."
 msgstr ""
 
-#: src/equations.rs:63 src/equations.rs:73
+#: src/equations.rs:200
 msgid "Complete the expression and match its brackets."
 msgstr ""
 
@@ -907,6 +951,10 @@ msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:220 src/gnome/document_properties_dialog.rs:420 src/gnome/document_properties_dialog.rs:898 src/gnome/references.rs:387
 msgid "Continuous"
+msgstr ""
+
+#: src/equation_palette.rs:189
+msgid "Contour Integral"
 msgstr ""
 
 #: src/gnome/picture_controls.rs:832
@@ -955,6 +1003,10 @@ msgstr ""
 
 #: src/gnome/review.rs:306
 msgid "Corrections, tracked changes and comments appear here"
+msgstr ""
+
+#: src/equation_palette.rs:223
+msgid "Cosine"
 msgstr ""
 
 #: src/main.rs:32
@@ -1071,6 +1123,10 @@ msgstr ""
 
 #: src/gnome/links.rs:348
 msgid "Ctrl+click to open a link"
+msgstr ""
+
+#: src/equation_palette.rs:153
+msgid "Cube Root"
 msgstr ""
 
 #: src/gnome/workspace.rs:582
@@ -1277,6 +1333,10 @@ msgstr ""
 msgid "Deletion"
 msgstr ""
 
+#: src/equation_palette.rs:126
+msgid "Derivative"
+msgstr ""
+
 #: src/gnome/table_data.rs:86
 msgid "Descending (Z to A, 9 to 1)"
 msgstr ""
@@ -1299,6 +1359,10 @@ msgstr ""
 
 #: src/gnome/links.rs:116
 msgid "Destination Type"
+msgstr ""
+
+#: src/equation_palette.rs:266
+msgid "Determinant"
 msgstr ""
 
 #: src/gnome/page_background.rs:53
@@ -1365,7 +1429,7 @@ msgstr ""
 msgid "Discard recovery of “{name}”"
 msgstr ""
 
-#: src/gnome/equations.rs:58
+#: src/gnome/equations.rs:349
 msgid "Display on Its Own Line"
 msgstr ""
 
@@ -1457,6 +1521,10 @@ msgstr ""
 msgid "Documents with a password cannot be compared. Remove the password first."
 msgstr ""
 
+#: src/equation_palette.rs:243
+msgid "Dot"
+msgstr ""
+
 #: src/gnome/paragraph_options.rs:1009 src/gnome/table_borders.rs:326 src/gnome/text_palette.rs:438
 msgid "Dot Dash"
 msgstr ""
@@ -1475,6 +1543,10 @@ msgstr ""
 
 #: src/gnome/paragraph.rs:1080 src/gnome/paragraph_options.rs:419 src/gnome/paragraph_options.rs:1004 src/gnome/picture_controls.rs:611 src/gnome/table_borders.rs:321 src/gnome/text_palette.rs:433 src/gnome/text_palette.rs:497
 msgid "Double"
+msgstr ""
+
+#: src/equation_palette.rs:187
+msgid "Double Integral"
 msgstr ""
 
 #: src/gnome/menus.rs:909
@@ -1681,7 +1753,7 @@ msgstr ""
 msgid "Enter some comment text."
 msgstr ""
 
-#: src/preferences.rs:308
+#: src/preferences.rs:318
 msgid "Enter your name."
 msgstr ""
 
@@ -1693,12 +1765,16 @@ msgstr ""
 msgid "Equal"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:928 src/navigation.rs:321
+#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:309 src/gnome/menus.rs:928 src/navigation.rs:321
 msgid "Equation"
 msgstr ""
 
 #: src/gnome/navigation.rs:1049 src/losses.rs:75
 msgid "Equations"
+msgstr ""
+
+#: src/equations.rs:203
+msgid "Equations cannot include {command}."
 msgstr ""
 
 #: src/toolbar.rs:223
@@ -1739,6 +1815,10 @@ msgstr ""
 
 #: src/gnome/table_description.rs:30
 msgid "Explain what the table shows for people who cannot see it. It is separate from the visible caption and does not mark header cells. DOCX files keep it; ODT and PDF files do not."
+msgstr ""
+
+#: src/equation_palette.rs:231
+msgid "Exponential"
 msgstr ""
 
 #: src/gnome/file_actions.rs:156 src/gnome/pdf_dialog.rs:12
@@ -1803,6 +1883,10 @@ msgstr ""
 
 #: src/gnome/drawings.rs:125
 msgid "Fill"
+msgstr ""
+
+#: src/equations.rs:201
+msgid "Fill in or delete the empty boxes."
 msgstr ""
 
 #: src/gnome/navigation.rs:1056
@@ -1949,6 +2033,14 @@ msgstr ""
 msgid "Footnotes and endnotes"
 msgstr ""
 
+#: src/gnome/equations.rs:153
+msgid "For example: (a+b)/(c+d), x^2, x_1, √(x)"
+msgstr ""
+
+#: src/gnome/equations.rs:156
+msgid "For example: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
+msgstr ""
+
 #: src/gnome/forms.rs:168
 msgid "Form Field"
 msgstr ""
@@ -1969,8 +2061,12 @@ msgstr ""
 msgid "Formatting at Selection"
 msgstr ""
 
-#: src/gnome/equations.rs:37
+#: src/equation_palette.rs:124
 msgid "Fraction"
+msgstr ""
+
+#: src/equation_palette.rs:121
+msgid "Fractions"
 msgstr ""
 
 #: src/gnome/adaptive.rs:1040
@@ -1983,6 +2079,10 @@ msgstr ""
 
 #: src/gnome/menus.rs:846
 msgid "Full Screen"
+msgstr ""
+
+#: src/equation_palette.rs:219
+msgid "Functions"
 msgstr ""
 
 #: src/gnome/adaptive.rs:1048
@@ -2029,12 +2129,8 @@ msgstr ""
 msgid "Grammar Correction"
 msgstr ""
 
-#: src/gnome/insert_text.rs:83
+#: src/equation_palette.rs:293 src/gnome/insert_text.rs:83
 msgid "Greek Letters"
-msgstr ""
-
-#: src/gnome/equations.rs:41
-msgid "Greek Symbols"
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:235
@@ -2043,6 +2139,10 @@ msgstr ""
 
 #: src/gnome/paragraph_options.rs:351
 msgid "Hanging"
+msgstr ""
+
+#: src/equation_palette.rs:241
+msgid "Hat"
 msgstr ""
 
 #: src/gnome/menus.rs:667 src/toolbar.rs:335
@@ -2473,8 +2573,24 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
+#: src/equation_palette.rs:181
+msgid "Integral"
+msgstr ""
+
+#: src/equation_palette.rs:183
+msgid "Integral with Limits"
+msgstr ""
+
+#: src/equation_palette.rs:178
+msgid "Integrals"
+msgstr ""
+
 #: src/gnome/menus.rs:932
 msgid "Interface"
+msgstr ""
+
+#: src/equation_palette.rs:170
+msgid "Intersection"
 msgstr ""
 
 #: src/gnome/adaptive.rs:606
@@ -2685,8 +2801,20 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: src/equation_palette.rs:174
+msgid "Limit"
+msgstr ""
+
 #: src/gnome/drawings.rs:9
 msgid "Line"
+msgstr ""
+
+#: src/equation_palette.rs:245
+msgid "Line Above"
+msgstr ""
+
+#: src/equation_palette.rs:246
+msgid "Line Below"
 msgstr ""
 
 #: src/gnome/columns.rs:176 src/gnome/columns.rs:180
@@ -2761,6 +2889,10 @@ msgstr ""
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
+#: src/equation_palette.rs:227
+msgid "Logarithm with Base"
+msgstr ""
+
 #: src/gnome/accessibility.rs:103 src/gnome/accessibility.rs:104 src/gnome/menus.rs:941 src/gnome/tab.rs:41 src/gnome/tab.rs:79
 msgid "Main Menu"
 msgstr ""
@@ -2797,7 +2929,7 @@ msgstr ""
 msgid "Marker Template"
 msgstr ""
 
-#: src/gnome/equations.rs:21 src/gnome/equations.rs:30
+#: src/gnome/equations.rs:343 src/gnome/equations.rs:379
 msgid "Mathematical Expression"
 msgstr ""
 
@@ -2805,7 +2937,19 @@ msgstr ""
 msgid "Mathematics"
 msgstr ""
 
-#: src/gnome/table_data.rs:10
+#: src/equation_palette.rs:252
+msgid "Matrices and Systems"
+msgstr ""
+
+#: src/equation_palette.rs:256
+msgid "Matrix in Parentheses"
+msgstr ""
+
+#: src/equation_palette.rs:261
+msgid "Matrix in Square Brackets"
+msgstr ""
+
+#: src/equation_palette.rs:232 src/gnome/table_data.rs:10
 msgid "Maximum"
 msgstr ""
 
@@ -2817,7 +2961,7 @@ msgstr ""
 msgid "Merged or colored cells"
 msgstr ""
 
-#: src/gnome/table_data.rs:11
+#: src/equation_palette.rs:233 src/gnome/table_data.rs:11
 msgid "Minimum"
 msgstr ""
 
@@ -2927,6 +3071,10 @@ msgstr ""
 
 #: src/gnome/columns.rs:138 src/gnome/columns.rs:498
 msgid "Narrow Right Column"
+msgstr ""
+
+#: src/equation_palette.rs:225
+msgid "Natural Logarithm"
 msgstr ""
 
 #: src/gnome/diagnostics/navigation131.rs:102 src/gnome/diagnostics/workflows38.rs:174 src/gnome/navigation.rs:16 src/gnome/navigation.rs:41 src/gnome/tab.rs:204 src/gnome/tab.rs:205 src/gnome/tab.rs:222
@@ -3097,6 +3245,10 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+#: src/equation_palette.rs:200
+msgid "Norm"
+msgstr ""
+
 #: src/gnome/text_palette.rs:517
 msgid "Normal"
 msgstr ""
@@ -3115,6 +3267,10 @@ msgstr ""
 
 #: src/gnome/close_group.rs:192
 msgid "Not saved to a file"
+msgstr ""
+
+#: src/gnome/equations.rs:386
+msgid "Notation"
 msgstr ""
 
 #: src/gnome/elements.rs:200 src/toolbar.rs:208
@@ -3353,7 +3509,7 @@ msgstr ""
 msgid "Paper Size"
 msgstr ""
 
-#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:429 src/gnome/format_bar.rs:457 src/gnome/tab.rs:407 src/gnome/tab.rs:723 src/gnome/toolbar_preferences.rs:300
+#: src/gnome/context.rs:135 src/gnome/context.rs:445 src/gnome/diagnostics/context.rs:163 src/gnome/diagnostics/register.rs:432 src/gnome/format_bar.rs:457 src/gnome/tab.rs:407 src/gnome/tab.rs:723 src/gnome/toolbar_preferences.rs:300
 msgid "Paragraph"
 msgstr ""
 
@@ -3375,6 +3531,14 @@ msgstr ""
 
 #: src/gnome/word_count.rs:32
 msgid "Paragraphs"
+msgstr ""
+
+#: src/equation_palette.rs:196
+msgid "Parentheses"
+msgstr ""
+
+#: src/equation_palette.rs:128
+msgid "Partial Derivative"
 msgstr ""
 
 #: src/gnome/forms.rs:489 src/gnome/passwords.rs:34 src/gnome/passwords.rs:75
@@ -3497,8 +3661,12 @@ msgstr ""
 msgid "Possible spelling mistake"
 msgstr ""
 
-#: src/gnome/equations.rs:38
+#: src/equation_palette.rs:138 src/gnome/diagnostics/equations378.rs:174
 msgid "Power"
+msgstr ""
+
+#: src/equation_palette.rs:135
+msgid "Powers and Subscripts"
 msgstr ""
 
 #: src/gnome/menus.rs:464 src/gnome/menus.rs:938 src/gnome/workspace.rs:359
@@ -3511,6 +3679,10 @@ msgstr ""
 
 #: src/gnome/diagnostics/workflows36.rs:98 src/gnome/search.rs:417
 msgid "Preserve Capitalization"
+msgstr ""
+
+#: src/gnome/equations.rs:315
+msgid "Preview"
 msgstr ""
 
 #: src/gnome/menus.rs:876
@@ -3527,6 +3699,10 @@ msgstr ""
 
 #: src/gnome/menus.rs:733
 msgid "Print…"
+msgstr ""
+
+#: src/equation_palette.rs:167
+msgid "Product"
 msgstr ""
 
 #: src/history.rs:405
@@ -3551,10 +3727,6 @@ msgstr ""
 
 #: src/gnome/insert_text.rs:73
 msgid "Punctuation"
-msgstr ""
-
-#: src/gnome/equations.rs:43
-msgid "Quadratic Formula"
 msgstr ""
 
 #: src/gnome/menus.rs:845
@@ -3893,6 +4065,14 @@ msgstr ""
 msgid "Right-to-Left Text Direction"
 msgstr ""
 
+#: src/equation_palette.rs:154
+msgid "Root of Any Degree"
+msgstr ""
+
+#: src/equation_palette.rs:149
+msgid "Roots"
+msgstr ""
+
 #: src/gnome/picture_controls.rs:786
 msgid "Rotate"
 msgstr ""
@@ -3907,6 +4087,14 @@ msgstr ""
 
 #: src/gnome/drawings.rs:166
 msgid "Rotation (degrees)"
+msgstr ""
+
+#: src/equation_palette.rs:207
+msgid "Round Down"
+msgstr ""
+
+#: src/equation_palette.rs:212
+msgid "Round Up"
 msgstr ""
 
 #: src/gnome/drawings.rs:11
@@ -4067,6 +4255,10 @@ msgstr ""
 
 #: src/gnome/adaptive.rs:685
 msgid "Scale (%)"
+msgstr ""
+
+#: src/equation_palette.rs:142
+msgid "Scripts on the Left"
 msgstr ""
 
 #: src/gnome/menus.rs:874 src/gnome/navigation.rs:36
@@ -4369,6 +4561,14 @@ msgstr ""
 msgid "Shown Only in Leaf"
 msgstr ""
 
+#: src/equation_palette.rs:298
+msgid "Signs"
+msgstr ""
+
+#: src/equation_palette.rs:222
+msgid "Sine"
+msgstr ""
+
 #: src/gnome/paragraph.rs:1077 src/gnome/paragraph_options.rs:416 src/gnome/paragraph_options.rs:1003 src/gnome/table_borders.rs:320 src/gnome/text_palette.rs:432 src/gnome/text_palette.rs:496
 msgid "Single"
 msgstr ""
@@ -4545,7 +4745,11 @@ msgstr ""
 msgid "Square"
 msgstr ""
 
-#: src/gnome/equations.rs:40
+#: src/equation_palette.rs:197
+msgid "Square Brackets"
+msgstr ""
+
+#: src/equation_palette.rs:152
 msgid "Square Root"
 msgstr ""
 
@@ -4589,7 +4793,7 @@ msgstr ""
 msgid "Structure"
 msgstr ""
 
-#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:428 src/gnome/format_bar.rs:699 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:403 src/gnome/tab.rs:722
+#: src/gnome/context.rs:132 src/gnome/context.rs:444 src/gnome/diagnostics/adaptive.rs:49 src/gnome/diagnostics/adaptive.rs:52 src/gnome/diagnostics/context.rs:162 src/gnome/diagnostics/format136.rs:407 src/gnome/diagnostics/performance_checks.rs:77 src/gnome/diagnostics/register.rs:431 src/gnome/format_bar.rs:699 src/gnome/picture_controls.rs:615 src/gnome/styles.rs:521 src/gnome/tab.rs:403 src/gnome/tab.rs:722
 msgid "Style"
 msgstr ""
 
@@ -4613,8 +4817,12 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
-#: src/gnome/equations.rs:39 src/gnome/menus.rs:904 src/gnome/text_palette.rs:519
+#: src/equation_palette.rs:139 src/gnome/menus.rs:904 src/gnome/text_palette.rs:519
 msgid "Subscript"
+msgstr ""
+
+#: src/equation_palette.rs:140
+msgid "Subscript and Power"
 msgstr ""
 
 #: src/gnome/menus.rs:416
@@ -4631,6 +4839,18 @@ msgstr ""
 
 #: src/gnome/table_data.rs:7
 msgid "Sum"
+msgstr ""
+
+#: src/equation_palette.rs:163
+msgid "Sum with Lower Limit"
+msgstr ""
+
+#: src/equation_palette.rs:161 src/gnome/diagnostics/equations378.rs:115
+msgid "Summation"
+msgstr ""
+
+#: src/equation_palette.rs:158
+msgid "Sums and Limits"
 msgstr ""
 
 #: src/gnome/menus.rs:905 src/gnome/text_palette.rs:63 src/gnome/text_palette.rs:67 src/gnome/text_palette.rs:518
@@ -4753,6 +4973,10 @@ msgstr ""
 msgid "Tabs"
 msgstr ""
 
+#: src/equation_palette.rs:224
+msgid "Tangent"
+msgstr ""
+
 #: src/gnome/links.rs:129 src/gnome/references.rs:344
 msgid "Target"
 msgstr ""
@@ -4777,7 +5001,7 @@ msgstr ""
 msgid "Templates cannot have a password. Remove it from the document first."
 msgstr ""
 
-#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:430 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:394 src/gnome/tab.rs:724 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
+#: src/gnome/context.rs:138 src/gnome/context.rs:446 src/gnome/diagnostics/adaptive.rs:71 src/gnome/diagnostics/context.rs:164 src/gnome/diagnostics/register.rs:433 src/gnome/diagnostics/spellcheck.rs:151 src/gnome/format_bar.rs:452 src/gnome/page_background.rs:46 src/gnome/picture_controls.rs:946 src/gnome/references.rs:340 src/gnome/tab.rs:394 src/gnome/tab.rs:724 src/gnome/tables.rs:1023 src/gnome/toolbar_preferences.rs:299
 msgid "Text"
 msgstr ""
 
@@ -4967,6 +5191,14 @@ msgstr ""
 
 #: src/font_install.rs:150
 msgid "The downloaded file does not contain the requested font."
+msgstr ""
+
+#: src/equations.rs:215
+msgid "The equation has too many structures inside others."
+msgstr ""
+
+#: src/equations.rs:199
+msgid "The equation is too long."
 msgstr ""
 
 #: src/lib.rs:65
@@ -5193,6 +5425,10 @@ msgstr ""
 msgid "This annotation cannot be added or changed here."
 msgstr ""
 
+#: src/gnome/equations.rs:108
+msgid "This cannot be written in the other notation as it is."
+msgstr ""
+
 #: src/review.rs:88 src/review.rs:114
 msgid "This change is out of date. Refresh Review."
 msgstr ""
@@ -5203,6 +5439,10 @@ msgstr ""
 
 #: src/forms.rs:261
 msgid "This document is read-only."
+msgstr ""
+
+#: src/equations.rs:299 src/gnome/equations.rs:322
+msgid "This equation has something that the editor cannot write, so it can only be kept as it is."
 msgstr ""
 
 #: src/gnome/notices.rs:125
@@ -5233,16 +5473,16 @@ msgstr ""
 msgid "This image is in line with the text and follows its paragraph alignment. Choose another text wrapping to position it."
 msgstr ""
 
-#: src/equations.rs:90 src/gnome/equations.rs:68
-msgid "This imported equation cannot be edited faithfully with the basic editor. Its original structure is preserved."
-msgstr ""
-
 #: src/font_install.rs:147
 msgid "This is not a usable font file."
 msgstr ""
 
 #: src/save_name.rs:108
 msgid "This name cannot be used for a file."
+msgstr ""
+
+#: src/gnome/equations.rs:400
+msgid "This notation cannot say all that this equation has."
 msgstr ""
 
 #: src/forms.rs:288
@@ -5255,6 +5495,14 @@ msgstr ""
 
 #: src/gnome/columns.rs:496
 msgid "Three"
+msgstr ""
+
+#: src/equation_palette.rs:271
+msgid "Three by Three Matrix"
+msgstr ""
+
+#: src/equation_palette.rs:242
+msgid "Tilde"
 msgstr ""
 
 #: src/gnome/menus.rs:564 src/gnome/menus.rs:705 src/toolbar.rs:399
@@ -5325,6 +5573,10 @@ msgstr ""
 msgid "Triple"
 msgstr ""
 
+#: src/equation_palette.rs:188
+msgid "Triple Integral"
+msgstr ""
+
 #: src/gnome/search.rs:137
 msgid "Try a different search"
 msgstr ""
@@ -5343,6 +5595,10 @@ msgstr ""
 
 #: src/gnome/columns.rs:495
 msgid "Two"
+msgstr ""
+
+#: src/equation_palette.rs:244
+msgid "Two Dots"
 msgstr ""
 
 #: src/gnome/view_modes.rs:96
@@ -5389,8 +5645,8 @@ msgstr ""
 msgid "Undo History"
 msgstr ""
 
-#: src/gnome/equations.rs:11
-msgid "UnicodeMath: (a+b)/(c+d), x^2, x_1, √(x). Use ordinary Unicode symbols; this is not a LaTeX editor."
+#: src/equation_palette.rs:168
+msgid "Union"
 msgstr ""
 
 #: src/gnome/review.rs:356
@@ -5457,10 +5713,6 @@ msgstr ""
 msgid "Use System Templates Folder"
 msgstr ""
 
-#: src/equations.rs:47
-msgid "Use UnicodeMath input, up to 4096 characters. LaTeX commands are not supported here."
-msgstr ""
-
 #: src/saving.rs:68
 msgid "Use a .docx or .odt extension"
 msgstr ""
@@ -5495,6 +5747,10 @@ msgstr ""
 
 #: src/gnome/paragraph_options.rs:471
 msgid "Value"
+msgstr ""
+
+#: src/equation_palette.rs:240
+msgid "Vector"
 msgstr ""
 
 #: src/gnome/document_properties_dialog.rs:348 src/gnome/tables.rs:479
@@ -5615,6 +5871,10 @@ msgstr ""
 
 #: src/pdf_export.rs:40
 msgid "Write pages as 1-3,5"
+msgstr ""
+
+#: src/equations.rs:198
+msgid "Write the equation."
 msgstr ""
 
 #: src/gnome/word_lists.rs:188

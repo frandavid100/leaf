@@ -438,7 +438,8 @@ const ACTS: &[(&str, usize, Act)] = &[
     }),
     ("equation", 3, |s, d, _| {
         go(s, d)?;
-        equations::apply(s, "x=(a+b)/2", d.chance(50))
+        let notation = equations::Notation::UnicodeMath;
+        equations::apply(s, "x=(a+b)/2", notation, d.chance(50))
     }),
     ("caption", 2, |s, d, _| {
         let pos = object(s, d, |o| {

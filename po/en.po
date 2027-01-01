@@ -5045,6 +5045,216 @@ msgstr "Password Protected"
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
 
+msgid "Fractions"
+msgstr "Fractions"
+
+msgid "Binomial Coefficient"
+msgstr "Binomial Coefficient"
+
+msgid "Derivative"
+msgstr "Derivative"
+
+msgid "Partial Derivative"
+msgstr "Partial Derivative"
+
+msgid "Powers and Subscripts"
+msgstr "Powers and Subscripts"
+
+msgid "Subscript and Power"
+msgstr "Subscript and Power"
+
+msgid "Scripts on the Left"
+msgstr "Scripts on the Left"
+
+msgid "Roots"
+msgstr "Roots"
+
+msgid "Cube Root"
+msgstr "Cube Root"
+
+msgid "Root of Any Degree"
+msgstr "Root of Any Degree"
+
+msgid "Sums and Limits"
+msgstr "Sums and Limits"
+
+msgid "Sum with Lower Limit"
+msgstr "Sum with Lower Limit"
+
+msgid "Product"
+msgstr "Product"
+
+msgid "Union"
+msgstr "Union"
+
+msgid "Intersection"
+msgstr "Intersection"
+
+msgid "Limit"
+msgstr "Limit"
+
+msgid "Integrals"
+msgstr "Integrals"
+
+msgid "Integral"
+msgstr "Integral"
+
+msgid "Integral with Limits"
+msgstr "Integral with Limits"
+
+msgid "Double Integral"
+msgstr "Double Integral"
+
+msgid "Triple Integral"
+msgstr "Triple Integral"
+
+msgid "Contour Integral"
+msgstr "Contour Integral"
+
+msgid "Brackets"
+msgstr "Brackets"
+
+msgid "Parentheses"
+msgstr "Parentheses"
+
+msgid "Square Brackets"
+msgstr "Square Brackets"
+
+msgid "Braces"
+msgstr "Braces"
+
+msgid "Absolute Value"
+msgstr "Absolute Value"
+
+msgid "Norm"
+msgstr "Norm"
+
+msgid "Angle Brackets"
+msgstr "Angle Brackets"
+
+msgid "Round Down"
+msgstr "Round Down"
+
+msgid "Round Up"
+msgstr "Round Up"
+
+msgid "Functions"
+msgstr "Functions"
+
+msgid "Sine"
+msgstr "Sine"
+
+msgid "Cosine"
+msgstr "Cosine"
+
+msgid "Tangent"
+msgstr "Tangent"
+
+msgid "Natural Logarithm"
+msgstr "Natural Logarithm"
+
+msgid "Logarithm with Base"
+msgstr "Logarithm with Base"
+
+msgid "Exponential"
+msgstr "Exponential"
+
+msgid "Accents"
+msgstr "Accents"
+
+msgid "Vector"
+msgstr "Vector"
+
+msgid "Hat"
+msgstr "Hat"
+
+msgid "Tilde"
+msgstr "Tilde"
+
+msgid "Dot"
+msgstr "Dot"
+
+msgid "Two Dots"
+msgstr "Two Dots"
+
+msgid "Line Above"
+msgstr "Line Above"
+
+msgid "Line Below"
+msgstr "Line Below"
+
+msgid "Brace Above"
+msgstr "Brace Above"
+
+msgid "Brace Below"
+msgstr "Brace Below"
+
+msgid "Matrices and Systems"
+msgstr "Matrices and Systems"
+
+msgid "Matrix in Parentheses"
+msgstr "Matrix in Parentheses"
+
+msgid "Matrix in Square Brackets"
+msgstr "Matrix in Square Brackets"
+
+msgid "Determinant"
+msgstr "Determinant"
+
+msgid "Three by Three Matrix"
+msgstr "Three by Three Matrix"
+
+msgid "Column Vector"
+msgstr "Column Vector"
+
+msgid "Cases"
+msgstr "Cases"
+
+msgid "Aligned Equations"
+msgstr "Aligned Equations"
+
+msgid "Signs"
+msgstr "Signs"
+
+msgid "Write the equation."
+msgstr "Write the equation."
+
+msgid "The equation is too long."
+msgstr "The equation is too long."
+
+msgid "Fill in or delete the empty boxes."
+msgstr "Fill in or delete the empty boxes."
+
+msgid "Equations cannot include {command}."
+msgstr "Equations cannot include {command}."
+
+msgid "The equation has too many structures inside others."
+msgstr "The equation has too many structures inside others."
+
+msgid "This equation has something that the editor cannot write, so it can only be kept as it is."
+msgstr "This equation has something that the editor cannot write, so it can only be kept as it is."
+
+msgid "This cannot be written in the other notation as it is."
+msgstr "This cannot be written in the other notation as it is."
+
+msgid "For example: (a+b)/(c+d), x^2, x_1, √(x)"
+msgstr "For example: (a+b)/(c+d), x^2, x_1, √(x)"
+
+msgid "For example: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
+msgstr "For example: \\frac{a+b}{c+d}, x^2, x_1, \\sqrt{x}"
+
+msgid "Preview"
+msgstr "Preview"
+
+msgid "Notation"
+msgstr "Notation"
+
+msgid "This notation cannot say all that this equation has."
+msgstr "This notation cannot say all that this equation has."
+
+msgid "Summation"
+msgstr "Summation"
+
 msgid "Table, rows: {rows}, columns: {columns}"
 msgstr "Table, rows: {rows}, columns: {columns}"
 
