@@ -9,6 +9,7 @@ in DOCX or ODT. Grouping can change how the text goes around the objects, and in
 something moved with it. Not done: copying several at once, grouping inside tables, and, in headers, an order
 between objects of different paragraphs. Two engine changes; tests: `tests/arrange.rs`, the engine's and
 `tools/arrange03-key-test.sh`.
+
 ## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
 
 - Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's
