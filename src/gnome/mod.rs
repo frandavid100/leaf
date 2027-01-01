@@ -54,6 +54,7 @@ const STEPS: &[f32] = &[0.5, 0.67, 0.75, 0.85, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 // Native state, controllers and panels. Siblings are private to this frontend.
 mod accessibility;
+mod accessibility_review;
 use accessibility::*;
 mod about;
 mod adaptive;
@@ -127,6 +128,7 @@ mod pdf_dialog;
 use pdf_dialog::*;
 mod performance;
 use performance::*;
+mod citations;
 mod elements;
 mod equations;
 mod forms;

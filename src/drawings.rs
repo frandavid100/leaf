@@ -8,7 +8,23 @@ use wordcraft_doc::{
 use wordcraft_engine::{Session, cmd::objects, layout::DocLayout};
 
 /// The shapes that can be drawn: the name used in actions, and the engine's kind and options.
-pub const SHAPES: [&str; 6] = ["arrow", "line", "rectangle", "rounded", "ellipse", "block"];
+pub const SHAPES: [&str; 5] = ["speech", "arrow", "line", "rectangle", "ellipse"];
+
+/// The rest, a step further. Right triangles and the like are in [`crate::shape_kinds`] only.
+pub const MORE_SHAPES: [&str; 12] = [
+    "rounded",
+    "triangle",
+    "diamond",
+    "pentagon",
+    "hexagon",
+    "star",
+    "cross",
+    "heart",
+    "cylinder",
+    "block",
+    "double-arrow",
+    "thought",
+];
 
 /// How near its border a text box is grabbed instead of its text, in points.
 pub const BORDER: f32 = 4.;
@@ -92,11 +108,22 @@ fn collapse(s: &mut Session) -> Result<(), String> {
     crate::selection::set_caret(s, &end, false)
 }
 
-/// Draw one of [`SHAPES`] at the caret and select it.
+/// Draw one of [`SHAPES`] or [`MORE_SHAPES`] at the caret and select it.
 pub fn insert_shape(s: &mut Session, name: &str) -> Result<(), String> {
+    // What is said is written inside it.
+    if matches!(name, "speech" | "thought") {
+        return crate::operations::atomic(s, crate::t!("Insert Shape"), |s| {
+            insert_text_box(s)?;
+            crate::shape_kinds::change(s, name)
+        });
+    }
     let (options, wrap) = match name {
         "arrow" => (
             json!({"kind": "straightConnector", "width": 144, "height": 0, "arrow": "end"}),
+            "inFrontOfText",
+        ),
+        "double-arrow" => (
+            json!({"kind": "straightConnector", "width": 144, "height": 0, "arrow": "both"}),
             "inFrontOfText",
         ),
         "line" => (
@@ -107,15 +134,22 @@ pub fn insert_shape(s: &mut Session, name: &str) -> Result<(), String> {
         "rounded" => (json!({"kind": "roundedRectangle"}), "square"),
         "ellipse" => (json!({"kind": "ellipse"}), "square"),
         "block" => (json!({"kind": "arrow"}), "square"),
+        _ if MORE_SHAPES.contains(&name) => {
+            let width = if name == "cylinder" { 54 } else { 72 };
+            (json!({"width": width, "height": 72}), "square")
+        }
         _ => return Err(format!("Unknown shape {name}")),
     };
+    // Those above are drawn as a rectangle that is then made another shape.
+    let kind = options.get("kind").is_none().then_some(name);
     crate::operations::atomic(s, crate::t!("Insert Shape"), |s| {
         collapse(s)?;
         s.run("insert.shape", &options).map_err(failed)?;
         s.run("arrange.wrap", &json!({"wrap": wrap}))
             .map_err(failed)?;
         let (pos, _) = objects::selected(s).ok_or_else(nothing)?;
-        select(s, &pos)
+        select(s, &pos)?;
+        kind.map_or(Ok(()), |kind| crate::shape_kinds::change(s, kind))
     })
 }
 

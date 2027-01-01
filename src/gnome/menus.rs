@@ -271,6 +271,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
         }
     });
     install_reference_actions(host);
+    super::citations::install_citation_actions(host);
     for page in ["table", "image", "toc"].iter().chain(&ELEMENT_PAGES) {
         window_action(host, &format!("elements-{page}"), move |h| {
             if let Some(ui) = selected_ui(h) {
@@ -585,8 +586,16 @@ pub(super) fn elements_submenu(id: &str) -> Option<gio::Menu> {
 }
 
 /// The pages of the Elements panel that are only a list of actions.
-pub(super) const ELEMENT_PAGES: [&str; 6] =
-    ["shape", "note", "headers", "breaks", "bookmark", "data"];
+pub(super) const ELEMENT_PAGES: [&str; 8] = [
+    "shape",
+    "more-shapes",
+    "note",
+    "headers",
+    "breaks",
+    "cite",
+    "bookmark",
+    "data",
+];
 
 /// What one element offers: how to insert it and, below, how to change the one at the cursor.
 /// What cannot be used now is there too, but greyed out.
@@ -616,6 +625,7 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
                 &drawings::EDIT.map(|(label, action)| (label(), action, selected)),
             );
         }
+        "more-shapes" => menu.append_section(None, &drawings::more_shapes_menu()),
         "note" => {
             use wordcraft_doc::PartKind;
             let has = |kind| session.doc.parts.values().any(|part| part.kind == kind);
@@ -682,6 +692,45 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
             );
         }
         "breaks" => return breaks_menu(),
+        "cite" => {
+            let cited = wordcraft_gnome::citations::at_caret(session).is_some();
+            let sources = !session.doc.sources.is_empty();
+            let bibliography = if wordcraft_gnome::citations::has_bibliography(session) {
+                (
+                    wordcraft_gnome::t!("Update Bibliography"),
+                    "update-bibliography",
+                    sources,
+                )
+            } else {
+                (
+                    wordcraft_gnome::t!("Insert Bibliography"),
+                    "insert-bibliography",
+                    sources,
+                )
+            };
+            section(
+                None,
+                &[
+                    (
+                        wordcraft_gnome::t!("Insert Citation…"),
+                        "insert-citation",
+                        true,
+                    ),
+                    bibliography,
+                ],
+            );
+            section(
+                None,
+                &[
+                    (
+                        wordcraft_gnome::t!("Edit Citation…"),
+                        "edit-citation",
+                        cited,
+                    ),
+                    (wordcraft_gnome::t!("Sources…"), "manage-sources", true),
+                ],
+            );
+        }
         "bookmark" => section(
             None,
             &[(

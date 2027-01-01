@@ -1,5 +1,48 @@
 # Current state of Leaf
 
+## 01/01/2027 — accessibility check, for 0.4: NOT for main before 0.1
+
+- The filter of the Review panel has a fifth entry, Accessibility. It groups the problems of the document by kind, with a place to go to each one and, where Leaf can solve it, the fix beside it: describe or mark as decorative an image, use the first row as titles, put a floating object in line, set the document's title.
+- The engine finds most of them (`Session::accessibility_findings`). Leaf leaves out the table descriptions and the language rules, and adds links whose text says nothing. At most 50 places of each kind are listed.
+- Nothing is checked until the filter is chosen, and All doesn't include it. In 1,000 real DOCX the check took 0.25 ms in the median and 31 ms in the worst.
+- `tests/accessibility_check.rs` and `--access04-ui-test` (`tools/access04-key-test.sh`).
+
+## 01/01/2027 — more shapes, for 0.3: NOT for main before 0.1
+
+The shapes menu keeps its length: five shapes and the text box, and a page "More Shapes" with twelve. A
+speech or thought bubble is a text box, so the caret goes inside. Shape Options has a row that makes the
+selected shape, or a text box, any of seventeen, keeping size, colors, place and text. Each is Word's own
+preset, with its geometry, and DOCX and ODT give it back as what it was. Logic: `src/shape_kinds.rs`.
+Tests: `tests/drawings.rs`, `--drawings48-ui-test`.
+
+## 01/01/2027 — page border, for 0.3: NOT for main before 0.1
+
+Page Background has a third group: a line around every page, with its style, thickness and color. A new
+one stands as Word's, 24 points from the edge of the paper. Changing one that the file has only on some
+pages, sides or sections keeps it there. The engine closes the corners of double and triple ones. Logic:
+`src/page_background.rs`. Tests: `tests/page_design.rs`, `--design48-ui-test`.
+
+## 01/01/2027 — lists of figures and of tables, for 0.3: NOT for main before 0.1
+
+The Table of Contents element also inserts a list of figures and one of tables, greyed while the document
+has no titles of that kind; a label of the document's own (Map, Equation) gets its row too. With the cursor
+in a list, the same panel changes what it shows. New titles are called as the document's other ones, or as
+Word calls them in its language ("Ilustración", "Tabla"): they said "Figure" and "Table" in any language,
+and cross-references only found those. Logic: `src/caption_lists.rs`. Tests: `tests/caption_lists.rs`,
+`--lists03-ui-test`.
+
+## 01/01/2027 — citations and bibliography (#377), for 0.2: NOT for main before 0.1
+
+The element "Citation" has insertion and editing together: Insert Citation, Edit Citation, Sources, the
+bibliography and the style. A citation can have several sources, each with its pages, and leave out the
+author. The form of a source changes with its type (nine). 13 styles, APA 7 by default; files from Word
+with APA keep its sixth edition, called "APA 6". Changing a source changes its citations and the list; a
+text that isn't the one Leaf would write, such as those of a style Leaf doesn't have, is left alone until a
+style is chosen or Update Bibliography is used. Logic: `src/citations.rs`; interface:
+`src/gnome/citations.rs`; engine: `cmd/citations`. Tests: `tests/citations.rs`, `--citations377-ui-test`.
+Compared with the texts that Word saved in the real files: in APA 6 the same words, except that Leaf writes
+a letter after equal years (2020a) where Word adds the title. A manager of references is for 2.0.
+
 ## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
 
 Saving a DOC as DOCX kept only the picture of what was embedded in it: Excel sheets, other documents, PDF

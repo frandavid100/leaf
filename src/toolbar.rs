@@ -216,6 +216,7 @@ pub fn tools(group: &str) -> Vec<Tool> {
                 "element-contents-symbolic",
                 crate::t!("Table of Contents"),
             ),
+            ("cite", "element-citation-symbolic", crate::t!("Citation")),
             ("bookmark", "bookmark-new-symbolic", crate::t!("Bookmark")),
             (
                 "equation",
@@ -608,9 +609,9 @@ pub fn tools(group: &str) -> Vec<Tool> {
 }
 /// The elements of a document. Each has one tool, to insert it and to change it, that is
 /// either in the toolbar or in the menu at its end, as the person chose.
-pub const ELEMENTS: [&str; 14] = [
+pub const ELEMENTS: [&str; 15] = [
     "image", "table", "shape", "link", "comment", "breaks", "symbol", "note", "headers", "toc",
-    "bookmark", "equation", "data", "document",
+    "cite", "bookmark", "equation", "data", "document",
 ];
 /// Where a tool is, as the person chose. Placement is presentation state and never changes
 /// document content.

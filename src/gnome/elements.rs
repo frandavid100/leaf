@@ -67,6 +67,17 @@ impl ElementsPanel {
         self.stack.set_visible_child_name("home");
     }
     pub(super) fn show(self: &Rc<Self>, page: &str) {
+        if page == "more-shapes" && self.shows("shape") && format_dock::shown(&self.pop) {
+            // A step further in the open panel, whose Back button returns from it. The pressed
+            // row goes away with its page, so its own handler ends first.
+            let weak = Rc::downgrade(self);
+            glib::idle_add_local_once(move || {
+                if let Some(panel) = weak.upgrade() {
+                    panel.prepare("more-shapes");
+                }
+            });
+            return;
+        }
         if let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) {
             if let Some(tools) = ui.quick_tools.borrow().as_ref() {
                 tools.open_group("elements", Some(page));
@@ -197,9 +208,11 @@ impl ElementsPanel {
             "image" => wordcraft_gnome::t!("Image"),
             "toc" => wordcraft_gnome::t!("Table of Contents"),
             "shape" => wordcraft_gnome::t!("Text Box or Shape"),
+            "more-shapes" => wordcraft_gnome::t!("More Shapes"),
             "note" => wordcraft_gnome::t!("Note"),
             "headers" => wordcraft_gnome::t!("Header and Footer"),
             "breaks" => wordcraft_gnome::t!("Break"),
+            "cite" => wordcraft_gnome::t!("Citation"),
             "bookmark" => wordcraft_gnome::t!("Bookmark"),
             "data" => wordcraft_gnome::t!("Date and Fields"),
             id if id.starts_with("image-") => wordcraft_gnome::toolbar::tools("elements")
@@ -208,9 +221,14 @@ impl ElementsPanel {
                 .map_or(wordcraft_gnome::t!("Image"), |t| t.label),
             _ => wordcraft_gnome::t!("Elements"),
         };
+        let further = page == "more-shapes";
         self.header.page(page, title, move || {
             if let Some(s) = weak.upgrade() {
-                s.home();
+                if further {
+                    s.prepare("shape");
+                } else {
+                    s.home();
+                }
             }
         });
     }
@@ -289,6 +307,11 @@ impl ElementsPanel {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
         action_rows(&list, &self.pop, &element_page(ui, page), "elements-action");
         self.actions.append(&list);
+        if page == "cite" {
+            self.actions
+                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            self.actions.append(&super::citations::style_row(ui));
+        }
     }
     fn toc_page(self: &Rc<Self>, ui: &Rc<Ui>) {
         self.remember_displayed(ui);
@@ -296,7 +319,12 @@ impl ElementsPanel {
         let existing = ui.current.borrow().as_ref().and_then(|d| {
             wordcraft_gnome::references::toc_field_at(&d.session, &d.session.sel.focus)
         });
-        let targeted = existing.is_some();
+        let listed = ui
+            .current
+            .borrow()
+            .as_ref()
+            .and_then(|d| wordcraft_gnome::caption_lists::at(&d.session, &d.session.sel.focus));
+        let targeted = existing.is_some() || listed.is_some();
         let (contents, index) = ui.current.borrow().as_ref().map_or((false, false), |d| {
             (
                 wordcraft_gnome::references::toc_field(&d.session).is_some(),
@@ -332,7 +360,11 @@ impl ElementsPanel {
         options.append(&properties);
         scroll.set_child(Some(&options));
         self.toc.append(&scroll);
-        let label = gtk::Label::new(Some(wordcraft_gnome::t!("Current Table of Contents")));
+        let label = gtk::Label::new(Some(if listed.is_some() {
+            wordcraft_gnome::t!("Current List")
+        } else {
+            wordcraft_gnome::t!("Current Table of Contents")
+        }));
         label.set_xalign(0.);
         label.add_css_class("heading");
         properties.append(&label);
@@ -340,7 +372,10 @@ impl ElementsPanel {
         properties.append(&controls);
         let apply = style_menu_button(wordcraft_gnome::t!("Apply"));
         apply.set_widget_name("elements-toc-apply");
-        let action = contents_controls(ui, &controls, existing);
+        let action = match listed {
+            Some((start, options)) => super::references::list_controls(&controls, start, options),
+            None => contents_controls(ui, &controls, existing),
+        };
         properties.append(&apply);
         let hint = gtk::Label::new(Some(wordcraft_gnome::t!(
             "The document has changed; open this dialog again."
@@ -369,6 +404,7 @@ impl ElementsPanel {
             self.toc.append(&update);
         }
         self.toc.append(&insert);
+        super::references::list_buttons(ui, &self.toc, &self.pop);
         let can_caption = ui
             .current
             .borrow()

@@ -93,18 +93,75 @@ pub(crate) struct Seen {
     untagged: HashSet<(String, String)>,
 }
 
+/// The texts of a source that go in [`Source::more`], by element name.
+pub(crate) const MORE_TEXTS: &[&str] = &[
+    "AbbreviatedCaseNumber",
+    "AlbumTitle",
+    "BookTitle",
+    "Broadcaster",
+    "BroadcastTitle",
+    "CaseNumber",
+    "ChapterNumber",
+    "Comments",
+    "ConferenceName",
+    "CountryRegion",
+    "Court",
+    "Department",
+    "Distributor",
+    "Institution",
+    "InternetSiteTitle",
+    "Medium",
+    "NumberVolumes",
+    "PatentNumber",
+    "PeriodicalTitle",
+    "ProductionCompany",
+    "PublicationTitle",
+    "RecordingNumber",
+    "Reporter",
+    "ShortTitle",
+    "StateProvince",
+    "Station",
+    "Theater",
+    "ThesisType",
+    "Type",
+    "Version",
+];
+
+/// The roles whose people go in it, besides the author, the editor and the translator.
+pub(crate) const MORE_ROLES: &[&str] = &[
+    "Artist",
+    "BookAuthor",
+    "Compiler",
+    "Composer",
+    "Conductor",
+    "Counsel",
+    "Director",
+    "Interviewee",
+    "Interviewer",
+    "Inventor",
+    "Performer",
+    "ProducerName",
+    "Writer",
+];
+
 fn child_text(el: &El, local: &str) -> String {
     el.els().find(|e| e.local() == local).map(|e| e.text()).unwrap_or_default()
 }
 
 /// The citation style a `b:Sources` element names.
 fn style_name(root: &El) -> Option<String> {
+    let edition = root.attrs.iter().find(|(k, _)| k.rsplit(':').next() == Some("Version")).map(|(_, v)| v.trim());
     root.attrs
         .iter()
         .find(|(k, _)| k.rsplit(':').next() == Some("StyleName"))
         .map(|(_, v)| v.trim())
         .filter(|name| !name.is_empty())
-        .map(|name| name.chars().take(MAX_STYLE_NAME).collect())
+        .map(|name| match edition {
+            // Word's APA is the sixth edition, or the fifth; ours is the seventh.
+            Some(v) if name == "APA" && v != "7" => "APA 6".to_string(),
+            None if name == "APA" => "APA 6".to_string(),
+            _ => name.chars().take(MAX_STYLE_NAME).collect(),
+        })
 }
 
 /// The people of a role, "Last, First Middle; …".
@@ -195,6 +252,19 @@ pub(crate) fn source(src_el: &El) -> Source {
         d if !d.is_empty() => d,
         _ => child_text(src_el, "StandardNumber"),
     };
+    let mut more = std::collections::BTreeMap::new();
+    for name in MORE_TEXTS {
+        let text = child_text(src_el, name);
+        if !text.trim().is_empty() {
+            more.insert((*name).to_string(), text);
+        }
+    }
+    for role in MORE_ROLES {
+        let names = role_names(role);
+        if !names.is_empty() {
+            more.insert((*role).to_string(), names);
+        }
+    }
     Source {
         tag,
         kind,
@@ -216,6 +286,7 @@ pub(crate) fn source(src_el: &El) -> Source {
         day,
         accessed,
         doi,
+        more,
     }
 }
 

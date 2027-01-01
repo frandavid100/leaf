@@ -1,6 +1,7 @@
 //! Explicit caption ownership in the canonical document. Pictures use named
 //! bookmark ranges; tables use a standard, unlocked OOXML content-control tag.
 //! Caption text remains an ordinary editable paragraph with native SEQ fields.
+use crate::caption_lists::{Kind, label_for};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -310,9 +311,10 @@ fn bookmark(s: &mut Session, pos: &Pos, end: usize, name: &str) -> Result<(), Cm
 fn create(s: &mut Session, owner: Target) -> Result<Caption, CmdError> {
     let id = next_id(&s.doc)?;
     let (label, desired) = match &owner {
-        Target::Image(p) => ("Figure", p.path.with_last(p.path.last() + 1)),
-        Target::Table { path, .. } => ("Table", path.with_last(path.last() + 1)),
+        Target::Image(p) => (Kind::Figures, p.path.with_last(p.path.last() + 1)),
+        Target::Table { path, .. } => (Kind::Tables, path.with_last(path.last() + 1)),
     };
+    let label = label_for(s, label);
     let native = s
         .registry
         .get("references.caption")

@@ -1,7 +1,10 @@
 //! Insert shapes and text boxes, and change how the selected one looks.
 use super::*;
 use wordcraft_doc::para::Wrap;
-use wordcraft_gnome::drawings::{self, Look};
+use wordcraft_gnome::{
+    drawings::{self, Look},
+    shape_kinds,
+};
 
 fn shape_name(id: &str) -> &'static str {
     match id {
@@ -10,6 +13,20 @@ fn shape_name(id: &str) -> &'static str {
         "rectangle" => wordcraft_gnome::t!("Rectangle"),
         "rounded" => wordcraft_gnome::t!("Rounded Rectangle"),
         "ellipse" => wordcraft_gnome::t!("Ellipse"),
+        "double-arrow" => wordcraft_gnome::t!("Double Arrow"),
+        "triangle" => wordcraft_gnome::t!("Triangle"),
+        "right-triangle" => wordcraft_gnome::t!("Right Triangle"),
+        "diamond" => wordcraft_gnome::t!("Diamond"),
+        "parallelogram" => wordcraft_gnome::t!("Parallelogram"),
+        "pentagon" => wordcraft_gnome::t!("Pentagon"),
+        "hexagon" => wordcraft_gnome::t!("Hexagon"),
+        "star" => wordcraft_gnome::t!("Star"),
+        "cross" => wordcraft_gnome::t!("Cross"),
+        "heart" => wordcraft_gnome::t!("Heart"),
+        "cylinder" => wordcraft_gnome::t!("Cylinder"),
+        "double-block" => wordcraft_gnome::t!("Double Block Arrow"),
+        "speech" => wordcraft_gnome::t!("Speech Bubble"),
+        "thought" => wordcraft_gnome::t!("Thought Bubble"),
         _ => wordcraft_gnome::t!("Block Arrow"),
     }
 }
@@ -31,6 +48,20 @@ pub(super) fn shapes_menu() -> gio::Menu {
         None,
     );
     for id in drawings::SHAPES {
+        menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
+    }
+    menu_item(
+        &shapes,
+        wordcraft_gnome::t!("More Shapes"),
+        "elements-more-shapes",
+        None,
+    );
+    shapes
+}
+
+pub(super) fn more_shapes_menu() -> gio::Menu {
+    let shapes = gio::Menu::new();
+    for id in drawings::MORE_SHAPES {
         menu_item(&shapes, shape_name(id), &format!("insert-shape-{id}"), None);
     }
     shapes
@@ -107,6 +138,33 @@ fn number(
     row
 }
 
+/// Changes what the selected shape is; a shape that Leaf does not draw shows none chosen.
+fn kind_row(ui: &Rc<Ui>, group: &adw::PreferencesGroup) {
+    let current = ui.current.borrow().as_ref().and_then(|doc| {
+        let (_, object) = drawings::shape(&doc.session)?;
+        shape_kinds::of(object)
+    });
+    let names: Vec<_> = shape_kinds::names().collect();
+    let labels: Vec<_> = names.iter().map(|name| shape_name(name)).collect();
+    let row = adw::ComboRow::new();
+    row.set_title(wordcraft_gnome::t!("Shape"));
+    row.set_widget_name("shape-kind");
+    row.set_model(Some(&gtk::StringList::new(&labels)));
+    row.set_selected(
+        names
+            .iter()
+            .position(|name| Some(*name) == current)
+            .map_or(gtk::INVALID_LIST_POSITION, |i| i as u32),
+    );
+    group.add(&row);
+    let ui = Rc::downgrade(ui);
+    row.connect_selected_notify(move |row| {
+        if let (Some(ui), Some(name)) = (ui.upgrade(), names.get(row.selected() as usize)) {
+            tools_change(&ui, |s| shape_kinds::change(s, name));
+        }
+    });
+}
+
 pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     let (old, fills) = match ui.current.borrow().as_ref() {
         Some(doc) => match drawings::look(&doc.session) {
@@ -120,6 +178,7 @@ pub(super) fn show_options(ui: &Rc<Ui>, parent: &ApplicationWindow) {
     dialog.set_widget_name("shape-options");
     let page = panel_page(&dialog, wordcraft_gnome::t!("Shape Options"));
     let fill = fills.then(|| {
+        kind_row(ui, &panel_group(&page, ""));
         ColorRows::new(
             &panel_group(&page, ""),
             wordcraft_gnome::t!("Fill"),
@@ -275,7 +334,7 @@ pub(super) fn install(host: &Rc<Workspace>) {
             ui.document_box.grab_focus();
         }
     });
-    for id in drawings::SHAPES {
+    for id in drawings::SHAPES.into_iter().chain(drawings::MORE_SHAPES) {
         window_action(host, &format!("insert-shape-{id}"), move |h| {
             if let Some(ui) = selected_ui(h) {
                 tools_change(&ui, |s| drawings::insert_shape(s, id));

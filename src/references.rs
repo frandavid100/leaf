@@ -131,7 +131,7 @@ pub fn return_to_reference(s: &mut Session) -> Result<(), String> {
 /// Run `update` leaving citations and bibliographies as their application wrote them. The engine
 /// reads one source of each citation, so it would take the others out of the text, and it writes
 /// fewer styles and kinds of source than Word. Without sources it has no citation to write again.
-fn keeping_citations<T>(s: &mut Session, update: impl FnOnce(&mut Session) -> T) -> T {
+pub(crate) fn keeping_citations<T>(s: &mut Session, update: impl FnOnce(&mut Session) -> T) -> T {
     fn is_bibliography(o: &InlineObject) -> bool {
         matches!(o, InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. }
             if instr.trim_start().starts_with("BIBLIOGRAPHY"))

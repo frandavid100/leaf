@@ -167,6 +167,7 @@ pub(super) fn direct(group: &str, id: &str) -> bool {
                     | "shape"
                     | "note"
                     | "headers"
+                    | "cite"
                     | "bookmark"
                     | "data"
                     | "table-select"

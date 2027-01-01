@@ -3,9 +3,11 @@
 
 extern crate self as wordcraft_gnome;
 pub mod autocorrect;
+pub mod caption_lists;
 pub mod captions;
 pub mod cell_borders;
 pub mod cell_margins;
+pub mod citations;
 pub mod cleaning;
 pub mod clipboard_html;
 pub mod comparison;
@@ -350,6 +352,7 @@ pub mod places;
 pub mod proofing;
 pub mod proofing_defaults;
 
+pub mod accessibility_check;
 pub mod accessible_text;
 pub mod annotations;
 pub mod links;
@@ -387,6 +390,7 @@ pub mod toolbar;
 
 pub mod paragraph_borders;
 pub mod shading_padding;
+pub mod shape_kinds;
 pub mod simple_formats;
 
 pub mod list_design;
