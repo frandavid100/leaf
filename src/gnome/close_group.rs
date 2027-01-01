@@ -119,6 +119,7 @@ pub(super) fn request(host: &Rc<Workspace>) {
         });
         return;
     }
+    windows::bring_to_ask(&host.window);
     let dialog = adw::AlertDialog::new(
         Some(wordcraft_gnome::t!("Save Changes?")),
         Some(wordcraft_gnome::t!(

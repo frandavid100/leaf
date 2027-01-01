@@ -314,3 +314,11 @@ pub(super) fn quit() {
         window.close();
     }
 }
+
+/// On a Mac the keys stay with the window in front, or with nobody when it closes, and not with
+/// the one that asks. Other systems move them by themselves.
+pub(super) fn bring_to_ask(window: &ApplicationWindow) {
+    if cfg!(target_os = "macos") {
+        window.present();
+    }
+}
