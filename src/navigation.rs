@@ -133,7 +133,7 @@ pub struct PageGroup {
 /// Group the pages by the main headings, which are the highest level used more than once: a
 /// document often has a single Heading 1 for its title and its chapters below. Higher headings
 /// start a group too. A page belongs to the first of them that starts on it, or else to the one
-/// it continues. Nothing is stored in the document. Without two groups there is nothing to tell
+/// it continues, which goes first when it has no page yet. Nothing is stored in the document. Without two groups there is nothing to tell
 /// apart, and the list is empty.
 pub fn page_groups(session: &mut wordcraft_engine::Session) -> Vec<PageGroup> {
     use wordcraft_engine::layout::Placed;
@@ -161,8 +161,9 @@ pub fn page_groups(session: &mut wordcraft_engine::Session) -> Vec<PageGroup> {
                 _ => None,
             })
         };
-        let first = on_page().min();
-        if let Some(heading) = first.or(last) {
+        // A part that began below another on the page before has no page of its own yet.
+        let unseen = last.filter(|last| groups.last().is_none_or(|g| g.heading != *last));
+        if let Some(heading) = unseen.or_else(|| on_page().min()).or(last) {
             if groups.last().is_none_or(|g| g.heading != heading) {
                 let (up, down) = section_swaps(&all, heading);
                 groups.push(PageGroup {
@@ -221,8 +222,7 @@ mod tests {
                 s.run(&format!("para.heading{level}"), &json!({})).unwrap();
             }
             if *new_page {
-                s.run("para.pageBreakBefore", &json!({}))
-                    .unwrap();
+                s.run("para.pageBreakBefore", &json!({})).unwrap();
             }
         }
         s
@@ -251,6 +251,24 @@ mod tests {
         assert_eq!(
             names(&mut s),
             named(&[(1, "One"), (2, "Two"), (4, "Three")])
+        );
+    }
+    #[test]
+    fn a_part_that_goes_on_to_the_next_page_is_not_skipped() {
+        let mut s = paged(&[
+            (1, false, "One"),
+            (1, false, "Short"),
+            (1, false, "Two"),
+            (0, true, "More of two"),
+            (1, false, "Three"),
+            (0, true, "More of three"),
+            (1, false, "Four"),
+            (0, true, "More of four"),
+            (1, false, "Five"),
+        ]);
+        assert_eq!(
+            names(&mut s),
+            named(&[(0, "One"), (1, "Two"), (2, "Three"), (3, "Four")])
         );
     }
     #[test]

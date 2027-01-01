@@ -235,19 +235,25 @@ async fn page_stops(ui: &Rc<Ui>, window: &ApplicationWindow) {
 
 /// The pages are listed under the name of their part, and a part can change places.
 async fn page_groups(ui: &Rc<Ui>) {
+    let run = |ui: &Rc<Ui>, command: &str, args: serde_json::Value| {
+        assert!(tools_change(ui, |s| s
+            .run(command, &args)
+            .map(|_| ())
+            .map_err(|e| e.to_string())));
+    };
     opened(
         ui,
         Session::new(wordcraft_doc::Document::from_text("Cover\nOne\nTwo\nThree")),
         "Pages in groups",
     );
     for para in 1..4 {
-        run_command(
+        run(
             ui,
             "caret.set",
             serde_json::json!({"pos": Pos::body(para, 0)}),
         );
-        run_command(ui, "para.heading1", serde_json::json!({}));
-        run_command(ui, "para.pageBreakBefore", serde_json::json!({}));
+        run(ui, "para.heading1", serde_json::json!({}));
+        run(ui, "para.pageBreakBefore", serde_json::json!({}));
     }
     settle().await;
     settle().await;
@@ -259,7 +265,11 @@ async fn page_groups(ui: &Rc<Ui>) {
         while let Some(widget) = next {
             rows.push(match pages.iter().position(|p| *p == widget) {
                 Some(page) => (page + 1).to_string(),
-                None => widget.tooltip_text().unwrap().to_string(),
+                None => {
+                    let content = widget.downcast::<gtk::MenuButton>().unwrap().child();
+                    let label = content.unwrap().first_child().unwrap();
+                    label.downcast::<gtk::Label>().unwrap().text().to_string()
+                }
             });
             next = widget.next_sibling();
         }
@@ -287,10 +297,10 @@ async fn page_groups(ui: &Rc<Ui>) {
     settle().await;
     assert_eq!(listed(), ["1", "Two", "2", "Three", "3", "One", "4"]);
     // Without headings there are only pages.
-    run_command(ui, "edit.undo", serde_json::json!({}));
-    run_command(ui, "edit.undo", serde_json::json!({}));
-    run_command(ui, "edit.selectAll", serde_json::json!({}));
-    run_command(ui, "para.normal", serde_json::json!({}));
+    run(ui, "edit.undo", serde_json::json!({}));
+    run(ui, "edit.undo", serde_json::json!({}));
+    run(ui, "select.all", serde_json::json!({}));
+    run(ui, "para.normal", serde_json::json!({}));
     settle().await;
     settle().await;
     assert_eq!(listed(), ["1", "2", "3", "4"]);
@@ -493,6 +503,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         zoom_list(&ui, &window).await;
         element_menus(&ui, &window).await;
         page_stops(&ui, &window).await;
+        page_groups(&ui).await;
 
         selected_command(&ui, "select-all", false);
         let empty = || {

@@ -305,7 +305,7 @@ msgstr ""
 msgid "Automatic Color"
 msgstr ""
 
-#: src/gnome/menus.rs:699 src/gnome/navigation.rs:1051 src/navigation.rs:329 src/toolbar.rs:340
+#: src/gnome/menus.rs:699 src/gnome/navigation.rs:1051 src/navigation.rs:517 src/toolbar.rs:340
 msgid "Automatic Fields"
 msgstr ""
 
@@ -509,7 +509,7 @@ msgstr ""
 msgid "Capitalize the first word of a sentence"
 msgstr ""
 
-#: src/navigation.rs:327
+#: src/navigation.rs:515
 msgid "Caption"
 msgstr ""
 
@@ -673,7 +673,7 @@ msgstr ""
 msgid "Choose a font family"
 msgstr ""
 
-#: src/navigation.rs:592
+#: src/navigation.rs:780
 msgid "Choose a heading outside a table."
 msgstr ""
 
@@ -1625,7 +1625,7 @@ msgstr ""
 msgid "Enclosed Characters"
 msgstr ""
 
-#: src/navigation.rs:313
+#: src/navigation.rs:501
 msgid "Endnote"
 msgstr ""
 
@@ -1693,7 +1693,7 @@ msgstr ""
 msgid "Equal"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:928 src/navigation.rs:321
+#: src/gnome/diagnostics/alpha29.rs:175 src/gnome/equations.rs:10 src/gnome/menus.rs:928 src/navigation.rs:509
 msgid "Equation"
 msgstr ""
 
@@ -1929,7 +1929,7 @@ msgstr ""
 msgid "Footers"
 msgstr ""
 
-#: src/gnome/menus.rs:925 src/navigation.rs:311 src/toolbar.rs:333
+#: src/gnome/menus.rs:925 src/navigation.rs:499 src/toolbar.rs:333
 msgid "Footnote"
 msgstr ""
 
@@ -2101,7 +2101,7 @@ msgstr ""
 msgid "Heading 6"
 msgstr ""
 
-#: src/gnome/navigation.rs:392
+#: src/gnome/navigation.rs:392 src/gnome/page_groups.rs:84
 msgid "Heading Actions: {heading}"
 msgstr ""
 
@@ -2117,7 +2117,7 @@ msgstr ""
 msgid "Headings"
 msgstr ""
 
-#: src/navigation.rs:574
+#: src/navigation.rs:762
 msgid "Headings inside tables cannot be moved as sections."
 msgstr ""
 
@@ -2185,7 +2185,7 @@ msgstr ""
 msgid "Ignore This Occurrence"
 msgstr ""
 
-#: src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:197 src/gnome/elements.rs:208 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:307 src/toolbar.rs:193
+#: src/accessible_text.rs:91 src/gnome/diagnostics/format136.rs:80 src/gnome/elements.rs:197 src/gnome/elements.rs:208 src/gnome/picture_controls.rs:352 src/gnome/picture_controls.rs:709 src/gnome/picture_controls.rs:720 src/navigation.rs:495 src/toolbar.rs:193
 msgid "Image"
 msgstr ""
 
@@ -2717,7 +2717,7 @@ msgstr ""
 msgid "Line height multiplier"
 msgstr ""
 
-#: src/gnome/links.rs:59 src/gnome/menus.rs:924 src/navigation.rs:386
+#: src/gnome/links.rs:59 src/gnome/menus.rs:924 src/navigation.rs:574
 msgid "Link"
 msgstr ""
 
@@ -2877,11 +2877,11 @@ msgstr ""
 msgid "Move Paragraph Up"
 msgstr ""
 
-#: src/gnome/navigation.rs:407
+#: src/gnome/navigation.rs:407 src/gnome/page_groups.rs:95
 msgid "Move Section Down"
 msgstr ""
 
-#: src/gnome/navigation.rs:401
+#: src/gnome/navigation.rs:401 src/gnome/page_groups.rs:94
 msgid "Move Section Up"
 msgstr ""
 
@@ -3589,7 +3589,7 @@ msgstr ""
 msgid "Recovery did not finish in time."
 msgstr ""
 
-#: src/gnome/view.rs:704
+#: src/gnome/view.rs:705
 msgid "Recovery: {e}"
 msgstr ""
 
@@ -4157,7 +4157,7 @@ msgstr ""
 msgid "Section {number} of {count}"
 msgstr ""
 
-#: src/navigation.rs:610
+#: src/navigation.rs:798
 msgid "Sections cannot move across page-section breaks or while tracking changes. The document has been kept unchanged."
 msgstr ""
 
@@ -4721,7 +4721,7 @@ msgstr ""
 msgid "Table Width"
 msgstr ""
 
-#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:325 src/toolbar.rs:217
+#: src/gnome/diagnostics/alpha28.rs:92 src/gnome/diagnostics/alpha29.rs:105 src/gnome/diagnostics/format136.rs:81 src/gnome/elements.rs:198 src/gnome/navigation.rs:1045 src/gnome/references.rs:213 src/navigation.rs:513 src/toolbar.rs:217
 msgid "Table of Contents"
 msgstr ""
 
@@ -4733,7 +4733,7 @@ msgstr ""
 msgid "Table to Text"
 msgstr ""
 
-#: src/navigation.rs:294
+#: src/navigation.rs:482
 msgid "Table {number}"
 msgstr ""
 
@@ -4897,7 +4897,7 @@ msgstr ""
 msgid "The document changed. Reopen the font list."
 msgstr ""
 
-#: src/gnome/view.rs:716
+#: src/gnome/view.rs:717
 msgid "The document contains no pages"
 msgstr ""
 
@@ -5165,7 +5165,7 @@ msgstr ""
 msgid "There is already a file with this name."
 msgstr ""
 
-#: src/navigation.rs:498 src/tables.rs:57
+#: src/navigation.rs:686 src/tables.rs:57
 msgid "There is no table at this position"
 msgstr ""
 
@@ -5705,7 +5705,7 @@ msgstr ""
 msgid "{count}Y"
 msgstr ""
 
-#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:837
+#: src/gnome/diagnostics/view_tests.rs:53 src/gnome/view.rs:838
 msgid "{current} of {total}"
 msgstr ""
 

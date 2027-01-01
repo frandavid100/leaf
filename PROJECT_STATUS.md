@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 01/01/2027 — pages grouped by headings, on its own branch until 0.1 is out
+
+David asked for Petal's sections in Leaf. In the Pages panel, the pages are under the name of their part,
+and its menu moves the part up or down. The parts are the headings of the highest level used more than once,
+and those above it (`page_groups` in `src/navigation.rs`), so nothing is stored in the document. A document
+with fewer than two parts looks as before. It is worked out only with the panel in view, once for each
+revision (`src/gnome/page_groups.rs`). Tests: the module's own and `--gnome145-ui-test`.
+
 ## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
 
 Word saves them in a DOC with their points, and Leaf drew a box instead: stars, the bars of a bar chart, the

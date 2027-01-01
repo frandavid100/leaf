@@ -69,9 +69,15 @@ fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> gtk::MenuButton {
         .child(&content)
         .css_classes(["flat", "page-group"])
         .halign(gtk::Align::Start)
-        .tooltip_text(&group.text)
+        .has_tooltip(true)
         .build();
     button.set_widget_name(&format!("page-group-{i}"));
+    // Only a name that is cut needs to be read whole.
+    button.connect_query_tooltip(move |button, _, _, _, tip| {
+        let cut = label.layout().is_ellipsized() && !button.is_active();
+        tip.set_text(cut.then(|| label.text()).as_deref());
+        cut
+    });
     accessible_name(
         &button,
         &wordcraft_gnome::i18n::interpolate(
