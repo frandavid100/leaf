@@ -54,7 +54,7 @@ const C_SHD_80: u16 = 0x4866;
 const C_SHD: u16 = 0xCA71;
 const C_BRC_80: u16 = 0x6865;
 const C_BRC: u16 = 0xCA72;
-const C_ISTD: u16 = 0x4A30; // character style
+pub(crate) const C_ISTD: u16 = 0x4A30; // character style
 
 // Paragraph sprms ([MS-DOC] §2.6.2).
 const P_JC: u16 = 0x2461;
@@ -403,7 +403,6 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
         C_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
         C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
         C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
-        C_ISTD => {} // resolved separately through the style table
         _ => {}
     }
 }
@@ -457,6 +456,21 @@ fn change_tabs(p: &mut ParaProps, prl: &Prl) {
     }
     tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
     p.tabs = Some(tabs);
+}
+
+/// The tab stop after a list level's number: the one `sprmPChgTabs` adds with the list alignment
+/// (TBD jc 6, OOXML's `num`), points.
+pub(crate) fn number_tab(prl: &Prl) -> Option<f32> {
+    if prl.op != sprm::P_CHG_TABS && prl.op != sprm::P_CHG_TABS_PAPX {
+        return None;
+    }
+    let op = prl.operand;
+    let close = if prl.op == sprm::P_CHG_TABS { 4 } else { 2 };
+    let at = 2 + close * usize::from(*op.get(1)?);
+    let add = usize::from(*op.get(at)?);
+    let k = (0..add).find(|k| op.get(at + 1 + 2 * add + k).is_some_and(|tbd| tbd & 7 == 6))?;
+    let b = op.get(at + 1 + 2 * k..at + 3 + 2 * k)?;
+    Some((f32::from(i16::from_le_bytes([b[0], b[1]])) / 20.0).clamp(-1584.0, 1584.0))
 }
 
 /// What a place is measured from across and down, as OOXML names it, from a `PositionCodeOperand`.

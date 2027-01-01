@@ -46,7 +46,7 @@ mod toc;
 
 pub(crate) use meta::PROTECTION_HASH_ATTRS;
 pub(crate) use styles::LOWER_NAMES;
-use toc::{is_toc, toc_control_to_toc, toc_field_to_heading, unstyle_toc_links};
+use toc::{is_toc, toc_control_to_toc, toc_field_to_heading};
 
 use chunk::ChunkState;
 pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
@@ -334,7 +334,7 @@ fn read_opened_in(pkg: &Package, chunks: ChunkState) -> Result<(Document, usize,
         r.read_blocks(&mut sc, body, &rels, &mut blocks, r.chunks.depth);
         r.flush_pending(&mut sc, &mut blocks);
         r.doc.body = blocks;
-        unstyle_toc_links(&mut r.doc);
+        r.doc.unstyle_toc_links();
         toc_control_to_toc(&mut r.doc.body);
         toc_field_to_heading(&mut r.doc.body);
         if let Some(s) = body.child("w:sectPr") {
