@@ -530,6 +530,10 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
     }
     let marks = gtk::CheckButton::with_label(wordcraft_gnome::t!("Mark Changes in Text"));
     marks.set_widget_name("review-marks");
+    // The sidebar keeps its width when the first change appears.
+    if let Some(label) = marks.last_child().and_downcast::<gtk::Label>() {
+        label.set_wrap(true);
+    }
     marks.set_tooltip_text(Some(wordcraft_gnome::t!(
         "Turn off to read the text as it would be with every change accepted"
     )));

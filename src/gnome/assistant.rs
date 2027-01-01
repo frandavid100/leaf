@@ -355,7 +355,7 @@ impl Talk {
     ) -> Rc<Self> {
         let title = passage.title();
         let name = if title.is_empty() {
-            wordcraft_gnome::t!("Whole Document").to_string()
+            wordcraft_gnome::t!("Document").to_string()
         } else {
             wordcraft_gnome::i18n::interpolate(wordcraft_gnome::t!("“{text}”"), &[("text", title)])
         };

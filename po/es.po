@@ -5039,7 +5039,7 @@ msgid "Ask About the Selection"
 msgstr "Pregunta por la selección"
 
 msgid "Ask About the Document"
-msgstr "Pregunta por el documento"
+msgstr "Pregunta por el texto"
 
 msgid "Ask or Request Changes"
 msgstr "Pregunta o pide cambios"

@@ -1441,7 +1441,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:122 src/gnome/files.rs:575 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:122 src/gnome/assistant.rs:358 src/gnome/files.rs:575 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -5361,7 +5361,7 @@ msgstr ""
 msgid "Turn off change tracking before replacing document fonts."
 msgstr ""
 
-#: src/gnome/review.rs:533
+#: src/gnome/review.rs:537
 msgid "Turn off to read the text as it would be with every change accepted"
 msgstr ""
 
@@ -5557,7 +5557,7 @@ msgstr ""
 msgid "When Typing"
 msgstr ""
 
-#: src/gnome/assistant.rs:358 src/gnome/columns.rs:248 src/gnome/references.rs:421
+#: src/gnome/columns.rs:248 src/gnome/references.rs:421
 msgid "Whole Document"
 msgstr ""
 
