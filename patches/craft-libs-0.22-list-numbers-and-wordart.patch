@@ -1,0 +1,565 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -253,7 +253,14 @@
+             font: (!p.art_font.is_empty()).then(|| p.art_font.chars().take(100).collect()),
+             bold: p.art_bold,
+             italic: p.art_italic,
+-            color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
++            color: (p.filled != Some(false)).then(|| {
++                let ink = p.fill_color.unwrap_or(Rgb::WHITE);
++                // A pattern: letters have one colour, halfway between its two, so that what is
++                // under them (a draft's text) still reads as it does through the pattern.
++                let back = if p.fill_type == 1 { p.fill_back.unwrap_or(Rgb::WHITE) } else { ink };
++                let mid = |a: u8, b: u8| u8::midpoint(a, b);
++                Rgb(mid(ink.0, back.0), mid(ink.1, back.1), mid(ink.2, back.2))
++            }),
+             outline,
+             shadow: None,
+         };
+--- a/craft-doc-binary/src/fmt.rs
++++ b/craft-doc-binary/src/fmt.rs
+@@ -54,7 +54,7 @@
+ const C_SHD: u16 = 0xCA71;
+ const C_BRC_80: u16 = 0x6865;
+ const C_BRC: u16 = 0xCA72;
+-const C_ISTD: u16 = 0x4A30; // character style
++pub(crate) const C_ISTD: u16 = 0x4A30; // character style
+ 
+ // Paragraph sprms ([MS-DOC] §2.6.2).
+ const P_JC: u16 = 0x2461;
+@@ -403,7 +403,6 @@
+         C_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
+         C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
+         C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
+-        C_ISTD => {} // resolved separately through the style table
+         _ => {}
+     }
+ }
+@@ -459,6 +458,21 @@
+     p.tabs = Some(tabs);
+ }
+ 
++/// The tab stop after a list level's number: the one `sprmPChgTabs` adds with the list alignment
++/// (TBD jc 6, OOXML's `num`), points.
++pub(crate) fn number_tab(prl: &Prl) -> Option<f32> {
++    if prl.op != sprm::P_CHG_TABS && prl.op != sprm::P_CHG_TABS_PAPX {
++        return None;
++    }
++    let op = prl.operand;
++    let close = if prl.op == sprm::P_CHG_TABS { 4 } else { 2 };
++    let at = 2 + close * usize::from(*op.get(1)?);
++    let add = usize::from(*op.get(at)?);
++    let k = (0..add).find(|k| op.get(at + 1 + 2 * add + k).is_some_and(|tbd| tbd & 7 == 6))?;
++    let b = op.get(at + 1 + 2 * k..at + 3 + 2 * k)?;
++    Some((f32::from(i16::from_le_bytes([b[0], b[1]])) / 20.0).clamp(-1584.0, 1584.0))
++}
++
+ /// What a place is measured from across and down, as OOXML names it, from a `PositionCodeOperand`.
+ pub(crate) fn anchors(pc: u8) -> (&'static str, &'static str) {
+     let across = match pc >> 6 {
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -54,7 +54,7 @@
+ use craft_wordmodel::para::Run;
+ use craft_wordmodel::props::CharProps;
+ use craft_wordmodel::section::HeaderSet;
+-use craft_wordmodel::styles::StyleSheet;
++use craft_wordmodel::styles::{StyleKind, StyleSheet};
+ use craft_wordmodel::{Document, PartKind};
+ 
+ use fkp::Bins;
+@@ -563,6 +563,7 @@
+     doc.revisions = revs.take();
+     doc.body = table::assemble(paras);
+     doc.ensure_nonempty();
++    doc.unstyle_toc_links();
+     work.log();
+     Ok((doc, unread))
+ }
+@@ -1092,7 +1093,7 @@
+                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
+                 let mark_prm = ctx.pieces.piece_prm(cp);
+                 let base = if inverts(chpx, mark_prm) { style_chars(ctx, istd) } else { None };
+-                pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
++                pb.mark = run_props(ctx, chpx, mark_prm, base);
+                 let done = std::mem::take(&mut pb);
+                 out.push(ParaOut {
+                     para: Box::new(Paragraph {
+@@ -1189,7 +1190,7 @@
+                         // Every anchor of a picture gets its own copy of the alt text; the
+                         // copies are charged to the work budget (#3709).
+                         let alt = if ctx.work.charge(p.alt.len() as u64, Cost::AltText) { p.alt.clone() } else { String::new() };
+-                        let props = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
++                        let props = run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None);
+                         pb.push('\u{FFFC}', props);
+                         if p.key.is_empty() {
+                             pb.objects.push(InlineObject::Shape {
+@@ -1485,7 +1486,7 @@
+ /// The formatting of the character at `cp`: where a field starts, or the mark of a note.
+ fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
+     let chpx = ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0));
+-    char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs)
++    run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None)
+ }
+ 
+ /// Emit a finished field: HYPERLINK keeps its result text as a linked run; every other
+@@ -1636,7 +1637,7 @@
+         } else {
+             (None, None)
+         };
+-        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
++        let props = run_props(ctx, grpprl, piece_prm, base);
+         st.memo = Some(FmtMemo { chpx: grpprl, prm, until, props });
+         st.generation += 1;
+     }
+@@ -1802,10 +1803,63 @@
+     }
+ }
+ 
++/// The formatting of the text with `grpprl` and `prm`, in a paragraph of a style with the
++/// formatting `para` (given where a toggle may invert it), with its character style.
++fn run_props(ctx: &WalkCtx<'_>, grpprl: &[u8], prm: PrmRef<'_>, para: Option<&CharProps>) -> CharProps {
++    let styled = |istd: u16| {
++        let id = ctx.style_ids.get(usize::from(istd))?;
++        // Style 10 is the one text has when it has none.
++        let style = ctx.sheet.get(id).filter(|s| istd != 10 && s.kind == StyleKind::Character)?;
++        ctx.work.charge(id.len() as u64, Cost::Formatting).then_some(style)
++    };
++    let style_of = |istd: u16| styled(istd).map(|s| s.id.clone());
++    // What a toggle inverts is the paragraph's style with the text's own over it: one that has
++    // the same formatting takes it away.
++    let own = para.and_then(|_| char_istd(grpprl, prm)).and_then(styled);
++    let none = CharProps::default();
++    let para = para.unwrap_or(&none);
++    let Some(own) = own.map(|s| &s.chr) else {
++        return char_props_with_revs(grpprl, prm, ctx.fonts, para, &style_of, ctx.work, ctx.revs);
++    };
++    let either = |a: Option<bool>, b: Option<bool>| Some(a.unwrap_or(false) != b.unwrap_or(false));
++    let base = CharProps {
++        bold: either(para.bold, own.bold),
++        bold_cs: either(para.bold_cs, own.bold_cs),
++        italic: either(para.italic, own.italic),
++        italic_cs: either(para.italic_cs, own.italic_cs),
++        strike: either(para.strike, own.strike),
++        caps: either(para.caps, own.caps),
++        small_caps: either(para.small_caps, own.small_caps),
++        hidden: either(para.hidden, own.hidden),
++        emboss: either(para.emboss, own.emboss),
++        engrave: either(para.engrave, own.engrave),
++        outline: either(para.outline, own.outline),
++        shadow: either(para.shadow, own.shadow),
++        ..Default::default()
++    };
++    char_props_with_revs(grpprl, prm, ctx.fonts, &base, &style_of, ctx.work, ctx.revs)
++}
++
++/// The character style of text with `grpprl` and `prm` (`sprmCIstd`), the last one it names.
++fn char_istd(grpprl: &[u8], prm: PrmRef<'_>) -> Option<u16> {
++    let last = |g: &[u8]| sprm::iter(g).filter(|p| p.op == fmt::C_ISTD).last().and_then(|p| Some(u16::from_le_bytes(*p.operand.first_chunk()?)));
++    let of_piece = if let PrmRef::Grpprl { grpprl: Some(g), .. } = prm { last(g) } else { None };
++    of_piece.or_else(|| last(grpprl))
++}
++
+ /// Character props from a CHPX grpprl and a piece's Prm, including tracked insertions,
+ /// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`). `base` is the
+-/// paragraph style's formatting, which toggles may invert.
+-fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: &CharProps, work: &Work, revs: &rmark::Revisions) -> CharProps {
++/// formatting of the styles, which toggles may invert, and `style_of` gives the id of a character
++/// style.
++fn char_props_with_revs(
++    grpprl: &[u8],
++    prm: PrmRef<'_>,
++    fonts: &[String],
++    base: &CharProps,
++    style_of: &dyn Fn(u16) -> Option<String>,
++    work: &Work,
++    revs: &rmark::Revisions,
++) -> CharProps {
+     let mut p = CharProps::default();
+     let mut old: Option<CharProps> = None;
+     let mut prop_rmark = rmark::PropRMark::default();
+@@ -1816,6 +1870,7 @@
+         match prl.op {
+             rmark::C_WALL => old = if rmark::wall_on(prl.operand) { Some(p.clone()) } else { None },
+             rmark::C_PROP_RMARK90 | rmark::C_PROP_RMARK => prop_rmark.apply(prl.operand),
++            fmt::C_ISTD => p.style = prl.operand.first_chunk().and_then(|b| style_of(u16::from_le_bytes(*b))),
+             _ => fmt::apply_char(&mut p, prl, base, fonts),
+         }
+     };
+--- a/craft-doc-binary/src/list.rs
++++ b/craft-doc-binary/src/list.rs
+@@ -28,6 +28,9 @@
+     jc: u8,
+     flags: u8,
+     ixch_follow: u8,
++    /// dxaSpace and dxaIndent, twips: what a level made in Word 6 or 95 (fWord6) keeps after its
++    /// number and the width it gives it.
++    legacy: [i32; 2],
+     rgbxch_nums: [u8; 9],
+     papx: Vec<u8>,
+     chpx: Vec<u8>,
+@@ -148,6 +151,8 @@
+     let mut rgbxch_nums = [0u8; 9];
+     rgbxch_nums.copy_from_slice(&lvlf[6..15]);
+     let ixch_follow = lvlf[15];
++    let i32_at = |i: usize| i32::from_le_bytes([lvlf[i], lvlf[i + 1], lvlf[i + 2], lvlf[i + 3]]);
++    let legacy = [i32_at(16), i32_at(20)];
+     let cb_chpx = lvlf[24] as usize;
+     let cb_papx = lvlf[25] as usize;
+     let mut at = at.saturating_add(28);
+@@ -161,7 +166,7 @@
+     let chars = table.get(at.saturating_add(2)..at.saturating_add(2).saturating_add(cch * 2))?;
+     let xst: Vec<u16> = chars.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+     let len = 28 + cb_chpx + cb_papx + 2 + cch * 2;
+-    Some((RawLvl { start: start.min(0x7FFF), nfc, jc: jc_flags & 3, flags: jc_flags, ixch_follow, rgbxch_nums, papx, chpx, xst }, len))
++    Some((RawLvl { start: start.min(0x7FFF), nfc, jc: jc_flags & 3, flags: jc_flags, ixch_follow, legacy, rgbxch_nums, papx, chpx, xst }, len))
+ }
+ 
+ /// `PlfLfo`: lfoMac u32, then lfoMac × LFO (16 bytes), then lfoMac × LFOData in parallel.
+@@ -278,9 +283,11 @@
+     }
+     // Indents from the level's grpprlPapx.
+     let mut props = ParaProps::default();
++    let mut tab = None;
+     for prl in sprm::iter(&l.papx) {
+         if prl.sgc() == 1 {
+             fmt::apply_para(&mut props, &prl);
++            tab = fmt::number_tab(&prl).or(tab);
+         }
+     }
+     let unsaid = [props.indent_left.is_none(), props.indent_first.is_none()];
+@@ -297,6 +304,8 @@
+         },
+         indent,
+         hanging,
++        tab,
++        legacy: (l.flags & 0x40 != 0).then(|| [l.legacy[1], l.legacy[0]].map(|v| v.clamp(0, 31_680) as f32 / 20.0)),
+         suffix: match l.ixch_follow {
+             1 => LevelSuffix::Space,
+             2 => LevelSuffix::Nothing,
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -2060,6 +2060,13 @@
+         .collect();
+     // No number, and a bullet: both without a text.
+     (levels[1], levels[2]) = (lvl(1, 0xFF, &[], true), lvl(1, 0x17, &[], true));
++    // A level from Word 6 (fWord6, dxaSpace, dxaIndent), and one with a tab stop after the number.
++    levels[3][5] |= 0x40;
++    levels[3][16..20].copy_from_slice(&144i32.to_le_bytes());
++    levels[3][20..24].copy_from_slice(&360i32.to_le_bytes());
++    let tab = [0x15, 0xC6, 5, 0, 1, 0xB0, 0x01, 6];
++    levels[4][25] += tab.len() as u8;
++    levels[4].splice(28..28, tab);
+     let text = "one\rtwo\rplain\r";
+     let listed = |off: bool| {
+         if off { grpprl(&[(0x460B, &[0x00, 0x00])]) } else { [grpprl(&[(0x260A, &[0x00])]), grpprl(&[(0x460B, &[0x01, 0x00])])].concat() }
+@@ -2089,6 +2096,8 @@
+     assert_eq!(l0.suffix, craft_wordmodel::numbering::LevelSuffix::Space);
+     let shown = |i| doc.numbering.level(1, i).map(|l| l.text.as_str());
+     assert_eq!((shown(1), shown(2)), (Some(""), Some("\u{2022}")));
++    let after = |i| doc.numbering.level(1, i).map(|l| (l.legacy, l.tab));
++    assert_eq!((after(3), after(4)), (Some((Some([18.0, 7.2]), None)), Some((None, Some(21.6)))));
+     // Paragraphs 1-2 are in the list, paragraph 3 is not.
+     let n = |i: usize| doc.body.get(i).and_then(|b| b.as_para()).and_then(|p| p.props.numbering);
+     assert_eq!(n(0), Some(craft_wordmodel::props::NumRef { num: 1, level: 0 }));
+@@ -3301,6 +3310,50 @@
+     assert_eq!(bold(1), (Some(true), Some(true)), "in a regular style");
+ }
+ 
++/// Text keeps its character style (`sprmCIstd`), and a toggle of 0x81 is the opposite of the two
++/// styles together, where a bold one in a bold paragraph is regular.
++#[test]
++fn text_keeps_its_character_style() {
++    let strong = |toggle: &[u8]| grpprl(&[(0x4A30, &[2, 0]), (0x0835, toggle)]);
++    let spec = RichSpec {
++        text: "Heading\rText\r",
++        styles: vec![
++            (1, 0x0FFF, "Normal", Vec::new(), Vec::new()),
++            (1, 0, "Title", Vec::new(), grpprl(&[(0x0835, &[0x01])])),
++            (2, 0x0FFF, "Strong", Vec::new(), grpprl(&[(0x0835, &[0x01])])),
++        ],
++        fonts: vec!["Times New Roman"],
++        // A paragraph's style is no character style.
++        chpx_runs: vec![(0, strong(&[0x81])), (9, grpprl(&[(0x4A30, &[1, 0])])), (10, grpprl(&[(0x4A30, &[2, 0])]))],
++        papx_entries: vec![(0, 1, Vec::new()), (8, 0, Vec::new())],
++    };
++    let doc = read(&rich_doc(&spec)).expect("opens");
++    let runs = |i: usize| doc.body[i].as_para().unwrap().runs.iter().map(|r| (r.props.style.clone(), r.props.bold)).collect::<Vec<_>>();
++    let id = Some("Strong".to_string());
++    assert_eq!(runs(0), [(id.clone(), Some(true))]);
++    assert_eq!(runs(1), [(id.clone(), Some(false)), (None, None), (id, None)]);
++}
++
++/// The links of a table of contents are plain though they have the style of links, as Word draws
++/// them; the document's other links keep it.
++#[test]
++fn only_the_links_of_a_table_of_contents_are_plain() {
++    let spec = RichSpec {
++        text: "\u{13}TOC \\h\u{14}\u{13}HYPERLINK \\l \"_Toc1\"\u{14}Entry\u{15}\r\u{15}\rSee \u{13}HYPERLINK \"http://x\"\u{14}here\u{15}\r",
++        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (2, 0x0FFF, "Hyperlink", Vec::new(), grpprl(&[(0x2A3E, &[1])]))],
++        fonts: vec!["Times New Roman"],
++        chpx_runs: vec![(0, grpprl(&[(0x4A30, &[1, 0])]))],
++        papx_entries: vec![(0, 0, Vec::new())],
++    };
++    let doc = read(&rich_doc(&spec)).expect("opens");
++    let of = |text: &str| {
++        let runs = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| p.run_ranges().map(|(r, c)| (&p.text[r], c)));
++        runs.filter(|(t, _)| t.contains(text)).map(|(_, c)| (c.link.is_some(), c.style.clone())).collect::<Vec<_>>()
++    };
++    assert_eq!(of("Entry"), [(true, None)]);
++    assert_eq!(of("here"), [(true, Some("Hyperlink".to_string()))]);
++}
++
+ #[test]
+ fn alternate_font_name_keeps_later_entries() {
+     // #463. An STTB entry's length is its cchData ([MS-DOC] §2.2.4), which covers the FFN's
+@@ -3986,9 +4039,9 @@
+     let work = super::Work::new(g.len() as u64 + 1);
+     let base = CharProps::default();
+     let revs = crate::rmark::Revisions::none();
+-    let first = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &work, &revs);
++    let first = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &|_| None, &work, &revs);
+     assert_eq!(first.bold, Some(true));
+-    let second = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &work, &revs);
++    let second = super::char_props_with_revs(&[], crate::piece::PrmRef::Grpprl { index: 0, grpprl: Some(&g) }, &[], &base, &|_| None, &work, &revs);
+     assert_eq!(second.bold, None);
+     assert_eq!(work.left.get(), 1);
+     assert_eq!(work.dropped(), [super::Cost::Formatting]);
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -46,7 +46,7 @@
+ 
+ pub(crate) use meta::PROTECTION_HASH_ATTRS;
+ pub(crate) use styles::LOWER_NAMES;
+-use toc::{is_toc, toc_control_to_toc, toc_field_to_heading, unstyle_toc_links};
++use toc::{is_toc, toc_control_to_toc, toc_field_to_heading};
+ 
+ use chunk::ChunkState;
+ pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
+@@ -334,7 +334,7 @@
+         r.read_blocks(&mut sc, body, &rels, &mut blocks, r.chunks.depth);
+         r.flush_pending(&mut sc, &mut blocks);
+         r.doc.body = blocks;
+-        unstyle_toc_links(&mut r.doc);
++        r.doc.unstyle_toc_links();
+         toc_control_to_toc(&mut r.doc.body);
+         toc_field_to_heading(&mut r.doc.body);
+         if let Some(s) = body.child("w:sectPr") {
+--- a/craft-docx/src/read/styles.rs
++++ b/craft-docx/src/read/styles.rs
+@@ -574,6 +574,9 @@
+             _ => LevelSuffix::Tab,
+         };
+         lv.legal = flag(l, "w:isLgl").unwrap_or(false);
++        lv.legacy = l.child("w:legacy").filter(|g| g.attr("w:legacy").is_some_and(|v| matches!(v, "1" | "true" | "on"))).map(|g| {
++            ["w:legacyIndent", "w:legacySpace"].map(|k| tw(g, k).filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1584.0))
++        });
+         let restart = l.child_val("w:lvlRestart").and_then(int);
+         lv.restart = restart.is_none_or(|v| v != 0);
+         lv.restart_after = restart.filter(|v| (1..=9).contains(v)).map(|v| v as u8);
+--- a/craft-docx/src/read/toc.rs
++++ b/craft-docx/src/read/toc.rs
+@@ -1,30 +1,4 @@
+-use super::{Arc, Block, Blocks, ControlEvent, ControlKind, Document, HashSet, InlineObject, OBJ, StyleKind, control_events, pair_events};
+-
+-/// Word draws a table of contents' entry links without the Hyperlink character style (no blue,
+-/// no underline) though the entries carry it (measured in Word for Windows: a Hyperlink-styled run
+-/// in a hyperlink inside a TOC field's result is plain; one outside a hyperlink, another style,
+-/// direct formatting, or a hyperlink in another field keep their look). The style is dropped from
+-/// those runs so they look the same here; the links stay. The style is found by its built-in
+-/// name: localized Word and older files give it another id (`Hipervnculo`, `Hyperlnk`).
+-pub(super) fn unstyle_toc_links(doc: &mut Document) {
+-    let ids: HashSet<String> = doc
+-        .styles
+-        .styles
+-        .iter()
+-        .filter(|s| s.kind == StyleKind::Character && s.name.eq_ignore_ascii_case("Hyperlink"))
+-        .map(|s| s.id.clone())
+-        .chain(["Hyperlink".to_string()])
+-        .collect();
+-    for f in doc.field_ranges(craft_wordmodel::StoryRef::Body) {
+-        if is_toc(&f.instr) {
+-            let _ = doc.format_range(&f.start, &f.end, &|c| {
+-                if c.link.is_some() && c.style.as_deref().is_some_and(|s| ids.contains(s)) {
+-                    c.style = None;
+-                }
+-            });
+-        }
+-    }
+-}
++use super::{Arc, Block, Blocks, ControlEvent, ControlKind, InlineObject, OBJ, control_events, pair_events};
+ 
+ /// Word's Table of Contents content control belongs to the TOC: the writer puts it back around
+ /// the TOC heading and its entries (`toc_span`), which References › Update Table rebuilds. It is
+--- a/craft-docx/src/read/wordart.rs
++++ b/craft-docx/src/read/wordart.rs
+@@ -4,7 +4,8 @@
+ 
+ use craft_wordmodel::effects::{Glow, Shadow};
+ use craft_wordmodel::para::Paragraph;
+-use craft_wordmodel::props::{CharProps, Rgb, TextColor, VAlign};
++use craft_wordmodel::props::{CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
++use craft_wordmodel::styles::StyleSheet;
+ use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
+ use craft_wordmodel::{Document, PartKind, para_block};
+ 
+@@ -134,14 +135,15 @@
+     /// has neither fill nor outline of its own, as the letters are the art.
+     pub fn add(self, doc: &mut Document, w: f32, h: f32) -> u32 {
+         // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
+-        // line to fit its width, as a line that wrapped would be cut off with the box.
++        // line to fit its width even in capitals (an em a letter), as a line that wrapped would be
++        // stretched over the box as two.
+         let lines = self.text.lines().count().max(1) as f32;
+         let longest = self.text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
+         let props = CharProps {
+             font: self.font,
+             bold: self.bold.then_some(true),
+             italic: self.italic.then_some(true),
+-            size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
++            size: Some(((h * 0.75 / lines).min(w / longest) * 2.0).floor().clamp(4.0, 400.0) / 2.0),
+             // Letters with an outline and no fill colour named have VML's own, white.
+             color: self.color.or(self.outline.is_some().then_some(Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
+             // The letters have the outline and cast the shadow, as the box has neither.
+@@ -149,7 +151,10 @@
+                 .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
+             ..CharProps::default()
+         };
+-        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(self.text, props))]);
++        let (para, chr) = plain_format(&doc.styles, props);
++        let mut text = Paragraph::with_text(self.text, chr);
++        text.props = para;
++        let id = doc.add_part(PartKind::TextBox, vec![para_block(text)]);
+         if let Some(part) = doc.parts.get_mut(&id) {
+             part.body.anchor = VAlign::Center;
+             part.body.inset = Some([0; 4]);
+@@ -158,6 +163,36 @@
+     }
+ }
+ 
++/// VML's letters aren't a paragraph of the document: what its default style would give them and
++/// moves or changes them (an indent narrows their line, and a word cut in two loses its end) is
++/// undone. Nothing is added for a default style without any of it.
++fn plain_format(styles: &StyleSheet, chr: CharProps) -> (ParaProps, CharProps) {
++    let (p, c) = (styles.resolve_para(&ParaProps::default()), styles.resolve_char(None, &CharProps::default()));
++    let zero = |v: f32| (v != 0.0).then_some(0.0);
++    let single = LineSpacing::Multiple(1.0);
++    let para = ParaProps {
++        indent_left: zero(p.indent_left),
++        indent_right: zero(p.indent_right),
++        indent_first: zero(p.indent_first),
++        space_before: zero(p.space_before),
++        space_after: zero(p.space_after),
++        line_spacing: (p.line_spacing != single).then_some(single),
++        ..ParaProps::default()
++    };
++    let off = |own: Option<bool>, style: bool| own.or(style.then_some(false));
++    let chr = CharProps {
++        bold: off(chr.bold, c.bold),
++        italic: off(chr.italic, c.italic),
++        caps: off(None, c.caps),
++        small_caps: off(None, c.small_caps),
++        spacing: zero(c.spacing),
++        scale: (c.scale != 100.0).then_some(100.0),
++        position: zero(c.position),
++        ..chr
++    };
++    (para, chr)
++}
++
+ /// How the WordArt shape `spt` (`o:spt`, MSOSPT) bends its text, as a DrawingML warp.
+ pub fn mso_text_warp(spt: u32) -> Option<TextWarp> {
+     TextWarp::new(VML_TEXT_WARPS.get(spt.checked_sub(136)? as usize)?)
+@@ -207,3 +242,26 @@
+     "textCanUp",
+     "textCanDown",
+ ];
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::Arc;
++
++    use craft_wordmodel::Block;
++
++    #[test]
++    fn vml_letters_take_nothing_from_the_default_style() {
++        let mut doc = Document::default();
++        let normal = Arc::make_mut(&mut doc.styles).get_mut("Normal").expect("the default style");
++        normal.para.indent_left = Some(54.0);
++        normal.para.space_after = Some(12.0);
++        normal.chr.spacing = Some(3.0);
++        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None };
++        let id = art.add(&mut doc, 200.0, 40.0);
++        let Some(Block::Para(p)) = doc.parts[&id].blocks.first().map(|b| &**b) else { panic!("no paragraph") };
++        let (para, chr) = (doc.styles.resolve_para(&p.props), doc.styles.resolve_char(None, &p.runs[0].props));
++        assert_eq!((para.indent_left, para.space_after, chr.spacing), (0.0, 0.0, 0.0));
++        assert_eq!(p.props.indent_right, None, "nothing is written that the style doesn't give");
++    }
++}
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -375,6 +375,10 @@
+     if let Some(id) = l.picture.as_ref().and_then(|p| bullets.iter().position(|b| *b == p)) {
+         w.val("w:lvlPicBulletId", &id.to_string());
+     }
++    if let Some([width, space]) = l.legacy.filter(|v| v.iter().all(|v| v.is_finite())) {
++        let of = |v: f32| crate::units::twips(v.clamp(0.0, 1584.0));
++        w.empty("w:legacy", &[("w:legacy", "1"), ("w:legacySpace", &of(space)), ("w:legacyIndent", &of(width))]);
++    }
+     w.val("w:lvlJc", props::align_val(l.align));
+     w.open("w:pPr", &[]);
+     if let Some(t) = l.tab.filter(|t| t.is_finite()) {
+--- a/craft-wordmodel/src/fields.rs
++++ b/craft-wordmodel/src/fields.rs
+@@ -93,6 +93,29 @@
+         self.story(story).map(|bl| scan_story(story, bl).ranges).unwrap_or_default()
+     }
+ 
++    /// Word draws a table of contents' entry links without the Hyperlink character style (no blue,
++    /// no underline) though the entries carry it (measured in Word for Windows: a Hyperlink-styled
++    /// run in a hyperlink inside a TOC field's result is plain; one outside a hyperlink, another
++    /// style, direct formatting, or a hyperlink in another field keep their look). The style is
++    /// dropped from those runs so they look the same here; the links stay. The style is found by its
++    /// built-in name: localized Word and older files give it another id (`Hipervnculo`, `Hyperlnk`).
++    pub fn unstyle_toc_links(&mut self) {
++        let ids: std::collections::HashSet<String> = (self.styles.styles.iter())
++            .filter(|s| s.kind == crate::styles::StyleKind::Character && s.name.eq_ignore_ascii_case("Hyperlink"))
++            .map(|s| s.id.clone())
++            .chain(["Hyperlink".to_string()])
++            .collect();
++        for f in self.field_ranges(StoryRef::Body) {
++            if f.instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC")) {
++                let _ = self.format_range(&f.start, &f.end, &|c| {
++                    if c.link.is_some() && c.style.as_deref().is_some_and(|s| ids.contains(s)) {
++                        c.style = None;
++                    }
++                });
++            }
++        }
++    }
++
+     /// `p` moved past the range-field ends right after it. A click just after a field's result
+     /// lands before its end marker (the marker takes no room); typing or inserting there belongs
+     /// after the field, as in Word, not in its result.
+--- a/craft-wordmodel/src/numbering.rs
++++ b/craft-wordmodel/src/numbering.rs
+@@ -44,6 +44,10 @@
+     /// paragraph's left edge.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub tab: Option<f32>,
++    /// The number comes from Word 6 or 95 (`w:legacy`): no tab follows it, the text starts this
++    /// far from where the number does, points, or this least space after it: `[width, space]`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub legacy: Option<[f32; 2]>,
+     /// Show all levels as decimal (legal numbering).
+     pub legal: bool,
+     /// Paragraph style linked to this level (e.g. Heading 1 for outline numbering).
+@@ -95,6 +99,7 @@
+             restart: true,
+             restart_after: None,
+             tab: None,
++            legacy: None,
+             legal: false,
+             style: None,
+             unsaid: [false; 2],

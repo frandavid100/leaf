@@ -468,6 +468,20 @@ text that doesn't turn with its shape: change them together.
 - Text that stays upright when its shape turns (`upright`), in DOCX, VML and DOC files. VML and DOC say it only
   in the copy of the drawing Word keeps beside them (`o:gfxdata`, `metroBlob`).
 
+### List numbers of DOC files and WordArt
+
+[craft-libs-0.22-list-numbers-and-wordart.patch](craft-libs-0.22-list-numbers-and-wordart.patch) changes
+craft-doc-binary, craft-docx and craft-wordmodel, on top of all the others; it goes with the engine commits on
+the text after a list number and on WordArt: change them together.
+
+- What follows a number made in Word 6 (`w:legacy`): its least distance and its width, in DOC and DOCX.
+- The tab stop a DOC list level gives its number (`number_tab`), which was lost.
+- The letters of old WordArt (VML and DOC) take nothing from the document's default style, such as an indent
+  that cut a word in two. One filled with a pattern has the colour between the pattern's two.
+- The character styles of DOC text (`sprmCIstd`: links, strong, emphasis, the author's own) were dropped
+  (`run_props`). The links of a contents table are plain in DOC too, as the DOCX reader already had it: that
+  rule is now `Document::unstyle_toc_links`.
+
 ## Historical: WordCraft 0.17.0
 
 Upstream: https://github.com/storytold/wordcraft at

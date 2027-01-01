@@ -1029,3 +1029,39 @@ fn objects_of_different_paragraphs_are_drawn_in_the_order_of_the_file() {
     assert_eq!(drawn([2000, 3000]), [0, 1]);
     assert_eq!(drawn([3000, 2000]), [1, 0]);
 }
+
+/// A number made in Word 6 takes the width its list gives it, and the tab stop after a number
+/// doesn't hold where the paragraph clears it; both stay so after saving.
+#[test]
+fn what_follows_a_list_number_stays_after_saving() {
+    let level = |id: u32, what: &str, tabs: &str| {
+        format!(
+            r#"<w:abstractNum w:abstractNumId="{id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>{what}<w:lvlJc w:val="left"/><w:pPr>{tabs}<w:ind w:left="1440" w:hanging="1440"/></w:pPr></w:lvl></w:abstractNum>"#
+        )
+    };
+    let legacy = r#"<w:legacy w:legacy="1" w:legacySpace="0" w:legacyIndent="500"/>"#;
+    let tab = r#"<w:tabs><w:tab w:val="num" w:pos="600"/></w:tabs>"#;
+    let numbering = [
+        level(0, legacy, ""),
+        level(1, "", tab),
+        r#"<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>"#.to_string(),
+    ]
+    .concat();
+    let item = |num: u32, tabs: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>{tabs}</w:pPr><w:r><w:t>Text</w:t></w:r></w:p>"#
+        )
+    };
+    let clear = r#"<w:tabs><w:tab w:val="clear" w:pos="600"/></w:tabs>"#;
+    let body = [item(1, ""), item(2, ""), item(2, clear)].concat();
+    let path = docx_with_lists("after-number.docx", &body, "", "", &numbering);
+    for _ in 0..2 {
+        let mut s = open_document(&path).unwrap();
+        let starts = text_starts(&mut s);
+        for (x, want) in starts.iter().zip([25.0, 30.0, 72.0]) {
+            assert!((x - want).abs() < 0.1, "{starts:?}");
+        }
+        saving::save(&mut s, &path).unwrap();
+    }
+    std::fs::remove_file(path).unwrap();
+}
