@@ -216,7 +216,7 @@ mod tests {
         let text = parts.iter().map(|p| p.2).collect::<Vec<_>>().join("\n");
         let mut s = Session::new(Document::from_text(&text));
         for (i, (level, new_page, _)) in parts.iter().enumerate() {
-            s.run("caret.set", &json!({"pos": Pos::body(i as u32, 0)}))
+            s.run("caret.set", &json!({"pos": Pos::body(i, 0)}))
                 .unwrap();
             if *level > 0 {
                 s.run(&format!("para.heading{level}"), &json!({})).unwrap();
