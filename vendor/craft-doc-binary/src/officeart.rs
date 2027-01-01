@@ -509,8 +509,6 @@ impl Drawn {
 }
 
 impl Props {
-    /// Apply one property table (`OfficeArtFOPT` or a secondary/tertiary one): `count` 6-byte
-    /// entries, then the complex data of the entries flagged complex, in order.
     /// The `MSOSHADECOLOR`s of a gradient: a colour and where it stands, 16.16.
     fn read_shades(&mut self, data: &[u8]) {
         let Some((items, 8)) = array(data) else { return };
@@ -523,6 +521,8 @@ impl Props {
             .collect();
     }
 
+    /// Apply one property table (`OfficeArtFOPT` or a secondary/tertiary one): `count` 6-byte
+    /// entries, then the complex data of the entries flagged complex, in order.
     pub(crate) fn apply(&mut self, body: &[u8], count: u16) {
         let n = (count as usize).min(body.len() / 6);
         let mut complex_at = n * 6;

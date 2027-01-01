@@ -830,9 +830,10 @@ dependencies = [
 [[package]]
 name = "craft-rtf"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4#c09cc994ba803972cbf7ae7f0c911035a6f43ce4"
 dependencies = [
+ "craft-cfb",
  "craft-codepage",
+ "craft-doc-binary",
  "craft-flow",
  "craft-metafile",
  "craft-wordmodel",
@@ -3912,6 +3913,7 @@ name = "wordcraft-gnome"
 version = "0.1.0"
 dependencies = [
  "craft-doc-binary",
+ "craft-rtf",
  "gtk4",
  "libadwaita",
  "quick-xml",

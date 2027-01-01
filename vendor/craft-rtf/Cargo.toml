@@ -1,0 +1,30 @@
+# Standalone snapshot of craft-libs' craft-rtf for WordCraft 0.22.0; delta: patches/README.md.
+[package]
+name = "craft-rtf"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+description = "Pinned craft-rtf that keeps a document's formatting, tables and drawings"
+
+[lib]
+doctest = false
+
+[features]
+outlook = ["dep:craft-mime"]
+doc = ["dep:craft-cfb", "dep:craft-doc-binary", "dep:craft-flow", "dep:craft-metafile", "dep:craft-wordmodel", "dep:image"]
+
+[dependencies]
+craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+craft-codepage = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+craft-mime = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+encoding_rs = "0.8"
+craft-flow = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff", "webp"], optional = true }
+
+[dev-dependencies]
+proptest = "1.7"

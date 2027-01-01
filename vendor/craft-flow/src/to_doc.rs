@@ -89,6 +89,7 @@ impl WithExtra for CharProps {
         });
         self.lang = x.lang.as_deref().map(clean_text).filter(|l| !l.is_empty() && l.len() <= 64);
         self.no_proof = x.no_proof;
+        self.rtl = x.rtl;
         let name = |s: &Option<String>, max: usize| s.as_deref().map(clean_text).filter(|v| !v.is_empty() && v.len() <= max);
         self.font_cs = name(&x.font_cs, super::types::MAX_FONT_NAME);
         self.font_ea = name(&x.font_ea, super::types::MAX_FONT_NAME);
@@ -139,7 +140,8 @@ fn append(p: &mut Paragraph, text: &str, props: &CharProps, obj: Option<InlineOb
 }
 
 /// The paragraph properties of a flow paragraph (its list as instance `list_num`, when given).
-fn para_props(p: &Para, list_num: Option<u32>) -> ParaProps {
+/// The paragraph formatting of `p`, whose list is `list_num`.
+pub fn para_props(p: &Para, list_num: Option<u32>) -> ParaProps {
     let mut out = ParaProps {
         style: match p.kind {
             Kind::Heading(n) => Some(format!("Heading{}", n.clamp(1, 6))),
@@ -206,6 +208,17 @@ fn para_props(p: &Para, list_num: Option<u32>) -> ParaProps {
         out.suppress_hyphens = x.suppress_hyphens.or(out.suppress_hyphens);
         // An outline level apart from its heading style's.
         out.outline_level = x.outline_level.map(|l| l.min(8)).or(out.outline_level);
+    }
+    // Leaf: what else a format says of the paragraph itself (RTF).
+    if let Some(x) = &p.extra {
+        out.numbering = x.numbering.clone().or(out.numbering);
+        out.frame = x.frame.clone().or(out.frame);
+        out.keep_next = x.keep_next.or(out.keep_next);
+        out.suppress_line_numbers = x.suppress_line_numbers.or(out.suppress_line_numbers);
+        out.box_shadow = x.box_shadow.or(out.box_shadow);
+        out.mirror_indents = x.mirror_indents.or(out.mirror_indents);
+        out.snap_to_grid = x.snap_to_grid.or(out.snap_to_grid);
+        out.borders = x.borders.or(out.borders);
     }
     // Tab stops a format gives the paragraph itself: finite, on the page, at most 64.
     if let Some(tabs) = p.extra.as_ref().and_then(|x| x.tabs.as_ref()) {
@@ -721,6 +734,10 @@ impl<'a> Builder<'a> {
         if let Some(m) = p.mark.as_deref().filter(|_| p.textless()) {
             out.mark = self.budget(CharProps { ins: None, del: None, fmt_change: None, ..m.clone() });
         }
+        // Leaf: that of the mark after the text too, for a format that says it (RTF).
+        if let Some(m) = p.marker.as_deref() {
+            out.mark = self.budget(m.clone());
+        }
         out.mark.ins = p.mark_ins.as_deref().map(|m| self.revision(RevisionKind::Insert, m));
         out.mark.del = p.mark_del.as_deref().map(|m| self.revision(RevisionKind::Delete, m));
         out.normalize();
@@ -915,6 +932,8 @@ impl<'a> Builder<'a> {
             let space = |v: Option<f32>| v.filter(|v| v.is_finite() && *v > 0.0).map(|v| v.min(1584.0));
             (tb.props.space_before, tb.props.space_after) = (space(x.space[0]), space(x.space[1]));
             tb.props.bidi_visual = x.rtl;
+            tb.props.float = x.float;
+            tb.props.cell_margins = x.margins.filter(|m| m.iter().all(|v| v.is_finite())).map(|m| m.map(|v| v.clamp(0.0, 1584.0)));
         }
         for (ri, r) in rows {
             let mut row = craft_wordmodel::Row { props: RowProps::default(), cells: Vec::new(), controls: Default::default() };
@@ -928,7 +947,13 @@ impl<'a> Builder<'a> {
             }
             row.props.cant_split = t.extra.as_ref().is_some_and(|x| x.keep_rows.get(ri) == Some(&true));
             let mut g = 0usize;
-            for c in r.iter().take(craft_wordmodel::table::MAX_COLS) {
+            let gap = usize::from(r.len() > 1 && t.extra.as_ref().is_some_and(|x| x.gaps.get(ri) == Some(&true)));
+            if let Some(c) = r.first().filter(|_| gap == 1) {
+                g = (c.colspan.clamp(1, 63) as usize).min(cols.saturating_sub(1));
+                row.props.grid_before = g as u32;
+                row.props.w_before = tb.grid.get(..g).map(|s| s.iter().sum());
+            }
+            for c in r.iter().skip(gap).take(craft_wordmodel::table::MAX_COLS) {
                 let span = (c.colspan.clamp(1, 63) as usize).min(cols.saturating_sub(g).max(1));
                 let w: f32 = tb.grid.get(g..(g + span).min(tb.grid.len())).map(|s| s.iter().sum()).unwrap_or(72.0);
                 g += span;

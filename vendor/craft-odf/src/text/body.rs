@@ -1732,7 +1732,7 @@ impl Body<'_> {
         // Leaf: where a table at the left stands from the margin.
         let left = get(a, "table:style-name").and_then(|s| self.styles.table_left(s)).filter(|_| !rtl && align == Some(craft_wordmodel::Align::Left));
         let extra =
-            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
+            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl, ..Default::default() };
         let background = get(a, "table:style-name").and_then(|s| self.styles.table_background(s));
         self.tables.push(TableB {
             rows: Vec::new(),

@@ -102,39 +102,54 @@ pub(crate) fn anchors(
         if !seen.insert(spid) {
             continue;
         }
-        let tw = |v: i64| (v as f32 / 20.0).clamp(-2.0 * MAX_PT, 2.0 * MAX_PT);
-        let (mut x, mut y) = (tw(xl as i64), tw(yt as i64));
-        let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
-        let sp = node.sp();
-        let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
-        if on_its_side(rot) {
-            (x, y, w, h) = unturned(x, y, w, h);
-        }
-        let mut float = spa_float(flags, &sp.props);
-        float.x = x;
-        float.y = y;
-        float.rot = rot;
-        float.z = sp.z;
-        float.flip_h = sp.flip_h();
-        float.flip_v = sp.flip_v();
-        if header
-            && let Some(mark) = watermark(sp, w, h)
-        {
-            // Drawn behind every page, so not as an object of its own.
-            b.doc.borrow_mut().settings.watermark.get_or_insert(mark);
-            continue;
-        }
-        let obj = match node {
-            Node::Shape(sp) => leaf(sp, w, h, float, b, pics),
-            Node::Group(sp, members) => group(sp, members, w, h, float, b, pics),
-        };
-        match obj {
-            Some(obj) => out.push((cp_base.saturating_add(cp), obj)),
-            None => pics.dropped(cp_base.saturating_add(cp)),
+        match placed(node, [xl, yt, xr, yb], flags, header, b, pics) {
+            Placed::Object(obj) => out.push((cp_base.saturating_add(cp), obj)),
+            Placed::Watermark => {}
+            Placed::Nothing => pics.dropped(cp_base.saturating_add(cp)),
         }
     }
     out.sort_by_key(|(cp, _)| *cp);
     out
+}
+
+/// What an anchored shape becomes.
+pub(crate) enum Placed {
+    Object(InlineObject),
+    /// The document's watermark, in its settings.
+    Watermark,
+    Nothing,
+}
+
+/// The shape `node` whose anchor is `rect` (left, top, right, bottom in twips) with a `Spa`'s
+/// `flags`.
+pub(crate) fn placed(node: &Node, [xl, yt, xr, yb]: [i32; 4], flags: u16, header: bool, b: &Build, pics: &mut Pictures) -> Placed {
+    let tw = |v: i64| (v as f32 / 20.0).clamp(-2.0 * MAX_PT, 2.0 * MAX_PT);
+    let (mut x, mut y) = (tw(xl as i64), tw(yt as i64));
+    let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
+    let sp = node.sp();
+    let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
+    if on_its_side(rot) {
+        (x, y, w, h) = unturned(x, y, w, h);
+    }
+    let mut float = spa_float(flags, &sp.props);
+    float.x = x;
+    float.y = y;
+    float.rot = rot;
+    float.z = sp.z;
+    float.flip_h = sp.flip_h();
+    float.flip_v = sp.flip_v();
+    if header
+        && let Some(mark) = watermark(sp, w, h)
+    {
+        // Drawn behind every page, so not as an object of its own.
+        b.doc.borrow_mut().settings.watermark.get_or_insert(mark);
+        return Placed::Watermark;
+    }
+    let obj = match node {
+        Node::Shape(sp) => leaf(sp, w, h, float, b, pics),
+        Node::Group(sp, members) => group(sp, members, w, h, float, b, pics),
+    };
+    obj.map_or(Placed::Nothing, Placed::Object)
 }
 
 /// Whether shape `sp` is WordArt: letters drawn as the shape says ([MS-ODRAW] §2.4.24).

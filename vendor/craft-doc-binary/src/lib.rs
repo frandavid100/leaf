@@ -18,6 +18,7 @@
 #[doc = include_str!("../README.md")]
 struct ReadmeExamples;
 
+pub mod art;
 mod crypt;
 mod dop;
 mod drawing;
@@ -25,7 +26,7 @@ mod fib;
 mod fkp;
 mod fmt;
 mod form;
-mod lang;
+pub mod lang;
 mod list;
 mod media;
 mod metadata;
@@ -43,6 +44,8 @@ mod unread;
 mod word6;
 mod write;
 
+pub use ole::Embedder;
+pub use style_ids::named as style_names;
 pub use unread::Unread;
 pub use write::write;
 

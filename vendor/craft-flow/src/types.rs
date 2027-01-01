@@ -740,7 +740,7 @@ pub struct Para {
     /// `<p>&nbsp;</p>`).
     pub mark: Option<Box<craft_wordmodel::props::CharProps>>,
     /// Leaf: the formatting of a list item's label beyond its style's (the paragraph mark's and
-    /// its level's own), for formats that keep it.
+    /// its level's own), for formats that keep it; from a reader, that of the paragraph mark.
     pub marker: Option<Box<craft_wordmodel::props::CharProps>>,
     /// The paragraph's markup in the file it came from, while it still is what was read
     /// ([`craft_wordmodel::kept`]): a format that keeps it (ODT) writes it as it was.
@@ -1048,6 +1048,10 @@ pub struct TableExtra {
     /// Its columns run right to left: the first stands at the right edge (Word's
     /// `w:bidiVisual`, ODT's `style:writing-mode="rl-tb"` on the table, RTF's `\taprtl`).
     pub rtl: bool,
+    /// Leaf: its cells' padding (top, left, bottom, right), points.
+    pub margins: Option<[f32; 4]>,
+    /// Leaf: the rows whose first cell is only the room left before the row, by row.
+    pub gaps: Vec<bool>,
 }
 
 impl FTable {

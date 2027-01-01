@@ -438,7 +438,7 @@ fn marker_props(doc: &Document, p: &Paragraph) -> Option<Box<CharProps>> {
     (!own.is_empty()).then(|| Box::new(own))
 }
 
-fn media_ext(key: &str, data: &[u8]) -> String {
+pub fn media_ext(key: &str, data: &[u8]) -> String {
     match image::guess_format(data) {
         Ok(image::ImageFormat::Png) => "png".into(),
         Ok(image::ImageFormat::Jpeg) => "jpeg".into(),
@@ -1542,10 +1542,34 @@ fn with_cell_text(doc: &Document, blocks: &Blocks, styled: &StyledCell, margins:
         .collect()
 }
 
+/// Leaf: a table cell as it looks once its table's style and borders are worked out (see
+/// [`cell_look`]).
+pub struct CellLook {
+    pub fill: Option<craft_wordmodel::props::Rgb>,
+    /// Its four edges; a side without a line is a "none" border.
+    pub borders: craft_wordmodel::props::Borders,
+    pub v_align: Option<craft_wordmodel::props::VAlign>,
+    /// Its text, stating what the style's formatting changes in it.
+    pub blocks: Blocks,
+}
+
+/// Leaf: how cell `ci` of row `ri` of `t`, which has `ncols` columns, looks; for a format that
+/// has no table styles.
+pub fn cell_look(doc: &Document, t: &Table, style: Option<&craft_wordmodel::styles::TableStyleProps>, (ri, ci): (usize, usize), ncols: usize) -> Option<CellLook> {
+    let cell = t.rows.get(ri)?.cells.get(ci)?;
+    let styled = styled_cell(t, style, (ri, ci), ncols)?;
+    Some(CellLook {
+        fill: cell.props.shading.or(styled.fill.filter(|_| cell.props.no_shading != Some(true))).or(t.props.shading),
+        borders: styled.borders,
+        v_align: cell.props.valign.or(styled.v_align),
+        blocks: with_cell_text(doc, &cell.blocks, &styled, false),
+    })
+}
+
 /// Leaf: how far past its indent a table's edge stands from the text around it: up to Word 2010
 /// a table outside others lines its first cell's text up with that, when it has an indent of its
 /// own or a style (as the engine lays it out).
-pub(super) fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
+pub fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
     if depth > 0 || doc.settings.effective_compat_mode() >= 15 || (t.props.indent.is_none() && t.props.style.is_none()) {
         return 0.0;
     }
@@ -1659,6 +1683,8 @@ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links:
             space: [t.props.space_before, t.props.space_after],
             header_rows: t.rows.iter().take_while(|r| r.props.header).count(),
             rtl: t.props.bidi_visual,
+            margins: None,
+            gaps: Vec::new(),
         }
     });
     // The others still get its direction (RTF's `\taprtl`), when it runs right to left.

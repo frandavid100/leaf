@@ -52,6 +52,16 @@ pub(crate) fn style_ids(raw: &[RawStyle]) -> Vec<StyleId> {
     ids
 }
 
+/// The id and the name of each style called so in a file that gives only names (RTF), and whether
+/// it is one of Word's own.
+pub fn named(names: &[&str]) -> Vec<(String, String, bool)> {
+    let raw: Vec<RawStyle> = names.iter().map(|n| RawStyle { sti: NO_STI, name: (*n).to_string(), ..Default::default() }).collect();
+    style_ids(&raw).into_iter().map(|s| (s.id, s.name, s.built_in)).collect()
+}
+
+/// The `sti` of a style that is none of Word's own.
+const NO_STI: u16 = 0x0FFE;
+
 /// Only the ids of [`style_ids`].
 pub(crate) fn ids(raw: &[RawStyle]) -> Vec<String> {
     style_ids(raw).into_iter().map(|s| s.id).collect()
