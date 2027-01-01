@@ -64,6 +64,8 @@ strip = "symbols"
 [patch."https://github.com/storytold/craft-libs"]
 craft-odf = { path = "vendor/craft-odf" }
 craft-flow = { path = "vendor/craft-flow" }
+# Argentine Spanish checked with its own dictionary.
+craft-proof = { path = "vendor/craft-proof" }
 craft-docx = { path = "vendor/craft-docx" }
 craft-wordmodel = { path = "vendor/craft-wordmodel" }
 # Tables of older Word files (.doc).

@@ -1,5 +1,12 @@
 # Current state of Leaf
 
+## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
+
+Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
+"querés" and "decime" were underlined as mistakes. Now it uses its own, and suggests the forms of *vos*. Of the
+languages Leaf brings, no other was mixed up. Countries without a dictionary in Leaf (Chile, Colombia...) still
+use Mexico's. Patch `patches/craft-libs-0.22-argentine-spanish.patch`; test: `tests/proofing.rs`.
+
 ## 01/01/2027 — memory of pictures and contents, for after beta.4
 
 After going through a document with photos, Leaf gives back the decoded pictures that are no longer
