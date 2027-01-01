@@ -144,6 +144,10 @@ fn styles_round_trip() {
     // The heading keeps its outline level, the stylesheet its default font.
     let h = r.styles.styles.iter().find(|s| s.name == "Heading 1").unwrap();
     assert_eq!(h.para.outline_level, Some(0));
+    // Word's own styles stay Word's, and what follows a heading is still Normal.
+    let was = d.styles.get("Heading1").unwrap();
+    assert_eq!((&h.id, h.builtin, &h.next, h.quick), (&was.id, true, &was.next, was.quick));
+    assert!(h.next.is_some() && !q.builtin);
 }
 
 #[test]
