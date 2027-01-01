@@ -1,8 +1,8 @@
 use super::{
-    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Paragraph,
-    PartKind, Reader, Rels, Rgb, Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, mso_kind, mso_shape,
-    para_block, vml_color, vml_fill, vml_fraction,
+    Anchor, Arc, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Reader, Rels, Rgb, Shadow,
+    ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, Wrap, int, measure, mso_kind, mso_shape, vml_color, vml_fill, vml_fraction,
 };
+use crate::read::{WordArt, mso_text_warp};
 use crate::units::measure_to;
 
 #[derive(Clone, Copy)]
@@ -372,7 +372,7 @@ impl Reader<'_> {
         if shape.local() == "shape"
             && let Some(tp) = shape.child("v:textpath")
             && !tp.attr("on").is_some_and(|v| matches!(v, "f" | "false" | "0"))
-            && let Some(text) = tp.attr("string").map(|t| t.chars().take(200).collect::<String>()).filter(|t| !t.trim().is_empty())
+            && let Some(text) = tp.attr("string").map(|t| t.chars().take(200).collect::<String>()).filter(|t| !t.is_empty())
             && sc.story_depth < MAX_STORY_DEPTH
         {
             let font = tp
@@ -380,36 +380,14 @@ impl Reader<'_> {
                 .and_then(|s| vml_style(s, "font-family"))
                 .map(|f| css_string(f).chars().take(100).collect::<String>())
                 .filter(|f| !f.is_empty());
-            // The shapetype's WordArt shape (`o:spt` 136-175) bends the text like DrawingML's warp.
-            let warp = vml_spt(shape, shapetype, type_id)
-                .and_then(|spt| spt.checked_sub(136))
-                .and_then(|i| VML_TEXT_WARPS.get(i as usize))
-                .copied()
-                .and_then(TextWarp::new);
-            // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
-            // line to fit its width, as a line that wrapped would be cut off with the box.
             let outline = stroke.filter(|_| stroke_width > 0.0).map(|color| craft_wordmodel::wordart::TextOutline {
                 color: Some(color),
                 width: stroke_width,
                 transparency: (1.0 - stroke_opacity) * 100.0,
             });
-            let lines = text.lines().count().max(1) as f32;
-            let longest = text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
-            let props = CharProps {
-                font,
-                size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
-                // Letters with an outline and no fill colour named have VML's own, white.
-                color: attr("fillcolor").and_then(vml_color).or(stroke.map(|_| Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
-                // The letters have the outline and cast the shadow, as the box has neither.
-                text_effects: (outline.is_some() || effects.shadow.is_some())
-                    .then(|| Box::new(craft_wordmodel::wordart::TextEffects { outline, shadow: effects.shadow, ..Default::default() })),
-                ..CharProps::default()
-            };
-            let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
-            if let Some(part) = self.doc.parts.get_mut(&id) {
-                part.body.anchor = craft_wordmodel::props::VAlign::Center;
-                part.body.inset = Some([0; 4]);
-            }
+            let warp = vml_spt(shape, shapetype, type_id).and_then(mso_text_warp);
+            let art = WordArt { text: &text, font, color: attr("fillcolor").and_then(vml_color), outline, shadow: effects.shadow, ..WordArt::default() };
+            let id = art.add(&mut self.doc, w, h);
             return Some(InlineObject::Shape {
                 kind: ShapeKind::TextBox,
                 w,
@@ -629,51 +607,6 @@ impl Reader<'_> {
         Some((o, VmlLinks::new(pict, true).target(shape).and_then(|target| self.keep_drawing_link(target))))
     }
 }
-
-/// The DrawingML text warps of VML's WordArt shapes, `o:spt` 136 (plain text) to 175 (can down), in
-/// order: the same shapes under their DrawingML names (`ST_TextShapeType`).
-const VML_TEXT_WARPS: [&str; 40] = [
-    "textPlain",
-    "textStop",
-    "textTriangle",
-    "textTriangleInverted",
-    "textChevron",
-    "textChevronInverted",
-    "textRingInside",
-    "textRingOutside",
-    "textArchUp",
-    "textArchDown",
-    "textCircle",
-    "textButton",
-    "textArchUpPour",
-    "textArchDownPour",
-    "textCirclePour",
-    "textButtonPour",
-    "textCurveUp",
-    "textCurveDown",
-    "textCascadeUp",
-    "textCascadeDown",
-    "textWave1",
-    "textWave2",
-    "textDoubleWave1",
-    "textWave4",
-    "textInflate",
-    "textDeflate",
-    "textInflateBottom",
-    "textDeflateBottom",
-    "textInflateTop",
-    "textDeflateTop",
-    "textDeflateInflate",
-    "textDeflateInflateDeflate",
-    "textFadeRight",
-    "textFadeLeft",
-    "textFadeUp",
-    "textFadeDown",
-    "textSlantUp",
-    "textSlantDown",
-    "textCanUp",
-    "textCanDown",
-];
 
 /// The largest number read in a group's own units, before its scale turns them into points.
 const MAX_GROUP_UNIT: f32 = 1e9;

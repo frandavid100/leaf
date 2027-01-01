@@ -50,8 +50,10 @@ use toc::{is_toc, toc_control_to_toc, toc_field_to_heading, unstyle_toc_links};
 
 use chunk::ChunkState;
 pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
+pub use freeform::drawn_geom;
 pub use props::lang_script;
 pub use shape_style::{MsoShape, Painted, mso_kind, mso_shape};
+pub use wordart::{WordArt, mso_text_warp};
 
 /// Most fonts read from a font table, and the longest name (hostile files).
 const MAX_TABLE_FONTS: usize = 2000;

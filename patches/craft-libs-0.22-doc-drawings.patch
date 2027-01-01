@@ -1,0 +1,1071 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -9,7 +9,8 @@
+ use craft_wordmodel::line_dash::LineDash;
+ use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
+ use craft_wordmodel::props::{Rgb, TextVert, VAlign};
+-use craft_wordmodel::{MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody};
++use craft_wordmodel::wordart::TextOutline;
++use craft_wordmodel::{Document, MAX_TEXT_BOX_INSET, TEXT_BOX_INSET, TextBody, Watermark};
+ 
+ use crate::media::Pictures;
+ use crate::officeart::{Node, Props, Sp};
+@@ -69,8 +70,9 @@
+     pub(crate) delay: &'a [u8],
+     /// Text box part ids by shape spid.
+     pub(crate) stories: &'a HashMap<u32, u32>,
+-    /// How the text box parts show their text, as the shapes around them say.
+-    pub(crate) bodies: std::cell::RefCell<Vec<(u32, TextBody)>>,
++    /// Where the text box parts are: the shapes around them say how they show their text, and
++    /// WordArt adds its own. The first watermark goes in its settings.
++    pub(crate) doc: std::cell::RefCell<&'a mut Document>,
+ }
+ 
+ /// The floating objects anchored by `PlcfSpa` (at `pair`), as (absolute anchor CP, object),
+@@ -81,6 +83,7 @@
+     pair: Option<(u32, u32)>,
+     cp_base: u32,
+     shapes: &HashMap<u32, Node>,
++    header: bool,
+     b: &Build,
+     pics: &mut Pictures,
+ ) -> Vec<(u32, InlineObject)> {
+@@ -114,8 +117,16 @@
+         float.x = x;
+         float.y = y;
+         float.rot = rot;
++        float.z = sp.z;
+         float.flip_h = sp.flip_h();
+         float.flip_v = sp.flip_v();
++        if header
++            && let Some(mark) = watermark(sp, w, h)
++        {
++            // Drawn behind every page, so not as an object of its own.
++            b.doc.borrow_mut().settings.watermark.get_or_insert(mark);
++            continue;
++        }
+         let obj = match node {
+             Node::Shape(sp) => leaf(sp, w, h, float, b, pics),
+             Node::Group(sp, members) => group(sp, members, w, h, float, b, pics),
+@@ -129,6 +140,30 @@
+     out
+ }
+ 
++/// Whether shape `sp` is WordArt: letters drawn as the shape says ([MS-ODRAW] §2.4.24).
++pub(crate) fn is_art(sp: &Sp) -> bool {
++    matches!(sp.spt, 24..=31 | 136..=175) && !sp.props.art.is_empty()
++}
++
++/// Word's text watermark (Design › Watermark), a WordArt shape of that name in a header, or one
++/// centred both ways; any other WordArt there is a logo or a title.
++pub(crate) fn watermark(sp: &Sp, w: f32, h: f32) -> Option<Watermark> {
++    let p = &sp.props;
++    let centred = p.posh == Some(2) && p.posv == Some(2);
++    if !is_art(sp) || sp.props.art.trim().is_empty() || !(centred || p.name.starts_with("PowerPlusWaterMarkObject")) {
++        return None;
++    }
++    let default = Watermark::default();
++    Some(Watermark {
++        text: p.art.chars().take(200).collect(),
++        font: if p.art_font.is_empty() { default.font } else { p.art_font.chars().take(100).collect() },
++        color: p.fill_color.unwrap_or(default.color),
++        diagonal: p.rot != 0.0,
++        semitransparent: p.fill_opacity.is_some_and(|o| o < 1.0),
++        size: (w > 0.0 && h > 0.0).then_some([w, h]),
++    })
++}
++
+ /// Placement from a `Spa`'s flags (fHdr, bx, by, wr, wrk, fRcaSimple, fBelowText, fAnchorLock)
+ /// and the shape's position properties, which take precedence when present.
+ fn spa_float(flags: u16, p: &crate::officeart::Props) -> Float {
+@@ -209,6 +244,34 @@
+         return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: Default::default(), ole: None });
+     }
+     let story = b.stories.get(&sp.spid).copied().filter(|_| sp.textbox || sp.spt == 202);
++    let mut figures = Vec::new();
++    if is_art(sp) && b.doc.borrow().parts.len() < crate::MAX_PARTS {
++        let width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
++        let outline = (p.line != Some(false)).then(|| TextOutline { color: Some(p.line_color.unwrap_or(Rgb::BLACK)), width, transparency: 0.0 });
++        let text: String = p.art.replace("\r\n", "\n").replace('\r', "\n").trim_end().chars().take(200).collect();
++        let art = craft_docx::WordArt {
++            text: &text,
++            font: (!p.art_font.is_empty()).then(|| p.art_font.chars().take(100).collect()),
++            bold: p.art_bold,
++            italic: p.art_italic,
++            color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
++            outline,
++            shadow: None,
++        };
++        return Some(InlineObject::Shape {
++            kind: ShapeKind::TextBox,
++            w,
++            h,
++            fill: None,
++            stroke: None,
++            stroke_width: width,
++            float,
++            story: Some(art.add(&mut b.doc.borrow_mut(), w, h)),
++            freeform: None,
++            effects: Default::default(),
++            extra: ShapeExtra { warp: craft_docx::mso_text_warp(sp.spt.into()), ..ShapeExtra::default() },
++        });
++    }
+     let mut kind = match sp.spt {
+         1 => ShapeKind::Rectangle,
+         2 => ShapeKind::RoundedRectangle,
+@@ -224,8 +287,11 @@
+         20 | 32 => ShapeKind::Line,
+         74 => ShapeKind::Heart,
+         202 => ShapeKind::TextBox,
+-        // A freeform's path is not read: better left out than drawn as a box.
+-        0 => return None,
++        // Drawn point by point. Not read, better left out than drawn as a box.
++        0 => {
++            figures = p.path.figures()?;
++            ShapeKind::Freeform
++        }
+         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
+     };
+     if story.is_some() && kind == ShapeKind::Rectangle {
+@@ -243,10 +309,16 @@
+     let painted = craft_docx::Painted { outline: stroke.is_some(), fill: fill.is_some() };
+     let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
+     if let Some(id) = story {
+-        b.bodies.borrow_mut().push((id, text_body(p, shape.area)));
++        if let Some(part) = b.doc.borrow_mut().parts.get_mut(&id) {
++            part.body = text_body(p, shape.area);
++        }
+     }
+-    let (freeform, preset) = shape.own.unzip();
+-    if freeform.is_some() {
++    let (mut freeform, preset) = shape.own.unzip();
++    if sp.spt == 0 {
++        let [l, t, r, btm] = p.path.space.map(f64::from);
++        let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
++        freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));
++    } else if freeform.is_some() {
+         kind = ShapeKind::Freeform;
+     }
+     Some(InlineObject::Shape {
+@@ -343,15 +415,26 @@
+     let [l, t, r, btm] = sp.group_space.unwrap_or([0, 0, 0, 0]);
+     let (cw, ch) = ((r as f64 - l as f64) as f32, (btm as f64 - t as f64) as f32);
+     let (ch_w, ch_h) = if cw > 0.0 && ch > 0.0 { (cw, ch) } else { (w.max(1.0), h.max(1.0)) };
++    // WordArt's letters are sized in points, so with it the members are placed in the group's own box.
++    let (kx, ky) = if w > 0.0 && h > 0.0 && has_art(members) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
++    let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
+     let mut children = Vec::new();
+     // Map: outer = x0 + inner × s; the top group's space starts at its FSPGR origin.
+-    members_into(members, (-(l as f32), -(t as f32), 1.0, 1.0), 0, b, pics, &mut children);
++    members_into(members, (-(l as f32) * kx, -(t as f32) * ky, kx, ky), 0, b, pics, &mut children);
+     if children.is_empty() {
+         return None;
+     }
+     Some(InlineObject::Group { w, h, float, ch_w, ch_h, children, canvas: None })
+ }
+ 
++/// Whether there is WordArt among `nodes` or in a group of them.
++fn has_art(nodes: &[Node]) -> bool {
++    nodes.iter().any(|n| match n {
++        Node::Shape(sp) => is_art(sp),
++        Node::Group(_, members) => has_art(members),
++    })
++}
++
+ fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build, pics: &mut Pictures, out: &mut Vec<GroupChild>) {
+     let (x0, y0, sx, sy) = t;
+     let fit = |v: f32| if v.is_finite() { v.clamp(-1e7, 1e7) } else { 0.0 };
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -433,14 +433,9 @@
+             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
+         }
+     }
+-    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, bodies: Default::default() };
+-    let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, &build, &mut pics);
+-    drawn.extend(drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_HDR), hdd_base, &art.header, &build, &mut pics));
+-    for (id, body) in build.bodies.take() {
+-        if let Some(part) = doc.parts.get_mut(&id) {
+-            part.body = body;
+-        }
+-    }
++    let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, doc: std::cell::RefCell::new(&mut doc) };
++    let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, false, &build, &mut pics);
++    drawn.extend(drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_HDR), hdd_base, &art.header, true, &build, &mut pics));
+     drawn.sort_by_key(|(cp, _)| *cp);
+     let ctx = WalkCtx { drawn: &drawn, ..ctx };
+ 
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -360,8 +360,124 @@
+     /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
+     pub(crate) shadow: bool,
+     pub(crate) solid_3d: bool,
+-    /// `wzDescription`: the alternative text.
++    /// `wzDescription`: the alternative text, and `wzName`.
+     pub(crate) alt: String,
++    pub(crate) name: String,
++    /// WordArt ([MS-ODRAW] §2.3.22): `gtextUNICODE`, `gtextFont` and whether its letters are bold
++    /// and italic.
++    pub(crate) art: String,
++    pub(crate) art_font: String,
++    pub(crate) art_bold: bool,
++    pub(crate) art_italic: bool,
++    /// `fillOpacity`, 0 to 1.
++    pub(crate) fill_opacity: Option<f32>,
++    pub(crate) path: Drawn,
++}
++
++/// A shape drawn point by point: its Geometry properties ([MS-ODRAW] §2.3.6).
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct Drawn {
++    /// `geoLeft`, `geoTop`, `geoRight`, `geoBottom`: the space its points are in.
++    pub(crate) space: [i32; 4],
++    /// `shapePath` (MSOSHAPEPATH): how the points are joined when nothing else says so.
++    pub(crate) join: u32,
++    pub(crate) points: Vec<[i32; 2]>,
++    /// `pSegmentInfo` (MSOPATHINFO): what each run of points is.
++    pub(crate) segments: Vec<u16>,
++}
++
++impl Default for Drawn {
++    fn default() -> Self {
++        Drawn { space: [0, 0, 21_600, 21_600], join: 1, points: Vec::new(), segments: Vec::new() }
++    }
++}
++
++/// The elements of an `IMsoArray` and their size (§2.2.51): count, count allocated, size, data.
++fn array(data: &[u8]) -> Option<(&[u8], usize)> {
++    let n = u16_at(data, 0)? as usize;
++    // 0xFFF0 stands for points of two 16-bit numbers.
++    let cb = match u16_at(data, 4)? {
++        0xFFF0 => 4,
++        cb => cb as usize,
++    };
++    let items = data.get(6..)?;
++    Some((items.get(..n * cb).unwrap_or(items), cb))
++}
++
++/// Whether property `pid` is an array. Its length is often given without the 6 bytes before the
++/// elements, which are there all the same.
++fn is_array(pid: u16) -> bool {
++    matches!(pid, 0x0145 | 0x0146 | 0x0151 | 0x0152 | 0x0155..=0x0158 | 0x0197 | 0x01CF | 0x0383)
++}
++
++impl Drawn {
++    fn read_points(&mut self, data: &[u8]) {
++        let Some((items, cb)) = array(data) else { return };
++        self.points = match cb {
++            4 => items.as_chunks::<4>().0.iter().map(|c| [[c[0], c[1]], [c[2], c[3]]].map(|v| i16::from_le_bytes(v).into())).collect(),
++            8 => items.as_chunks::<8>().0.iter().map(|c| [[c[0], c[1], c[2], c[3]], [c[4], c[5], c[6], c[7]]].map(i32::from_le_bytes)).collect(),
++            _ => Vec::new(),
++        };
++    }
++
++    fn read_segments(&mut self, data: &[u8]) {
++        if let Some((items, 2)) = array(data) {
++            self.segments = items.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
++        }
++    }
++
++    /// Its figures as path commands (`M`, `L`, `C`, `Z`), from the corner of their space, and
++    /// whether each is filled and has an outline. `None` with no points, or when a part of it is an
++    /// arc or comes from a formula: better left out than drawn wrong.
++    pub(crate) fn figures(&self) -> Option<Vec<(String, bool, bool)>> {
++        // Numbers this low name a formula.
++        if self.points.is_empty() || self.points.as_flattened().iter().any(|v| *v < i32::MIN + 0x1_0000) {
++            return None;
++        }
++        let mut points = self.points.iter();
++        let mut out = Vec::new();
++        let (mut d, mut fill, mut line) = (String::new(), true, true);
++        let mut add = |d: &mut String, op: char, n: usize| {
++            for (i, [x, y]) in points.by_ref().take(n).enumerate() {
++                if i == 0 {
++                    d.push(op);
++                }
++                let [x, y] = [i64::from(*x) - i64::from(self.space[0]), i64::from(*y) - i64::from(self.space[1])];
++                d.push_str(&format!(" {x} {y}"));
++            }
++        };
++        if self.segments.is_empty() {
++            let rest = self.points.len() - 1;
++            add(&mut d, 'M', 1);
++            add(&mut d, if matches!(self.join, 2 | 3) { 'C' } else { 'L' }, rest);
++            if matches!(self.join, 1 | 3) {
++                d.push('Z');
++            }
++        }
++        for &info in &self.segments {
++            let n = usize::from(info & 0x1FFF).max(1);
++            match info >> 13 {
++                0 => add(&mut d, 'L', n),
++                1 => add(&mut d, 'C', 3 * n),
++                2 => add(&mut d, 'M', 1),
++                3 => d.push('Z'),
++                4 => {
++                    out.push((std::mem::take(&mut d), fill, line));
++                    (fill, line) = (true, true);
++                }
++                _ => match (info >> 8) & 0x1F {
++                    10 => fill = false,
++                    11 => line = false,
++                    // How the points were put there (§2.4.20), for who edits them.
++                    12.. => {}
++                    _ => return None,
++                },
++            }
++        }
++        out.push((d, fill, line));
++        out.retain(|(d, ..)| !d.is_empty());
++        Some(out)
++    }
+ }
+ 
+ impl Props {
+@@ -377,12 +493,31 @@
+             if opid & 0x8000 != 0 {
+                 let start = complex_at;
+                 complex_at = complex_at.saturating_add(op as usize);
+-                if pid == 0x0381 {
++                if is_array(pid) && op > 0 {
++                    let rest = body.get(start..).unwrap_or_default();
++                    if array(rest).is_some_and(|(items, _)| items.len() == op as usize) {
++                        complex_at = complex_at.saturating_add(6);
++                    }
++                    let data = rest.get(..complex_at - start).unwrap_or(rest);
++                    match pid {
++                        0x0145 => self.path.read_points(data),
++                        0x0146 => self.path.read_segments(data),
++                        _ => {}
++                    }
++                }
++                let text = match pid {
++                    0x00C0 => Some(&mut self.art),
++                    0x00C5 => Some(&mut self.art_font),
++                    0x0380 => Some(&mut self.name),
++                    0x0381 => Some(&mut self.alt),
++                    _ => None,
++                };
++                if let Some(text) = text {
+                     let end = complex_at.min(body.len());
+                     if let Some(data) = body.get(start..end) {
+                         let units: Vec<u16> =
+                             data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|u| *u != 0).take(4096).collect();
+-                        self.alt = String::from_utf16_lossy(&units);
++                        *text = String::from_utf16_lossy(&units);
+                     }
+                 }
+                 continue;
+@@ -396,6 +531,11 @@
+                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
+                 0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
+                 0x00BF => {}
++                // fItalic (bit 4) and fBold (bit 5) are valid when bits 20 and 21 are set.
++                0x00FF => {
++                    self.art_italic = op & (1 << 20 | 1 << 4) == 1 << 20 | 1 << 4;
++                    self.art_bold = op & (1 << 21 | 1 << 5) == 1 << 21 | 1 << 5;
++                }
+                 0x0100..=0x0103 => {
+                     // cropFromTop, cropFromBottom, cropFromLeft, cropFromRight.
+                     let slot = [1, 3, 0, 2][(pid - 0x0100) as usize];
+@@ -403,10 +543,13 @@
+                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
+                 }
+                 0x0104 => self.pib = Some(op),
++                0x0140..=0x0143 => self.path.space[(pid - 0x0140) as usize] = op as i32,
++                0x0144 => self.path.join = op,
+                 0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
+                 0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
+                 0x0180 => self.fill_type = op,
+                 0x0181 => self.fill_color = color(op),
++                0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
+                 // fFilled (bit 4) is valid when fUsefFilled (bit 20) is set.
+                 0x01BF if op & (1 << 20) != 0 => self.filled = Some(op & (1 << 4) != 0),
+                 0x01BF => {}
+@@ -461,6 +604,8 @@
+     pub(crate) group_space: Option<[i32; 4]>,
+     /// Has an `OfficeArtClientTextbox` (its text is in the text box story).
+     pub(crate) textbox: bool,
++    /// Its place among the drawing's shapes, from 1: each is drawn over those before it.
++    pub(crate) z: u32,
+ }
+ 
+ impl Sp {
+@@ -580,7 +725,9 @@
+             }
+             // The top group: its first shape is the patriarch; the members are the drawing's shapes.
+             if let Some(Node::Group(_, members)) = group(rec.body, 0, &mut budget) {
+-                for n in members {
++                for (i, mut n) in members.into_iter().enumerate() {
++                    let (Node::Shape(sp) | Node::Group(sp, _)) = &mut n;
++                    sp.z = i as u32 + 1;
+                     into.entry(n.sp().spid).or_insert(n);
+                 }
+             }
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -3,7 +3,7 @@
+ 
+ use craft_wordmodel::fill::Fill;
+ use craft_wordmodel::para::{Anchor, InlineObject, ShapeKind, Wrap};
+-use craft_wordmodel::props::Rgb;
++use craft_wordmodel::props::{Rgb, TextColor};
+ use proptest::prelude::*;
+ 
+ use super::{StructSpec, grpprl, plc, read, struct_doc, structured_spec};
+@@ -710,3 +710,77 @@
+         crate::Unread { shapes: 2, effects: 1, patterns: 1, embedded: 1, equations: 1, form_fields: 1, comments: 2, ..Default::default() };
+     assert_eq!(found, expected);
+ }
++
++#[test]
++fn a_shape_drawn_point_by_point_has_its_points() {
++    // Two 16-bit numbers a point, the array's length without the 6 bytes before them, as Word saves it.
++    let points: Vec<u8> = [[0i16, 0], [100, 0], [100, 100], [0, 100], [0, 50]].concat().iter().flat_map(|v| v.to_le_bytes()).collect();
++    let points = [[5u16, 5, 0xFFF0].map(u16::to_le_bytes).concat(), points].concat();
++    // Move, automatic line, line, curve, close, end.
++    let segments = [[6u16, 6, 2].as_slice(), &[0x4000, 0xAC00, 0x0001, 0x2001, 0x6001, 0x8000]].concat();
++    let segments: Vec<u8> = segments.iter().flat_map(|v| v.to_le_bytes()).collect();
++    let alt: Vec<u8> = "Flag\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
++    let mut body = Vec::new();
++    for (pid, op) in
++        [(0x0142u16, 100u32), (0x0143, 100), (0x0144, 4), (0x8145, points.len() as u32 - 6), (0x8146, segments.len() as u32), (0x8381, alt.len() as u32)]
++    {
++        body.extend([&pid.to_le_bytes()[..], &op.to_le_bytes()].concat());
++    }
++    body.extend([points, segments, alt].concat());
++    let shape = sp(&[fsp(0, 1025, 0xA00), rec(3, 6, 0xF00B, &body)]);
++    let (rec, _) = officeart::record(&shape).unwrap();
++    let props = officeart::shape(rec.body, &mut 100).props;
++    assert_eq!(props.alt, "Flag", "what follows the points is found");
++
++    let text = "\u{8}\r";
++    let spec = StructSpec {
++        text,
++        extra_pairs: vec![(40, plc(&[0, 2], &spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false)))), (50, art_content(&[], &[shape]))],
++        ..structured_spec(text, 2)
++    };
++    let file = struct_doc(&spec);
++    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
++    let doc = read(&file).expect("opens");
++    let drawn = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).find_map(|o| match o {
++        InlineObject::Shape { kind: ShapeKind::Freeform, freeform: Some(f), w, .. } => Some((f.clone(), *w)),
++        _ => None,
++    });
++    let (f, w) = drawn.expect("drawn");
++    let path = &f.paths[0];
++    assert!(path.closed && path.pts[1] == [w, 0.0] && path.pts.last() == Some(&[0.0, w / 2.0]), "{path:?}");
++}
++
++#[test]
++fn word_art_keeps_its_letters_and_a_header_one_is_the_watermark() {
++    let art = |spid, name: &str, more: &[(u16, u32)]| {
++        sp(&[fsp(136, spid, 0xA00), fopt(more, &[(0x00C0, wz("Top secret")), (0x00C5, wz("Impact")), (0x0380, wz(name))])])
++    };
++    let title = art(1025, "WordArt 1", &[(0x0181, 0xFF), (0x01FF, 1 << 19)]);
++    let over = sp(&[fsp(1, 1026, 0xA00)]);
++    let text = "\u{8}\u{8}\r";
++    let at = [spa(1026, [0, 0, 1440, 1440], spa_flags(1, 0, 3, false)), spa(1025, [0, 0, 1440, 1440], spa_flags(1, 0, 3, false))].concat();
++    let spec = StructSpec {
++        text,
++        extra_pairs: vec![(40, plc(&[0, 1, 3], &at)), (50, art_content(&[], &[title, over]))],
++        ..structured_spec(text, 3)
++    };
++    let file = struct_doc(&spec);
++    assert_eq!(crate::unread(&file, None).expect("opens").shapes, 0);
++    let doc = read(&file).expect("opens");
++    let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
++    let [InlineObject::Shape { float: over, .. }, InlineObject::Shape { float, story: Some(story), fill: None, stroke: None, .. }] = &p.objects[..]
++    else {
++        panic!("{:?}", p.objects)
++    };
++    assert!(over.z > float.z, "the later shape of the drawing is drawn over the one before it");
++    let letters = doc.parts[story].blocks.first().and_then(|b| b.as_para()).expect("letters");
++    assert_eq!(letters.text, "Top secret");
++    let props = &letters.runs.first().expect("run").props;
++    assert_eq!((props.font.as_deref(), &props.color), (Some("Impact"), &Some(TextColor::Rgb(Rgb(255, 0, 0)))));
++
++    let mark = art(1027, "PowerPlusWaterMarkObject1", &[(0x0182, 0x8000)]);
++    let (rec, _) = officeart::record(&mark).unwrap();
++    let shape = officeart::shape(rec.body, &mut 100);
++    let mark = crate::drawing::watermark(&shape, 300.0, 100.0).expect("a watermark");
++    assert!(mark.text == "Top secret" && mark.semitransparent && !mark.diagonal && mark.size == Some([300.0, 100.0]));
++}
+--- a/craft-doc-binary/src/unread.rs
++++ b/craft-doc-binary/src/unread.rs
+@@ -37,7 +37,7 @@
+             }
+             return;
+         }
+-        if matches!(sp.spt, 24..=31 | 136..=175) {
++        if matches!(sp.spt, 24..=31 | 136..=175) && !crate::drawing::is_art(sp) {
+             self.shapes += 1;
+         }
+         if p.shadow || p.solid_3d {
+--- a/craft-docx/src/lib.rs
++++ b/craft-docx/src/lib.rs
+@@ -53,7 +53,7 @@
+ pub use flat::{XmlKind, sniff_xml, write as write_flat, write_with_options as write_flat_with_options};
+ pub use fonts::{EmbeddedFont, embedded_fonts};
+ pub use read::{AltChunk, ChunkImporter, ReadOptions, lang_script, read};
+-pub use read::{MsoShape, Painted, mso_kind, mso_shape};
++pub use read::{MsoShape, Painted, WordArt, drawn_geom, mso_kind, mso_shape, mso_text_warp};
+ pub use smart_art::smart_art_items;
+ pub use wordml2003_write::write as write_wordml2003;
+ pub use write::{WriteOptions, write, write_as, write_as_with_options};
+--- a/craft-docx/src/package.rs
++++ b/craft-docx/src/package.rs
+@@ -43,6 +43,7 @@
+     pub const VBA_PROJECT: &str = "http://schemas.microsoft.com/office/2006/relationships/vbaProject";
+     pub const CHART: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart";
+     pub const DIAGRAM_DATA: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData";
++    pub const CHART_DRAWING: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes";
+     pub const DIAGRAM_DRAWING: &str = "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
+     pub const DIAGRAM_LAYOUT: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramLayout";
+     pub const DIAGRAM_QUICK_STYLE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramQuickStyle";
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -50,8 +50,10 @@
+ 
+ use chunk::ChunkState;
+ pub use chunk::{AltChunk, ChunkImporter, ReadOptions};
++pub use freeform::drawn_geom;
+ pub use props::lang_script;
+ pub use shape_style::{MsoShape, Painted, mso_kind, mso_shape};
++pub use wordart::{WordArt, mso_text_warp};
+ 
+ /// Most fonts read from a font table, and the longest name (hostile files).
+ const MAX_TABLE_FONTS: usize = 2000;
+--- a/craft-docx/src/read/chart.rs
++++ b/craft-docx/src/read/chart.rs
+@@ -23,6 +23,7 @@
+ mod plot;
+ mod polar;
+ mod style;
++mod user;
+ 
+ #[cfg(test)]
+ use canvas::SWATCH;
+@@ -33,6 +34,7 @@
+ pub(crate) use model::Axis;
+ use model::{AxisLook, BubbleOpts, DataTable, Grouping, Kind, Legend, Pos, Series};
+ pub(crate) use parse::chart_axes;
++pub(crate) use user::user_items;
+ #[cfg(test)]
+ use parse::{axis, category_text, labels, numbers};
+ use parse::{read_series, title_of};
+--- a/craft-docx/src/read/chart/style.rs
++++ b/craft-docx/src/read/chart/style.rs
+@@ -60,7 +60,7 @@
+     }
+ 
+     /// This style with a run's properties (`a:rPr`, `a:defRPr`) over it.
+-    fn run(&self, r: &El, theme: &[Rgb]) -> Style {
++    pub(super) fn run(&self, r: &El, theme: &[Rgb]) -> Style {
+         let mut s = self.clone();
+         if let Some(v) = r.attr("sz").and_then(int) {
+             s.size = (v as f32 / 100.0).clamp(4.0, 72.0);
+--- a/craft-docx/src/read/chart/tests.rs
++++ b/craft-docx/src/read/chart/tests.rs
+@@ -2281,3 +2281,23 @@
+         }
+     }
+ }
++
++/// A text box drawn by hand over a chart: its place is a share of the chart, and the turn of its
++/// shape and the one of its text cancel out.
++#[test]
++fn what_is_drawn_over_a_chart_is_placed_by_shares_of_it() {
++    let text = |rot: &str, vert: &str| {
++        let xml = format!(
++            r#"<c:userShapes xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><cdr:relSizeAnchor><cdr:from><cdr:x>0.5</cdr:x><cdr:y>0.25</cdr:y></cdr:from><cdr:to><cdr:x>1</cdr:x><cdr:y>0.75</cdr:y></cdr:to><cdr:sp><cdr:spPr><a:xfrm rot="{rot}"/><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></cdr:spPr><cdr:txBody><a:bodyPr vert="{vert}"/><a:p><a:r><a:rPr sz="800" b="1"/><a:t>Source: </a:t></a:r><a:r><a:t>2011</a:t></a:r></a:p></cdr:txBody></cdr:sp></cdr:relSizeAnchor></c:userShapes>"#
++        );
++        let items = user_items(&crate::xml::parse(xml.as_bytes()).unwrap(), &THEME_COLORS, 400.0, 200.0, &mut |_| None);
++        let [GraphicItem::Shape { rect, fill, .. }, GraphicItem::Text { rect: line, text, size, bold, angle, .. }] = &items[..] else { panic!("{items:?}") };
++        assert_eq!((*rect, *fill), ([200.0, 50.0, 200.0, 100.0], Some(Rgb(255, 0, 0))));
++        assert_eq!((text.as_str(), *size, *bold), ("Source: 2011", 8.0, true));
++        (*line, *angle)
++    };
++    let (line, angle) = text("0", "horz");
++    assert!(angle == 0.0 && line[0] > 200.0 && line[1] > 50.0 && line[1] + line[3] < 100.0, "{line:?}");
++    assert_eq!(text("5400000", "vert270"), (line, angle));
++    assert_eq!(text("0", "vert270").1, 270.0);
++}
+--- a/craft-docx/src/read/chart/user.rs
++++ b/craft-docx/src/read/chart/user.rs
+@@ -0,0 +1,179 @@
++//! What was drawn by hand over a chart (`c:userShapes`, ECMA-376 Part 1 §21.3): text boxes, plain
++//! shapes, lines and pictures, each placed by shares of the chart.
++
++use craft_wordmodel::graphic::{GraphicItem, PathSeg, TextAlign};
++use craft_wordmodel::para::ShapeKind;
++use craft_wordmodel::props::Rgb;
++
++use super::canvas::{Rect, put};
++use super::parse::truthy;
++use super::style::{Ground, Style};
++use crate::read::drawing_color::color;
++use crate::units::{int, measure};
++use crate::xml::El;
++
++/// Most objects read from one chart's drawing.
++const MAX_OBJECTS: usize = 200;
++/// Most lines of text one of them keeps.
++const MAX_LINES: usize = 60;
++/// Size of a text that states none, points.
++const SIZE: f32 = 11.0;
++/// EMU per point.
++const EMU_PT: f32 = 12_700.0;
++
++/// The objects of drawing part `root` over a chart of `w` x `h` points. `image` maps a relationship
++/// id of that part to a `Document::media` key.
++pub(crate) fn user_items(root: &El, theme: &[Rgb], w: f32, h: f32, image: &mut dyn FnMut(&str) -> Option<String>) -> Vec<GraphicItem> {
++    let mut out = Vec::new();
++    if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
++        return out;
++    }
++    for a in root.els().take(MAX_OBJECTS) {
++        let Some(r) = place(a, w, h) else { continue };
++        for o in a.els() {
++            match o.name.as_str() {
++                "cdr:sp" | "cdr:cxnSp" => shape(&mut out, o, r, theme),
++                "cdr:pic" => {
++                    let blip = o.child("cdr:blipFill").and_then(|f| f.child("a:blip")).and_then(|b| b.attr("r:embed"));
++                    if let Some(media) = blip.and_then(&mut *image) {
++                        out.push(GraphicItem::Image { rect: r.arr(), media });
++                    }
++                }
++                _ => {}
++            }
++        }
++    }
++    out
++}
++
++/// Where an anchor puts its object: between two corners, or from one with a size of its own.
++fn place(a: &El, w: f32, h: f32) -> Option<Rect> {
++    let corner = |n: &str| {
++        let c = a.child(n)?;
++        let at = |n: &str| c.child(n)?.text().trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(-1.0, 2.0));
++        Some((at("cdr:x")? * w, at("cdr:y")? * h))
++    };
++    let (x, y) = corner("cdr:from")?;
++    let (x1, y1) = match a.name.as_str() {
++        "cdr:relSizeAnchor" => corner("cdr:to")?,
++        "cdr:absSizeAnchor" => {
++            let ext = a.child("cdr:ext")?;
++            let len = |n: &str| ext.attr(n).and_then(|v| measure(v, EMU_PT)).map(|v| v.clamp(0.0, 10_000.0));
++            (x + len("cx")?, y + len("cy")?)
++        }
++        _ => return None,
++    };
++    Some(Rect { x: x.min(x1), y: y.min(y1), w: (x1 - x).abs(), h: (y1 - y).abs() })
++}
++
++/// A shape or line in `r`, the room it takes once turned, and its text.
++fn shape(out: &mut Vec<GraphicItem>, sp: &El, r: Rect, theme: &[Rgb]) {
++    let props = sp.child("cdr:spPr");
++    let mut look = Ground::of(props, theme);
++    let style = |n: &str| sp.child("cdr:style").and_then(|s| s.child(n)).filter(|e| e.attr("idx") != Some("0")).and_then(|e| color(e, theme));
++    let states = |e: Option<&El>| e.is_some_and(|e| e.els().any(|e| matches!(e.name.as_str(), "a:noFill" | "a:solidFill" | "a:gradFill" | "a:pattFill" | "a:blipFill")));
++    if !states(props) {
++        look.fill = style("a:fillRef");
++    }
++    if !states(props.and_then(|p| p.child("a:ln"))) {
++        look.stroke = style("a:lnRef");
++    }
++    let xfrm = props.and_then(|p| p.child("a:xfrm"));
++    let flip = |n: &str| xfrm.and_then(|x| x.attr(n)).is_some_and(truthy);
++    let kind = props.and_then(|p| p.child("a:prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
++    if kind == "line" || kind.starts_with("straightConnector") {
++        let (y0, y1) = if flip("flipH") != flip("flipV") { (r.bottom(), r.y) } else { (r.y, r.bottom()) };
++        let segs = vec![PathSeg::Move(r.x, y0), PathSeg::Line(r.right(), y1)];
++        out.push(GraphicItem::Path { segs, fill: None, stroke: look.stroke, stroke_width: look.width });
++        return;
++    }
++    let kind = match kind {
++        "ellipse" => ShapeKind::Ellipse,
++        "roundRect" => ShapeKind::RoundedRectangle,
++        _ => ShapeKind::Rectangle,
++    };
++    if (look.fill.is_some() || look.stroke.is_some()) && r.w > 0.0 && r.h > 0.0 {
++        out.push(GraphicItem::Shape { rect: r.arr(), kind, fill: look.fill, stroke: look.stroke, stroke_width: look.width, alpha: 1.0 });
++    }
++    let Some(body) = sp.child("cdr:txBody") else { return };
++    let turn = xfrm.and_then(|x| x.attr("rot")).and_then(int).unwrap_or(0) as f64 / 60_000.0;
++    let ink = sp.child("cdr:style").and_then(|s| s.child("a:fontRef")).and_then(|f| color(f, theme));
++    text(out, body, r, turn, ink, theme);
++}
++
++/// The text of a shape turned `turn` degrees: lines cut to its width, each in the style of its
++/// paragraph's first run.
++fn text(out: &mut Vec<GraphicItem>, body: &El, r: Rect, turn: f64, ink: Option<Rgb>, theme: &[Rgb]) {
++    let props = body.child("a:bodyPr");
++    let attr = |n: &str| props.and_then(|p| p.attr(n));
++    let turned = match attr("vert") {
++        Some("vert270") => 270.0,
++        Some("vert" | "eaVert") => 90.0,
++        _ => 0.0,
++    };
++    let angle = (turn + turned).rem_euclid(360.0) as f32;
++    // The box as its own text sees it, about the same centre.
++    let (w, h) = if (45.0..135.0).contains(&(angle % 180.0)) { (r.h, r.w) } else { (r.w, r.h) };
++    let inset = |n: &str, d: f32| attr(n).and_then(|v| measure(v, EMU_PT)).unwrap_or(d).clamp(0.0, 1000.0);
++    let (left, top, right, bottom) = (inset("lIns", 7.2), inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6));
++    let width = if attr("wrap") == Some("none") { f32::INFINITY } else { (w - left - right).max(1.0) };
++    let mut base = Style { size: SIZE, ..Style::plain() };
++    base.color = ink.or_else(|| theme.first().copied()).unwrap_or(Rgb::BLACK);
++    if let Some(d) = body.child("a:lstStyle").and_then(|l| l.child("a:lvl1pPr")).and_then(|p| p.child("a:defRPr")) {
++        base = base.run(d, theme);
++    }
++    let mut lines: Vec<(String, Style, TextAlign)> = Vec::new();
++    for p in body.children("a:p") {
++        let align = match p.child("a:pPr").and_then(|p| p.attr("algn")) {
++            Some("ctr") => TextAlign::Center,
++            Some("r") => TextAlign::Right,
++            _ => TextAlign::Left,
++        };
++        let look = |e: Option<&El>| e.map_or_else(|| base.clone(), |r| base.run(r, theme));
++        let mut line = String::new();
++        let mut style = None;
++        for run in p.els() {
++            match run.name.as_str() {
++                "a:r" | "a:fld" => {
++                    let t = run.child("a:t").map(|t| t.text()).unwrap_or_default();
++                    if style.is_none() && !t.trim().is_empty() {
++                        style = Some(look(run.child("a:rPr")));
++                    }
++                    line.extend(t.chars().map(|c| if c.is_control() { ' ' } else { c }));
++                }
++                "a:br" => {
++                    let s = style.clone().unwrap_or_else(|| look(run.child("a:rPr")));
++                    let t = std::mem::take(&mut line);
++                    lines.extend(s.wrap(&t, width, MAX_LINES).into_iter().map(|l| (l, s.clone(), align)));
++                }
++                _ => {}
++            }
++        }
++        let s = style.unwrap_or_else(|| look(p.child("a:endParaRPr")));
++        lines.extend(s.wrap(&line, width, MAX_LINES).into_iter().map(|l| (l, s.clone(), align)));
++        if lines.len() >= MAX_LINES {
++            break;
++        }
++    }
++    lines.truncate(MAX_LINES);
++    let tall: f32 = lines.iter().map(|(_, s, _)| s.line()).sum();
++    let mut y = match attr("anchor") {
++        Some("ctr") => top + (h - top - bottom - tall) / 2.0,
++        Some("b") => h - bottom - tall,
++        _ => top,
++    };
++    let clips = attr("vertOverflow") == Some("clip");
++    let (sin, cos) = angle.to_radians().sin_cos();
++    for (t, s, align) in lines {
++        let line = s.line();
++        // Text that goes past a box that clips it isn't seen.
++        if !(clips && (y > h - 1.0 || y + line < 0.0)) {
++            let room = if width.is_finite() { width } else { s.width(&t) + 4.0 };
++            // The line's centre in the box, turned about the box's.
++            let (dx, dy) = (left + room / 2.0 - w / 2.0, y + line / 2.0 - h / 2.0);
++            let (cx, cy) = (r.x + r.w / 2.0 + dx * cos - dy * sin, r.y + r.h / 2.0 + dx * sin + dy * cos);
++            put(out, Rect { x: cx - room / 2.0, y: cy - line / 2.0, w: room, h: line }, &t, &s, align, angle);
++        }
++        y += line;
++    }
++}
+--- a/craft-docx/src/read/freeform.rs
++++ b/craft-docx/src/read/freeform.rs
+@@ -67,6 +67,23 @@
+     (!f.paths.is_empty()).then_some((f, area))
+ }
+ 
++/// The geometry of a shape drawn point by point, on a `w` × `h` frame (points): `paths` as
++/// `craft_drawingml::custgeom::parse_path` reads them, in a `space` of its own stretched over the
++/// frame, each with what it lets be painted. `None` when they have no points.
++pub fn drawn_geom(paths: &[(String, Painted)], space: (f64, f64), w: f32, h: f32, painted: Painted) -> Option<Freeform> {
++    let scale = |frame: f32, of: f64| if of > 0.0 { frame as f64 / of } else { 1.0 };
++    let by = (scale(w, space.0), scale(h, space.1));
++    let mut out = Vec::new();
++    for (d, own) in paths {
++        if out.len() >= MAX_PATHS {
++            break;
++        }
++        add_path(&mut out, d, by, *own, painted);
++    }
++    let f = Freeform { w, h, paths: out, alpha: 1.0, ink: None, order: None }.sanitized();
++    (!f.paths.is_empty()).then_some(f)
++}
++
+ /// Add the subpaths of path `d` (as `craft_drawingml::custgeom::parse_path` reads it), scaled by
+ /// `sx`, `sy`, to a shape painted as `shape` says; `own` is what the path itself allows. They are
+ /// filled as one figure, in which a subpath inside another is a hole. A subpath left open is
+--- a/craft-docx/src/read/story/drawing.rs
++++ b/craft-docx/src/read/story/drawing.rs
+@@ -343,7 +343,11 @@
+     fn graphic_items(&mut self, kind: GraphicKind, path: &str, w: f32, h: f32) -> Vec<GraphicItem> {
+         match kind {
+             GraphicKind::Chart => match self.graphic_part(path) {
+-                Some(space) => crate::read::chart::chart_items(&space, &self.doc.settings.theme_colors, w, h),
++                Some(space) => {
++                    let mut items = crate::read::chart::chart_items(&space, &self.doc.settings.theme_colors, w, h);
++                    items.extend(self.drawn_over_chart(&space, path, w, h));
++                    items
++                }
+                 None => Vec::new(),
+             },
+             GraphicKind::Diagram => self.diagram_drawing(path, w, h),
+@@ -351,6 +355,16 @@
+         }
+     }
+ 
++    /// What was drawn by hand over the chart part `space` at `path`.
++    fn drawn_over_chart(&mut self, space: &El, path: &str, w: f32, h: f32) -> Vec<GraphicItem> {
++        let Some(id) = space.child("c:userShapes").and_then(|u| u.attr("r:id")) else { return Vec::new() };
++        let part = crate::read::part_of(&self.pkg.rels(path), id, rt::CHART_DRAWING);
++        let Some((part, root)) = part.and_then(|p| Some((p.clone(), self.graphic_part(&p)?))) else { return Vec::new() };
++        let rels = self.pkg.rels(&part);
++        let theme = self.doc.settings.theme_colors.clone();
++        crate::read::chart::user_items(&root, &theme, w, h, &mut |id| self.media_for(&rels, id))
++    }
++
+     /// A picture: the first `a:blip` in `pic` and its crop.
+     fn read_pic(&mut self, pic: &El, rels: &Rels, w: f32, h: f32, alt: String, mut float: Float) -> Option<InlineObject> {
+         let blip = pic.find("a:blip")?;
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -1,8 +1,8 @@
+ use super::{
+-    Anchor, Arc, CharProps, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Paragraph,
+-    PartKind, Reader, Rels, Rgb, Shadow, ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, TextColor, TextWarp, Wrap, int, measure, mso_kind, mso_shape,
+-    para_block, vml_color, vml_fill, vml_fraction,
++    Anchor, Arc, El, Float, FloatAlign, InlineObject, LineDash, MAX_STORY_DEPTH, MAX_VML_GROUP_DEPTH, MsoShape, Painted, Reader, Rels, Rgb, Shadow,
++    ShapeEffects, ShapeExtra, ShapeKind, StoryCtx, Wrap, int, measure, mso_kind, mso_shape, vml_color, vml_fill, vml_fraction,
+ };
++use crate::read::{WordArt, mso_text_warp};
+ use crate::units::measure_to;
+ 
+ #[derive(Clone, Copy)]
+@@ -372,7 +372,7 @@
+         if shape.local() == "shape"
+             && let Some(tp) = shape.child("v:textpath")
+             && !tp.attr("on").is_some_and(|v| matches!(v, "f" | "false" | "0"))
+-            && let Some(text) = tp.attr("string").map(|t| t.chars().take(200).collect::<String>()).filter(|t| !t.trim().is_empty())
++            && let Some(text) = tp.attr("string").map(|t| t.chars().take(200).collect::<String>()).filter(|t| !t.is_empty())
+             && sc.story_depth < MAX_STORY_DEPTH
+         {
+             let font = tp
+@@ -380,36 +380,14 @@
+                 .and_then(|s| vml_style(s, "font-family"))
+                 .map(|f| css_string(f).chars().take(100).collect::<String>())
+                 .filter(|f| !f.is_empty());
+-            // The shapetype's WordArt shape (`o:spt` 136-175) bends the text like DrawingML's warp.
+-            let warp = vml_spt(shape, shapetype, type_id)
+-                .and_then(|spt| spt.checked_sub(136))
+-                .and_then(|i| VML_TEXT_WARPS.get(i as usize))
+-                .copied()
+-                .and_then(TextWarp::new);
+-            // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
+-            // line to fit its width, as a line that wrapped would be cut off with the box.
+             let outline = stroke.filter(|_| stroke_width > 0.0).map(|color| craft_wordmodel::wordart::TextOutline {
+                 color: Some(color),
+                 width: stroke_width,
+                 transparency: (1.0 - stroke_opacity) * 100.0,
+             });
+-            let lines = text.lines().count().max(1) as f32;
+-            let longest = text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
+-            let props = CharProps {
+-                font,
+-                size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
+-                // Letters with an outline and no fill colour named have VML's own, white.
+-                color: attr("fillcolor").and_then(vml_color).or(stroke.map(|_| Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
+-                // The letters have the outline and cast the shadow, as the box has neither.
+-                text_effects: (outline.is_some() || effects.shadow.is_some())
+-                    .then(|| Box::new(craft_wordmodel::wordart::TextEffects { outline, shadow: effects.shadow, ..Default::default() })),
+-                ..CharProps::default()
+-            };
+-            let id = self.doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, props))]);
+-            if let Some(part) = self.doc.parts.get_mut(&id) {
+-                part.body.anchor = craft_wordmodel::props::VAlign::Center;
+-                part.body.inset = Some([0; 4]);
+-            }
++            let warp = vml_spt(shape, shapetype, type_id).and_then(mso_text_warp);
++            let art = WordArt { text: &text, font, color: attr("fillcolor").and_then(vml_color), outline, shadow: effects.shadow, ..WordArt::default() };
++            let id = art.add(&mut self.doc, w, h);
+             return Some(InlineObject::Shape {
+                 kind: ShapeKind::TextBox,
+                 w,
+@@ -630,51 +608,6 @@
+     }
+ }
+ 
+-/// The DrawingML text warps of VML's WordArt shapes, `o:spt` 136 (plain text) to 175 (can down), in
+-/// order: the same shapes under their DrawingML names (`ST_TextShapeType`).
+-const VML_TEXT_WARPS: [&str; 40] = [
+-    "textPlain",
+-    "textStop",
+-    "textTriangle",
+-    "textTriangleInverted",
+-    "textChevron",
+-    "textChevronInverted",
+-    "textRingInside",
+-    "textRingOutside",
+-    "textArchUp",
+-    "textArchDown",
+-    "textCircle",
+-    "textButton",
+-    "textArchUpPour",
+-    "textArchDownPour",
+-    "textCirclePour",
+-    "textButtonPour",
+-    "textCurveUp",
+-    "textCurveDown",
+-    "textCascadeUp",
+-    "textCascadeDown",
+-    "textWave1",
+-    "textWave2",
+-    "textDoubleWave1",
+-    "textWave4",
+-    "textInflate",
+-    "textDeflate",
+-    "textInflateBottom",
+-    "textDeflateBottom",
+-    "textInflateTop",
+-    "textDeflateTop",
+-    "textDeflateInflate",
+-    "textDeflateInflateDeflate",
+-    "textFadeRight",
+-    "textFadeLeft",
+-    "textFadeUp",
+-    "textFadeDown",
+-    "textSlantUp",
+-    "textSlantDown",
+-    "textCanUp",
+-    "textCanDown",
+-];
+-
+ /// The largest number read in a group's own units, before its scale turns them into points.
+ const MAX_GROUP_UNIT: f32 = 1e9;
+ 
+--- a/craft-docx/src/read/wordart.rs
++++ b/craft-docx/src/read/wordart.rs
+@@ -3,8 +3,10 @@
+ //! percentages 1000ths of a percent.
+ 
+ use craft_wordmodel::effects::{Glow, Shadow};
+-use craft_wordmodel::props::Rgb;
+-use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline};
++use craft_wordmodel::para::Paragraph;
++use craft_wordmodel::props::{CharProps, Rgb, TextColor, VAlign};
++use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
++use craft_wordmodel::{Document, PartKind, para_block};
+ 
+ use crate::units::{int, measure};
+ use crate::xml::El;
+@@ -113,3 +115,95 @@
+     }
+     Some((rgb, transparency))
+ }
++
++/// The WordArt of files before Word 2010 (VML, Word 97-2003): a shape whose text is drawn as its
++/// outline says.
++#[derive(Default)]
++pub struct WordArt<'a> {
++    pub text: &'a str,
++    pub font: Option<String>,
++    pub bold: bool,
++    pub italic: bool,
++    pub color: Option<Rgb>,
++    pub outline: Option<TextOutline>,
++    pub shadow: Option<Shadow>,
++}
++
++impl WordArt<'_> {
++    /// Add it to `doc` as the text of a `w` × `h` text box (points), whose part this gives. The box
++    /// has neither fill nor outline of its own, as the letters are the art.
++    pub fn add(self, doc: &mut Document, w: f32, h: f32) -> u32 {
++        // The letters fill the box (`fitshape`): its lines sized to its height, or less for its longest
++        // line to fit its width, as a line that wrapped would be cut off with the box.
++        let lines = self.text.lines().count().max(1) as f32;
++        let longest = self.text.lines().map(|l| l.trim_end().chars().count()).max().unwrap_or(0).max(1) as f32;
++        let props = CharProps {
++            font: self.font,
++            bold: self.bold.then_some(true),
++            italic: self.italic.then_some(true),
++            size: Some(((h * 0.75 / lines).min(w / (longest * 0.65)) * 2.0).floor().clamp(16.0, 400.0) / 2.0),
++            // Letters with an outline and no fill colour named have VML's own, white.
++            color: self.color.or(self.outline.is_some().then_some(Rgb(0xFF, 0xFF, 0xFF))).map(TextColor::Rgb),
++            // The letters have the outline and cast the shadow, as the box has neither.
++            text_effects: (self.outline.is_some() || self.shadow.is_some())
++                .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
++            ..CharProps::default()
++        };
++        let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(self.text, props))]);
++        if let Some(part) = doc.parts.get_mut(&id) {
++            part.body.anchor = VAlign::Center;
++            part.body.inset = Some([0; 4]);
++        }
++        id
++    }
++}
++
++/// How the WordArt shape `spt` (`o:spt`, MSOSPT) bends its text, as a DrawingML warp.
++pub fn mso_text_warp(spt: u32) -> Option<TextWarp> {
++    TextWarp::new(VML_TEXT_WARPS.get(spt.checked_sub(136)? as usize)?)
++}
++
++/// The DrawingML text warps of VML's WordArt shapes, `o:spt` 136 (plain text) to 175 (can down), in
++/// order: the same shapes under their DrawingML names (`ST_TextShapeType`).
++const VML_TEXT_WARPS: [&str; 40] = [
++    "textPlain",
++    "textStop",
++    "textTriangle",
++    "textTriangleInverted",
++    "textChevron",
++    "textChevronInverted",
++    "textRingInside",
++    "textRingOutside",
++    "textArchUp",
++    "textArchDown",
++    "textCircle",
++    "textButton",
++    "textArchUpPour",
++    "textArchDownPour",
++    "textCirclePour",
++    "textButtonPour",
++    "textCurveUp",
++    "textCurveDown",
++    "textCascadeUp",
++    "textCascadeDown",
++    "textWave1",
++    "textWave2",
++    "textDoubleWave1",
++    "textWave4",
++    "textInflate",
++    "textDeflate",
++    "textInflateBottom",
++    "textDeflateBottom",
++    "textInflateTop",
++    "textDeflateTop",
++    "textDeflateInflate",
++    "textDeflateInflateDeflate",
++    "textFadeRight",
++    "textFadeLeft",
++    "textFadeUp",
++    "textFadeDown",
++    "textSlantUp",
++    "textSlantDown",
++    "textCanUp",
++    "textCanDown",
++];
+--- a/craft-docx/src/xml.rs
++++ b/craft-docx/src/xml.rs
+@@ -65,6 +65,8 @@
+ const OTHER_NAMESPACES: &[(&str, &str)] = &[
+     // Only in a part that uses it: see [`W::into_bytes`].
+     ("leaf", LEAF_NS),
++    // What is drawn by hand over a chart.
++    ("cdr", "http://schemas.openxmlformats.org/drawingml/2006/chartDrawing"),
+     // A locked canvas, read into a drawing group (wordcraft#5060).
+     ("lc", "http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"),
+     ("b", "http://schemas.openxmlformats.org/officeDocument/2006/bibliography"),
