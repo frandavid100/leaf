@@ -431,6 +431,7 @@ impl Reader<'_> {
                 let fit = vml_style(tb.attr("style").unwrap_or(""), "mso-fit-shape-to-text").or_else(|| vml_style(style, "mso-fit-shape-to-text"));
                 part.body.auto_fit = fit.is_some_and(|v| v.eq_ignore_ascii_case("t") || v.eq_ignore_ascii_case("true"));
                 part.body.no_wrap = vml_style(style, "mso-wrap-style").is_some_and(|v| v.eq_ignore_ascii_case("none"));
+                part.body.upright = (float.rot != 0.0 || float.flip_h || float.flip_v) && !drawn_turned(shape);
                 // Where the text sits between the box's top and bottom (DrawingML's `anchor`).
                 if let Some(a) = vml_style(tb.attr("style").unwrap_or(""), "v-text-anchor").or_else(|| vml_style(style, "v-text-anchor")) {
                     let al = a.trim().to_ascii_lowercase();
@@ -651,6 +652,14 @@ fn vml_spt(shape: &El, shapetype: Option<&El>, type_id: Option<&str>) -> Option<
 }
 
 /// The value of property `key` in a VML `style` attribute (CSS declarations; the last one wins).
+/// Whether the drawing Word keeps beside a VML shape (`o:gfxdata`) turns its text with it.
+fn drawn_turned(shape: &El) -> bool {
+    use base64::Engine as _;
+    let Some(data) = shape.attr("o:gfxdata") else { return false };
+    let data: String = data.chars().filter(|c| !c.is_whitespace() && *c != '=').collect();
+    base64::engine::general_purpose::STANDARD_NO_PAD.decode(data).is_ok_and(|package| crate::turns_its_text(&package))
+}
+
 /// The first `v:textbox` under `e` holding text, with its `w:txbxContent` (depth-first, bounded
 /// like `El::find`): in a group, a member's margins go with that member's text.
 /// A VML `coordsize="w,h"` or `coordorigin="x,y"` pair (ECMA-376 Part 4 §14.1.2): the member

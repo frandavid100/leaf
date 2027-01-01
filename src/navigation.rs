@@ -88,11 +88,9 @@ pub fn headings(doc: &Document) -> Vec<Heading> {
             };
             let p = doc.para_at(&pos)?;
             let resolved = doc.styles.resolve_para(&p.props);
-            let number = p
-                .props
-                .numbering
-                .or(resolved.numbering)
-                .filter(|n| n.num != 0)
+            let number = doc
+                .styles
+                .counted_list(p)
                 .and_then(|n| counters.next_label(&doc.numbering, n.num, n.level))
                 .filter(|(label, def)| {
                     !label.is_empty()

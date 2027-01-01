@@ -10,6 +10,18 @@ something moved with it. Not done: grouping inside tables, and, in headers, an o
 between objects of different paragraphs. Two engine changes; tests: `tests/arrange.rs`, the engine's and
 `tools/arrange03-key-test.sh`.
 
+## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
+
+Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the
+commands that use them (headings, contents tables, comments) use the document's own, and a DOC saved as DOCX
+no longer shows them as styles of its author. Of the 5,000 real DOC, 70 change something when saved and opened
+again instead of 201, and 53 of those only write an empty field more simply. Pieces of a group turned on their
+side had the wrong size and place (25 DOC: organization charts, arrows). Text in a shape that is turned or
+upside down stays upright where the document says so (11 DOCX and 9 DOC), and runs along the side in groups.
+The empty paragraph that ends a section no longer takes a number of its list, and a box around words makes
+its line taller. Patch `patches/craft-libs-0.22-styles-and-turned-text.patch`, one engine change; tests: the
+vendored readers' and the engine's.
+
 ## 01/01/2027 — citations and sources that Word wrote, after beta.4
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,
