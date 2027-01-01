@@ -602,8 +602,9 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
             list.append_item(&item);
         }
         menu.append_section(title, &list);
+        list
     };
-    let grouping = (page == "shape").then(|| drawings::group_items(ui));
+    let grouping = (page == "shape").then(|| drawings::group_item(ui));
     let current = ui.current.borrow();
     let Some(session) = current.as_ref().map(|doc| &doc.session) else {
         return menu;
@@ -613,22 +614,18 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
             menu.append_section(None, &drawings::shapes_menu());
             let order = gio::MenuItem::new(None, None);
             order.set_attribute_value("custom", Some(&"object-order-slot".to_variant()));
-            let list = gio::Menu::new();
-            list.append_item(&order);
-            menu.append_section(None, &list);
-            section(None, &grouping.unwrap_or_default());
             let selected = wordcraft_gnome::drawings::shape(session).is_some();
             let options = wordcraft_gnome::drawings::look(session).is_some();
-            section(
-                None,
-                &drawings::EDIT.map(|(label, action)| {
-                    (
-                        label(),
-                        action,
-                        selected && (options || action != "shape-options"),
-                    )
-                }),
-            );
+            let mut items = vec![];
+            items.extend(grouping);
+            items.extend(drawings::EDIT.map(|(label, action)| {
+                (
+                    label(),
+                    action,
+                    selected && (options || action != "shape-options"),
+                )
+            }));
+            section(None, &items).prepend_item(&order);
         }
         "note" => {
             use wordcraft_doc::PartKind;
@@ -696,14 +693,16 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
             );
         }
         "breaks" => return breaks_menu(),
-        "bookmark" => section(
-            None,
-            &[(
-                wordcraft_gnome::t!("Add Bookmark…"),
-                "insert-bookmark",
-                true,
-            )],
-        ),
+        "bookmark" => {
+            section(
+                None,
+                &[(
+                    wordcraft_gnome::t!("Add Bookmark…"),
+                    "insert-bookmark",
+                    true,
+                )],
+            );
+        }
         _ => {
             section(
                 None,

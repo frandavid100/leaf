@@ -291,6 +291,8 @@ impl ElementsPanel {
         if let Some(slot) = find_widget(&list, "object-order-slot").and_downcast::<gtk::Box>() {
             let row = drawings::order_row(ui);
             row.set_hexpand(true);
+            // Under the text of the other entries.
+            row.set_margin_start(10);
             slot.append(&row);
             drawings::sync_arrange(ui, &slot);
         }

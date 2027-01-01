@@ -102,17 +102,14 @@ pub(super) fn sync_arrange(ui: &Ui, menu: &impl IsA<gtk::Widget>) {
     }
 }
 
-/// Group and Ungroup, for every menu that offers them, and whether each can be used.
-pub(super) fn group_items(ui: &Ui) -> [(&'static str, &'static str, bool); 2] {
+/// Group, or Ungroup when a group is selected, and whether it can be used.
+pub(super) fn group_item(ui: &Ui) -> (&'static str, &'static str, bool) {
     let state = arrange_state(ui);
-    [
-        (wordcraft_gnome::t!("Group"), "object-group", state.group),
-        (
-            wordcraft_gnome::t!("Ungroup"),
-            "object-ungroup",
-            state.ungroup,
-        ),
-    ]
+    if state.ungroup {
+        (wordcraft_gnome::t!("Ungroup"), "object-ungroup", true)
+    } else {
+        (wordcraft_gnome::t!("Group"), "object-group", state.group)
+    }
 }
 
 fn arrange(ui: &Rc<Ui>, action: &str) {
@@ -144,8 +141,7 @@ pub(super) fn arrange_items(
     }
     menu.append_submenu(Some(wordcraft_gnome::t!("Order")), &order);
     // The one that applies: what is a group already is taken apart.
-    let [join, part] = group_items(ui);
-    let (label, action, enabled) = if state.ungroup { part } else { join };
+    let (label, action, enabled) = group_item(ui);
     context_item(menu, group, pop, ui, label, action, enabled, move |ui| {
         arrange(ui, action)
     });
