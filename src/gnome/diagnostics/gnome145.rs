@@ -504,6 +504,9 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         element_menus(&ui, &window).await;
         page_stops(&ui, &window).await;
         page_groups(&ui).await;
+        // Orca passes over a decoration.
+        let number = adw::SpinRow::with_range(0., 9., 1.);
+        assert_eq!(number.accessible_role(), gtk::AccessibleRole::ListItem);
 
         selected_command(&ui, "select-all", false);
         let empty = || {

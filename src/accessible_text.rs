@@ -1,12 +1,17 @@
 //! Read-only character/position index for assistive technology. WordCraft owns
 //! all editing, selection, undo and pagination; there is no second text buffer.
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 use unicode_segmentation::UnicodeSegmentation;
 use wordcraft_doc::{
-    Align, CharProps, Document, ParaProps, Path, Pos, StoryRef,
+    Align, CharProps, Document, ParaProps, Paragraph as DocParagraph, Path, Pos, StoryRef,
+    numbering::{Counters, NumberingIndex},
     para::{InlineObject, OBJ},
-    props::Underline,
+    props::{NumRef, Underline},
     resolve::ResolvedChar,
+    section::NumFormat,
 };
 use wordcraft_engine::Session;
 
@@ -15,10 +20,14 @@ struct Paragraph {
     path: Path,
     /// The paragraph's text, unless it is read as it is.
     text: Option<Arc<str>>,
-    /// Where it starts in the text that is read, in bytes and in characters.
+    /// Where its text starts in the text that is read, in bytes, after the list's label.
     byte: usize,
+    /// Where it starts in the text that is read and how long it is, in characters.
     start: u32,
     len: u32,
+    /// The characters of its number or bullet and the space after, which the document doesn't
+    /// have as text.
+    label: u32,
     // Objects read as words: their character in the paragraph and how many are read instead,
     // none for the ends of a bookmark or a comment.
     images: Vec<(u32, u32)>,
@@ -31,10 +40,14 @@ impl Paragraph {
             .iter()
             .take_while(|(at, _)| *at < n)
             .fold((0, 0), |(marks, read), (_, len)| (marks + 1, read + len));
-        n + read - marks
+        self.label + n + read - marks
     }
-    /// The paragraph's character at `read`, and the image's range when it is one.
+    /// The paragraph's character at `read`, and the range of what is read as one piece: an
+    /// image, or the label of the list, which is at the start of the text.
     fn character(&self, read: u32) -> (u32, Option<(u32, u32)>) {
+        let Some(read) = read.checked_sub(self.label) else {
+            return (0, Some((0, self.label)));
+        };
         // What was read for the objects before, and how many they were.
         let (mut words, mut marks) = (0, 0);
         for (at, len) in &self.images {
@@ -43,6 +56,7 @@ impl Paragraph {
                 break;
             }
             if read < start + len {
+                let start = self.label + start;
                 return (*at, Some((start, start + len)));
             }
             words += len;
@@ -90,6 +104,55 @@ fn object_text(object: &InlineObject) -> Option<String> {
     } else {
         format!("[{}: {description}]", crate::t!("Image"))
     })
+}
+
+/// The numbers and bullets of the lists, as the pages show them.
+struct Labels<'a> {
+    doc: &'a Document,
+    lists: NumberingIndex<'a>,
+    counters: Counters,
+    /// The list that each style gives: finding it is slow, and there are few.
+    styles: HashMap<Option<&'a str>, Option<NumRef>>,
+}
+impl<'a> Labels<'a> {
+    fn new(doc: &'a Document) -> Self {
+        Self {
+            doc,
+            lists: NumberingIndex::new(&doc.numbering),
+            counters: Counters::default(),
+            styles: HashMap::new(),
+        }
+    }
+    /// The label of `p`. It counts, so it has to be asked once for each paragraph, in order.
+    fn next(&mut self, p: &'a DocParagraph) -> Option<String> {
+        let list = p.props.numbering.or_else(|| {
+            *self
+                .styles
+                .entry(p.props.style.as_deref())
+                .or_insert_with(|| self.doc.styles.resolve_para(&p.props).numbering)
+        });
+        let label = list.filter(|n| n.num != 0).and_then(|n| {
+            let bullet = self.lists.level(n.num, n.level)?.format == NumFormat::Bullet;
+            // An empty paragraph that only ends a section has no number.
+            if p.only_ends_section() && !bullet {
+                return None;
+            }
+            let (label, _) = self
+                .counters
+                .next_label_indexed(&self.lists, n.num, n.level)?;
+            // The character of a bullet often means something only in its own font.
+            let label = if bullet {
+                "•".into()
+            } else {
+                one_line(&label)
+            };
+            (!label.is_empty()).then_some(label)
+        });
+        if p.section.is_some() {
+            self.counters.section_break(&self.doc.numbering);
+        }
+        label
+    }
 }
 
 /// Formatting as assistive technology reads it: names and values.
@@ -254,6 +317,7 @@ impl TextIndex {
             ..Default::default()
         };
         let mut count = 0;
+        let mut labels = Labels::new(doc);
         for path in doc.para_paths(story) {
             let Some(p) = doc.para(story, &path) else {
                 continue;
@@ -262,7 +326,13 @@ impl TextIndex {
                 out.text.push('\n');
                 count += 1;
             }
-            let (start, byte) = (count, out.text.len());
+            let start = count;
+            if let Some(label) = labels.next(p) {
+                out.text.push_str(&label);
+                out.text.push(' ');
+                count += label.chars().count() as u32 + 1;
+            }
+            let (label, byte) = (count - start, out.text.len());
             let mut images = Vec::new();
             // Most paragraphs are read as they are. The whole document is read again on
             // every key, so they are taken in one piece.
@@ -300,6 +370,7 @@ impl TextIndex {
                 byte,
                 start,
                 len: count - start,
+                label,
                 images,
             });
         }
@@ -412,8 +483,8 @@ impl TextIndex {
         let i = self.paragraphs.partition_point(|p| p.start <= offset);
         self.paragraphs.get(i.checked_sub(1)?)
     }
-    /// The words read for the image at `offset`: assistive technology takes them as a unit,
-    /// as the image is one character in the document.
+    /// The words read for the image at `offset`, or the label of a list: assistive technology
+    /// takes them as a unit, as the image is one character in the document and the label none.
     fn image(&self, offset: u32) -> Option<(u32, u32)> {
         let p = self.paragraph_at(offset)?;
         let (a, b) = p.character(offset - p.start).1?;
@@ -442,8 +513,10 @@ impl TextIndex {
             byte = i;
             chars
         }));
-        // An image is a word of its own, whatever its description says.
+        // So is the label of a list, and an image, whatever its description says.
         let p = self.paragraph_at(start)?;
+        starts.retain(|n| *n == 0 || *n >= p.label);
+        starts.push(p.label);
         for (at, len) in p.images.iter().filter(|(_, len)| *len > 0) {
             let a = p.read_offset(*at);
             starts.retain(|n| *n <= a || *n >= a + len);
@@ -462,9 +535,15 @@ impl TextIndex {
     pub fn sentence(&self, offset: u32) -> Option<(u32, u32)> {
         let (start, end) = self.paragraph(offset)?;
         let text = self.contents(start, end)?;
+        let label = self.paragraph_at(start)?.label;
         let mut from = start;
+        let mut to = start;
         for (_, sentence) in text.split_sentence_bound_indices() {
-            let to = from + sentence.chars().count() as u32;
+            to += sentence.chars().count() as u32;
+            // The number of a list isn't a sentence of its own, although it has a full stop.
+            if to <= start + label {
+                continue;
+            }
             if offset < to {
                 return Some((from, to));
             }
@@ -477,7 +556,12 @@ impl TextIndex {
     pub fn line(&self, session: &mut Session, offset: u32) -> Option<(u32, u32)> {
         let pos = self.position(offset)?;
         let (a, b, last) = session.layout().line_span(&pos, session.page_hint)?;
-        let start = self.offset(&a)?;
+        // The label of a list is at the start of the first line.
+        let start = if a.off == 0 {
+            self.paragraph(self.offset(&a)?)?.0
+        } else {
+            self.offset(&a)?
+        };
         let mut end = self.offset(&b)?;
         if last && end < self.len() {
             end += 1;
@@ -524,6 +608,26 @@ impl TextIndex {
         let mut found = found.unwrap_or_else(|| (from, until, all(&p.mark)));
         found.1 = until;
         Some(found)
+    }
+    /// [`Self::change`], for a reader that says what is new, with the caret at `caret`. A new
+    /// item in a list renumbers the ones after it, and the smallest change then has the number of
+    /// the next one. Only the item is told when nothing else moves: readers take the text again
+    /// each time.
+    pub fn change_to_tell(&self, next: &Self, caret: u32) -> Option<Change> {
+        let change = self.change(next)?;
+        if let Some(p) = next.paragraph_at(caret)
+            && p.label > 0
+            && (p.start.saturating_sub(1)..=p.start + p.label).contains(&change.start)
+            && next.paragraphs.len() == self.paragraphs.len() + 1
+            && next.len() == self.len() + p.label + 1
+        {
+            return Some(Change {
+                start: p.start - 1,
+                old_end: p.start - 1,
+                new_end: p.start + p.label,
+            });
+        }
+        Some(change)
     }
     /// Smallest single replacement in character units. Deletion is notified
     /// while the old snapshot is readable, insertion after installing the new one.
@@ -687,6 +791,62 @@ mod tests {
         }
         assert!(read.attributes(&doc, read.len()).is_some());
         assert!(index("").attributes(&Document::from_text(""), 0).is_some());
+    }
+    #[test]
+    fn lists_are_read_with_their_numbers() {
+        use wordcraft_doc::ListKind;
+        let mut doc = Document::from_text("Compra\nLeche. Entera\nPan\nfin");
+        let numbering = Arc::make_mut(&mut doc.numbering);
+        let (numbers, bullets) = (
+            numbering.add_list(ListKind::Numbered),
+            numbering.add_list(ListKind::Bullet),
+        );
+        for (n, num) in [(1, numbers), (2, numbers), (3, bullets)] {
+            let p = doc.para_mut(StoryRef::Body, &Path::top(n)).unwrap();
+            p.props.numbering = Some(NumRef { num, level: 0 });
+        }
+        let read = TextIndex::new(&doc, StoryRef::Body);
+        assert_eq!(read.text(), "Compra\n1. Leche. Entera\n2. Pan\n• fin");
+        // The caret is never in the number: its characters are the start of the text.
+        assert_eq!(read.offset(&at(1, 0)), Some(10));
+        assert_eq!(read.offset(&at(3, 3)), Some(36));
+        for offset in 7..=10 {
+            assert_eq!(read.position(offset), Some(at(1, 0)));
+        }
+        assert_eq!(read.position(11), Some(at(1, 1)));
+        for offset in 7..10 {
+            assert_eq!(read.character(offset), Some((7, 10)));
+            assert_eq!(read.word(offset), Some((7, 10)));
+        }
+        assert_eq!(read.character(10), Some((10, 11)));
+        assert_eq!(read.word(10), Some((10, 17)));
+        assert_eq!(read.sentence(7), Some((7, 17)));
+        assert_eq!(read.sentence(10), Some((7, 17)));
+        assert_eq!(read.sentence(18), Some((17, 24)));
+        assert_eq!(read.attributes(&doc, 7).map(|a| (a.0, a.1)), Some((7, 24)));
+        // A new item in the middle is told with its own number, not with the next one's.
+        for (item, off, new) in [
+            (1, 13, "\n2. "),
+            (1, 2, "\n2. "),
+            (1, 0, "\n2. "),
+            (2, 3, "\n3. "),
+        ] {
+            let mut more = doc.clone();
+            let caret = more.split_paragraph(&at(item, off)).unwrap();
+            let more = TextIndex::new(&more, StoryRef::Body);
+            let caret = more.offset(&caret).unwrap();
+            let change = read.change_to_tell(&more, caret).unwrap();
+            assert_eq!(change.start, change.old_end);
+            assert_eq!(more.contents(change.start, change.new_end), Some(new));
+        }
+        // With something that isn't read after the label.
+        let p = doc.para_mut(StoryRef::Body, &Path::top(2)).unwrap();
+        let name = String::from("x");
+        let mark = InlineObject::BookmarkStart { name };
+        p.insert_object(1, mark, &Default::default()).unwrap();
+        let read = TextIndex::new(&doc, StoryRef::Body);
+        assert_eq!(read.position(28), Some(at(2, 1 + OBJ.len_utf8())));
+        assert_eq!(read.offset(&at(2, 1 + OBJ.len_utf8())), Some(28));
     }
     #[test]
     fn the_place_of_the_caret_is_told_when_it_changes() {

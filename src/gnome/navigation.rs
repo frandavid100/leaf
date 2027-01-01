@@ -250,6 +250,11 @@ impl OutlinePanel {
             }
             let row = gtk::ListBoxRow::new();
             row.set_widget_name(&format!("outline-heading-{i}"));
+            // Without a name of its own it is read with those of its buttons.
+            accessible_name(&row, &h.text);
+            if has_children {
+                row.update_state(&[gtk::accessible::State::Expanded(Some(!collapsed))]);
+            }
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 2);
             content.set_margin_start(6 + i32::from(h.level.min(8)) * 12);
             content.set_margin_end(8);
