@@ -1191,7 +1191,7 @@ pub(super) fn install_quick_tools(
                     icon.add_overlay(&mixed);
                     mixed.set_halign(gtk::Align::End);
                     mixed.set_valign(gtk::Align::End);
-                    button.set_child(Some(&icon));
+                    button.replace_label(Some(&icon));
                     toggles.push((button.clone(), mixed, tool.id));
                 }
                 button.upcast()
