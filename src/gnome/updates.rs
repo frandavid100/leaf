@@ -76,8 +76,8 @@ pub(super) fn start() {
             CFNotificationCenterAddObserver(
                 CFNotificationCenterGetLocalCenter(),
                 std::ptr::null(),
-                window_closes,
-                text(c"NSWindowWillCloseNotification"),
+                keyboard_leaves,
+                text(c"NSWindowDidResignKeyNotification"),
                 std::ptr::null(),
                 0,
             );
@@ -93,15 +93,24 @@ unsafe fn text(text: &CStr) -> Id {
     }
 }
 
-/// After a window that isn't GTK's closes, macOS leaves the keyboard without any window, and what
-/// is typed next would be lost until a click: give it back to the document.
-extern "C" fn window_closes(_: Id, _: Id, _: Id, _: Id, _: Id) {
+/// When one of Sparkle's windows closes, macOS leaves the keyboard without any window, and what is
+/// typed next would be lost until a click: give it back to the document.
+extern "C" fn keyboard_leaves(_: Id, _: Id, _: Id, _: Id, _: Id) {
     glib::idle_add_local_once(|| {
-        // SAFETY: as in `start`; windows close in the main thread.
+        // SAFETY: as in `start`; windows change in the main thread.
         let lost = unsafe {
             let class = objc_getClass(c"NSApplication".as_ptr());
             let app = send!(class, c"sharedApplication" => Id);
-            send!(app, c"isActive" => i8) != 0 && send!(app, c"keyWindow" => Id).is_null()
+            let key = send!(app, c"keyWindow" => Id);
+            let (active, modal) = (
+                send!(app, c"isActive" => i8) != 0,
+                send!(app, c"modalWindow" => Id),
+            );
+            eprintln!(
+                "DEBUG active {active} key {key:?} {} modal {modal:?}",
+                send!(key, c"isVisible" => i8)
+            );
+            active && modal.is_null() && send!(key, c"isVisible" => i8) == 0
         };
         let app = gio::Application::default().and_downcast::<Application>();
         let window = app

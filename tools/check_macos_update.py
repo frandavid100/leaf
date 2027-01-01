@@ -125,7 +125,7 @@ def main():
     try:
         # It looks for new versions by itself, and refuses one with a wrong signature.
         offer(bad)
-        run("open", "--env", "GSK_RENDERER=cairo", *spanish, "-a", old, document)
+        run("open", "--stderr", folder / "messages", "--env", "GSK_RENDERER=cairo", *spanish, "-a", old, document)
         time.sleep(30)
         click("Instalar actualización")
         time.sleep(15)
@@ -169,6 +169,8 @@ def main():
         time.sleep(15)
         keys.picture("updated")
     finally:
+        if (folder / "messages").exists():
+            print("MESSAGES", (folder / "messages").read_text()[-4000:], flush=True)
         subprocess.run(["pkill", "-x", "leaf-bin"], check=False)
         subprocess.run(["pkill", "-f", "Sparkle.framework"], check=False)
         # What comes next doesn't look for versions, whose windows would take the keys.
