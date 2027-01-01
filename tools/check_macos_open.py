@@ -4,6 +4,8 @@
 Usage: check_macos_open.py LEAF.APP
 """
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,7 @@ LSREGISTER = (
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework"
     "/Support/lsregister"
 )
+ID = "io.github.frandavid100.leaf"
 APP = Path(sys.argv[1]).resolve()
 APPS_FOR = """ObjC.import("AppKit");
 const all = $.NSWorkspace.sharedWorkspace;
@@ -64,6 +67,90 @@ def spanish_menu():
         time.sleep(2)
 
 
+def own_language():
+    """Leaf alone in Spanish, as System Settings can choose, with Spain as the region."""
+    settings = {"AppleLanguages": ["-array", "es"], "AppleLocale": ["en_US@rg=eszzzz"]}
+    for name, value in settings.items():
+        subprocess.run(["defaults", "write", ID, name, *value], check=True)
+    try:
+        # `open` hands its variables down, and GitHub's Macs say American English. Finder has none.
+        finder = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in ("LANG", "LANGUAGE") and not name.startswith("LC_")
+        }
+        subprocess.run(
+            ["open", "--env=GSK_RENDERER=cairo", "-a", str(APP)], check=True, env=finder
+        )
+        time.sleep(20)
+        names = keys.script(
+            keys.MENU + "get name of every menu item of menu 1 of menu bar item 2 of menu bar 1"
+        )
+        good("its own language in the menu", "Acerca de" in names and "Quit" not in names, names)
+        keys.press("n", "command")
+        time.sleep(4)
+        keys.write("hola")
+        keys.press("s", "command")
+        time.sleep(6)
+        keys.picture("own-language")
+        name = f"leaf{time.time_ns()}"
+        keys.press("a", "command")
+        keys.write(name)
+        keys.press(keys.RETURN)
+        time.sleep(6)
+        keys.picture("own-language-saved")
+        places = [Path.home(), Path.home() / "Documents", Path.home() / "Desktop"]
+        files = [file for place in places for file in place.glob(f"{name}*")]
+        good("a new document is saved", files, files)
+        if files:
+            with zipfile.ZipFile(files[0]) as package:
+                styles = package.read("word/styles.xml").decode()
+                document = package.read("word/document.xml").decode()
+            language = re.findall(r"<w:lang [^>]*>", styles)
+            paper = re.findall(r"<w:pgSz [^>]*>", document)
+            good("its own language in documents", 'w:val="es-ES"' in "".join(language), language)
+            good("the paper of the region", 'w:w="1190' in "".join(paper), paper)
+            files[0].unlink()
+    finally:
+        subprocess.run(["pkill", "-x", "leaf-bin"], check=False)
+        for name in settings:
+            subprocess.run(["defaults", "delete", ID, name], check=False)
+        time.sleep(2)
+
+
+def good(name, passed, seen):
+    print("ok   " if passed else "WRONG", name, seen, flush=True)
+    if not passed:
+        keys.failed.append(name)
+
+
+def running():
+    found = subprocess.run(["pgrep", "-x", "leaf-bin"], capture_output=True, text=True)
+    return found.stdout.split()
+
+
+def quit_from_behind(document):
+    """The question about changes takes the keys, with another window and another application
+    in front."""
+    keys.write(" five")
+    keys.press("n", "command", "shift")
+    time.sleep(5)
+    keys.script('tell application "Finder" to activate')
+    time.sleep(2)
+    keys.picture("quit-before")
+    keys.script("ignoring application responses", f'tell application "{APP}" to quit', "end ignoring")
+    time.sleep(8)
+    keys.picture("quit-behind")
+    keys.press(keys.RETURN)
+    for _ in range(15):
+        if running():
+            time.sleep(1)
+    with zipfile.ZipFile(document) as package:
+        xml = package.read("word/document.xml").decode()
+    text = "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", xml))
+    good("the question takes the keys", text.endswith("four five") and not running(), text)
+
+
 def main():
     folder = Path(tempfile.mkdtemp()).resolve()
     subprocess.run([LSREGISTER, "-f", str(APP)], check=True)
@@ -73,6 +160,7 @@ def main():
         document.write_text("text")
         offered(document)
     spanish_menu()
+    own_language()
     try:
         for name, wait in (("closed", 30), ("running", 10)):
             document = folder / f"{name} ñ.docx"
@@ -91,9 +179,9 @@ def main():
                 document,
                 lambda text, _: text == "one two three four",
             )
-        count = subprocess.run(["pgrep", "-x", "leaf-bin"], capture_output=True, text=True)
-        if len(count.stdout.split()) != 1:
-            keys.failed.append(f"one Leaf for both documents: {count.stdout.split()}")
+        if len(running()) != 1:
+            keys.failed.append(f"one Leaf for both documents: {running()}")
+        quit_from_behind(document)
     finally:
         keys.press("q", "command")
         time.sleep(3)

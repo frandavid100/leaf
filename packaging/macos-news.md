@@ -1,6 +1,6 @@
 **Changed for Mac**
 
-- The menus that macOS shows at the top of the screen are in the same language as Leaf.
-- Leaf tells you when there is a new version and installs it. This is the last one that you have to
-  download by hand.
+- New documents use the language and the paper size of your Mac, and the rulers its units.
+- If you choose a language only for Leaf in System Settings, new documents use it too.
+- When you quit with unsaved changes, the window that asks comes to the front and takes the keyboard.
 - Everything new in the Linux version with the same number.

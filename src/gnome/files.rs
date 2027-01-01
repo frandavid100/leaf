@@ -10,6 +10,7 @@ pub(super) fn ask_discard(
         action();
         return;
     }
+    windows::bring_to_ask(parent);
     let dialog = adw::AlertDialog::new(
         Some(&wordcraft_gnome::i18n::interpolate(
             wordcraft_gnome::t!("Save Changes to “{name}”?"),

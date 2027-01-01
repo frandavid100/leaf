@@ -13,6 +13,8 @@ fn release_notes() -> Option<String> {
     let spanish = glib::language_names()
         .iter()
         .find(|name| name.as_str() != "C")
+        .map(|name| name.to_string())
+        .or_else(wordcraft_gnome::regional_defaults::language)
         .is_some_and(|name| name.starts_with("es"));
     let prose = &release[if spanish { "es" } else { "en" }];
     let mut notes = format!(
