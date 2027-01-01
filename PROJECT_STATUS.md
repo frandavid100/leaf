@@ -1,5 +1,17 @@
 # Current state of Leaf
 
+## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
+
+- Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's
+  icon cache can take an icon that a loading thread is freeing. `icons.rs` holds a reference to the icons
+  of a window before it is shown, so a thread never frees one that will be asked for again. Code that
+  shows a window or dialog with dozens of icons should call `icons::keep` first; the children of an
+  `AdwDialog` are in `dialog.child()` until then. The fault is still in GTK's main branch.
+- With a screen reader, the menus of the toolbar closed Leaf in the AppImage and in the deb on Ubuntu
+  24.04 (#437). A button made with a text that then shows something else keeps an empty "labelled by"
+  list, and Ubuntu's patch for GTK 4.14 reads its first item. Use `replace_label` instead of `set_child`
+  in those buttons; `--gnome145-ui-test` with `GTK_A11Y=test` checks the whole window.
+
 ## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without

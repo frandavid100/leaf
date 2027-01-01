@@ -892,6 +892,7 @@ pub(super) fn build_tab(
             });
         });
     }
+    icons::keep(&window, window.scale_factor());
     window.present();
     install_table_context_menu(&ui, &window);
     image_drop::install(&ui);

@@ -437,7 +437,7 @@ jobs:
       run: |
         set -o pipefail
         for language in en es; do
-          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 60s ./target/release/wordcraft-gnome --gnome145-ui-test 2>&1 | tee "gnome145-$language.log"
+          XDG_CONFIG_HOME=$(mktemp -d) XDG_STATE_HOME=$(mktemp -d) LANGUAGE=$language GTK_A11Y=test GSK_RENDERER=cairo xvfb-run -a -s '-screen 0 1400x1100x24' dbus-run-session -- timeout 60s ./target/release/wordcraft-gnome --gnome145-ui-test 2>&1 | tee "gnome145-$language.log"
           grep -q GNOME145_UI_OK "gnome145-$language.log"
         done
     - name: Verify exporting, styled lists, split changes and Shift+F3

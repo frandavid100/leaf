@@ -161,7 +161,7 @@ fn color_link(s: &Rc<ParagraphPopover>, color: Option<&str>, mixed: bool) {
     }
     row.append(&gtk::Image::from_icon_name("go-next-symbolic"));
     accessible_name(&b, &format!("{}: {value}", wordcraft_gnome::t!("Color")));
-    b.set_child(Some(&row));
+    b.replace_label(Some(&row));
 }
 
 /// Paragraph borders in the shape of `cell_borders::state`: the line between several
@@ -259,7 +259,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
                 row.append(&shortcut);
                 let check = gtk::Label::new(Some(if state["align"] == value { "✓" } else { "" }));
                 row.append(&check);
-                b.set_child(Some(&row));
+                b.replace_label(Some(&row));
                 selected(&b, state["align"].as_str().map(|a| a == value));
                 if value == "justify" || value == "distribute" {
                     b.set_tooltip_text(Some(if value == "justify" {
@@ -449,7 +449,7 @@ pub(super) fn build(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, page: &str, state: &V
                         .as_f64()
                         .is_some_and(|v| (v - value).abs() < 0.001);
                 row.append(&gtk::Label::new(Some(if on { "✓" } else { "" })));
-                b.set_child(Some(&row));
+                b.replace_label(Some(&row));
                 selected(&b, (!state["lineSpacing"].is_null()).then_some(on));
                 s.detail.append(&b);
             }
@@ -946,7 +946,7 @@ fn borders(s: &Rc<ParagraphPopover>, ui: &Rc<Ui>, state: &Value) {
         if table_borders::shows(&shown, kind) {
             row.append(&gtk::Label::new(Some("✓")));
         }
-        b.set_child(Some(&row));
+        b.replace_label(Some(&row));
         s.detail.append(&b);
         let weak = Rc::downgrade(s);
         b.connect_clicked(move |_| {
