@@ -101,6 +101,27 @@ The candidate's checks must cover the changes listed in its notes and the
 documents where the problems appeared. A failure produces another candidate,
 with a new source, run and checksums.
 
+## Release candidates and the final version
+
+After the betas come `0.1.0-rc.1`, `0.1.0-rc.2`…, then `0.1.0`, and its fixes are `0.1.1`,
+`0.1.2`… Every script takes those names: the rule is `VERSION` in
+[release_metadata.py](../tools/release_metadata.py), and a test checks that the rest agree.
+Here "release candidate" is a published version; the "candidates" of the rest of this
+page are builds still to be published, of any version.
+
+- An rc is published like a beta. It brings fixes only, and if it lasts a week without a
+  serious fault, 0.1.0 is made from it.
+- 0.1.0 has the type `stable` in `news.json`, and GitHub shows it as the latest release instead
+  of as a prerelease.
+- AppStream takes `0.1.0-rc.1` for newer than `0.1.0`, so from the final version on, the
+  earlier ones are written `0.1.0~rc.1` there. The generator does it. FlatPark keeps its own
+  list: change it there in the same way when its update to 0.1.0 arrives.
+- In the final version, change what calls Leaf a beta: About, the README, the installation
+  guides, the limitations in `news.json` and the store listings (FlatPark and Microsoft).
+- The Microsoft Store numbers start at 1.0.20011.0 for rc.1 and at 1.0.30001.0 for 0.1.0.
+- The Windows, Mac, AppImage and deb packages keep calling themselves experimental, because
+  that says how much the package was tested, not Leaf. GitHub keeps them as prereleases.
+
 ## Promoting a validated candidate
 
 The `Publish a validated Alpha candidate without rebuilding` workflow is run

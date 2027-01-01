@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import subprocess
 
+from release_metadata import VERSION, is_final
+
 
 def api(path, payload=None, method=None):
     command = ['gh', 'api', path]
@@ -20,11 +22,12 @@ def api(path, payload=None, method=None):
 
 def verify(release, tag, candidate, manifest, notes, native, run):
     version = candidate['version']
-    assert re.fullmatch(r'0\.1\.0-(?:alpha|beta)\.[1-9][0-9]*', version)
+    assert re.fullmatch(VERSION, version)
     source = candidate['source']
     assert re.fullmatch(r'[a-f0-9]{40}', source)
     assert tag == source
-    assert release['tag_name'] == 'v' + version and release['prerelease'] and not release['draft']
+    assert release['tag_name'] == 'v' + version and not release['draft']
+    assert release['prerelease'] == (not is_final(version))
     for record, identity, sha in [(native, candidate['native_run_id'], candidate['native_source']),
                                   (run, candidate['run_id'], source)]:
         assert record['id'] == identity and record['head_sha'] == sha
@@ -53,7 +56,7 @@ def verify(release, tag, candidate, manifest, notes, native, run):
     issues = candidate.get('closed_issues', [])
     assert len(issues) == len(set(issues)) and all(type(n) is int and n > 0 for n in issues)
     report = candidate.get('release_report')
-    assert report is None or re.fullmatch(r'docs/(?:ALPHA|BETA)[0-9]+_[A-Z_]+\.md', report)
+    assert report is None or re.fullmatch(r'docs/(?:(?:ALPHA|BETA|RC)[0-9]+|[0-9]+_[0-9]+_[0-9]+)_[A-Z_]+\.md', report)
     return dict(release_report=report, verified=True, version=version, source=source, native_source=candidate['native_source'],
                 native_run=candidate['native_run_id'], candidate_run=candidate['run_id'],
                 release_url=release['html_url'], published_at=release['published_at'],

@@ -28,7 +28,7 @@ class PublishedAlphaVerification(unittest.TestCase):
             hashes[name] = hashlib.sha256(text.encode()).hexdigest()
         self.manifest = ''.join(digest + '  ' + name + '\n' for name, digest in hashes.items())
         hashes['SHA256SUMS'] = hashlib.sha256(self.manifest.encode()).hexdigest()
-        self.release = dict(tag_name='v' + version, prerelease=True, draft=False,
+        self.release = dict(tag_name='v' + version, prerelease='-' in version, draft=False,
                             html_url='https://github.com/frandavid100/leaf/releases/tag/v' + version,
                             published_at='2026-11-08T00:00:00Z', body=self.notes,
                             assets=[dict(name=name, state='uploaded', size=10, digest='sha256:' + digest)
@@ -117,3 +117,15 @@ class PublishedBetaVerification(PublishedAlphaVerification):
         assets['SHA256SUMS']['digest'] = 'sha256:' + hashlib.sha256(manifest.encode()).hexdigest()
         proof = self.check(candidate=candidate, release=release, manifest=manifest)
         self.assertEqual(proof['release_report'], 'docs/BETA1_REVIEW.md')
+
+
+class PublishedCandidateVerification(PublishedAlphaVerification):
+    version = '0.1.0-rc.1'
+
+
+class PublishedFinalVerification(PublishedAlphaVerification):
+    version = '0.1.0'
+
+    def test_a_final_version_is_not_a_prerelease(self):
+        with self.assertRaises(AssertionError):
+            self.check(release=dict(self.release, prerelease=True))
