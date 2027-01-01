@@ -29,6 +29,7 @@
 //! | `disk392` | automatic saving leaves alone a file that another program changed |
 //! | `files48` | rename, duplicate and insert documents, sort and convert tables |
 //! | `design48` | page background, drop caps, lighter pictures, whole pages and the word counter |
+//! | `charts03` | Charts inserted, changed and placed with their dialog |
 //! | `drawings48` | Text boxes and shapes with the pointer |
 //! | `forms53` | Filling in a protected form and lifting its protection |
 //! | `losses62` | The notice of what a file has and Leaf does not keep |
@@ -240,6 +241,8 @@ pub(super) mod alpha43_checks;
 pub(super) mod capture_ready;
 #[path = "cells265.rs"]
 pub(super) mod cells265_checks;
+#[path = "charts03.rs"]
+pub(super) mod charts03_checks;
 #[path = "chooser402.rs"]
 pub(super) mod chooser402_checks;
 #[path = "design48.rs"]

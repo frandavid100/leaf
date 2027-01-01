@@ -315,7 +315,7 @@ pub(super) fn select_picture_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     drawing_at_canvas(ui, x, y).is_some_and(|(page, pos)| select_drawing(ui, page, &pos))
 }
 
-/// Select the shape under a point, so one press both selects and drags it.
+/// Select the shape or chart under a point, so one press both selects and drags it.
 pub(super) fn select_shape_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     use wordcraft_doc::para::InlineObject;
     let Some((page, pos)) = drawing_at_canvas(ui, x, y) else {
@@ -323,10 +323,11 @@ pub(super) fn select_shape_at_canvas(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     };
     let shape = ui.current.borrow().as_ref().is_some_and(|doc| {
         let paragraph = doc.session.doc.para_at(&pos);
-        matches!(
-            paragraph.and_then(|p| p.object_at(pos.off)),
-            Some(InlineObject::Shape { .. })
-        )
+        let object = paragraph.and_then(|p| p.object_at(pos.off));
+        object.is_some_and(|object| {
+            matches!(object, InlineObject::Shape { .. })
+                || wordcraft_gnome::charts::is_chart(object)
+        })
     });
     shape && select_drawing(ui, page, &pos)
 }

@@ -181,6 +181,7 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     reopen::install(host);
     document_drop::install(host);
     comparison::install(host);
+    charts::install(host);
     drawings::install(host);
     file_actions::install(host);
     page_background::install(host);
@@ -585,8 +586,9 @@ pub(super) fn elements_submenu(id: &str) -> Option<gio::Menu> {
 }
 
 /// The pages of the Elements panel that are only a list of actions.
-pub(super) const ELEMENT_PAGES: [&str; 6] =
-    ["shape", "note", "headers", "breaks", "bookmark", "data"];
+pub(super) const ELEMENT_PAGES: [&str; 7] = [
+    "shape", "chart", "note", "headers", "breaks", "bookmark", "data",
+];
 
 /// What one element offers: how to insert it and, below, how to change the one at the cursor.
 /// What cannot be used now is there too, but greyed out.
@@ -614,6 +616,17 @@ pub(super) fn element_page(ui: &Rc<Ui>, page: &str) -> gio::Menu {
             section(
                 None,
                 &drawings::EDIT.map(|(label, action)| (label(), action, selected)),
+            );
+        }
+        "chart" => {
+            section(
+                None,
+                &[(wordcraft_gnome::t!("Insert Chart…"), "insert-chart", true)],
+            );
+            section(
+                None,
+                &charts::EDIT
+                    .map(|(label, action)| (label(), action, charts::usable(session, action))),
             );
         }
         "note" => {

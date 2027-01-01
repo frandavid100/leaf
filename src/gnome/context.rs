@@ -7,6 +7,7 @@ pub(super) enum DocumentContext {
     Table,
     Picture,
     Shape,
+    Chart,
 }
 
 pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentContext> {
@@ -56,8 +57,11 @@ pub(super) fn context_prepare(ui: &Rc<Ui>, x: f64, y: f64) -> Option<DocumentCon
     }
     refresh_selection(ui);
     let shape = |d: &Current| wordcraft_gnome::drawings::shape(&d.session).is_some();
+    let chart = |d: &Current| wordcraft_gnome::charts::selected(&d.session).is_some();
     Some(if ui.current.borrow().as_ref().is_some_and(shape) {
         DocumentContext::Shape
+    } else if ui.current.borrow().as_ref().is_some_and(chart) {
+        DocumentContext::Chart
     } else if drawing {
         DocumentContext::Picture
     } else if pos.path.cell().is_some() {
@@ -532,6 +536,9 @@ pub(super) fn show_document_context(
         }
         DocumentContext::Shape => {
             drawings::context_items(&specific, &group, &pop, ui, parent);
+        }
+        DocumentContext::Chart => {
+            charts::context_items(&specific, &group, &pop, ui, parent);
         }
         DocumentContext::Table => {
             for (title, prefix, items) in [

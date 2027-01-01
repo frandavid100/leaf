@@ -155,6 +155,20 @@ pub(super) fn install_pointer_and_view_input(
                     refresh_selection(&ui);
                     return;
                 }
+                // A chart opens with its data, like an equation does.
+                if count == 2 && select_picture_at_canvas(&ui, x, y) {
+                    let chart =
+                        ui.current.borrow().as_ref().is_some_and(|d| {
+                            wordcraft_gnome::charts::current(&d.session).is_some()
+                        });
+                    if chart {
+                        refresh_selection(&ui);
+                        if let Some(host) = ui.host.upgrade() {
+                            super::charts::show_chart(&ui, &host.window, false);
+                        }
+                        return;
+                    }
+                }
                 let Some(pos) = pos_at_canvas(&ui, x, y) else {
                     return;
                 };

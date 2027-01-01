@@ -5,7 +5,9 @@ use wordcraft_doc::para::InlineObject;
 fn object(ui: &Rc<Ui>) -> Option<(Pos, InlineObject)> {
     let current = ui.current.borrow();
     let s = &current.as_ref()?.session;
-    let (pos, _, _) = picture_properties_target(s)?;
+    let pos = picture_properties_target(s)
+        .map(|(pos, _, _)| pos)
+        .or_else(|| wordcraft_gnome::charts::selected(s).map(|(pos, _)| pos))?;
     Some((
         pos.clone(),
         s.doc.para_at(&pos)?.object_at(pos.off)?.clone(),
@@ -108,7 +110,7 @@ pub(super) fn alt_text(ui: &Rc<Ui>) {
         let decorate = decorative.is_active();
         let pos = pos.clone();
         if tools_change(&ui, move |s| {
-            pictures::select(s, &pos)?;
+            wordcraft_gnome::drawings::select(s, &pos)?;
             s.run(
                 "object.altText",
                 &json!({"text":value,"decorative":decorate}),
