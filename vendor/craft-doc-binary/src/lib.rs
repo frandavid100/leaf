@@ -1097,7 +1097,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                     // A range field's result is ordinary content: mark its start and let it flow.
                     Some(f) if f.depth == 1 && f.sep.is_none() && is_range_instr(&f.instr) => {
                         ranges.push(Marker::at(out.len(), &pb));
-                        pb.push('\u{FFFC}', f.anchor);
+                        pb.push('\u{FFFC}', CharProps::default());
                         pb.objects.push(InlineObject::FieldStart {
                             instr: f.instr.trim().to_string(),
                             locked: false,
@@ -1505,7 +1505,7 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
     }
     work.field(&instr);
     ranges.push(Marker::at(para, pb));
-    pb.push('\u{FFFC}', f.anchor);
+    pb.push('\u{FFFC}', CharProps::default());
     pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
     let mut text = result.text.chars();
     for (len, props) in result.runs {

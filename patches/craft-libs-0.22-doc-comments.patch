@@ -154,6 +154,15 @@
                  }
                  cp = cp.saturating_add(1);
                  continue;
+@@ -1047,7 +1097,7 @@
+                     // A range field's result is ordinary content: mark its start and let it flow.
+                     Some(f) if f.depth == 1 && f.sep.is_none() && is_range_instr(&f.instr) => {
+                         ranges.push(Marker::at(out.len(), &pb));
+-                        pb.push('\u{FFFC}', f.anchor);
++                        pb.push('\u{FFFC}', CharProps::default());
+                         pb.objects.push(InlineObject::FieldStart {
+                             instr: f.instr.trim().to_string(),
+                             locked: false,
 @@ -1149,7 +1199,7 @@
                  }
              }
@@ -240,6 +249,15 @@
  }
  
  /// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
+@@ -1405,7 +1505,7 @@
+     }
+     work.field(&instr);
+     ranges.push(Marker::at(para, pb));
+-    pb.push('\u{FFFC}', f.anchor);
++    pb.push('\u{FFFC}', CharProps::default());
+     pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
+     let mut text = result.text.chars();
+     for (len, props) in result.runs {
 --- a/craft-doc-binary/src/notes.rs
 +++ b/craft-doc-binary/src/notes.rs
 @@ -13,7 +13,13 @@

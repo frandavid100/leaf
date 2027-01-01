@@ -22,6 +22,10 @@ picture, not cut to its outline. Patch `patches/craft-libs-0.22-picture-fills.pa
 `tests/real_documents.rs`. The engine also has three corrections from the review of our proposals: tall
 floating tables with footnotes, rows that start a page, and objects taller than the paper.
 
+Turned text in a table row with a minimum height no longer makes the row grow, as in Word: seven of the
+76 real documents with such text and recorded breaks start their pages nearer to Word's, and none is
+farther. Lines that don't fit are cut at the cell's edge.
+
 ## 1/1/2027 — what an older Word file loses, for after beta.2
 
 Opening a DOC shows the button that says which parts Leaf neither shows nor keeps, as with DOCX
