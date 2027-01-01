@@ -259,13 +259,24 @@ fn run(input: &Path, dir: &Path, report: &mut Map<String, Value>) -> Result<(), 
         "group_pixels".into(),
         json!(pixels(&mut before, &mut s, page)),
     );
-    let key = |d: &Drawn| (d.kind, d.text.clone(), d.rect.map(|v| v.round() as i32));
-    let sorted = |mut v: Vec<Drawn>| {
-        v.sort_by_key(key);
-        v
+    // Each one beside what it was: the same kind and text, the nearest.
+    let beside = |now: Vec<Drawn>| {
+        let mut left = now;
+        let mut out = Vec::new();
+        for was in &start {
+            let far = |d: &Drawn| -> f32 {
+                let other = d.kind != was.kind || d.text != was.text;
+                let apart = d.rect.iter().zip(was.rect).map(|(a, b)| (a - b).abs());
+                apart.sum::<f32>() + if other { 1e6 } else { 0. }
+            };
+            let best = (0..left.len()).min_by(|a, b| far(&left[*a]).total_cmp(&far(&left[*b])));
+            out.extend(best.map(|i| left.swap_remove(i)));
+        }
+        out.append(&mut left);
+        out
     };
     let grouped = all_drawn(&mut s, page);
-    if let Some(why) = differ(&sorted(start.clone()), &sorted(grouped), true) {
+    if let Some(why) = differ(&start, &beside(grouped), true) {
         report.insert("group_objects".into(), json!(why));
     }
     if text(&s) != words {
@@ -279,11 +290,8 @@ fn run(input: &Path, dir: &Path, report: &mut Map<String, Value>) -> Result<(), 
     }
     drawings::select(&mut s, &pos)?;
     drawings::ungroup(&mut s)?;
-    if let Some(why) = differ(
-        &sorted(start.clone()),
-        &sorted(all_drawn(&mut s, page)),
-        true,
-    ) {
+    let parted = all_drawn(&mut s, page);
+    if let Some(why) = differ(&start, &beside(parted), true) {
         report.insert("ungroup_objects".into(), json!(why));
     }
     if text(&s) != words {
