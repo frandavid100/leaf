@@ -314,7 +314,11 @@ of pages.
 All 10,000 were opened, saved and reopened without a failure. The pages and the changes after saving are
 the same in every one as on 30/12/2026, after the charts: 1,457 of 1,542 DOCX have Word's number of
 pages, and 8 of the 5,000 lose something (effects 6, embedded files 2). Only dates that update
-themselves changed, in 14 documents. The figures of the [website](../site/README.md) are these.
+themselves changed, in 14 documents.
+
+Repeated the same day with the corrections of PR 424: 1,459 of 1,542 have Word's number of pages, and
+6 still lose something, always effects: the two embedded files stood in text boxes, which now keep them. The figures of the [website](../site/README.md) are these, and it says what
+beta.2 can still lose: take that sentence out when beta.3 is published.
 
 Of the 5,000 DOC, 957 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), freely drawn shapes (156), shadows, 3D and gradients (91),
