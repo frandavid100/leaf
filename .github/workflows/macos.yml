@@ -7,8 +7,9 @@ permissions:
 jobs:
   look:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Leaf-macOS-arm64-preview
@@ -16,39 +17,6 @@ jobs:
           github-token: ${{ github.token }}
           path: got
       - run: |
-          ls got; ditto -x -k got/*.zip app; ls app
-          leaf="$(ls -d app/Leaf.app)/Contents/MacOS/leaf"
-          cat > tree.swift <<'S'
-          import ApplicationServices
-          import Foundation
-          let pid = pid_t(CommandLine.arguments[1])!
-          print("trusted", AXIsProcessTrusted())
-          let app = AXUIElementCreateApplication(pid)
-          var count = 0
-          func text(_ e: AXUIElement, _ n: String) -> String { var v: CFTypeRef?; let r = AXUIElementCopyAttributeValue(e, n as CFString, &v); return r == .success ? "\(v!)".prefix(60).description : "err\(r.rawValue)" }
-          func walk(_ e: AXUIElement, _ depth: Int) {
-            count += 1; if count > 400 || depth > 40 { return }
-            print(String(repeating: " ", count: depth), text(e, "AXRole"), text(e, "AXTitle"), text(e, "AXDescription"), text(e, "AXLabel"))
-            var v: CFTypeRef?; let r = AXUIElementCopyAttributeValue(e, "AXChildren" as CFString, &v)
-            if r != .success { print(String(repeating: " ", count: depth), "children", r.rawValue); return }
-            for c in (v as? [AXUIElement]) ?? [] { walk(c, depth + 1) }
-          }
-          walk(app, 0); print("COUNT", count)
-          S
-          swiftc tree.swift -o tree
-          LANGUAGE=en GSK_RENDERER=cairo "$leaf" --test-document & sleep 25
-          pgrep -fl leaf
-          pid=$(pgrep -f leaf-bin | head -1); [ -n "$pid" ] || pid=$!
-          P='tell application "System Events" to tell (first process whose name contains "leaf") to '
-          osascript -e "$P get {name, unix id, count windows, frontmost}" || true
-          osascript -e "$P get {role, subrole, name, size} of every window" || true
-          osascript -e "$P get {class, role, name, description} of every UI element of window 1" || true
-          osascript -e "$P get count (entire contents of window 1)" || true
-          echo == TREE; ./tree $pid || true; sleep 3
-          echo == TREE2; ./tree $pid | head -250 || true
-          osascript -e "$P get count (entire contents of window 1)" || true
-          osascript -e "$P get role of every UI element of window 1" || true
-          osascript -e "$P set frontmost to true" || true; sleep 2
-          echo == TREE3; ./tree $pid | head -60 || true
-          screencapture -x s.png; sips -Z 900 -s format jpeg s.png --out s.jpg >/dev/null; echo "PICTURE $(base64 -i s.jpg | tr -d '\n')"
-          kill %1 || true
+          ditto -x -k got/*.zip app
+          python3 tools/check_macos_reader.py app/Leaf.app/Contents/MacOS/leaf
+          python3 tools/check_macos_keys.py app/Leaf.app/Contents/MacOS/leaf
