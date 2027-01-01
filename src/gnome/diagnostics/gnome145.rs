@@ -212,6 +212,27 @@ async fn zoom_list(ui: &Rc<Ui>, window: &ApplicationWindow) {
     settle().await;
 }
 
+/// The pages of the sidebar are one stop for Tab, and the arrows go from page to page.
+async fn page_stops(ui: &Rc<Ui>, window: &ApplicationWindow) {
+    let text = "A line of a long document.\n".repeat(150);
+    opened(
+        ui,
+        Session::new(wordcraft_doc::Document::from_text(&text)),
+        "One stop for the pages",
+    );
+    settle().await;
+    let pages = ui.current.borrow().as_ref().unwrap().thumb_buttons.clone();
+    assert!(pages.len() > 2 && ui.thumbnails_box.is_mapped());
+    ui.document_box.grab_focus();
+    let list = ui.thumbnails_box.clone();
+    let focused = || gtk::prelude::GtkWindowExt::focus(window);
+    assert!(list.child_focus(gtk::DirectionType::TabForward));
+    assert_eq!(focused().as_ref(), Some(pages[0].upcast_ref()));
+    assert!(list.child_focus(gtk::DirectionType::Down));
+    assert_eq!(focused().as_ref(), Some(pages[1].upcast_ref()));
+    assert!(!list.child_focus(gtk::DirectionType::TabForward));
+}
+
 /// Every element has one menu, to insert and to edit. What cannot be used now is greyed.
 async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     opened(
@@ -408,6 +429,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         notices(&ui);
         zoom_list(&ui, &window).await;
         element_menus(&ui, &window).await;
+        page_stops(&ui, &window).await;
 
         selected_command(&ui, "select-all", false);
         let empty = || {
