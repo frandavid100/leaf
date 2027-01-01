@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 01/01/2027 — screen readers on Windows and macOS, after beta.4
+
+The GTK of MSYS2 and of Homebrew has no AccessKit, so a screen reader saw nothing of Leaf there.
+`packaging/gtk-accesskit.sh` builds the same GTK with it before packaging (the library is kept in the
+cache of Actions, by version); the packages fail without it, and `check_windows_reader.ps1` and
+`check_macos_reader.py` ask each system for Leaf's controls. What is left: AccessKit's part of GTK
+doesn't read the text of a canvas as Leaf's, and its announcements do nothing yet (GTK 4.24).
+
 ## 01/01/2027 — citations and sources that Word wrote, after beta.4
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,

@@ -11,6 +11,7 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'packaging/windows/**'
+      - 'packaging/gtk-accesskit.sh'
       - 'tools/package_windows.py'
       - 'tools/test_windows.ps1'
 
@@ -26,7 +27,7 @@ jobs:
     env:
       PYTHONUTF8: "1"
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: msys2 {0}
@@ -41,6 +42,11 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-sassc
+            mingw-w64-ucrt-x86_64-shaderc
+            mingw-w64-ucrt-x86_64-vulkan-headers
+            patch
             mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-librsvg
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
@@ -59,6 +65,17 @@ jobs:
           bash tools/prepare-language-data.sh
           echo "CRAFT_I18N_DIR=$(cygpath -m "$PWD/.build-deps/craft-i18n")" >> "$GITHUB_ENV"
           echo "CRAFT_I18N_REQUIRED=1" >> "$GITHUB_ENV"
+          echo "GTK_VERSION=$(pkg-config --modversion gtk4)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: gtk-accesskit
+          key: gtk-accesskit-windows-${{ env.GTK_VERSION }}-${{ hashFiles('packaging/gtk-accesskit.sh', 'packaging/windows/gtk-font-rendering.patch') }}
+      - name: GTK that screen readers can see
+        env:
+          RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+        run: |
+          export PATH="$(tail -1 /tmp/leaf-cargo-path):$PATH"
+          bash packaging/gtk-accesskit.sh gtk-accesskit
       - name: Compile translations and check formatting
         run: |
           export PATH="$(cat /tmp/leaf-cargo-path):$PATH"
@@ -84,6 +101,11 @@ jobs:
           Expand-Archive "dist/windows/Leaf-$version-x86_64-portable.zip" "$env:RUNNER_TEMP/maximize"
           python tools/check_windows_maximize.py "$env:RUNNER_TEMP/maximize/Leaf-$version-x86_64/bin/leaf.exe"
           if ($LASTEXITCODE -ne 0) { throw 'The window did not keep its size' }
+      - name: Read the window as a screen reader does
+        shell: pwsh
+        run: |
+          $version = (Get-Content dist/windows/version.txt).Trim()
+          ./tools/check_windows_reader.ps1 "$env:RUNNER_TEMP/maximize/Leaf-$version-x86_64/bin/leaf.exe"
       - name: Build per-user installer
         shell: pwsh
         run: |
@@ -184,6 +206,6 @@ jobs:
 
           English and Spanish; Windows settings/recovery folders, DOCX/ODT editing and PDF export. Automated checks cover the relocated package, both translations, saving/reopening Unicode paths, preferences, multiple windows, silent installation and removal, plus Linux regressions.
 
-          This unsigned package may trigger Windows reputation warnings. Physical printing, screen readers and hardware-specific graphics behavior have not been verified on Windows. Use copies of important documents. Windows releases are occasional and need not accompany every Linux version.
+          This unsigned package may trigger Windows reputation warnings. Screen readers can use the window, but not yet read the text of the page. Physical printing and hardware-specific graphics behavior have not been verified on Windows. Use copies of important documents. Windows releases are occasional and need not accompany every Linux version.
           NOTES
           gh release create "v$version" release/*.zip release/*.exe release/SHA256SUMS release/BUILD.txt --target "$GITHUB_SHA" --title "Leaf $version — Windows preview" --notes-file notes.md --prerelease --latest=false

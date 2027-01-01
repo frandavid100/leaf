@@ -381,7 +381,7 @@ msgstr ""
 msgid "Body Text"
 msgstr ""
 
-#: src/gnome/accessibility.rs:109 src/gnome/canvas.rs:292 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:340 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
+#: src/gnome/accessibility.rs:109 src/gnome/canvas.rs:294 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:340 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
 msgid "Bold"
 msgstr ""
 
@@ -2489,7 +2489,7 @@ msgstr ""
 msgid "Italian"
 msgstr ""
 
-#: src/gnome/accessibility.rs:110 src/gnome/canvas.rs:293 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:343 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
+#: src/gnome/accessibility.rs:110 src/gnome/canvas.rs:295 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:343 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
 msgid "Italic"
 msgstr ""
 
@@ -3157,7 +3157,7 @@ msgstr ""
 msgid "Odd Page"
 msgstr ""
 
-#: src/gnome/canvas.rs:304
+#: src/gnome/canvas.rs:306
 msgid "Off"
 msgstr ""
 
@@ -3165,7 +3165,7 @@ msgstr ""
 msgid "Offset (pt)"
 msgstr ""
 
-#: src/gnome/canvas.rs:302
+#: src/gnome/canvas.rs:304
 msgid "On"
 msgstr ""
 
@@ -4581,7 +4581,7 @@ msgstr ""
 msgid "Stop Using This Folder"
 msgstr ""
 
-#: src/gnome/adaptive.rs:486 src/gnome/canvas.rs:295 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:903 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
+#: src/gnome/adaptive.rs:486 src/gnome/canvas.rs:297 src/gnome/diagnostics/format136.rs:66 src/gnome/menus.rs:903 src/gnome/text_palette.rs:77 src/gnome/text_palette.rs:88 src/toolbar.rs:138
 msgid "Strikethrough"
 msgstr ""
 
@@ -5369,7 +5369,7 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: src/gnome/adaptive.rs:483 src/gnome/canvas.rs:294 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:888 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
+#: src/gnome/adaptive.rs:483 src/gnome/canvas.rs:296 src/gnome/diagnostics/alpha43.rs:143 src/gnome/diagnostics/format136.rs:65 src/gnome/diagnostics/format136.rs:84 src/gnome/menus.rs:888 src/gnome/paragraph_options.rs:691 src/gnome/text_palette.rs:76 src/gnome/text_palette.rs:83 src/history.rs:215 src/history.rs:225 src/toolbar.rs:131
 msgid "Underline"
 msgstr ""
 
@@ -5713,7 +5713,7 @@ msgstr ""
 msgid "{kind} — {author}"
 msgstr ""
 
-#: src/gnome/adaptive.rs:232 src/gnome/adaptive.rs:248 src/gnome/canvas.rs:307 src/gnome/format_bar.rs:697 src/gnome/list_options.rs:370 src/gnome/paragraph.rs:552 src/gnome/paragraph.rs:654 src/gnome/text_palette.rs:760
+#: src/gnome/adaptive.rs:232 src/gnome/adaptive.rs:248 src/gnome/canvas.rs:309 src/gnome/format_bar.rs:697 src/gnome/list_options.rs:370 src/gnome/paragraph.rs:552 src/gnome/paragraph.rs:654 src/gnome/text_palette.rs:760
 msgid "{label}: {value}"
 msgstr ""
 

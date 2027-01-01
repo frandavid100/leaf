@@ -260,7 +260,9 @@ pub(super) mod document_canvas {
                     accessible.to_glib_none().0,
                 ))
             };
-            let reader = context.is_some_and(|c| c.type_().name() == "GtkAtSpiContext");
+            // AccessKit is for Windows and macOS, where GTK 4.24 still announces nothing.
+            let readers = ["GtkAtSpiContext", "GtkAccessKitContext"];
+            let reader = context.is_some_and(|c| readers.contains(&c.type_().name()));
             if reader && self.has_focus() {
                 self.announce(news, gtk::AccessibleAnnouncementPriority::Medium);
             }
