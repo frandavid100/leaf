@@ -319,11 +319,7 @@ impl Ruler {
         }
         self.refresh();
         self.reveal
-            .set_transition_duration(if self.area.settings().is_gtk_enable_animations() {
-                175
-            } else {
-                0
-            });
+            .set_transition_duration(if motion::animates(&self.area) { 175 } else { 0 });
         self.reveal.set_reveal_child(true);
         self.area.queue_draw();
     }
@@ -850,11 +846,7 @@ pub(super) fn install_ruler(ui: &Rc<Ui>, overlay: &gtk::Overlay) -> Rc<Ruler> {
         } else {
             r.hide_later();
         }
-        let duration = if r.area.settings().is_gtk_enable_animations() {
-            175
-        } else {
-            0
-        };
+        let duration = if motion::animates(&r.area) { 175 } else { 0 };
         for (revealer, hit) in [&r.vertical_reveal, &r.bottom, &r.right]
             .into_iter()
             .zip(hits[1..].iter().copied())

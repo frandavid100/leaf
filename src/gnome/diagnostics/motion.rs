@@ -46,6 +46,15 @@ pub(in crate::gnome) fn install_motion_check(ui: &Rc<Ui>, app: &Application) {
                     next.caret_motion.borrow().position(),
                     next.selection_data.borrow().caret.as_ref()
                 );
+                if motion::set_reduced(&settings, true) {
+                    selected_command(&next, "right", false);
+                    assert!(
+                        !next.caret_motion.borrow().is_moving(),
+                        "reduced motion puts the caret in its place at once"
+                    );
+                    motion::set_reduced(&settings, false);
+                    eprintln!("REDUCED_MOTION_OK");
+                }
                 settings.set_property("gtk-enable-animations", false);
                 selected_command(&next, "right", false);
                 assert!(!next.caret_motion.borrow().is_moving());

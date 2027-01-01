@@ -230,3 +230,4 @@ mod templates;
 mod document_fonts;
 
 mod image_drop;
+mod motion;
