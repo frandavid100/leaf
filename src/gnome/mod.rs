@@ -198,6 +198,8 @@ use text_controls::*;
 mod text_palette;
 use text_palette::*;
 mod units;
+#[cfg(target_os = "macos")]
+mod updates;
 mod view;
 mod view_modes;
 mod visible_children;

@@ -5022,3 +5022,6 @@ msgstr "Recuperables"
 
 msgid "Password Protected"
 msgstr "Protegido con contraseña"
+
+msgid "Check for Updates…"
+msgstr "Buscar actualizaciones…"
