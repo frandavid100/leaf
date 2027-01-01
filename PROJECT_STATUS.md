@@ -9,6 +9,15 @@ wrote keeps 84 MB instead of 127. Typing and opening take as long as before, and
 the interface nor in the pages.
 Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fifth-round-pictures-and-the-first-pause).
 
+## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
+
+Saving a DOC as DOCX kept only the picture of what was embedded in it: Excel sheets, other documents, PDF
+files, equations of older editors and the controls of forms. Now the DOCX has them as Word writes them, and
+the shadows of shapes too. Of the 5,000 real DOC, 18 still lose something that Leaf warns of, instead of 423.
+The notice no longer depends on how many of the same the document keeps: a DOC with one sheet lost and two
+kept said nothing. Patch `patches/craft-libs-0.22-doc-objects.patch`, no engine change; tests: the vendored
+reader's. Results: [docs/REAL_DOCUMENTS.md](docs/REAL_DOCUMENTS.md).
+
 ## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
 
 Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the

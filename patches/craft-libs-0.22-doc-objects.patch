@@ -1,0 +1,1051 @@
+diff --git a/craft-doc-binary/src/drawing.rs b/craft-doc-binary/src/drawing.rs
+index 2c944b88..c4941712 100644
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -5,6 +5,7 @@
+ use std::collections::HashMap;
+ 
+ use craft_wordmodel::connector::{ArrowKind, ArrowSize, ArrowStyle, ShapeExtra};
++use craft_wordmodel::effects::{Shadow, ShapeEffects};
+ use craft_wordmodel::fill::Fill;
+ use craft_wordmodel::line_dash::LineDash;
+ use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
+@@ -255,7 +256,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
+             italic: p.art_italic,
+             color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
+             outline,
+-            shadow: None,
++            shadow: shadow(p),
+         };
+         return Some(InlineObject::Shape {
+             kind: ShapeKind::TextBox,
+@@ -334,7 +335,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
+         float: own,
+         story,
+         freeform,
+-        effects: Default::default(),
++        effects: ShapeEffects { shadow: shadow(p), ..ShapeEffects::default() },
+         extra: line_look(p, preset),
+     };
+     let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
+@@ -343,6 +344,36 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
+     Some(InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: None })
+ }
+ 
++/// The shadow a shape casts ([MS-ODRAW] §2.3.13), away from it and as large as it: one that lies
++/// on the ground isn't told apart, and the second of a double or embossed one is left out, as in
++/// the VML of a DOCX.
++fn shadow(p: &Props) -> Option<Shadow> {
++    if !p.shadow {
++        return None;
++    }
++    // Word's default is 2 pt each way, in grey.
++    let [dx, dy] = p.shadow_offset.map(|v| v.map_or(2.0, |v| v as f32 / 12_700.0));
++    let line = (p.line != Some(false)).then(|| p.line_color.unwrap_or(Rgb::BLACK));
++    let color = match p.shadow_color.map(|v| (v, v.to_le_bytes())) {
++        // A darker (1) or lighter (2) shade of the fill (0xF0), or of the line if there is one (0xF1).
++        Some((_, [of @ (0xF0 | 0xF1), way @ (1 | 2), amount, 0x10])) => {
++            let from = line.filter(|_| of == 0xF1).or(p.fill_color).unwrap_or(Rgb::WHITE);
++            Some(craft_docx::mso_shade(from, way == 1, amount))
++        }
++        Some((v, _)) => crate::officeart::color(v),
++        None => None,
++    };
++    let shadow = Shadow {
++        color: color.unwrap_or(Rgb(0x80, 0x80, 0x80)),
++        transparency: 100.0 - p.shadow_opacity.unwrap_or(1.0) * 100.0,
++        blur: p.shadow_softness as f32 / 12_700.0,
++        distance: dx.hypot(dy),
++        angle: dy.atan2(dx).to_degrees(),
++        rot_with_shape: false,
++    };
++    Some(shadow.sanitized())
++}
++
+ /// What fills a shape ([MS-ODRAW] §2.3.7): one colour or a gradient. Patterns show their colour.
+ pub(crate) fn fill(p: &Props) -> Option<Fill> {
+     let clear = |opacity: Option<f32>| 100.0 - opacity.unwrap_or(1.0) * 100.0;
+diff --git a/craft-doc-binary/src/form.rs b/craft-doc-binary/src/form.rs
+index 22c73f19..26371e77 100644
+--- a/craft-doc-binary/src/form.rs
++++ b/craft-doc-binary/src/form.rs
+@@ -12,20 +12,30 @@ const MAX_TEXT: usize = 255;
+ const UNDEFINED: u16 = 25;
+ 
+ /// A definition read piece by piece from its start.
+-struct Cursor<'a>(&'a [u8]);
++struct Cursor<'a> {
++    left: &'a [u8],
++    /// Texts of one byte per character, counted in a byte: Word 97's.
++    narrow: bool,
++}
+ 
+ impl Cursor<'_> {
+     fn u16(&mut self) -> Option<u16> {
+-        let (head, rest) = self.0.split_first_chunk::<2>()?;
+-        self.0 = rest;
++        let (head, rest) = self.left.split_first_chunk::<2>()?;
++        self.left = rest;
+         Some(u16::from_le_bytes(*head))
+     }
+ 
+-    /// A counted UTF-16 text, cut at [`MAX_TEXT`].
++    /// A counted text, cut at [`MAX_TEXT`].
+     fn xst(&mut self) -> Option<String> {
++        if self.narrow {
++            let (len, rest) = self.left.split_first()?;
++            let (text, rest) = rest.split_at_checked(usize::from(*len))?;
++            self.left = rest;
++            return Some(text.iter().map(|b| craft_codepage::cp1252(*b)).collect());
++        }
+         let units = usize::from(self.u16()?);
+-        let (text, rest) = self.0.split_at_checked(units * 2)?;
+-        self.0 = rest;
++        let (text, rest) = self.left.split_at_checked(units * 2)?;
++        self.left = rest;
+         let units = text.as_chunks::<2>().0.iter().take(MAX_TEXT).map(|b| u16::from_le_bytes(*b));
+         Some(char::decode_utf16(units).filter_map(Result::ok).collect())
+     }
+@@ -33,6 +43,11 @@ impl Cursor<'_> {
+     /// The same with the zero that ends an `Xstz`.
+     fn xstz(&mut self) -> Option<String> {
+         let text = self.xst()?;
++        if self.narrow {
++            let (end, rest) = self.left.split_first()?;
++            self.left = rest;
++            return (*end == 0).then_some(text);
++        }
+         self.u16()?;
+         Some(text)
+     }
+@@ -47,19 +62,28 @@ pub(crate) fn ff_data(data: &[u8], fc: u32) -> Option<String> {
+         return None;
+     }
+     let body = at.get(HEADER..size.min(at.len()))?;
+-    let (version, body) = body.split_first_chunk::<4>()?;
+-    if *version != [0xFF; 4] {
+-        return None;
+-    }
+-    let mut c = Cursor(body);
++    // Word 97 writes no version, its texts in bytes, and the default and the text of every field
++    // (as real files have them).
++    let (version, unicode) = body.split_first_chunk::<4>()?;
++    let narrow = *version != [0xFF; 4];
++    let mut c = Cursor { left: if narrow { body } else { unicode }, narrow };
+     let bits = c.u16()?;
+     let (kind, state) = (bits & 3, bits >> 2 & 0x1F);
+     let flag = |bit: u16| bits >> bit & 1 != 0;
+     let max_len = c.u16()?;
+     let half_points = c.u16()?;
++    // Word 97's drop-downs haven't been seen.
++    if narrow && kind > 1 {
++        return None;
++    }
++    let old_default = if narrow { c.u16()? } else { 0 };
+     let name = c.xstz()?;
+-    let text = if kind == 0 { c.xstz()? } else { String::new() };
+-    let default = if kind == 0 { 0 } else { c.u16()? };
++    let text = if kind == 0 || narrow { c.xstz()? } else { String::new() };
++    let default = match kind {
++        0 => 0,
++        _ if narrow => old_default,
++        _ => c.u16()?,
++    };
+     let format = c.xstz()?;
+     let help = c.xstz()?;
+     let status = c.xstz()?;
+@@ -170,7 +194,8 @@ pub(crate) mod tests {
+     /// A form field's data as Word stores it: `bits`, what follows the name, and the entries.
+     pub(crate) fn nil_picf(bits: u16, half_points: u16, name: &str, after: &[u8], entries: &[&str]) -> Vec<u8> {
+         let xstz = |s: &str| [xst(s), vec![0, 0]].concat();
+-        let mut body = [vec![0xFF; 4], bits.to_le_bytes().to_vec(), vec![0, 0], half_points.to_le_bytes().to_vec(), xstz(name), after.to_vec()].concat();
++        let mut body =
++            [vec![0xFF; 4], bits.to_le_bytes().to_vec(), vec![0, 0], half_points.to_le_bytes().to_vec(), xstz(name), after.to_vec()].concat();
+         for s in ["", "Help & \"more\"", "", "", ""] {
+             body.extend(xstz(s));
+         }
+@@ -201,6 +226,26 @@ pub(crate) mod tests {
+         assert!(matches!(form(0, 0, &[xst("Write here"), vec![0, 0]].concat(), &[]), Some(LegacyForm::Text { .. })));
+     }
+ 
++    /// Word 97's own way: no version, texts of one byte a character, the default before the name.
++    #[test]
++    fn form_fields_of_word_97_are_read() {
++        let form = |bits: u16, default: u16, texts: [&str; 7]| {
++            let texts = texts.iter().flat_map(|t| [&[t.len() as u8], t.as_bytes(), &[0]].concat()).collect::<Vec<u8>>();
++            let body = [[bits, 9, 20, default].iter().flat_map(|u| u.to_le_bytes()).collect(), texts, vec![0]].concat();
++            let mut out = ((super::HEADER + body.len()) as u32).to_le_bytes().to_vec();
++            out.extend([0x44, 0]);
++            out.resize(super::HEADER, 0);
++            out.extend(body);
++            (0..out.len()).for_each(|end| drop(super::ff_data(&out[..end], 0)));
++            super::ff_data(&out, 0)
++        };
++        let tick = form(1 | 25 << 2, 1, ["Check6", "", "", "", "", "", ""]).and_then(|x| LegacyForm::parse(&x));
++        assert_eq!(tick, Some(LegacyForm::CheckBox { name: "Check6".into(), checked: true, size: None }));
++        let text = form(1 << 7, 0, ["Code", "caf\x0B", "", "Nine at most", "", "", ""]).expect("a text field");
++        assert!(text.contains("\"Code\"") && text.contains("Nine at most") && text.contains("maxLength"), "{text}");
++        assert_eq!(form(2, 0, ["List", "", "", "", "", "", ""]), None);
++    }
++
+     /// A cut definition, or a place with something else, gives none and doesn't panic.
+     #[test]
+     fn broken_form_data_is_ignored() {
+diff --git a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
+index 58d00e59..e227a296 100644
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -31,6 +31,7 @@ mod media;
+ mod metadata;
+ mod notes;
+ mod officeart;
++mod ole;
+ mod piece;
+ mod rmark;
+ mod sections;
+@@ -401,6 +402,8 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
+     // emits those in its own range: a header's bookmarks lie in the header subdocument.
+     let marks = notes::parse_bookmarks(&table, &fib);
+ 
++    let objects = ole::Objects::new(&comp, enc.is_some());
++
+     let ctx = WalkCtx {
+         word: &word,
+         data: &data,
+@@ -419,6 +422,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
+         paragraphs: &paragraphs,
+         work: &work,
+         revs: &revs,
++        objects: &objects,
+     };
+ 
+     // Drawings: text box stories become parts first, then the floating shapes and pictures
+@@ -559,6 +563,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
+         comments: notes::comments(&table, &fib).saturating_sub(doc.comments.len()),
+         ..pics.unread
+     };
++    objects.finish(&mut doc, &pics.media);
+     doc.media.extend(pics.media);
+     doc.revisions = revs.take();
+     doc.body = table::assemble(paras);
+@@ -592,6 +597,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
+     let paragraphs = ParaBudget::new(limits.max_paragraphs);
+     let mut pics = media::Pictures::for_input(word.len());
+     let revs = rmark::Revisions::none();
++    let objects = ole::Objects::new(comp, true);
+     let ctx = WalkCtx {
+         word,
+         data: &[],
+@@ -610,6 +616,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
+         paragraphs: &paragraphs,
+         work: &work,
+         revs: &revs,
++        objects: &objects,
+     };
+     let paras = walk(&ctx, 0, fib.ccp_text, &mut pics);
+     ctx.check_budgets()?;
+@@ -774,6 +781,8 @@ struct WalkCtx<'a> {
+     work: &'a Work,
+     /// Tracked insertions and deletions met so far.
+     revs: &'a rmark::Revisions,
++    /// The files, equations and controls behind some pictures.
++    objects: &'a ole::Objects<'a>,
+ }
+ 
+ impl WalkCtx<'_> {
+@@ -1117,7 +1126,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                             f.hide_from = Some(f.depth);
+                         }
+                     }
+-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new() }),
++                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new(), object: FieldObject::None }),
+                 }
+                 cp = cp.saturating_add(1);
+                 continue;
+@@ -1138,6 +1147,10 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                     Some(mut f) => {
+                         if f.depth == 1 && f.sep.is_none() {
+                             f.sep = Some(FieldResult::default());
++                            let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
++                            if let Some(id) = ole::id(ctx.chpx_bins.chpx(ctx.word, fc)) {
++                                f.object = if ctx.objects.lacks(id) { FieldObject::Absent } else { FieldObject::Waiting(id) };
++                            }
+                         } else if f.hide_from == Some(f.depth) {
+                             f.hide_from = None;
+                         }
+@@ -1208,7 +1221,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                             cp = cp.saturating_add(1);
+                             continue;
+                         }
+-                        pb.objects.push(InlineObject::Image {
++                        let mut image = InlineObject::Image {
+                             media: p.key.clone(),
+                             w: p.w,
+                             h: p.h,
+@@ -1217,7 +1230,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                             crop: p.crop,
+                             fx: Default::default(),
+                             ole: None,
+-                        });
++                        };
++                        attach_object(ctx, field.as_mut(), &mut image);
++                        pb.objects.push(image);
+                     }
+                     None => {
+                         pics.dropped(cp);
+@@ -1235,7 +1250,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
+                         continue;
+                     }
+                     pb.push('\u{FFFC}', anchor_props(ctx, cp));
+-                    pb.objects.push(obj.clone());
++                    let mut obj = obj.clone();
++                    attach_object(ctx, field.as_mut(), &mut obj);
++                    pb.objects.push(obj);
+                 }
+             }
+             '\u{2}' => {
+@@ -1391,6 +1408,30 @@ struct FieldBuild {
+     anchor: CharProps,
+     /// A form field's definition, as `w:ffData`; empty for the others.
+     form: String,
++    /// The file, equation or control it shows.
++    object: FieldObject,
++}
++
++/// The object of an `EMBED` or `CONTROL` field.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum FieldObject {
++    None,
++    /// Named by the separator, for the picture that follows.
++    Waiting(u32),
++    /// Named by the separator, but the file doesn't have it: only its picture is left to read.
++    Absent,
++    /// Kept with its picture, which then is all there is of the field.
++    Kept,
++}
++
++/// Gives the picture `obj` in the result of `field` the object the field names.
++fn attach_object(ctx: &WalkCtx<'_>, field: Option<&mut FieldBuild>, obj: &mut InlineObject) {
++    if let Some(f) = field.filter(|f| f.depth == 1)
++        && let FieldObject::Waiting(id) = f.object
++        && ctx.objects.attach(obj, id, &f.instr)
++    {
++        f.object = FieldObject::Kept;
++    }
+ }
+ 
+ /// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
+@@ -1497,7 +1538,11 @@ fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
+ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
+     let instr = f.instr.trim().to_string();
+     let result = f.sep.unwrap_or_default();
+-    if f.form.is_empty() {
++    let kept = f.object == FieldObject::Kept;
++    if kept && result.text.is_empty() {
++        return;
++    }
++    if f.form.is_empty() && !kept && f.object != FieldObject::Absent {
+         work.field(&instr);
+     }
+     if let Some((target, tip)) = hyperlink_field(&instr) {
+@@ -1548,11 +1593,11 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
+             f.sep = Some(result);
+             return Some(f);
+         }
+-        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() }, work);
++        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new(), object: FieldObject::None }, work);
+         f.sep = Some(FieldResult::default());
+         return Some(f);
+     }
+-    if f.form.is_empty() {
++    if f.form.is_empty() && !matches!(f.object, FieldObject::Kept | FieldObject::Absent) {
+         work.field(&instr);
+     }
+     ranges.push(Marker::at(para, pb));
+diff --git a/craft-doc-binary/src/officeart.rs b/craft-doc-binary/src/officeart.rs
+index f79bfb05..6ae4b0dd 100644
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -363,8 +363,14 @@ pub(crate) struct Props {
+     pub(crate) layout_in_cell: Option<bool>,
+     /// Behind the document's text, for shapes that say so.
+     pub(crate) behind: Option<bool>,
+-    /// `fShadow` and `f3D`: it has a shadow, or is drawn as a solid. Neither is read further.
++    /// `fShadow`, and how the shadow is: its `shadowColor` as the file gives it, its opacity (0 to
++    /// 1), how far it falls to the right and down, and its softness, in EMUs.
+     pub(crate) shadow: bool,
++    pub(crate) shadow_color: Option<u32>,
++    pub(crate) shadow_opacity: Option<f32>,
++    pub(crate) shadow_offset: [Option<i32>; 2],
++    pub(crate) shadow_softness: u32,
++    /// `f3D`: it is drawn as a solid, which isn't read further.
+     pub(crate) solid_3d: bool,
+     /// `wzDescription`: the alternative text, and `wzName`.
+     pub(crate) alt: String,
+@@ -610,6 +616,10 @@ impl Props {
+                 // fLine (bit 3) is valid when fUsefLine (bit 19) is set.
+                 0x01FF if op & (1 << 19) != 0 => self.line = Some(op & (1 << 3) != 0),
+                 0x01FF => {}
++                0x0201 => self.shadow_color = Some(op),
++                0x0204 => self.shadow_opacity = Some(fixed(op).clamp(0.0, 1.0)),
++                0x0205 | 0x0206 => self.shadow_offset[usize::from(pid - 0x0205)] = Some(op as i32),
++                0x021C => self.shadow_softness = op,
+                 // fShadow (bit 1) is valid with fUsefShadow (bit 17), f3D (bit 3) with fUsef3D (bit 19).
+                 0x023F if op & (1 << 17) != 0 => self.shadow = op & (1 << 1) != 0,
+                 0x02BF if op & (1 << 19) != 0 => self.solid_3d = op & (1 << 3) != 0,
+@@ -637,7 +647,7 @@ impl Props {
+ 
+ /// An `OfficeArtCOLORREF` holding a literal RGB value (palette, scheme and system colour
+ /// references are not resolved).
+-fn color(v: u32) -> Option<Rgb> {
++pub(crate) fn color(v: u32) -> Option<Rgb> {
+     let [r, g, b, flags] = v.to_le_bytes();
+     // fPaletteIndex, fSchemeIndex, fSysIndex.
+     if flags & 0x19 != 0 {
+diff --git a/craft-doc-binary/src/ole.rs b/craft-doc-binary/src/ole.rs
+new file mode 100644
+index 00000000..13e9aa99
+--- /dev/null
++++ b/craft-doc-binary/src/ole.rs
+@@ -0,0 +1,398 @@
++//! Embedded files, equations and controls: an `EMBED` or `CONTROL` field whose separator names
++//! a storage of the `ObjectPool` (`sprmCPicLocation` with `sprmCFOle2`, [MS-DOC] §2.6.1) and whose
++//! result is the object's picture. Kept as a DOCX keeps them, the `w:object` of the picture with
++//! its parts, so that saving as DOCX writes the object and not only its picture.
++
++use std::cell::RefCell;
++use std::collections::{BTreeMap, HashMap};
++use std::fmt::Write as _;
++use std::sync::Arc;
++
++use craft_cfb::{CompoundFile, EntryKind, NodeId, Version, Writer};
++use craft_wordmodel::Document;
++use craft_wordmodel::graphic::{Embedded, EmbeddedRef};
++use craft_wordmodel::para::InlineObject;
++
++use crate::{C_OLE2, sprm};
++
++/// Most objects kept of one document: each has up to three parts, and the DOCX writer keeps 4,096.
++const MAX_OBJECTS: usize = 1_300;
++/// Most bytes of objects kept of one document, all together.
++const MAX_BYTES: u64 = 256 << 20;
++/// Most storages and streams in one object, and how deep they may be.
++const MAX_ENTRIES: usize = 4_096;
++const MAX_DEPTH: usize = 32;
++
++/// The entry of `Document::passthrough` that lists the kept parts: `craft_docx`'s manifest.
++const MANIFEST: &str = "wordcraft:embedded.parts";
++
++const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
++const BINARY_REL: &str = "http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary";
++
++/// What a field's object is.
++#[derive(Clone, Copy, PartialEq, Eq, Hash)]
++enum Kind {
++    File,
++    Control,
++}
++
++/// A part written for an object: its name, type, bytes and the binary part it uses.
++struct Part {
++    content_type: &'static str,
++    bytes: Arc<Vec<u8>>,
++    uses: Option<String>,
++}
++
++/// An object read from its storage.
++#[derive(Clone)]
++struct Object {
++    /// Its first part, and the relationship to it.
++    part: String,
++    rel: &'static str,
++    icon: bool,
++    /// A control's name.
++    name: String,
++}
++
++/// The objects met so far, each read once.
++#[derive(Default)]
++struct State {
++    read: HashMap<(u32, Kind), Option<Object>>,
++    parts: BTreeMap<String, Part>,
++    /// The media entries their pictures are in.
++    pictures: Vec<String>,
++    bytes: u64,
++    shapes: usize,
++}
++
++/// The objects of a document, taken from its `ObjectPool` when a field asks for them.
++pub(crate) struct Objects<'a> {
++    /// None of an encrypted file, whose storages aren't decrypted.
++    file: Option<&'a CompoundFile<'a>>,
++    pool: Option<usize>,
++    state: RefCell<State>,
++}
++
++/// The object a field separator with this CHPX names.
++pub(crate) fn id(chpx: &[u8]) -> Option<u32> {
++    sprm::iter(chpx).any(|p| p.op == C_OLE2 && p.operand.first() == Some(&1)).then(|| crate::pic_location(chpx)).flatten()
++}
++
++impl<'a> Objects<'a> {
++    /// The objects of `file`.
++    pub(crate) fn new(file: &'a CompoundFile<'a>, encrypted: bool) -> Self {
++        let file = (!encrypted).then_some(file);
++        Objects { file, pool: file.and_then(|f| f.find("ObjectPool").ok()), state: RefCell::default() }
++    }
++
++    /// The file doesn't have the object `id` that a field names.
++    pub(crate) fn lacks(&self, id: u32) -> bool {
++        self.file.is_some() && self.storage(id).is_none()
++    }
++
++    fn storage(&self, id: u32) -> Option<usize> {
++        let (file, pool) = (self.file?, self.pool?);
++        // The number is signed in the names of some files.
++        let storage = file.child(pool, &format!("_{id}")).or_else(|| file.child(pool, &format!("_{}", id.cast_signed())))?;
++        file.entry(storage).filter(|e| e.kind == EntryKind::Storage).map(|_| storage)
++    }
++
++    /// Gives the picture `image` the object `id` of a field whose code is `instr`: whether it
++    /// could be read.
++    pub(crate) fn attach(&self, image: &mut InlineObject, id: u32, instr: &str) -> bool {
++        let InlineObject::Image { media, w, h, crop, ole, .. } = image else { return false };
++        let mut words = instr.split_whitespace();
++        let kind = match words.next() {
++            Some(k) if k.eq_ignore_ascii_case("EMBED") => Kind::File,
++            Some(k) if k.eq_ignore_ascii_case("CONTROL") => Kind::Control,
++            _ => return false,
++        };
++        let mut program = words.next().unwrap_or_default().trim_matches('"').to_string();
++        if words.next().is_some_and(|w| !w.starts_with('\\')) {
++            // A program's title instead of its name.
++            program = self.program(id).unwrap_or(program);
++        }
++        let picture_type = media_type(media);
++        if picture_type.is_empty() {
++            return false;
++        }
++        let mut state = self.state.borrow_mut();
++        let state = &mut *state;
++        let object = match state.read.get(&(id, kind)) {
++            Some(known) => known.clone(),
++            None => {
++                let object = self.read(state, id, kind, &program);
++                state.read.insert((id, kind), object.clone());
++                object
++            }
++        };
++        let Some(object) = object else { return false };
++        let picture = format!("word/media/{media}");
++        if !state.pictures.contains(media) {
++            state.pictures.push(media.clone());
++        }
++        state.shapes += 1;
++        let shape = format!("_x0000_i{}", 1024 + state.shapes);
++        let mut xml = format!(
++            concat!(
++                r#"<w:object xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{rel}" "#,
++                r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" "#,
++                r#"xmlns:w10="urn:schemas-microsoft-com:office:word" w:dxaOrig="{dxa}" w:dyaOrig="{dya}">"#,
++                r##"<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" "##,
++                r#"path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/>"#,
++                r#"<v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/>"#,
++                r#"<v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/>"#,
++                r#"<v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/>"#,
++                r#"<v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/>"#,
++                r#"<v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas>"#,
++                r#"<v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>"#,
++                r#"<o:lock v:ext="edit" aspectratio="t"/></v:shapetype>"#,
++                r##"<v:shape id="{shape}" type="#_x0000_t75" style="width:{w:.2}pt;height:{h:.2}pt" o:ole="">"##,
++                r#"<v:imagedata r:id="rId1" o:title=""{crop}/></v:shape>"#,
++            ),
++            rel = REL,
++            shape = shape,
++            w = *w,
++            h = *h,
++            dxa = twips(*w),
++            dya = twips(*h),
++            crop = crops(crop),
++        );
++        // Writing to a `String` can't fail.
++        let _ = match kind {
++            Kind::File => write!(
++                xml,
++                r#"<o:OLEObject Type="Embed" ProgID="{}" ShapeID="{shape}" DrawAspect="{}" ObjectID="_{id}" r:id="rId2"/>"#,
++                attribute(&program),
++                if object.icon { "Icon" } else { "Content" },
++            ),
++            Kind::Control => write!(xml, r#"<w:control r:id="rId2" w:name="{}" w:shapeid="{shape}"/>"#, attribute(&object.name)),
++        };
++        xml.push_str("</w:object>");
++        let reference = |id: &str, kind: String, target: String| EmbeddedRef { id: id.into(), kind, target, external: false };
++        *ole = Some(Arc::new(Embedded {
++            xml,
++            refs: vec![reference("rId1", format!("{REL}/image"), picture), reference("rId2", format!("{REL}/{}", object.rel), object.part)],
++        }));
++        true
++    }
++
++    /// The program of the object `id`, in its `CompObj` stream ([MS-OLEDS] §2.3.8).
++    fn program(&self, id: u32) -> Option<String> {
++        let (file, storage) = (self.file?, self.storage(id)?);
++        let bytes = file.read_capped(file.child(storage, "\u{1}CompObj")?, 1 << 12).ok()?;
++        let counted = |b: &[u8]| {
++            let (len, rest) = b.split_first_chunk::<4>()?;
++            rest.split_at_checked(u32::from_le_bytes(*len) as usize).map(|(text, rest)| (text.to_vec(), rest.to_vec()))
++        };
++        let (_, rest) = counted(bytes.get(28..)?)?;
++        // The clipboard format: none, a number or a name.
++        let rest = match rest.split_first_chunk::<4>()? {
++            ([0xFE | 0xFF, 0xFF, 0xFF, 0xFF], rest) => rest.get(4..)?.to_vec(),
++            _ => counted(&rest)?.1,
++        };
++        let (name, _) = counted(&rest)?;
++        let name: String = name.iter().take_while(|b| **b != 0).map(|b| char::from(*b)).collect();
++        Some(name).filter(|n| !n.is_empty())
++    }
++
++    /// Reads the object `id` and keeps its parts.
++    fn read(&self, state: &mut State, id: u32, kind: Kind, program: &str) -> Option<Object> {
++        let (file, storage) = (self.file?, self.storage(id)?);
++        if state.read.len() >= MAX_OBJECTS {
++            return None;
++        }
++        let small = |name: &str| file.child(storage, name).and_then(|at| file.read_capped(at, 1 << 12).ok());
++        // ODT ([MS-DOC] §2.9.165): a link, an icon, a control and how it is stored.
++        let flags = small("\u{3}ObjInfo").and_then(|b| b.first_chunk().map(|b| u16::from_le_bytes(*b))).unwrap_or(0);
++        if flags & 0x10 != 0 || (flags & 0x1000 != 0) != (kind == Kind::Control) {
++            return None;
++        }
++        let at = state.read.len() + 1;
++        let mut left = MAX_BYTES.checked_sub(state.bytes)?;
++        let room = left;
++        let keep = |state: &mut State, name: &str, content_type, bytes, uses| {
++            state.parts.insert(name.to_string(), Part { content_type, bytes: Arc::new(bytes), uses });
++        };
++        let object = match kind {
++            Kind::File => {
++                let package = file.child(storage, "Package").zip(package_type(program));
++                let (part, rel) = match package.and_then(|(at, kind)| Some((take(file, at, &mut left)?, kind))) {
++                    Some((bytes, (ext, content_type))) if bytes.starts_with(b"PK\x03\x04") => {
++                        let part = format!("word/embeddings/object{at}.{ext}");
++                        keep(state, &part, content_type, bytes, None);
++                        (part, "package")
++                    }
++                    _ => {
++                        let part = format!("word/embeddings/oleObject{at}.bin");
++                        let bytes = copy(file, storage, &mut left)?;
++                        keep(state, &part, "application/vnd.openxmlformats-officedocument.oleObject", bytes, None);
++                        (part, "oleObject")
++                    }
++                };
++                Object { part, rel, icon: flags & 0x40 != 0, name: String::new() }
++            }
++            Kind::Control => {
++                let (bytes, persistence) = if flags & 0x2000 != 0 {
++                    (take(file, file.child(storage, "\u{3}OCXDATA")?, &mut left)?, "persistStream")
++                } else {
++                    (copy(file, storage, &mut left)?, "persistStorage")
++                };
++                let class = class_id(&file.entry(storage)?.clsid);
++                let name = small("\u{3}OCXNAME").map(|b| utf16(&b)).unwrap_or_default();
++                let (part, binary) = (format!("word/activeX/activeX{at}.xml"), format!("word/activeX/activeX{at}.bin"));
++                let xml = format!(
++                    concat!(
++                        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
++                        "\n",
++                        r#"<ax:ocx ax:classid="{}" ax:persistence="{}" r:id="rId1" "#,
++                        r#"xmlns:ax="http://schemas.microsoft.com/office/2006/activeX" xmlns:r="{}"/>"#,
++                    ),
++                    class, persistence, REL,
++                );
++                keep(state, &part, "application/vnd.ms-office.activeX+xml", xml.into_bytes(), Some(binary.clone()));
++                keep(state, &binary, "application/vnd.ms-office.activeX", bytes, None);
++                Object { part, rel: "control", icon: false, name }
++            }
++        };
++        state.bytes += room - left;
++        Some(object)
++    }
++
++    /// Gives `doc` the parts of the objects; `media` has their pictures.
++    pub(crate) fn finish(self, doc: &mut Document, media: &BTreeMap<String, Arc<Vec<u8>>>) {
++        let mut state = self.state.into_inner();
++        if state.pictures.is_empty() {
++            return;
++        }
++        for key in state.pictures {
++            if let Some(bytes) = media.get(&key) {
++                let part = Part { content_type: media_type(&key), bytes: Arc::clone(bytes), uses: None };
++                state.parts.insert(format!("word/media/{key}"), part);
++            }
++        }
++        let mut manifest = String::new();
++        for (name, part) in &state.parts {
++            let _ = writeln!(manifest, "P\t{name}\t{}", part.content_type);
++        }
++        for (name, part) in &state.parts {
++            if let Some(binary) = &part.uses {
++                let _ = writeln!(manifest, "R\t{name}\trId1\t{BINARY_REL}\t{binary}\tI");
++            }
++        }
++        doc.passthrough.insert(MANIFEST.into(), Arc::new(manifest.into_bytes()));
++        doc.passthrough.extend(state.parts.into_iter().map(|(name, part)| (name, part.bytes)));
++    }
++}
++
++/// The stream `at`, if `left` has room for it.
++fn take(file: &CompoundFile<'_>, at: usize, left: &mut u64) -> Option<Vec<u8>> {
++    let bytes = file.read_capped(at, *left).ok()?;
++    *left = left.checked_sub(bytes.len() as u64)?;
++    Some(bytes)
++}
++
++/// The storage `from` as a file of its own, without what Word keeps only to show or print it.
++fn copy(file: &CompoundFile<'_>, from: usize, left: &mut u64) -> Option<Vec<u8>> {
++    let mut out = Writer::new(Version::V3);
++    out.set_clsid(Writer::ROOT, file.entry(from)?.clsid);
++    let mut todo: Vec<(usize, NodeId, usize)> = vec![(from, Writer::ROOT, 0)];
++    let mut entries = 0usize;
++    while let Some((storage, to, depth)) = todo.pop() {
++        for &at in &file.entry(storage)?.children {
++            let entry = file.entry(at)?;
++            entries += 1;
++            if entries > MAX_ENTRIES || depth > MAX_DEPTH {
++                return None;
++            }
++            if depth == 0 && matches!(entry.name.as_str(), "\u{3}PRINT" | "\u{3}EPRINT" | "\u{3}META" | "\u{3}PIC" | "\u{3}OCXNAME") {
++                continue;
++            }
++            if entry.kind == EntryKind::Storage {
++                let node = out.storage(to, &entry.name, entry.clsid).ok()?;
++                todo.push((at, node, depth + 1));
++            } else {
++                out.stream(to, &entry.name, take(file, at, left)?).ok()?;
++            }
++        }
++    }
++    Some(out.finish())
++}
++
++/// The extension and type of the file an object of `program` holds, for those of Office 2007 on.
++fn package_type(program: &str) -> Option<(&'static str, &'static str)> {
++    let (name, version) = program.rsplit_once('.')?;
++    if version != "12" {
++        return None;
++    }
++    Some(match name.to_ascii_lowercase().as_str() {
++        "excel.sheet" => ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
++        "excel.sheetmacroenabled" => ("xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12"),
++        "excel.sheetbinarymacroenabled" => ("xlsb", "application/vnd.ms-excel.sheet.binary.macroEnabled.12"),
++        "word.document" => ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
++        "word.documentmacroenabled" => ("docm", "application/vnd.ms-word.document.macroEnabled.12"),
++        "powerpoint.show" => ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
++        "powerpoint.showmacroenabled" => ("pptm", "application/vnd.ms-powerpoint.presentation.macroEnabled.12"),
++        "powerpoint.slide" => ("sldx", "application/vnd.openxmlformats-officedocument.presentationml.slide"),
++        "powerpoint.slidemacroenabled" => ("sldm", "application/vnd.ms-powerpoint.slide.macroEnabled.12"),
++        _ => return None,
++    })
++}
++
++/// The type of the picture `key`; empty for those the reader doesn't give.
++fn media_type(key: &str) -> &'static str {
++    match key.rsplit('.').next().unwrap_or_default() {
++        "png" => "image/png",
++        "jpeg" | "jpg" => "image/jpeg",
++        "tiff" => "image/tiff",
++        "bmp" => "image/bmp",
++        "gif" => "image/gif",
++        "emf" => "image/x-emf",
++        "wmf" => "image/x-wmf",
++        "pict" => "image/x-pict",
++        _ => "",
++    }
++}
++
++fn twips(points: f32) -> i32 {
++    (points.clamp(0.0, 1584.0) * 20.0).round() as i32
++}
++
++/// The attributes of a cropped picture, in 65,536ths.
++fn crops(crop: &[f32; 4]) -> String {
++    ["cropleft", "croptop", "cropright", "cropbottom"]
++        .iter()
++        .zip(crop)
++        .filter(|(_, c)| **c != 0.0 && c.is_finite())
++        .fold(String::new(), |all, (name, c)| format!("{all} {name}=\"{}f\"", (c * 65_536.0).round() as i32))
++}
++
++fn class_id(b: &[u8; 16]) -> String {
++    let [a0, a1, a2, a3, b0, b1, c0, c1, rest @ ..] = *b;
++    let (a, b, c) = (u32::from_le_bytes([a0, a1, a2, a3]), u16::from_le_bytes([b0, b1]), u16::from_le_bytes([c0, c1]));
++    let [d0, d1, rest @ ..] = rest;
++    let rest = rest.iter().fold(String::new(), |all, b| format!("{all}{b:02X}"));
++    format!("{{{a:08X}-{b:04X}-{c:04X}-{d0:02X}{d1:02X}-{rest}}}")
++}
++
++fn utf16(bytes: &[u8]) -> String {
++    let (units, _) = bytes.as_chunks::<2>();
++    let units = units.iter().map(|b| u16::from_le_bytes(*b)).take_while(|u| *u != 0);
++    char::decode_utf16(units).map(|c| c.unwrap_or('\u{FFFD}')).collect()
++}
++
++/// `text` inside an XML attribute's quotes.
++fn attribute(text: &str) -> String {
++    let mut out = String::new();
++    for c in text.chars().take(255) {
++        match c {
++            '&' => out.push_str("&amp;"),
++            '<' => out.push_str("&lt;"),
++            '>' => out.push_str("&gt;"),
++            '"' => out.push_str("&quot;"),
++            c if c < ' ' || matches!(c, '\u{FFFE}' | '\u{FFFF}') => {}
++            c => out.push(c),
++        }
++    }
++    out
++}
+diff --git a/craft-doc-binary/src/tests.rs b/craft-doc-binary/src/tests.rs
+index 35d65298..fb2fb6b0 100644
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -11,6 +11,7 @@ mod drawing;
+ mod encrypted;
+ mod formatting;
+ mod metadata;
++mod ole;
+ mod section_page_numbers;
+ mod word6;
+ 
+@@ -3898,7 +3899,7 @@ fn a_long_hyperlink_over_a_long_result_is_one_linked_run() {
+         instr: format!("HYPERLINK \"http://{target}\""),
+         sep: Some(result),
+         hide_from: None,
+-        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
++        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(), object: super::FieldObject::None,
+     };
+     let work = super::Work::new(u64::MAX);
+     super::finish_field(&mut super::ParaBuild::default(), f, &work);
+@@ -3918,7 +3919,7 @@ fn hyperlink_target_copies_are_charged_to_the_work_budget() {
+         instr: format!("HYPERLINK \"{}\"", "u".repeat(100)),
+         sep: Some(result),
+         hide_from: None,
+-        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
++        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(), object: super::FieldObject::None,
+     };
+     let mut pb = super::ParaBuild::default();
+     let budget = super::Work::new(10_000);
+@@ -4058,7 +4059,7 @@ fn field_results_keep_their_text_and_runs() {
+     {
+         result.push(c, p);
+     }
+-    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() };
++    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new(), object: super::FieldObject::None };
+     let mut pb = super::ParaBuild::default();
+     super::finish_field(&mut pb, f, &super::Work::new(u64::MAX));
+     assert_eq!(pb.text, "a\u{e9}\u{20ac}bc");
+diff --git a/craft-doc-binary/src/tests/drawing.rs b/craft-doc-binary/src/tests/drawing.rs
+index 40a785c5..191177ff 100644
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -751,12 +751,12 @@ fn the_page_has_its_background_colour() {
+ 
+ #[test]
+ fn what_is_left_out_is_counted() {
+-    // A freeform, one with neither line nor fill, a rectangle with a shadow and a pattern, one
++    // A freeform, one with neither line nor fill, a solid with a pattern, one
+     // that is only white, and WordArt.
+     let shapes = [
+         sp(&[fsp(0, 1025, 0xA00)]),
+         sp(&[fsp(0, 1026, 0xA00), fopt(&[(0x01BF, 1 << 20), (0x01FF, 1 << 19)], &[])]),
+-        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x023F, 1 << 17 | 1 << 1)], &[])]),
++        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0180, 1), (0x02BF, 1 << 19 | 1 << 3)], &[])]),
+         sp(&[fsp(1, 1028, 0xA00), fopt(&[(0x0180, 0), (0x023F, 1 << 17)], &[])]),
+         sp(&[fsp(136, 1029, 0xA00)]),
+     ];
+@@ -776,6 +776,41 @@ fn what_is_left_out_is_counted() {
+     assert_eq!(found, expected);
+ }
+ 
++/// A shadow falls where the file says, in its colour or a shade of the line's, and isn't a loss.
++#[test]
++fn a_shape_casts_its_shadow() {
++    let on = (0x023F, 1 << 17 | 1 << 1);
++    let shapes = [
++        sp(&[fsp(1, 1025, 0xA00), fopt(&[(0x0201, 0x0000_00FF), (0x0204, 0x8000), (0x0205, 0), (0x0206, 25_400), (0x021C, 38_100), on], &[])]),
++        sp(&[fsp(1, 1026, 0xA00), fopt(&[(0x01C0, 0x00C8_6432), (0x0201, 0x1080_01F1), on], &[])]),
++        sp(&[fsp(1, 1027, 0xA00), fopt(&[(0x0201, 0), (0x023F, 1 << 17)], &[])]),
++    ];
++    let spas: Vec<u8> = (1025..1028).flat_map(|spid| spa(spid, [0, 0, 1440, 1440], spa_flags(1, 0, 2, false))).collect();
++    let text = "\u{8}\u{8}\u{8}\r";
++    let spec = StructSpec { text, extra_pairs: vec![(40, plc(&[0, 1, 2, 3], &spas)), (50, art_content(&[], &shapes))], ..structured_spec(text, 4) };
++    let file = struct_doc(&spec);
++    assert_eq!(crate::unread(&file, None).expect("opens"), crate::Unread::default());
++    let doc = read(&file).expect("opens");
++    let shadows: Vec<_> = doc.body[0]
++        .as_para()
++        .expect("paragraph")
++        .objects
++        .iter()
++        .map(|o| match o {
++            InlineObject::Shape { effects, .. } => effects.shadow,
++            other => panic!("{other:?}"),
++        })
++        .collect();
++    let [Some(red), Some(shade), None] = shadows[..] else { panic!("{shadows:?}") };
++    assert_eq!((red.color, red.transparency), (Rgb(0xFF, 0, 0), 50.0));
++    let (dx, dy) = red.offset();
++    assert!(dx.abs() < 0.01 && dy > 0.0 && red.blur > 0.0, "{red:?}");
++    // Darker than the line, 2 pt each way.
++    assert!(shade.color.0 < 0x32 && shade.color.0 > 0, "{shade:?}");
++    let (dx, dy) = shade.offset();
++    assert!(dx > 0.0 && (dx - dy).abs() < 0.01 && shade.blur == 0.0, "{shade:?}");
++}
++
+ #[test]
+ fn a_shape_drawn_point_by_point_has_its_points() {
+     // Two 16-bit numbers a point, the array's length without the 6 bytes before them, as Word saves it.
+diff --git a/craft-doc-binary/src/tests/ole.rs b/craft-doc-binary/src/tests/ole.rs
+new file mode 100644
+index 00000000..38d9334a
+--- /dev/null
++++ b/craft-doc-binary/src/tests/ole.rs
+@@ -0,0 +1,114 @@
++//! Files, equations and controls behind a picture: a storage of the `ObjectPool` built in code.
++
++use std::io::Write;
++
++use craft_wordmodel::Document;
++use craft_wordmodel::graphic::Embedded;
++use craft_wordmodel::para::InlineObject;
++
++use super::{StructSpec, grpprl, picf_with_png, read, struct_doc, structured_spec};
++use crate::Unread;
++
++const ID: u32 = 1_234_567;
++const CLASS: &str = "00020820-0000-0000-C000-000000000046";
++
++/// A document whose one field, with the code `instr`, shows a picture and names the object [`ID`],
++/// and whose pool has `streams` under that number, if any.
++fn with_object(instr: &str, streams: &[(&str, &[u8])]) -> Vec<u8> {
++    let text: &'static str = Box::leak(format!("A\u{13}{instr}\u{14}\u{1}\u{15}B\r").into_boxed_str());
++    let separator = instr.chars().count() as u32 + 2;
++    let spec = StructSpec {
++        data_stream: picf_with_png(64),
++        chpx_runs: vec![
++            (0, Vec::new()),
++            (separator, grpprl(&[(0x6A03, &ID.to_le_bytes()), (0x080A, &[1]), (0x0855, &[1])])),
++            (separator + 1, grpprl(&[(0x6A03, &0u32.to_le_bytes()), (0x0855, &[1])])),
++            (separator + 2, Vec::new()),
++        ],
++        ..structured_spec(text, text.chars().count() as u32)
++    };
++    let mut file = cfb::CompoundFile::open(std::io::Cursor::new(struct_doc(&spec))).expect("a compound file");
++    if !streams.is_empty() {
++        let pool = format!("/ObjectPool/_{ID}");
++        file.create_storage_all(&pool).expect("storage");
++        file.set_storage_clsid(&pool, CLASS.parse().expect("class")).expect("class");
++        for (name, bytes) in streams {
++            file.create_stream(format!("{pool}/{name}")).expect("stream").write_all(bytes).expect("write");
++        }
++    }
++    file.into_inner().into_inner()
++}
++
++/// The object of the only picture of `doc`, which must be all there is of its field.
++fn object(doc: &Document) -> &Embedded {
++    let p = doc.body.first().and_then(|b| b.as_para()).expect("paragraph");
++    assert_eq!(p.text, "A\u{FFFC}B");
++    match p.objects.as_slice() {
++        [InlineObject::Image { ole: Some(object), .. }] => object,
++        other => panic!("{other:?}"),
++    }
++}
++
++fn part<'a>(doc: &'a Document, object: &Embedded, kind: &str) -> &'a [u8] {
++    let r = object.refs.iter().find(|r| r.kind.ends_with(kind)).expect("relationship");
++    doc.passthrough.get(&r.target).expect("part")
++}
++
++/// The object is its storage, whole and with its class, and is still there once saved as DOCX.
++#[test]
++fn an_embedded_file_is_kept_behind_its_picture() {
++    let file = with_object("EMBED Excel.Sheet.8", &[("Workbook", b"cells"), ("\u{3}ObjInfo", &[0x40, 0, 3, 0])]);
++    assert_eq!(crate::unread(&file, None).expect("opens"), Unread::default());
++    let doc = read(&file).expect("opens");
++    let saved = craft_docx::read(&craft_docx::write(&doc).expect("saves")).expect("reopens");
++    for doc in [&doc, &saved] {
++        let object = object(doc);
++        assert!(object.xml.contains("Excel.Sheet.8") && object.xml.contains("\"Icon\""), "{}", object.xml);
++        let mut kept = cfb::CompoundFile::open(std::io::Cursor::new(part(doc, object, "/oleObject"))).expect("a compound file");
++        assert_eq!(kept.root_entry().clsid().to_string().to_uppercase(), CLASS);
++        let mut cells = String::new();
++        std::io::Read::read_to_string(&mut kept.open_stream("/Workbook").expect("stream"), &mut cells).expect("read");
++        assert_eq!(cells, "cells");
++        assert!(part(doc, object, "/image").starts_with(b"\x89PNG"));
++    }
++}
++
++/// A file of Office 2007 or later is a part as it is.
++#[test]
++fn a_package_is_kept_as_its_own_file() {
++    let package = b"PK\x03\x04 and the rest";
++    let file = with_object("EMBED Word.Document.12 \\s", &[("Package", package)]);
++    let doc = read(&file).expect("opens");
++    assert_eq!(part(&doc, object(&doc), "/package"), package);
++}
++
++/// A control keeps its name and its state, stored as a stream or as a storage.
++#[test]
++fn a_control_is_kept_with_its_name() {
++    let name: Vec<u8> = "Agree\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
++    for (flags, stream, how) in [(0x10, "contents", "persistStorage"), (0x30, "\u{3}OCXDATA", "persistStream")] {
++        let file = with_object("CONTROL Forms.CheckBox.1 \\s", &[("\u{3}ObjInfo", &[0, flags, 3, 0]), ("\u{3}OCXNAME", &name), (stream, b"on")]);
++        assert_eq!(crate::unread(&file, None).expect("opens"), Unread::default());
++        let doc = read(&file).expect("opens");
++        let saved = craft_docx::read(&craft_docx::write(&doc).expect("saves")).expect("reopens");
++        for doc in [&doc, &saved] {
++            let object = object(doc);
++            assert!(object.xml.contains("w:name=\"Agree\""), "{}", object.xml);
++            let xml = String::from_utf8_lossy(part(doc, object, "/control"));
++            assert!(xml.contains(how) && xml.contains(CLASS), "{xml}");
++            assert!(doc.passthrough.iter().any(|(name, _)| name.contains("activeX") && name.ends_with(".bin")));
++        }
++    }
++}
++
++/// What can't be kept counts as lost, except an object that the file itself lacks.
++#[test]
++fn an_object_that_stays_out_is_told() {
++    let lost = |instr: &str, streams: &[(&str, &[u8])]| crate::unread(&with_object(instr, streams), None).expect("opens");
++    assert_eq!(lost("EMBED Excel.Sheet.8", &[]), Unread::default());
++    // A link, and a file where a control should be.
++    let link: &[(&str, &[u8])] = &[("\u{3}ObjInfo", &[0x10, 0, 3, 0])];
++    assert_eq!(lost("EMBED Excel.Sheet.8", link), Unread { embedded: 1, ..Default::default() });
++    assert_eq!(lost("EMBED Equation.3", link), Unread { equations: 1, ..Default::default() });
++    assert_eq!(lost("CONTROL Forms.CheckBox.1", &[("contents", b"on")]), Unread { form_fields: 1, ..Default::default() });
++}
+diff --git a/craft-doc-binary/src/unread.rs b/craft-doc-binary/src/unread.rs
+index e604cfae..38bb6e08 100644
+--- a/craft-doc-binary/src/unread.rs
++++ b/craft-doc-binary/src/unread.rs
+@@ -9,7 +9,7 @@ pub struct Unread {
+     pub pictures: usize,
+     /// Freely drawn shapes, and the text of WordArt.
+     pub shapes: usize,
+-    /// Shadows, 3D and fills of several colours or with a picture.
++    /// Shadows of pictures, 3D and fills of several colours or with a picture.
+     pub effects: usize,
+     /// Fills with a pattern.
+     pub patterns: usize,
+@@ -40,7 +40,8 @@ impl Unread {
+         if matches!(sp.spt, 24..=31 | 136..=175) && !crate::drawing::is_art(sp) {
+             self.shapes += 1;
+         }
+-        if p.shadow || p.solid_3d {
++        // A picture's shadow, which the model has no place for.
++        if (p.shadow && p.pib.is_some()) || p.solid_3d {
+             self.effects += 1;
+         }
+         if p.pib.is_none() && p.filled != Some(false) {
