@@ -100,6 +100,7 @@ pub(super) fn run() {
                 }
             }
             icons.add_search_path(Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons"));
+            super::icons::install(&icons);
         }
         gtk::Window::set_default_icon_name(app_id());
         apply_theme(wordcraft_gnome::preferences::theme());

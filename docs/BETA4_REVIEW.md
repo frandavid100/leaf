@@ -1,5 +1,7 @@
 # Beta.4: older Word files keep their formatting
 
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
+
 ## Contents
 
 | PR | Change |

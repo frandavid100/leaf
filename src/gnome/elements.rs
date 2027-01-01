@@ -568,7 +568,7 @@ fn action_rows(
         name.set_xalign(0.);
         name.set_hexpand(true);
         row.append(&name);
-        button.set_child(Some(&row));
+        button.replace_label(Some(&row));
         accessible_name(&button, &label);
         if action.starts_with("win.elements-") {
             row.append(&gtk::Image::from_icon_name("go-next-symbolic"));

@@ -63,6 +63,28 @@ mod imp {
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             snapshot_visible(self.obj().upcast_ref(), snapshot);
         }
+        /// The list is one stop for Tab, at the child marked as the current one; the arrows go
+        /// through it. Otherwise a long document has a stop for every page.
+        fn focus(&self, direction: gtk::DirectionType) -> bool {
+            let list = self.obj();
+            let Some(inside) = list.focus_child() else {
+                let mut child = list.first_child();
+                while let Some(w) = child {
+                    if w.has_css_class("selected-thumb") {
+                        return w.child_focus(direction);
+                    }
+                    child = w.next_sibling();
+                }
+                return self.parent_focus(direction);
+            };
+            let next = match direction {
+                gtk::DirectionType::Up => inside.prev_sibling(),
+                gtk::DirectionType::Down => inside.next_sibling(),
+                _ => return false,
+            };
+            // At either end the focus stays where it is.
+            next.is_none_or(|w| w.child_focus(direction))
+        }
     }
     impl BoxImpl for VisibleBox {}
 }

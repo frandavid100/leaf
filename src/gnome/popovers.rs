@@ -440,6 +440,10 @@ pub(super) fn property_split(open: &gtk::Button, repeat: &gtk::Button) -> adw::S
     native.set_widget_name(&open.widget_name());
     native.set_tooltip_text(open.tooltip_text().as_deref());
     native.set_sensitive(open.is_sensitive());
+    match open.tooltip_text() {
+        Some(label) => accessible_name(&native, &label),
+        None => native.reset_relation(gtk::AccessibleRelation::LabelledBy),
+    }
     let source = open.clone();
     native.connect_clicked(move |_| source.emit_clicked());
     let target = native.downgrade();

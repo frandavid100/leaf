@@ -1086,6 +1086,7 @@ pub(super) fn install_outline(
     scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     scroll.set_vexpand(true);
     scroll.set_child(Some(&box_));
+    accessible_name(&scroll, wordcraft_gnome::t!("Headings"));
     ui.navigation_pages.add_named(&scroll, Some("outline"));
     let s = Rc::new(OutlinePanel {
         ui: Rc::downgrade(ui),
