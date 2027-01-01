@@ -138,8 +138,10 @@ def main():
 
         # From the menu, with changes that aren't saved.
         offer(good)
+        # Nobody clicks: the keyboard has to be back in the document.
         keys.press(keys.DOWN, "command")
         keys.write(" four")
+        keys.picture("typed")
         before = running()
         entry = "menu item 2 of menu 1 of menu bar item 2 of menu bar 1"
         name = keys.script(keys.MENU + f"get name of {entry}")

@@ -278,7 +278,7 @@ fn system_menu(app: &Application) {
 }
 
 /// The window in use, or the last one opened.
-fn current_workspace(app: &Application) -> Option<Rc<Workspace>> {
+pub(super) fn current_workspace(app: &Application) -> Option<Rc<Workspace>> {
     let current = app.active_window();
     WORKSPACES.with(|hosts| {
         let hosts = hosts.borrow();

@@ -609,7 +609,7 @@ msgstr ""
 msgid "Check Installed Fonts"
 msgstr ""
 
-#: src/gnome/updates.rs:53
+#: src/gnome/updates.rs:66
 msgid "Check for Updates…"
 msgstr ""
 

@@ -4,6 +4,7 @@
 //! replaces the application. `tools/package_macos.py` puts it in the package, with the address of
 //! the list of versions and the key that they have to be signed with. It is loaded while Leaf
 //! runs: one built without the package simply has no updates.
+use super::*;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt;
 
@@ -19,6 +20,18 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+}
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFNotificationCenterGetLocalCenter() -> Id;
+    fn CFNotificationCenterAddObserver(
+        center: Id,
+        observer: *const c_void,
+        callback: extern "C" fn(Id, Id, Id, Id, Id),
+        name: Id,
+        object: *const c_void,
+        when_suspended: isize,
+    );
 }
 const RTLD_NOW: c_int = 2;
 
@@ -60,9 +73,50 @@ pub(super) fn start() {
         let updater = new_updater();
         if !updater.is_null() {
             add_entry(&title, updater);
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetLocalCenter(),
+                std::ptr::null(),
+                window_closes,
+                text(c"NSWindowWillCloseNotification"),
+                std::ptr::null(),
+                0,
+            );
         }
         objc_autoreleasePoolPop(pool);
     }
+}
+
+unsafe fn text(text: &CStr) -> Id {
+    unsafe {
+        let class = objc_getClass(c"NSString".as_ptr());
+        send!(class, c"stringWithUTF8String:", text.as_ptr() => *const c_char => Id)
+    }
+}
+
+/// After a window that isn't GTK's closes, macOS leaves the keyboard without any window, and what
+/// is typed next would be lost until a click: give it back to the document.
+extern "C" fn window_closes(_: Id, _: Id, _: Id, _: Id, _: Id) {
+    glib::idle_add_local_once(|| {
+        // SAFETY: as in `start`; windows close in the main thread.
+        let lost = unsafe {
+            let class = objc_getClass(c"NSApplication".as_ptr());
+            let app = send!(class, c"sharedApplication" => Id);
+            send!(app, c"isActive" => i8) != 0 && send!(app, c"keyWindow" => Id).is_null()
+        };
+        let app = gio::Application::default().and_downcast::<Application>();
+        let window = app
+            .and_then(|app| application::current_workspace(&app))
+            .map(|host| host.window.clone());
+        if let Some(window) = window.filter(|window| lost && window.is_visible()) {
+            let state = window
+                .surface()
+                .and_downcast::<gdk::Toplevel>()
+                .map(|surface| surface.state());
+            if !state.is_some_and(|state| state.contains(gdk::ToplevelState::MINIMIZED)) {
+                window.present();
+            }
+        }
+    });
 }
 
 unsafe fn new_updater() -> Id {
@@ -81,13 +135,6 @@ unsafe fn new_updater() -> Id {
 /// Below About, where the applications of a Mac have it.
 unsafe fn add_entry(title: &CStr, updater: Id) {
     unsafe {
-        let text = |text: &CStr| {
-            send!(
-                objc_getClass(c"NSString".as_ptr()),
-                c"stringWithUTF8String:",
-                text.as_ptr() => *const c_char => Id
-            )
-        };
         let app = send!(objc_getClass(c"NSApplication".as_ptr()), c"sharedApplication" => Id);
         let bar = send!(app, c"mainMenu" => Id);
         if bar.is_null() || send!(bar, c"numberOfItems" => isize) < 1 {
