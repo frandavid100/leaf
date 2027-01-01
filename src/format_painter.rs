@@ -149,8 +149,8 @@ fn replace_character_appearance(
     let props: wordcraft_doc::CharProps = serde_json::from_value(args["props"].clone())
         .map_err(|e| wordcraft_engine::CmdError::Params(e.to_string()))?;
     wordcraft_engine::cmd::format::apply(s, &|c| {
-        let link = c.link.clone();
+        let link = (c.link.clone(), c.link_tooltip.clone());
         *c = c.cleared().overlaid(&props);
-        c.link = link;
+        (c.link, c.link_tooltip) = link;
     })
 }

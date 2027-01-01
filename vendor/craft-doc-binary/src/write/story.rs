@@ -340,7 +340,7 @@ impl<'d> Text<'d> {
     /// a paragraph ending a main-text section takes a section mark).
     pub(crate) fn paragraph(&mut self, p: &Paragraph, top: bool, cell: Option<(u16, &Grpprl)>) {
         let mut objects = p.objects.iter();
-        let mut link: Option<(String, usize)> = None;
+        let mut link: Option<((String, Option<std::sync::Arc<str>>), usize)> = None;
         let mut at = 0usize;
         for run in &p.runs {
             let end = at.saturating_add(run.len).min(p.text.len());
@@ -351,7 +351,8 @@ impl<'d> Text<'d> {
             }
             // A run's link becomes a HYPERLINK field around the runs that share it.
             let mut props = run.props.clone();
-            let target = props.link.take();
+            let tip = props.link_tooltip.take();
+            let target = props.link.take().map(|t| (t, tip));
             if link.as_ref().map(|l| &l.0) != target.as_ref() {
                 if let Some((_, chpx)) = link.take() {
                     self.field_char(FIELD_END, end_flags(true, false, false, self.open_fields > 0), chpx);
@@ -359,7 +360,7 @@ impl<'d> Text<'d> {
                 if let Some(t) = &target {
                     let chpx = self.chpx_of(&props, None);
                     self.field_char(FIELD_BEGIN, FLT_HYPERLINK, chpx);
-                    self.text(&format!(" {} ", hyperlink_instr(t)), chpx);
+                    self.text(&format!(" {} ", hyperlink_instr(&t.0, t.1.as_deref())), chpx);
                     self.field_char(FIELD_SEP, 0, chpx);
                     link = Some((t.clone(), chpx));
                 }
@@ -693,14 +694,18 @@ fn end_flags(has_sep: bool, locked: bool, dirty: bool, nested: bool) -> u8 {
 
 /// The field code of a link: `HYPERLINK "url"`, `HYPERLINK \l "bookmark"` for an internal
 /// one, or both for a link into another document's bookmark. A quote or backslash in an
-/// argument is escaped with a backslash, as field codes do.
-fn hyperlink_instr(target: &str) -> String {
+/// argument is escaped with a backslash, as field codes do. `tip` is the text shown over it.
+fn hyperlink_instr(target: &str, tip: Option<&str>) -> String {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-    match target.split_once('#') {
+    let mut code = match target.split_once('#') {
         Some(("", frag)) => format!("HYPERLINK \\l \"{}\"", q(frag)),
         Some((url, frag)) if !frag.is_empty() && !url.contains("://") => format!("HYPERLINK \"{}\" \\l \"{}\"", q(url), q(frag)),
         _ => format!("HYPERLINK \"{}\"", q(target)),
+    };
+    if let Some(tip) = tip {
+        code.push_str(&format!(" \\o \"{}\"", q(tip)));
     }
+    code
 }
 
 #[cfg(test)]
@@ -717,18 +722,20 @@ mod tests {
 
     #[test]
     fn hyperlink_codes() {
-        assert_eq!(hyperlink_instr("https://example.org/a#b"), "HYPERLINK \"https://example.org/a#b\"");
-        assert_eq!(hyperlink_instr("#Intro"), "HYPERLINK \\l \"Intro\"");
-        assert_eq!(hyperlink_instr("other.doc#Part"), "HYPERLINK \"other.doc\" \\l \"Part\"");
-        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#Intro")).as_deref(), Some("#Intro"));
+        assert_eq!(hyperlink_instr("https://example.org/a#b", None), "HYPERLINK \"https://example.org/a#b\"");
+        assert_eq!(hyperlink_instr("#Intro", None), "HYPERLINK \\l \"Intro\"");
+        assert_eq!(hyperlink_instr("other.doc#Part", None), "HYPERLINK \"other.doc\" \\l \"Part\"");
+        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#Intro", None)).as_deref(), Some("#Intro"));
         assert_eq!(
-            craft_wordmodel::link::hyperlink_target(&hyperlink_instr("https://example.org/?q=\"x\"")).as_deref(),
+            craft_wordmodel::link::hyperlink_target(&hyperlink_instr("https://example.org/?q=\"x\"", None)).as_deref(),
             Some("https://example.org/?q=\"x\"")
         );
         assert_eq!(
-            craft_wordmodel::link::hyperlink_target(&hyperlink_instr(r"file:///C:\docs\report.doc")).as_deref(),
+            craft_wordmodel::link::hyperlink_target(&hyperlink_instr(r"file:///C:\docs\report.doc", None)).as_deref(),
             Some(r"file:///C:\docs\report.doc")
         );
-        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#a\"b")).as_deref(), Some("#a\"b"));
+        assert_eq!(craft_wordmodel::link::hyperlink_target(&hyperlink_instr("#a\"b", None)).as_deref(), Some("#a\"b"));
+        let tip = craft_wordmodel::link::hyperlink_field(&hyperlink_instr("#a", Some("Go to \"1\"")));
+        assert_eq!(tip, Some(("#a".into(), Some("Go to \"1\"".into()))));
     }
 }

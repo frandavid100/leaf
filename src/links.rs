@@ -139,7 +139,7 @@ fn command(s: &mut Session, v: &Value) -> CmdResult {
         s.run("select.range", &json!({"anchor":start,"focus":s.sel.focus}))?;
     }
     wordcraft_engine::cmd::format::apply(s, &|c| {
-        c.link = Some(url.clone());
+        c.set_link(Some(url.clone()));
         if creating {
             if c.style.is_none() {
                 c.style = Some("Hyperlink".into());

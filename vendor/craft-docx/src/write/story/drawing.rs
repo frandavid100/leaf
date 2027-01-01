@@ -288,6 +288,9 @@ impl Writer<'_> {
         if body.anchor != craft_wordmodel::props::VAlign::Top {
             attrs.push(("anchor", craft_wordmodel::props::anchor_ooxml(body.anchor)));
         }
+        if body.no_wrap {
+            attrs.push(("wrap", "none"));
+        }
         // Internal margins, when the box has its own.
         let inset = body.inset.map(|i| i.map(|v| v.min(craft_wordmodel::MAX_TEXT_BOX_INSET).to_string()));
         if let Some(inset) = &inset {
@@ -894,5 +897,41 @@ mod deleted_blocks_tests {
             cur = &t.rows[0].cells[0].blocks[0];
         }
         assert_eq!(cur.as_para().unwrap().props_at(0).del, Some(7));
+    }
+}
+
+#[cfg(test)]
+mod text_box_tests {
+    use craft_wordmodel::connector::ShapeExtra;
+    use craft_wordmodel::para::{InlineObject, ShapeKind};
+    use craft_wordmodel::{Document, PartKind, Pos, StoryRef, para_block, para::Paragraph};
+
+    /// A box saved as wrapping broke its words in two when Word opened the file: it is as wide as
+    /// its text in Word's fonts.
+    #[test]
+    fn a_text_box_keeps_whether_its_text_wraps() {
+        for no_wrap in [true, false] {
+            let mut doc = Document::from_text("x");
+            let id = doc.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("PERFORMANCE", Default::default()))]);
+            doc.parts.get_mut(&id).unwrap().body.no_wrap = no_wrap;
+            let shape = InlineObject::Shape {
+                kind: ShapeKind::TextBox,
+                w: 78.0,
+                h: 14.0,
+                fill: None,
+                stroke: None,
+                stroke_width: 0.0,
+                float: Default::default(),
+                story: Some(id),
+                freeform: None,
+                effects: Default::default(),
+                extra: ShapeExtra::default(),
+            };
+            let at = Pos { story: StoryRef::Body, path: craft_wordmodel::Path::top(0), off: 1 };
+            doc.insert_object(&at, shape, &Default::default()).unwrap();
+            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
+            let boxes: Vec<_> = back.parts.values().filter(|p| p.kind == PartKind::TextBox).map(|p| p.body.no_wrap).collect();
+            assert_eq!(boxes, [no_wrap]);
+        }
     }
 }

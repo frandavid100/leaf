@@ -1,5 +1,16 @@
 # Current state of Leaf
 
+## 01/01/2027 — page borders, text over links and table rows, for after beta.3
+
+Saving a DOCX moved its page borders in Word (about 110 of the 5,000 real files) and lost the text shown over
+its links (259) and the shadows of boxes (about 45); text boxes that don't wrap were saved as if they did (16).
+All are kept now, and page borders are drawn on the pages and from the place their section says. DOC files
+also keep page borders (154), the text over links (268), the sections left open in a form (110), and the
+outline, shadow and relief of letters. Nine DOC had table rows out of their columns, and lists showed
+round bullets where Word has squares. In a form (0114) and a report (2186), shaded paragraphs painted over the
+floating tables beside them and hid their cells. Patch `patches/craft-libs-0.22-borders-and-links.patch`,
+three engine changes; tests: the vendored readers' and the engine's.
+
 ## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without

@@ -2,8 +2,8 @@
 
 use craft_wordmodel::Rgb;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextColor, TextFrame, Underline,
-    VertAlign,
+    Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, NumRef, ParaProps, TabAlign, TabLeader, TabStop, TextAlignment, TextColor, TextFrame,
+    Underline, VertAlign,
 };
 use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
 
@@ -30,6 +30,9 @@ const C_FTC1: u16 = 0x4A50; // East Asian font index (sprmCRgFtc1)
 const C_FTC_BI: u16 = 0x4A5E; // complex-script font index (sprmCFtcBi)
 const C_HIGHLIGHT: u16 = 0x2A0C;
 const C_EMBOSS: u16 = 0x0858;
+const C_OUTLINE: u16 = 0x0838;
+const C_SHADOW: u16 = 0x0839;
+const C_IMPRINT: u16 = 0x0854;
 const C_RTL: u16 = 0x085A;
 const C_BOLD_BI: u16 = 0x085C;
 const C_ITALIC_BI: u16 = 0x085D;
@@ -219,9 +222,20 @@ pub(crate) fn brc_full(b: &[u8; 8]) -> Border {
     Border { style: brc_style(kind), width: brc_width(kind, width), color, space: f32::from(tail & 0x1F) }
 }
 
+/// Whether a border operand of either form says that its box casts a shadow (`fShadow`);
+/// nothing for a side with no border.
+pub(crate) fn brc_shadow(op: &[u8]) -> Option<bool> {
+    let (kind, tail) = match op {
+        [_, kind, _, tail] => (*kind, *tail),
+        [8, _, _, _, _, _, kind, tail, ..] => (*kind, *tail),
+        _ => return None,
+    };
+    (!matches!(kind, 0 | 0xFF)).then_some(tail & 0x20 != 0)
+}
+
 /// Put a decoded border on the side its sprm names (`between` = the border between this
 /// paragraph and the next).
-fn set_border(p: &mut ParaProps, op: u16, b: Border) {
+fn set_border(p: &mut ParaProps, op: u16, b: Border, shadow: Option<bool>) {
     let borders = p.borders.get_or_insert_with(Borders::default);
     let slot = match op {
         P_BRC_TOP80 | P_BRC_TOP => &mut borders.top,
@@ -231,6 +245,7 @@ fn set_border(p: &mut ParaProps, op: u16, b: Border) {
         _ => &mut borders.between,
     };
     *slot = Some(b);
+    p.box_shadow = shadow.or(p.box_shadow);
 }
 
 fn u16_of(p: &Prl) -> Option<u16> {
@@ -359,6 +374,9 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
             }
         }
         C_EMBOSS => set(&mut p.emboss, sprm::toggle(prl), base.emboss.unwrap_or(false)),
+        C_OUTLINE => set(&mut p.outline, sprm::toggle(prl), base.outline.unwrap_or(false)),
+        C_SHADOW => set(&mut p.shadow, sprm::toggle(prl), base.shadow.unwrap_or(false)),
+        C_IMPRINT => set(&mut p.engrave, sprm::toggle(prl), base.engrave.unwrap_or(false)),
         C_BOLD_BI => set(&mut p.bold_cs, sprm::toggle(prl), base.bold_cs.unwrap_or(false)),
         C_ITALIC_BI => set(&mut p.italic_cs, sprm::toggle(prl), base.italic_cs.unwrap_or(false)),
         C_NO_PROOF => p.no_proof = flag(prl).or(p.no_proof),
@@ -669,6 +687,11 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
         P_BEFORE_AUTO => p.space_before_auto = flag(prl).or(p.space_before_auto),
         P_AFTER_AUTO => p.space_after_auto = flag(prl).or(p.space_after_auto),
         P_CONTEXTUAL_SPACING => p.contextual_spacing = flag(prl).or(p.contextual_spacing),
+        P_TEXT_ALIGN => {
+            if let Some(a) = u16_of(prl).and_then(|i| TEXT_ALIGN.get(usize::from(i))) {
+                p.text_alignment = Some(*a);
+            }
+        }
         P_NO_LINE_NUMB => p.suppress_line_numbers = flag(prl).or(p.suppress_line_numbers),
         P_NO_AUTO_HYPH => p.suppress_hyphens = flag(prl).or(p.suppress_hyphens),
         P_BIDI => p.bidi = flag(prl).or(p.bidi),
@@ -683,12 +706,12 @@ pub(crate) fn apply_para(p: &mut ParaProps, prl: &Prl) {
         }
         P_BRC_TOP80 | P_BRC_LEFT80 | P_BRC_BOTTOM80 | P_BRC_RIGHT80 | P_BRC_BETWEEN80 => {
             if let Some(b) = brc80(prl.operand) {
-                set_border(p, prl.op, b);
+                set_border(p, prl.op, b, brc_shadow(prl.operand));
             }
         }
         P_BRC_TOP | P_BRC_LEFT | P_BRC_BOTTOM | P_BRC_RIGHT | P_BRC_BETWEEN => {
             if let Some(b) = brc(prl.operand) {
-                set_border(p, prl.op, b);
+                set_border(p, prl.op, b, brc_shadow(prl.operand));
             }
         }
         _ => {}
@@ -855,6 +878,10 @@ fn apply_chain(chr: &mut CharProps, grpprl: &[u8], fonts: &[String]) {
 }
 
 pub(crate) const P_ILVL: u16 = 0x260A;
+/// `sprmPWAlignFont`: where the letters of a line stand, in the order of its values.
+pub(crate) const P_TEXT_ALIGN: u16 = 0x4439;
+pub(crate) const TEXT_ALIGN: [TextAlignment; 5] =
+    [TextAlignment::Top, TextAlignment::Center, TextAlignment::Baseline, TextAlignment::Bottom, TextAlignment::Auto];
 pub(crate) const P_ILFO: u16 = 0x460B;
 
 /// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the

@@ -341,6 +341,8 @@ pub(crate) struct Props {
     pub(crate) text_flow: u32,
     /// `fFitShapeToText`: the shape is as tall as its text.
     pub(crate) fit_text: bool,
+    /// `WrapText` ([MS-ODRAW] §2.3.21.5) is `msowrapNone`.
+    pub(crate) no_wrap: bool,
     /// `lineDashing` (MSOLINEDASHING).
     pub(crate) dash: u32,
     /// The arrowhead at a line's start and end (MSOLINEEND), and their widths and lengths
@@ -557,6 +559,7 @@ impl Props {
             match pid {
                 0x0004 => self.rot = fixed(op),
                 0x0081..=0x0084 => self.text_inset[(pid - 0x0081) as usize] = Some(op),
+                0x0085 => self.no_wrap = op == 2,
                 0x0087 => self.text_anchor = op,
                 0x0088 => self.text_flow = op,
                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
