@@ -35,7 +35,10 @@ pub(super) fn refresh_sidebar_title(ui: &Ui) {
     } else if ui.sidebar_pages.visible_child_name().as_deref() == Some("search") {
         wordcraft_gnome::t!("Search")
     } else {
-        if ui.navigation_pages.visible_child_name().as_deref() == Some("review") {
+        if matches!(
+            ui.navigation_pages.visible_child_name().as_deref(),
+            Some("review" | "assistant")
+        ) {
             wordcraft_gnome::t!("Review")
         } else {
             wordcraft_gnome::t!("Navigation")
@@ -1204,7 +1207,7 @@ pub(super) fn install_navigation_switching(ui: &Rc<Ui>) {
                     ui.navigation_selector.set_visible(true);
                     ui.navigation_button.set_active(true);
                 }
-                Some("review") => {
+                Some("review" | "assistant") => {
                     ui.navigation_selector.set_visible(false);
                 }
                 _ => {}

@@ -13,7 +13,12 @@ fn session(text: &str) -> Session {
 fn select(s: &mut Session, block: usize, words: &str) {
     let text = s.doc.para_at(&Pos::body(block, 0)).unwrap().text.clone();
     let at = text.find(words).unwrap();
-    selection::select_range(s, &Pos::body(block, at), &Pos::body(block, at + words.len())).unwrap();
+    selection::select_range(
+        s,
+        &Pos::body(block, at),
+        &Pos::body(block, at + words.len()),
+    )
+    .unwrap();
 }
 fn replace(n: usize, text: &str) -> Edit {
     Edit::Replace(n, text.into())
@@ -32,20 +37,33 @@ fn a_proposal_is_seen_accepted_rejected_and_undone_in_one_step() {
                 .unwrap();
             let before = s.doc.clone();
             let passage = document(&s);
-            assert_eq!(passage.numbered(), "[1] The pond is very big.\n[2] Bring gloves.\n");
+            assert_eq!(
+                passage.numbered(),
+                "[1] The pond is very big.\n[2] Bring gloves.\n"
+            );
             let edits = [
                 replace(1, "The pond is quite large."),
                 replace(2, "Bring gloves and boots."),
             ];
             let p = propose(&mut s, &passage, &edits).unwrap();
-            assert_eq!(last(&s), "The pond is quite large.\nBring gloves and boots.");
+            assert_eq!(
+                last(&s),
+                "The pond is quite large.\nBring gloves and boots."
+            );
             assert_eq!(p.text, last(&s));
+            assert!(s.sel.is_collapsed());
             let list = review::changes(&mut s).unwrap();
             assert_eq!(list.len(), 2);
             assert!(list.iter().all(|c| c.author == author()));
-            assert_eq!(list[0].replacement().unwrap(), ("very big".into(), "quite large".into()));
+            assert_eq!(
+                list[0].replacement().unwrap(),
+                ("very big".into(), "quite large".into())
+            );
             assert_eq!(list[1].text, " and boots");
-            assert_eq!((s.author.as_str(), s.doc.settings.track_changes), ("Ana", tracking));
+            assert_eq!(
+                (s.author.as_str(), s.doc.settings.track_changes),
+                ("Ana", tracking)
+            );
             // It has not been answered: the assistant still reads the text without it.
             assert_eq!(document(&s).numbered(), passage.numbered());
             assert!(p.is_pending(&mut s));
@@ -78,20 +96,26 @@ fn formatting_comments_and_notes_survive() {
     select(&mut s, 0, "ducks");
     annotations::add_comment(&mut s, "How many?").unwrap();
     selection::set_caret(&mut s, &Pos::body(0, 12), false).unwrap();
-    s.run("references.footnote", &json!({}))
-        .unwrap();
+    s.run("references.footnote", &json!({})).unwrap();
     let passage = document(&s);
     let numbered = passage.numbered();
     assert_eq!(numbered, "[1] The old pond⟦1⟧ is home to many ducks.\n");
     // Losing the note is refused and leaves everything as it was.
     let before = s.doc.clone();
-    let lost = propose(&mut s, &passage, &[replace(1, "The pond is home to ducks.")]);
+    let lost = propose(
+        &mut s,
+        &passage,
+        &[replace(1, "The pond is home to ducks.")],
+    );
     assert!(lost.unwrap_err().contains("⟦1⟧"));
     assert_eq!(s.doc, before);
     let p = propose(
         &mut s,
         &passage,
-        &[replace(1, "The quiet pond⟦1⟧ is home to forty happy ducks.")],
+        &[replace(
+            1,
+            "The quiet pond⟦1⟧ is home to forty happy ducks.",
+        )],
     )
     .unwrap();
     p.resolve(&mut s, true).unwrap();
@@ -102,7 +126,11 @@ fn formatting_comments_and_notes_survive() {
         .map(|(r, _)| &para.text[r])
         .collect();
     assert_eq!(bold.replace('\u{FFFC}', ""), "quiet pond");
-    assert!(para.objects.iter().any(|o| matches!(o, InlineObject::NoteRef { .. })));
+    assert!(
+        para.objects
+            .iter()
+            .any(|o| matches!(o, InlineObject::NoteRef { .. }))
+    );
     assert_eq!(annotations::comments(&s).len(), 1);
     let id = annotations::comments(&s)[0].id;
     annotations::goto_comment(&mut s, id).unwrap();
@@ -155,14 +183,18 @@ fn a_second_proposal_takes_the_place_of_the_first() {
     second.resolve(&mut s, false).unwrap();
     assert!(third.is_pending(&mut s));
     third.resolve(&mut s, true).unwrap();
-    assert_eq!(s.doc.plain_text(StoryRef::Body), "The pond is big.\nThe end.");
+    assert_eq!(
+        s.doc.plain_text(StoryRef::Body),
+        "The pond is big.\nThe end."
+    );
 }
 
 #[test]
 fn other_people_keep_their_changes() {
     let mut s = session("The pond is big.");
     s.author = "Ana".into();
-    s.run("review.trackChanges", &json!({"value": true})).unwrap();
+    s.run("review.trackChanges", &json!({"value": true}))
+        .unwrap();
     select(&mut s, 0, "big");
     s.run("text.insert", &json!({"text": "deep"})).unwrap();
     let passage = document(&s);
@@ -180,9 +212,13 @@ fn the_passage_is_found_after_writing_above_it() {
     let mut s = session("Title\nThe pond is big.\nEnd.");
     select(&mut s, 1, "pond");
     let passage = assistant::selection(&s).unwrap();
-    assert_eq!((passage.numbered().as_str(), passage.title().as_str()), ("[1] The pond is big.\n", "pond"));
+    assert_eq!(
+        (passage.numbered().as_str(), passage.title().as_str()),
+        ("[1] The pond is big.\n", "pond")
+    );
     selection::set_caret(&mut s, &Pos::body(0, 0), false).unwrap();
-    s.run("text.insert", &json!({"text": "New\rOther\r"})).unwrap();
+    s.run("text.insert", &json!({"text": "New\rOther\r"}))
+        .unwrap();
     assert_eq!(passage.now(&s).numbered(), passage.numbered());
     propose(&mut s, &passage, &[replace(1, "The pond is small.")]).unwrap();
     assert!(last(&s).contains("The pond is small."));
@@ -192,7 +228,11 @@ fn the_passage_is_found_after_writing_above_it() {
     let passage = document(&s);
     select(&mut s, 0, "New");
     s.run("text.insert", &json!({"text": "Newest"})).unwrap();
-    assert!(propose(&mut s, &passage, &[replace(1, "x")]).unwrap_err().contains("changed"));
+    assert!(
+        propose(&mut s, &passage, &[replace(1, "x")])
+            .unwrap_err()
+            .contains("changed")
+    );
 }
 
 #[test]
@@ -200,7 +240,13 @@ fn nothing_changes_when_it_cannot() {
     let mut s = session("One.");
     let passage = document(&s);
     let before = s.doc.clone();
-    for edits in [vec![], vec![replace(1, "One.")], vec![replace(0, "x")], vec![replace(2, "x")], vec![replace(1, "a"), replace(1, "b")]] {
+    for edits in [
+        vec![],
+        vec![replace(1, "One.")],
+        vec![replace(0, "x")],
+        vec![replace(2, "x")],
+        vec![replace(1, "a"), replace(1, "b")],
+    ] {
         assert!(propose(&mut s, &passage, &edits).is_err());
     }
     s.doc.settings.protection = Some("readOnly".into());
@@ -212,17 +258,84 @@ fn nothing_changes_when_it_cannot() {
 #[test]
 fn tables_and_files_keep_the_proposal() {
     let mut s = session("Before");
-    s.run("insert.table", &json!({"rows": 1, "cols": 2})).unwrap();
+    s.run("insert.table", &json!({"rows": 1, "cols": 2}))
+        .unwrap();
     s.run("text.insert", &json!({"text": "big pond"})).unwrap();
     let passage = document(&s);
-    let n = passage.numbered().lines().position(|l| l.ends_with("big pond")).unwrap() + 1;
+    let n = passage
+        .numbered()
+        .lines()
+        .position(|l| l.ends_with("big pond"))
+        .unwrap()
+        + 1;
     propose(&mut s, &passage, &[replace(n, "small \"pond\"")]).unwrap();
     assert!(last(&s).contains("small \"pond\""));
     let path = std::env::temp_dir().join(format!("leaf-assistant-{}.docx", std::process::id()));
     saving::save(&mut s, &path).unwrap();
     let mut copy = wordcraft_gnome::open_document(&path).unwrap();
     std::fs::remove_file(path).unwrap();
-    assert!(review::changes(&mut copy).unwrap().iter().all(|c| c.author == author()));
+    assert!(
+        review::changes(&mut copy)
+            .unwrap()
+            .iter()
+            .all(|c| c.author == author())
+    );
     review::resolve_all(&mut copy, true).unwrap();
-    assert!(copy.doc.plain_text(StoryRef::Body).contains("small \"pond\""));
+    assert!(
+        copy.doc
+            .plain_text(StoryRef::Body)
+            .contains("small \"pond\"")
+    );
+}
+
+#[test]
+fn the_caret_stays_where_the_person_writes() {
+    let mut s = session("One two three.\nFour five six.");
+    let passage = document(&s);
+    // In the middle of a changed paragraph, and in one after a new one.
+    for (block, before, edits) in [
+        (0, "three", vec![replace(1, "Zero one and two three.")]),
+        (
+            1,
+            "five",
+            vec![Edit::After(1, "New.".into()), replace(1, "One.")],
+        ),
+    ] {
+        let at = s
+            .doc
+            .para_at(&Pos::body(block, 0))
+            .unwrap()
+            .text
+            .find(before)
+            .unwrap();
+        selection::set_caret(&mut s, &Pos::body(block, at), false).unwrap();
+        propose(&mut s, &passage, &edits).unwrap();
+        let text = &s.doc.para_at(&s.sel.focus).unwrap().text;
+        assert!(text[s.sel.focus.off..].starts_with(before), "{text}");
+        s.run("edit.undo", &json!({})).unwrap();
+    }
+    // A selection elsewhere is kept, and one over the changes makes way.
+    select(&mut s, 1, "five");
+    propose(&mut s, &passage, &[replace(1, "One two.")]).unwrap();
+    assert_eq!(s.selected_text(), "five");
+    propose(&mut s, &passage, &[replace(2, "Four seven six.")]).unwrap();
+    assert!(s.sel.is_collapsed());
+}
+
+#[test]
+fn the_card_shows_only_the_sentences_that_change() {
+    let mut s = session("The pond is old. We clean it on Saturdays. Bring gloves.");
+    let passage = document(&s);
+    let text = |s: &mut Session, new: &str| propose(s, &passage, &[replace(1, new)]).unwrap().text;
+    assert_eq!(
+        text(
+            &mut s,
+            "The pond is old. We clean it on Sundays at ten. Bring gloves."
+        ),
+        "We clean it on Sundays at ten."
+    );
+    assert_eq!(
+        text(&mut s, "The pond is old. Bring gloves."),
+        "Bring gloves."
+    );
 }

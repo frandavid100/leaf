@@ -16,6 +16,7 @@
 //! | `alpha31` | Incremental pending formatting, headers |
 //! | `alpha42` | Start view controls, search field, sidebar preference, tab breakpoints, document menu, closing with unsaved work |
 //! | `alpha43` | Image alt text, crop and decorative flag, picture placement, language search, list templates and start numbers, Redo history, table tool control
+//! | `assistant` | The optional assistant, with a simulated service: ask, accept, undo, reject, turn off |
 //! | `cells265` | Borders on selected cells or the whole table (#265), whole-table cell margins (#268) |
 //! | `dictionaries84` | Hunspell dictionary folder chooser, live refresh, persistent access (issue #84) |
 //! | `everyday47` | A file opens in one tab, recent documents, window title, word count, word and page break keys |
@@ -236,6 +237,8 @@ pub(super) use dialog_checks::*;
 pub(super) mod alpha42_checks;
 #[path = "alpha43.rs"]
 pub(super) mod alpha43_checks;
+#[path = "assistant.rs"]
+pub(super) mod assistant_checks;
 #[path = "capture_ready.rs"]
 pub(super) mod capture_ready;
 #[path = "cells265.rs"]

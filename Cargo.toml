@@ -10,7 +10,7 @@ description = "Interfaz GTK4/libadwaita experimental para el motor independiente
 
 [features]
 default = []
-gui = ["dep:gtk", "dep:adw"]
+gui = ["dep:gtk", "dep:adw", "dep:posy-ui"]
 
 [[bin]]
 name = "wordcraft-gnome"
@@ -42,6 +42,8 @@ ureq = "3.5"
 # Already used and locked by WordCraft; reuse UAX #29 boundaries for AT-SPI.
 unicode-segmentation = "1.13"
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"], optional = true }
+# The optional assistant: its conversation, its settings and the connection to the service.
+posy-ui = { git = "https://github.com/frandavid100/posy-ui", rev = "31ed6b4b036a843f40d4d4d7d26e9f8293c298d9", features = ["ai"], optional = true }
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional = true }
 
 

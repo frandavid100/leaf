@@ -309,6 +309,13 @@ pub fn set_user_name(name: &str) -> Result<(), String> {
     }
     update("user_name", serde_json::json!(name.trim()))
 }
+/// The service of the optional assistant, without its key, or `None` when it is off.
+pub fn assistant() -> Option<String> {
+    read()["assistant"].as_str().map(str::to_string)
+}
+pub fn set_assistant(saved: Option<&str>) -> Result<(), String> {
+    update("assistant", serde_json::json!(saved))
+}
 /// 0 follows the system, 1 light, 2 dark.
 pub fn theme() -> u32 {
     read()["theme"].as_u64().filter(|n| *n <= 2).unwrap_or(0) as u32

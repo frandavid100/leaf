@@ -5044,3 +5044,51 @@ msgstr "Password Protected"
 
 msgid "Check for Updates…"
 msgstr "Check for Updates…"
+
+msgid "Assistant"
+msgstr "Assistant"
+
+msgid "Assistant Suggestion"
+msgstr "Assistant Suggestion"
+
+msgid "AI Assistant…"
+msgstr "AI Assistant…"
+
+msgid "Ask About the Selection"
+msgstr "Ask About the Selection"
+
+msgid "Ask About the Document"
+msgstr "Ask About the Document"
+
+msgid "Ask or Request Changes"
+msgstr "Ask or Request Changes"
+
+msgid "“{text}”"
+msgstr "“{text}”"
+
+msgid "Page {number}"
+msgstr "Page {number}"
+
+msgid "Back to Review"
+msgstr "Back to Review"
+
+msgid "Go to the Text"
+msgstr "Go to the Text"
+
+msgid "Conversation Options"
+msgstr "Conversation Options"
+
+msgid "Delete Conversation"
+msgstr "Delete Conversation"
+
+msgid "Open Conversation"
+msgstr "Open Conversation"
+
+msgid "Text Removed"
+msgstr "Text Removed"
+
+msgid "Text Added"
+msgstr "Text Added"
+
+msgid "Text Changed"
+msgstr "Text Changed"

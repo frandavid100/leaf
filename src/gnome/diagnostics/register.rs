@@ -112,6 +112,9 @@ pub(in crate::gnome) fn install_diagnostics(
     if requested("--review67-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, review67_checks::run);
     }
+    if requested("--assistant-ui-test") && host.tabs.n_pages() == 1 {
+        runner.window(800, assistant_checks::run);
+    }
     if requested("--versions48-ui-test") && host.tabs.n_pages() == 1 {
         runner.window(800, versions48_checks::run);
     }

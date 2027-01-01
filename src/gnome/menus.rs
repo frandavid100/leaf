@@ -349,6 +349,9 @@ pub(super) fn setup_main_actions(host: &Rc<Workspace>, app: &Application) {
     window_action(host, "preferences", |h| {
         show_preferences(&h.window);
     });
+    window_action(host, "assistant-settings", |h| {
+        assistant::show_settings(&h.window);
+    });
     window_action(host, "shortcuts", |h| show_keyboard_shortcuts(&h.window));
     window_action(host, "help", |h| show_editor_help(&h.window));
     window_action(host, "about", |h| {
@@ -464,6 +467,12 @@ pub(super) fn install_main_menu(button: &gtk::MenuButton) {
         wordcraft_gnome::t!("Preferences"),
         "preferences",
         Some("<Control>comma"),
+    );
+    menu_item(
+        &help,
+        wordcraft_gnome::t!("AI Assistant…"),
+        "assistant-settings",
+        None,
     );
     menu_item(
         &help,

@@ -549,6 +549,7 @@ pub(super) fn build_tab(
         annotations: RefCell::new(None),
         elements: RefCell::new(None),
         review: RefCell::new(None),
+        assistant: RefCell::new(None),
         annotation_dialog: RefCell::new(None),
         link_dialog: RefCell::new(None),
         dictionary_tools: RefCell::new(None),
@@ -661,6 +662,7 @@ pub(super) fn build_tab(
         .replace(Some(install_spelling(&ui, &annotations_toggle)));
     ui.review
         .replace(Some(install_review(&ui, &annotations_toggle)));
+    assistant::install(&ui);
     let search_panel = install_search_panel(&ui, &search_toggle, &compact_search);
     ui.search.replace(Some(search_panel.clone()));
     style_menu.set_widget_name("style-menu");

@@ -67,6 +67,7 @@ use annotation_dialog::*;
 mod annotations;
 use annotations::*;
 mod appearance;
+mod assistant;
 use appearance::*;
 mod canvas;
 use canvas::*;

@@ -5025,3 +5025,51 @@ msgstr "Protegido con contraseña"
 
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
+
+msgid "Assistant"
+msgstr "Asistente"
+
+msgid "Assistant Suggestion"
+msgstr "Sugerencia del asistente"
+
+msgid "AI Assistant…"
+msgstr "Asistente de IA…"
+
+msgid "Ask About the Selection"
+msgstr "Pregunta por la selección"
+
+msgid "Ask About the Document"
+msgstr "Pregunta por el documento"
+
+msgid "Ask or Request Changes"
+msgstr "Pregunta o pide cambios"
+
+msgid "“{text}”"
+msgstr "«{text}»"
+
+msgid "Page {number}"
+msgstr "Página {number}"
+
+msgid "Back to Review"
+msgstr "Volver a Revisión"
+
+msgid "Go to the Text"
+msgstr "Ir al texto"
+
+msgid "Conversation Options"
+msgstr "Opciones de la conversación"
+
+msgid "Delete Conversation"
+msgstr "Eliminar la conversación"
+
+msgid "Open Conversation"
+msgstr "Abrir la conversación"
+
+msgid "Text Removed"
+msgstr "Texto eliminado"
+
+msgid "Text Added"
+msgstr "Texto añadido"
+
+msgid "Text Changed"
+msgstr "Texto cambiado"

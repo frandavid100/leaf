@@ -90,7 +90,18 @@ impl Passage {
     }
     /// The first words, to name the conversation.
     pub fn title(&self) -> String {
-        self.selected.split_whitespace().collect::<Vec<_>>().join(" ")
+        self.selected
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    /// Where it starts.
+    pub fn start(&self) -> Pos {
+        Pos {
+            story: self.story,
+            path: self.lines.first().map_or(Path::top(0), |l| l.path.clone()),
+            off: 0,
+        }
     }
     /// Select it in the document.
     pub fn select(&self, s: &mut Session) -> Result<(), String> {
@@ -170,7 +181,7 @@ pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Pro
     wanted.sort_by_key(|(n, edit)| (*n, matches!(edit, Edit::After(..))));
     let signature = format!("{}\u{2060}{}", author(), s.doc.revisions.len());
     let (name, tracking) = (s.author.clone(), s.doc.settings.track_changes);
-    let selection = s.sel.clone();
+    let places = [place(s, &s.sel.anchor), place(s, &s.sel.focus)];
     let result = atomic(s, crate::t!("Assistant Suggestion"), |s| {
         for (n, _) in wanted.iter().rev() {
             let path = find(s, passage, *n)?;
@@ -211,8 +222,7 @@ pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Pro
     });
     s.author = name;
     let revisions = result?;
-    s.sel = selection;
-    s.clamp_selection();
+    restore_selection(s, places);
     let new: Vec<String> = wanted
         .iter()
         .map(|(_, edit)| match edit {
@@ -224,7 +234,14 @@ pub fn propose(s: &mut Session, passage: &Passage, edits: &[Edit]) -> Result<Pro
     let text = if removes {
         wanted.iter().map(|(n, _)| old(n)).collect::<Vec<_>>()
     } else {
-        new.iter().filter(|t| !t.is_empty()).cloned().collect()
+        wanted
+            .iter()
+            .filter_map(|(n, edit)| match edit {
+                Edit::Replace(_, text) if text.is_empty() => None,
+                Edit::Replace(_, text) => Some(excerpt(&old(n), text)),
+                Edit::After(_, text) => Some(text.clone()),
+            })
+            .collect()
     };
     Ok(Proposed {
         revisions,
@@ -246,9 +263,11 @@ impl Proposed {
             .enumerate()
             .filter(|(_, c)| {
                 c.revision.is_some_and(|rev| {
-                    self.revisions
-                        .iter()
-                        .any(|(i, made)| *i == rev && is_own(s, Some(rev)) && s.doc.revisions[rev as usize].instant() == made)
+                    self.revisions.iter().any(|(i, made)| {
+                        *i == rev
+                            && is_own(s, Some(rev))
+                            && s.doc.revisions[rev as usize].instant() == made
+                    })
                 })
             })
             .map(|(i, c)| (i, c.start, c.end))
@@ -297,6 +316,114 @@ impl Proposed {
     }
 }
 
+/// The sentences of `new` that are not as they were.
+fn excerpt(old: &str, new: &str) -> String {
+    let same = |a: &mut dyn Iterator<Item = char>, b: &mut dyn Iterator<Item = char>| -> usize {
+        a.zip(b)
+            .take_while(|(a, b)| a == b)
+            .map(|(a, _)| a.len_utf8())
+            .sum()
+    };
+    let before = same(&mut old.chars(), &mut new.chars());
+    let after = same(&mut old.chars().rev(), &mut new.chars().rev());
+    let to = new.len().saturating_sub(after).max(before);
+    let text: String = new
+        .split_sentence_bound_indices()
+        .filter(|(at, t)| at + t.len() > before && *at < to.max(before + 1))
+        .map(|(_, t)| t)
+        .collect();
+    if text.trim().is_empty() {
+        new.into()
+    } else {
+        text.trim().into()
+    }
+}
+
+/// Where the caret or an end of the selection is, without counting the assistant's changes.
+struct Place {
+    at: Pos,
+    line: Option<Line>,
+    off: usize,
+}
+fn place(s: &Session, at: &Pos) -> Place {
+    let text = s.doc.para_at(at).map(|p| (shown(s, p), p.len()));
+    let line = text.as_ref().map(|((text, _), _)| Line {
+        path: at.path.clone(),
+        text: text.clone(),
+    });
+    let off = text.map_or(0, |((text, pieces), _)| {
+        pieces
+            .iter()
+            .find(|q| at.off < q.place.end)
+            .map_or(text.len(), |q| {
+                let inside = at.off.saturating_sub(q.place.start);
+                q.shown.start + if q.solid { 0 } else { inside }
+            })
+    });
+    Place {
+        at: at.clone(),
+        line,
+        off,
+    }
+}
+/// The caret stays where the person was writing. A selection over the changes would hide them,
+/// so it leaves the caret at its start.
+fn restore_selection(s: &mut Session, places: [Place; 2]) {
+    let find = |place: &Place| -> Pos {
+        let Some(line) = &place.line else {
+            return place.at.clone();
+        };
+        let all = lines(s, place.at.story);
+        let Some(line) = locate(&all, line).map(|i| &all[i]) else {
+            return place.at.clone();
+        };
+        let Some(p) = s.doc.para(place.at.story, &line.path) else {
+            return place.at.clone();
+        };
+        let (_, pieces) = shown(s, p);
+        // At the end of a paragraph, before a new one that is not accepted yet.
+        let off = pieces
+            .iter()
+            .find(|q| place.off < q.shown.end)
+            .map(|q| {
+                let inside = place.off - q.shown.start;
+                q.place.start + if q.solid { 0 } else { inside }
+            })
+            .or_else(|| pieces.last().map(|q| q.place.end))
+            .unwrap_or(0);
+        Pos {
+            path: line.path.clone(),
+            off,
+            ..place.at.clone()
+        }
+    };
+    let (anchor, focus) = (find(&places[0]), find(&places[1]));
+    let (start, end) = if anchor <= focus {
+        (&anchor, &focus)
+    } else {
+        (&focus, &anchor)
+    };
+    let covers = start != end
+        && s.doc.paths_between(start, end).iter().any(|path| {
+            s.doc.para(start.story, path).is_some_and(|p| {
+                is_own(s, p.mark.ins)
+                    || p.runs
+                        .iter()
+                        .any(|r| is_own(s, r.props.ins) || is_own(s, r.props.del))
+            })
+        });
+    s.sel = if covers {
+        wordcraft_engine::Selection::caret(start.clone())
+    } else {
+        wordcraft_engine::Selection {
+            anchor,
+            focus,
+            ..s.sel.clone()
+        }
+    };
+    s.clamp_selection();
+}
+
 struct Tracked {
     start: Pos,
     end: Pos,
@@ -330,7 +457,11 @@ fn tracked(s: &mut Session) -> Result<Vec<Tracked>, String> {
         .collect()
 }
 fn resolve(s: &mut Session, change: usize, accept: bool) -> Result<(), String> {
-    let command = if accept { "review.accept" } else { "review.reject" };
+    let command = if accept {
+        "review.accept"
+    } else {
+        "review.reject"
+    };
     run(s, command, json!({ "change": change })).map(|_| ())
 }
 
@@ -608,9 +739,8 @@ fn differences(
 
 /// The longest list of words that both have, in order. What is not text always matches.
 fn common(old: &[&str], new: &[&str]) -> Vec<(usize, usize)> {
-    let solid = |list: &[&str]| -> Vec<usize> {
-        (0..list.len()).filter(|i| is_solid(list[*i])).collect()
-    };
+    let solid =
+        |list: &[&str]| -> Vec<usize> { (0..list.len()).filter(|i| is_solid(list[*i])).collect() };
     let mut out = Vec::new();
     let (mut i, mut j) = (0, 0);
     let stops = solid(old).into_iter().zip(solid(new)).map(|p| (p, true));

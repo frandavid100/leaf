@@ -50,6 +50,7 @@ pub(super) fn release_document(ui: &Rc<Ui>) {
     if let Some(dialog) = dialog {
         dialog.close();
     }
+    assistant::close(ui);
     ui.annotations.borrow_mut().take();
     if let Some(source) = ui.derived_source.borrow_mut().take() {
         source.remove();

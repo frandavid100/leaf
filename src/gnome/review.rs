@@ -173,9 +173,18 @@ impl ReviewPanel {
                     })
                     .unwrap_or_else(|| Pos::body(0, 0));
                 rows.push((pos, ReviewKind::Comment, w));
-            } else if !name.starts_with("review-correction-") && !name.starts_with("review-change-")
+            } else if !name.starts_with("review-correction-")
+                && !name.starts_with("review-change-")
+                && !name.starts_with("assistant-talk-")
             {
                 self.content.remove(&w);
+            }
+        }
+        if self.includes(ReviewKind::Comment)
+            && let Some(assistant) = ui.assistant.borrow().as_ref()
+        {
+            for (pos, card) in assistant.cards() {
+                rows.push((pos, ReviewKind::Comment, card));
             }
         }
         if self.includes(ReviewKind::Correction) {
@@ -221,7 +230,8 @@ impl ReviewPanel {
         while let Some(w) = child {
             child = w.next_sibling();
             if (w.widget_name().starts_with("review-correction-")
-                || w.widget_name().starts_with("review-change-"))
+                || w.widget_name().starts_with("review-change-")
+                || w.widget_name().starts_with("assistant-talk-"))
                 && !rows.iter().any(|(_, _, card)| card == &w)
             {
                 if control_has_focus(&w) {
@@ -492,7 +502,8 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
     status.set_margin_start(8);
     status.set_margin_end(8);
     body.append(&status);
-    let all = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    // One under the other: side by side they made the sidebar wider when a change appeared.
+    let all = gtk::Box::new(gtk::Orientation::Vertical, 6);
     all.set_widget_name("review-all-changes");
     all.set_homogeneous(true);
     all.set_margin_start(8);

@@ -175,6 +175,7 @@ fn refresh_content(ui: &Rc<Ui>, history: bool) {
     if let Some(s) = ui.annotations.borrow().as_ref() {
         s.schedule();
     }
+    assistant::content_changed(ui);
     if let Some(s) = ui.spelling.borrow().as_ref() {
         s.invalidate();
     }

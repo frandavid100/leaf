@@ -94,6 +94,7 @@ pub(super) struct Ui {
     pub(super) annotations: RefCell<Option<Rc<AnnotationPanel>>>,
     pub(super) elements: RefCell<Option<Rc<ElementsPanel>>>,
     pub(super) review: RefCell<Option<Rc<ReviewPanel>>>,
+    pub(super) assistant: RefCell<Option<Rc<assistant::AssistantPanel>>>,
     pub(super) annotation_dialog: RefCell<Option<adw::Dialog>>,
     pub(super) link_dialog: RefCell<Option<adw::Dialog>>,
     pub(super) dictionary_tools: RefCell<Option<Rc<DictionaryTools>>>,

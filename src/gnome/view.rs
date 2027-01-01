@@ -730,6 +730,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
     if let Some(s) = ui.annotations.borrow().as_ref() {
         s.schedule();
     }
+    assistant::content_changed(ui);
     clear_canvas(&ui.document_box);
     clear_box(&ui.thumbnails_box);
 
