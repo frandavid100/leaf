@@ -358,3 +358,10 @@ change the document is kept now: where page borders are measured from and the pa
 the text shown over links (259), shadows of boxes (about 45) and text boxes that don't wrap (16). Still not
 kept: diagonal borders of cells (2 documents use them), and patterns of shading, saved as the plain colour
 they look like (about 135).
+
+## Styles and turned drawings of DOC files, 1/1/2027
+
+The 10,000 files again, after the fixes of that morning: nothing new is lost, and the DOC files that change
+something when saved and opened again go from 201 to 70, 53 of them only an empty field written more simply.
+The styles of Word keep their own names (137 files lost them), and the pieces of a group turned on their side,
+text in shapes turned or upside down, and numbers after the end of a section are where Word puts them.

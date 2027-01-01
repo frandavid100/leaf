@@ -723,6 +723,9 @@ impl Reader<'_> {
             part.body.inset = (inset != craft_wordmodel::TEXT_BOX_INSET).then_some(inset);
             part.body.auto_fit = bp.child("a:spAutoFit").is_some();
             part.body.no_wrap = bp.attr("wrap") == Some("none");
+            // Word says it of every shape of an older file: kept where there is a turn to ignore.
+            let turned = float.rot != 0.0 || float.flip_h || float.flip_v;
+            part.body.upright = turned && bp.attr("upright").is_some_and(|v| matches!(v.trim(), "1" | "true"));
         }
         // The shape style's text colour (`a:fontRef`, often `lt1`: white on the accent fill).
         if let Some(id) = story

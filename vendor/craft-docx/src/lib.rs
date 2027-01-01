@@ -96,6 +96,21 @@ pub fn package_title<R: std::io::Read>(package: R, max_part: u64) -> Option<Stri
     (!title.is_empty()).then(|| title.to_string())
 }
 
+/// Whether the text of a shape turns with it, as the DrawingML Word 2010 and later keep beside an
+/// older form of the shape says (VML's `o:gfxdata`, a `.doc`'s `metroBlob`: a package whose
+/// `drs/e2oDoc.xml` is the drawing). Without it, and where it says `upright`, the text stays
+/// upright, as in the Word versions those forms come from.
+pub fn turns_its_text(package: &[u8]) -> bool {
+    const MAX_DRAWING: u64 = 4 << 20;
+    fn body(e: &xml::El, depth: usize) -> Option<&xml::El> {
+        e.els().find_map(|c| if c.local() == "bodyPr" { Some(c) } else if depth < 8 { body(c, depth + 1) } else { None })
+    }
+    let Ok(mut pkg) = craft_opc::LazyPackage::open(package, &package::LIMITS) else { return false };
+    let Ok(Some(xml)) = pkg.read_limited("drs/e2oDoc.xml", MAX_DRAWING) else { return false };
+    let Ok(root) = xml::parse(&xml) else { return false };
+    body(&root, 0).is_some_and(|b| !b.attr("upright").is_some_and(|v| matches!(v.trim(), "1" | "true")))
+}
+
 /// What [`DocxError::PasswordRequired`] says.
 pub const PASSWORD_REQUIRED: &str = "this document is protected with a password";
 /// What [`DocxError::WrongPassword`] says.
