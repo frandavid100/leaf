@@ -31,11 +31,13 @@ mod media;
 mod metadata;
 mod notes;
 mod officeart;
+mod ole;
 mod piece;
 mod rmark;
 mod sections;
 mod sprm;
 mod stsh;
+mod style_ids;
 mod table;
 mod unread;
 mod word6;
@@ -53,7 +55,7 @@ use craft_wordmodel::para::Paragraph;
 use craft_wordmodel::para::Run;
 use craft_wordmodel::props::CharProps;
 use craft_wordmodel::section::HeaderSet;
-use craft_wordmodel::styles::StyleSheet;
+use craft_wordmodel::styles::{StyleKind, StyleSheet};
 use craft_wordmodel::{Document, PartKind};
 
 use fkp::Bins;
@@ -376,7 +378,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     doc.styles = Arc::new(fmt::stylesheet(&raw_styles, &fonts, standard_fonts));
     doc.numbering = Arc::new(list::parse(&table, &fib, &fonts));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
-    let style_ids = fmt::style_ids(&raw_styles);
+    let style_ids = style_ids::ids(&raw_styles);
     let revs = rmark::Revisions::new(&table, &fib);
     let sects = sections::parse(&word, &table, &fib, &revs);
     let stories = sections::header_stories(&table, &fib);
@@ -400,6 +402,8 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     // emits those in its own range: a header's bookmarks lie in the header subdocument.
     let marks = notes::parse_bookmarks(&table, &fib);
 
+    let objects = ole::Objects::new(&comp, enc.is_some());
+
     let ctx = WalkCtx {
         word: &word,
         data: &data,
@@ -418,6 +422,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
         paragraphs: &paragraphs,
         work: &work,
         revs: &revs,
+        objects: &objects,
     };
 
     // Drawings: text box stories become parts first, then the floating shapes and pictures
@@ -558,10 +563,12 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
         comments: notes::comments(&table, &fib).saturating_sub(doc.comments.len()),
         ..pics.unread
     };
+    objects.finish(&mut doc, &pics.media);
     doc.media.extend(pics.media);
     doc.revisions = revs.take();
     doc.body = table::assemble(paras);
     doc.ensure_nonempty();
+    doc.unstyle_toc_links();
     work.log();
     Ok((doc, unread))
 }
@@ -584,13 +591,14 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     // The paragraph styles, built as for Word 97 files from their translated formatting.
     doc.styles = Arc::new(fmt::stylesheet(&content.styles, &content.fonts, stsh::StandardFonts::default()));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
-    let style_ids = fmt::style_ids(&content.styles);
+    let style_ids = style_ids::ids(&content.styles);
     // As for Word 97 files: the text read can't exceed twice the stream, nor `limits.max_chars`.
     let chars = CharBudget::new(word.len(), limits.max_chars);
     let work = Work::new(MAX_WORK);
     let paragraphs = ParaBudget::new(limits.max_paragraphs);
     let mut pics = media::Pictures::for_input(word.len());
     let revs = rmark::Revisions::none();
+    let objects = ole::Objects::new(comp, true);
     let ctx = WalkCtx {
         word,
         data: &[],
@@ -609,6 +617,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
         paragraphs: &paragraphs,
         work: &work,
         revs: &revs,
+        objects: &objects,
     };
     let paras = walk(&ctx, 0, fib.ccp_text, &mut pics);
     ctx.check_budgets()?;
@@ -773,6 +782,8 @@ struct WalkCtx<'a> {
     work: &'a Work,
     /// Tracked insertions and deletions met so far.
     revs: &'a rmark::Revisions,
+    /// The files, equations and controls behind some pictures.
+    objects: &'a ole::Objects<'a>,
 }
 
 impl WalkCtx<'_> {
@@ -1091,7 +1102,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
                 let mark_prm = ctx.pieces.piece_prm(cp);
                 let base = if inverts(chpx, mark_prm) { style_chars(ctx, istd) } else { None };
-                pb.mark = char_props_with_revs(chpx, mark_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+                pb.mark = run_props(ctx, chpx, mark_prm, base);
                 let done = std::mem::take(&mut pb);
                 out.push(ParaOut {
                     para: Box::new(Paragraph {
@@ -1116,7 +1127,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             f.hide_from = Some(f.depth);
                         }
                     }
-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new() }),
+                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new(), object: FieldObject::None }),
                 }
                 cp = cp.saturating_add(1);
                 continue;
@@ -1137,6 +1148,10 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                     Some(mut f) => {
                         if f.depth == 1 && f.sep.is_none() {
                             f.sep = Some(FieldResult::default());
+                            let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
+                            if let Some(id) = ole::id(ctx.chpx_bins.chpx(ctx.word, fc)) {
+                                f.object = if ctx.objects.lacks(id) { FieldObject::Absent } else { FieldObject::Waiting(id) };
+                            }
                         } else if f.hide_from == Some(f.depth) {
                             f.hide_from = None;
                         }
@@ -1188,7 +1203,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                         // Every anchor of a picture gets its own copy of the alt text; the
                         // copies are charged to the work budget (#3709).
                         let alt = if ctx.work.charge(p.alt.len() as u64, Cost::AltText) { p.alt.clone() } else { String::new() };
-                        let props = char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs);
+                        let props = run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None);
                         pb.push('\u{FFFC}', props);
                         if p.key.is_empty() {
                             pb.objects.push(InlineObject::Shape {
@@ -1207,7 +1222,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             cp = cp.saturating_add(1);
                             continue;
                         }
-                        pb.objects.push(InlineObject::Image {
+                        let mut image = InlineObject::Image {
                             media: p.key.clone(),
                             w: p.w,
                             h: p.h,
@@ -1216,7 +1231,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             crop: p.crop,
                             fx: Default::default(),
                             ole: None,
-                        });
+                        };
+                        attach_object(ctx, field.as_mut(), &mut image);
+                        pb.objects.push(image);
                     }
                     None => {
                         pics.dropped(cp);
@@ -1234,7 +1251,9 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                         continue;
                     }
                     pb.push('\u{FFFC}', anchor_props(ctx, cp));
-                    pb.objects.push(obj.clone());
+                    let mut obj = obj.clone();
+                    attach_object(ctx, field.as_mut(), &mut obj);
+                    pb.objects.push(obj);
                 }
             }
             '\u{2}' => {
@@ -1390,6 +1409,30 @@ struct FieldBuild {
     anchor: CharProps,
     /// A form field's definition, as `w:ffData`; empty for the others.
     form: String,
+    /// The file, equation or control it shows.
+    object: FieldObject,
+}
+
+/// The object of an `EMBED` or `CONTROL` field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FieldObject {
+    None,
+    /// Named by the separator, for the picture that follows.
+    Waiting(u32),
+    /// Named by the separator, but the file doesn't have it: only its picture is left to read.
+    Absent,
+    /// Kept with its picture, which then is all there is of the field.
+    Kept,
+}
+
+/// Gives the picture `obj` in the result of `field` the object the field names.
+fn attach_object(ctx: &WalkCtx<'_>, field: Option<&mut FieldBuild>, obj: &mut InlineObject) {
+    if let Some(f) = field.filter(|f| f.depth == 1)
+        && let FieldObject::Waiting(id) = f.object
+        && ctx.objects.attach(obj, id, &f.instr)
+    {
+        f.object = FieldObject::Kept;
+    }
 }
 
 /// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
@@ -1484,7 +1527,7 @@ fn custom_mark(ctx: &WalkCtx<'_>, cp: u32, limit: u32) -> (String, u32) {
 /// The formatting of the character at `cp`: where a field starts, or the mark of a note.
 fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
     let chpx = ctx.chpx_bins.chpx(ctx.word, ctx.pieces.fc_of_cp(cp).unwrap_or(0));
-    char_props_with_revs(chpx, ctx.pieces.piece_prm(cp), ctx.fonts, &CharProps::default(), ctx.work, ctx.revs)
+    run_props(ctx, chpx, ctx.pieces.piece_prm(cp), None)
 }
 
 /// Emit a finished field: HYPERLINK keeps its result text as a linked run; every other
@@ -1496,7 +1539,11 @@ fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
 fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     let instr = f.instr.trim().to_string();
     let result = f.sep.unwrap_or_default();
-    if f.form.is_empty() {
+    let kept = f.object == FieldObject::Kept;
+    if kept && result.text.is_empty() {
+        return;
+    }
+    if f.form.is_empty() && !kept && f.object != FieldObject::Absent {
         work.field(&instr);
     }
     if let Some((target, tip)) = hyperlink_field(&instr) {
@@ -1547,11 +1594,11 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
             f.sep = Some(result);
             return Some(f);
         }
-        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() }, work);
+        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new(), object: FieldObject::None }, work);
         f.sep = Some(FieldResult::default());
         return Some(f);
     }
-    if f.form.is_empty() {
+    if f.form.is_empty() && !matches!(f.object, FieldObject::Kept | FieldObject::Absent) {
         work.field(&instr);
     }
     ranges.push(Marker::at(para, pb));
@@ -1635,7 +1682,7 @@ fn push_formatted<'a>(pb: &mut ParaBuild, cp: u32, c: char, ctx: &WalkCtx<'a>, f
         } else {
             (None, None)
         };
-        let props = char_props_with_revs(grpprl, piece_prm, ctx.fonts, base.unwrap_or(&CharProps::default()), ctx.work, ctx.revs);
+        let props = run_props(ctx, grpprl, piece_prm, base);
         st.memo = Some(FmtMemo { chpx: grpprl, prm, until, props });
         st.generation += 1;
     }
@@ -1801,10 +1848,63 @@ fn apply_para_sprms(
     }
 }
 
+/// The formatting of the text with `grpprl` and `prm`, in a paragraph of a style with the
+/// formatting `para` (given where a toggle may invert it), with its character style.
+fn run_props(ctx: &WalkCtx<'_>, grpprl: &[u8], prm: PrmRef<'_>, para: Option<&CharProps>) -> CharProps {
+    let styled = |istd: u16| {
+        let id = ctx.style_ids.get(usize::from(istd))?;
+        // Style 10 is the one text has when it has none.
+        let style = ctx.sheet.get(id).filter(|s| istd != 10 && s.kind == StyleKind::Character)?;
+        ctx.work.charge(id.len() as u64, Cost::Formatting).then_some(style)
+    };
+    let style_of = |istd: u16| styled(istd).map(|s| s.id.clone());
+    // What a toggle inverts is the paragraph's style with the text's own over it: one that has
+    // the same formatting takes it away.
+    let own = para.and_then(|_| char_istd(grpprl, prm)).and_then(styled);
+    let none = CharProps::default();
+    let para = para.unwrap_or(&none);
+    let Some(own) = own.map(|s| &s.chr) else {
+        return char_props_with_revs(grpprl, prm, ctx.fonts, para, &style_of, ctx.work, ctx.revs);
+    };
+    let either = |a: Option<bool>, b: Option<bool>| Some(a.unwrap_or(false) != b.unwrap_or(false));
+    let base = CharProps {
+        bold: either(para.bold, own.bold),
+        bold_cs: either(para.bold_cs, own.bold_cs),
+        italic: either(para.italic, own.italic),
+        italic_cs: either(para.italic_cs, own.italic_cs),
+        strike: either(para.strike, own.strike),
+        caps: either(para.caps, own.caps),
+        small_caps: either(para.small_caps, own.small_caps),
+        hidden: either(para.hidden, own.hidden),
+        emboss: either(para.emboss, own.emboss),
+        engrave: either(para.engrave, own.engrave),
+        outline: either(para.outline, own.outline),
+        shadow: either(para.shadow, own.shadow),
+        ..Default::default()
+    };
+    char_props_with_revs(grpprl, prm, ctx.fonts, &base, &style_of, ctx.work, ctx.revs)
+}
+
+/// The character style of text with `grpprl` and `prm` (`sprmCIstd`), the last one it names.
+fn char_istd(grpprl: &[u8], prm: PrmRef<'_>) -> Option<u16> {
+    let last = |g: &[u8]| sprm::iter(g).filter(|p| p.op == fmt::C_ISTD).last().and_then(|p| Some(u16::from_le_bytes(*p.operand.first_chunk()?)));
+    let of_piece = if let PrmRef::Grpprl { grpprl: Some(g), .. } = prm { last(g) } else { None };
+    of_piece.or_else(|| last(grpprl))
+}
+
 /// Character props from a CHPX grpprl and a piece's Prm, including tracked insertions,
 /// deletions, and formatting revisions (`sprmCWall` + `sprmCPropRMark`). `base` is the
-/// paragraph style's formatting, which toggles may invert.
-fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: &CharProps, work: &Work, revs: &rmark::Revisions) -> CharProps {
+/// formatting of the styles, which toggles may invert, and `style_of` gives the id of a character
+/// style.
+fn char_props_with_revs(
+    grpprl: &[u8],
+    prm: PrmRef<'_>,
+    fonts: &[String],
+    base: &CharProps,
+    style_of: &dyn Fn(u16) -> Option<String>,
+    work: &Work,
+    revs: &rmark::Revisions,
+) -> CharProps {
     let mut p = CharProps::default();
     let mut old: Option<CharProps> = None;
     let mut prop_rmark = rmark::PropRMark::default();
@@ -1815,6 +1915,7 @@ fn char_props_with_revs(grpprl: &[u8], prm: PrmRef<'_>, fonts: &[String], base: 
         match prl.op {
             rmark::C_WALL => old = if rmark::wall_on(prl.operand) { Some(p.clone()) } else { None },
             rmark::C_PROP_RMARK90 | rmark::C_PROP_RMARK => prop_rmark.apply(prl.operand),
+            fmt::C_ISTD => p.style = prl.operand.first_chunk().and_then(|b| style_of(u16::from_le_bytes(*b))),
             _ => fmt::apply_char(&mut p, prl, base, fonts),
         }
     };

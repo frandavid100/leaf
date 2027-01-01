@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use craft_wordmodel::connector::{ArrowKind, ArrowSize, ArrowStyle, ShapeExtra};
+use craft_wordmodel::effects::{Shadow, ShapeEffects};
 use craft_wordmodel::fill::Fill;
 use craft_wordmodel::line_dash::LineDash;
 use craft_wordmodel::para::{Anchor, Float, FloatAlign, GroupChild, InlineObject, ShapeKind, Wrap};
@@ -106,12 +107,8 @@ pub(crate) fn anchors(
         let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
         let sp = node.sp();
         let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
-        // A shape turned by 45°–135° (or 225°–315°) is anchored by its turned bounds: the
-        // unrotated frame has the other aspect, about the same centre.
-        if (45.0..135.0).contains(&rot) || (225.0..315.0).contains(&rot) {
-            x += (w - h) / 2.0;
-            y += (h - w) / 2.0;
-            std::mem::swap(&mut w, &mut h);
+        if on_its_side(rot) {
+            (x, y, w, h) = unturned(x, y, w, h);
         }
         let mut float = spa_float(flags, &sp.props);
         float.x = x;
@@ -257,9 +254,16 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             font: (!p.art_font.is_empty()).then(|| p.art_font.chars().take(100).collect()),
             bold: p.art_bold,
             italic: p.art_italic,
-            color: (p.filled != Some(false)).then(|| p.fill_color.unwrap_or(Rgb::WHITE)),
+            color: (p.filled != Some(false)).then(|| {
+                let ink = p.fill_color.unwrap_or(Rgb::WHITE);
+                // A pattern: letters have one colour, halfway between its two, so that what is
+                // under them (a draft's text) still reads as it does through the pattern.
+                let back = if p.fill_type == 1 { p.fill_back.unwrap_or(Rgb::WHITE) } else { ink };
+                let mid = |a: u8, b: u8| u8::midpoint(a, b);
+                Rgb(mid(ink.0, back.0), mid(ink.1, back.1), mid(ink.2, back.2))
+            }),
             outline,
-            shadow: None,
+            shadow: shadow(p),
         };
         return Some(InlineObject::Shape {
             kind: ShapeKind::TextBox,
@@ -295,6 +299,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             figures = p.path.figures()?;
             ShapeKind::Freeform
         }
+        // How Word keeps a shape older versions don't have, such as a six-pointed star.
+        100 => {
+            figures = p.path.figures().unwrap_or_default();
+            if figures.is_empty() { ShapeKind::Rectangle } else { ShapeKind::Freeform }
+        }
         spt => craft_docx::mso_kind(spt.into()).unwrap_or(ShapeKind::Rectangle),
     };
     if story.is_some() && kind == ShapeKind::Rectangle {
@@ -313,11 +322,12 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
     let shape = craft_docx::mso_shape(sp.spt.into(), p.adjust, w, h, painted);
     if let Some(id) = story {
         if let Some(part) = b.doc.borrow_mut().parts.get_mut(&id) {
-            part.body = text_body(p, shape.area);
+            let turned = float.rot != 0.0 || float.flip_h || float.flip_v;
+            part.body = text_body(p, shape.area, turned && !craft_docx::turns_its_text(&p.drawing));
         }
     }
     let (mut freeform, preset) = shape.own.unzip();
-    if sp.spt == 0 {
+    if sp.spt == 0 || !figures.is_empty() {
         let [l, t, r, btm] = p.path.space.map(f64::from);
         let paths: Vec<_> = figures.into_iter().map(|(d, fill, outline)| (d, craft_docx::Painted { outline, fill })).collect();
         freeform = Some(std::sync::Arc::new(craft_docx::drawn_geom(&paths, (r - l, btm - t), w, h, painted)?));
@@ -337,13 +347,43 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         float: own,
         story,
         freeform,
-        effects: Default::default(),
+        effects: ShapeEffects { shadow: shadow(p), ..ShapeEffects::default() },
         extra: line_look(p, preset),
     };
     let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
     let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
     let children = [picture, shape].map(|obj| GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() }).into();
     Some(InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: None })
+}
+
+/// The shadow a shape casts ([MS-ODRAW] §2.3.13), away from it and as large as it: one that lies
+/// on the ground isn't told apart, and the second of a double or embossed one is left out, as in
+/// the VML of a DOCX.
+fn shadow(p: &Props) -> Option<Shadow> {
+    if !p.shadow {
+        return None;
+    }
+    // Word's default is 2 pt each way, in grey.
+    let [dx, dy] = p.shadow_offset.map(|v| v.map_or(2.0, |v| v as f32 / 12_700.0));
+    let line = (p.line != Some(false)).then(|| p.line_color.unwrap_or(Rgb::BLACK));
+    let color = match p.shadow_color.map(|v| (v, v.to_le_bytes())) {
+        // A darker (1) or lighter (2) shade of the fill (0xF0), or of the line if there is one (0xF1).
+        Some((_, [of @ (0xF0 | 0xF1), way @ (1 | 2), amount, 0x10])) => {
+            let from = line.filter(|_| of == 0xF1).or(p.fill_color).unwrap_or(Rgb::WHITE);
+            Some(craft_docx::mso_shade(from, way == 1, amount))
+        }
+        Some((v, _)) => crate::officeart::color(v),
+        None => None,
+    };
+    let shadow = Shadow {
+        color: color.unwrap_or(Rgb(0x80, 0x80, 0x80)),
+        transparency: 100.0 - p.shadow_opacity.unwrap_or(1.0) * 100.0,
+        blur: p.shadow_softness as f32 / 12_700.0,
+        distance: dx.hypot(dy),
+        angle: dy.atan2(dx).to_degrees(),
+        rot_with_shape: false,
+    };
+    Some(shadow.sanitized())
 }
 
 /// What fills a shape ([MS-ODRAW] §2.3.7): one colour or a gradient. Patterns show their colour.
@@ -363,8 +403,9 @@ pub(crate) fn fill(p: &Props) -> Option<Fill> {
 
 /// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top
 /// and bottom, which way it runs and whether the shape grows with it; `area` is the part of the
-/// frame its geometry gives the text.
-fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
+/// frame its geometry gives the text, and `upright` whether the text stays
+/// upright in a turned shape.
+fn text_body(p: &Props, area: Option<[u32; 4]>, upright: bool) -> TextBody {
     let mut inset = TEXT_BOX_INSET;
     for (slot, v) in inset.iter_mut().zip(p.text_inset) {
         if let Some(v) = v {
@@ -386,6 +427,7 @@ fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
         auto_fit: p.fit_text,
         no_wrap: p.no_wrap,
         area,
+        upright,
         ..TextBody::default()
     }
 }
@@ -441,8 +483,10 @@ fn group(sp: &Sp, members: &[Node], w: f32, h: f32, float: Float, b: &Build, pic
     let [l, t, r, btm] = sp.group_space.unwrap_or([0, 0, 0, 0]);
     let (cw, ch) = ((r as f64 - l as f64) as f32, (btm as f64 - t as f64) as f32);
     let (ch_w, ch_h) = if cw > 0.0 && ch > 0.0 { (cw, ch) } else { (w.max(1.0), h.max(1.0)) };
-    // WordArt's letters are sized in points, so with it the members are placed in the group's own box.
-    let (kx, ky) = if w > 0.0 && h > 0.0 && has_art(members) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
+    // WordArt's letters are sized in points, and a shape on its side changes its width for its
+    // height, so with either the members are placed in the group's own box.
+    let own_box = |sp: &Sp| is_art(sp) || on_its_side(sp.props.rot);
+    let (kx, ky) = if w > 0.0 && h > 0.0 && any_shape(members, &own_box) { (w / ch_w, h / ch_h) } else { (1.0, 1.0) };
     let (ch_w, ch_h) = (ch_w * kx, ch_h * ky);
     let mut children = Vec::new();
     // Map: outer = x0 + inner × s; the top group's space starts at its FSPGR origin.
@@ -453,12 +497,24 @@ fn group(sp: &Sp, members: &[Node], w: f32, h: f32, float: Float, b: &Build, pic
     Some(InlineObject::Group { w, h, float, ch_w, ch_h, children, canvas: None })
 }
 
-/// Whether there is WordArt among `nodes` or in a group of them.
-fn has_art(nodes: &[Node]) -> bool {
+/// Whether a shape among `nodes`, or in a group of them, is `such`.
+fn any_shape(nodes: &[Node], such: &dyn Fn(&Sp) -> bool) -> bool {
     nodes.iter().any(|n| match n {
-        Node::Shape(sp) => is_art(sp),
-        Node::Group(_, members) => has_art(members),
+        Node::Shape(sp) => such(sp),
+        Node::Group(_, members) => any_shape(members, such),
     })
+}
+
+/// Whether a shape turned by `rot` degrees lies on its side: turned by 45°–135° or 225°–315°. Its
+/// anchor holds its turned bounds then ([`unturned`]).
+fn on_its_side(rot: f32) -> bool {
+    let rot = craft_wordmodel::geom::normalize_degrees(if rot.is_finite() { rot } else { 0.0 });
+    (45.0..135.0).contains(&rot) || (225.0..315.0).contains(&rot)
+}
+
+/// The frame of a shape before it is laid on its side: the other aspect, about the same centre.
+fn unturned(x: f32, y: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
+    (x + (w - h) / 2.0, y + (h - w) / 2.0, h, w)
 }
 
 fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build, pics: &mut Pictures, out: &mut Vec<GroupChild>) {
@@ -485,9 +541,12 @@ fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build
             }
             Node::Shape(sp) => {
                 let float = Float { rot: sp.props.rot, flip_h: sp.flip_h(), flip_v: sp.flip_v(), ..Float::default() };
-                let (w, h) = (fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
+                let (mut x, mut y, mut w, mut h) = (fit(x0 + ox * sx), fit(y0 + oy * sy), fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
+                if on_its_side(float.rot) {
+                    (x, y, w, h) = unturned(x, y, w, h);
+                }
                 if let Some(obj) = leaf(sp, w, h, float, b, pics) {
-                    out.push(GroupChild { link: None, x: fit(x0 + ox * sx), y: fit(y0 + oy * sy), obj });
+                    out.push(GroupChild { link: None, x, y, obj });
                 }
             }
         }
@@ -501,11 +560,11 @@ mod tests {
     #[test]
     fn a_shape_says_where_its_text_goes() {
         let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, no_wrap: true, ..Default::default() };
-        let body = text_body(&p, Some([1, 2, 3, 4]));
+        let body = text_body(&p, Some([1, 2, 3, 4]), false);
         let inset = body.inset.expect("margins of its own");
         assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
         assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.no_wrap && body.area == Some([1, 2, 3, 4]));
-        assert_eq!(text_body(&Props::default(), None), TextBody::default());
+        assert_eq!(text_body(&Props::default(), None, false), TextBody::default());
     }
 
     #[test]
@@ -513,5 +572,26 @@ mod tests {
         let p = Props { arrowheads: [0, 1], dash: 6, ..Default::default() };
         let look = line_look(&p, None);
         assert!(!look.arrow_start && look.arrow_end && look.dash != Default::default());
+    }
+
+    /// A connector on its side in an organisation chart: its anchor is the room it takes turned.
+    #[test]
+    fn a_shape_on_its_side_in_a_group_keeps_the_room_its_anchor_gives() {
+        let shape = |rot: f32, child: [i32; 4]| Node::Shape(Sp { spt: 1, props: Props { rot, ..Default::default() }, child: Some(child), ..Default::default() });
+        let chart = Sp { group_space: Some([0, 0, 1000, 1000]), ..Default::default() };
+        let members = [shape(0.0, [100, 100, 500, 200]), shape(270.0, [100, 100, 500, 200])];
+        let mut doc = Document::default();
+        let b = Build { bstore: &[], delay: &[], stories: &HashMap::new(), doc: std::cell::RefCell::new(&mut doc) };
+        // Twice as wide as its members' space.
+        let Some(InlineObject::Group { children, .. }) = group(&chart, &members, 200.0, 100.0, Float::default(), &b, &mut Pictures::default()) else { panic!() };
+        let room: Vec<[f32; 4]> = children
+            .iter()
+            .map(|c| {
+                let (w, h, float) = c.obj.frame().unwrap();
+                let (across, down) = float.spin().extent(w, h);
+                [c.x + (w - across) / 2.0, c.y + (h - down) / 2.0, across, down]
+            })
+            .collect();
+        assert!(room[0].iter().zip(&room[1]).all(|(a, b)| (a - b).abs() < 0.01), "{room:?}");
     }
 }

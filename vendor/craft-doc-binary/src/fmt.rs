@@ -8,6 +8,8 @@ use craft_wordmodel::props::{
 use craft_wordmodel::styles::{Style, StyleKind, StyleSheet};
 
 use crate::sprm::{self, Prl, Toggle};
+use crate::stsh::{STYLE_HIDDEN, STYLE_LOCKED, STYLE_QUICK};
+use crate::style_ids::style_ids;
 
 // Character sprms ([MS-DOC] §2.6.1).
 const C_BOLD: u16 = 0x0835;
@@ -52,7 +54,7 @@ const C_SHD_80: u16 = 0x4866;
 const C_SHD: u16 = 0xCA71;
 const C_BRC_80: u16 = 0x6865;
 const C_BRC: u16 = 0xCA72;
-const C_ISTD: u16 = 0x4A30; // character style
+pub(crate) const C_ISTD: u16 = 0x4A30; // character style
 
 // Paragraph sprms ([MS-DOC] §2.6.2).
 const P_JC: u16 = 0x2461;
@@ -401,7 +403,6 @@ pub(crate) fn apply_char(p: &mut CharProps, prl: &Prl, base: &CharProps, fonts: 
         C_SHD => (p.shading, p.no_shading) = said(prl.operand.get(1..).and_then(shd_rgb)),
         C_BRC_80 => p.border = brc80(prl.operand).filter(|b| b.style != BorderStyle::None),
         C_BRC => p.border = brc(prl.operand).filter(|b| b.style != BorderStyle::None),
-        C_ISTD => {} // resolved separately through the style table
         _ => {}
     }
 }
@@ -455,6 +456,21 @@ fn change_tabs(p: &mut ParaProps, prl: &Prl) {
     }
     tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
     p.tabs = Some(tabs);
+}
+
+/// The tab stop after a list level's number: the one `sprmPChgTabs` adds with the list alignment
+/// (TBD jc 6, OOXML's `num`), points.
+pub(crate) fn number_tab(prl: &Prl) -> Option<f32> {
+    if prl.op != sprm::P_CHG_TABS && prl.op != sprm::P_CHG_TABS_PAPX {
+        return None;
+    }
+    let op = prl.operand;
+    let close = if prl.op == sprm::P_CHG_TABS { 4 } else { 2 };
+    let at = 2 + close * usize::from(*op.get(1)?);
+    let add = usize::from(*op.get(at)?);
+    let k = (0..add).find(|k| op.get(at + 1 + 2 * add + k).is_some_and(|tbd| tbd & 7 == 6))?;
+    let b = op.get(at + 1 + 2 * k..at + 3 + 2 * k)?;
+    Some((f32::from(i16::from_le_bytes([b[0], b[1]])) / 20.0).clamp(-1584.0, 1584.0))
 }
 
 /// What a place is measured from across and down, as OOXML names it, from a `PositionCodeOperand`.
@@ -737,14 +753,15 @@ pub(crate) fn stylesheet(raw: &[crate::stsh::RawStyle], fonts: &[String], standa
         if st.name.is_empty() {
             continue;
         }
-        let canonical = style_id(&st.name) == *id;
         let kind = match st.stk {
             2 => StyleKind::Character,
             3 => StyleKind::Table,
             4 => StyleKind::Numbering,
             _ => StyleKind::Paragraph,
         };
-        let base = base_of(raw, istd).and_then(|i| ids.get(i)).cloned();
+        // Another style of the file, by its index.
+        let other = |i: usize| ids.get(i).filter(|_| i != istd).map(|s| s.id.clone()).filter(|id| !id.is_empty());
+        let base = base_of(raw, istd).and_then(other);
         // Inherit: properties come from the base chain, root first, then our own grpprls.
         let mut chr = CharProps::default();
         let mut para = ParaProps::default();
@@ -761,10 +778,33 @@ pub(crate) fn stylesheet(raw: &[crate::stsh::RawStyle], fonts: &[String], standa
                 para.outline_level = Some(h - 1);
             }
         }
-        let name = if canonical { display_name(&st.name) } else { st.name.trim().to_string() };
-        sheet.styles.push(Style { id: id.clone(), name, kind, based_on: base, chr, para, ..Default::default() });
+        sheet.styles.push(Style {
+            id: id.id.clone(),
+            name: id.name.clone(),
+            kind,
+            based_on: base,
+            next: (kind == StyleKind::Paragraph).then(|| other(usize::from(st.next))).flatten(),
+            linked: linked_to(raw, istd).and_then(other),
+            builtin: id.built_in,
+            hidden: st.flags & STYLE_HIDDEN != 0,
+            locked: st.flags & STYLE_LOCKED != 0,
+            quick: st.flags & STYLE_QUICK != 0,
+            priority: st.priority,
+            chr,
+            para,
+            ..Default::default()
+        });
     }
     sheet
+}
+
+/// The style linked to style `istd`: a character style for a paragraph's, or the other way round,
+/// that is linked back to it.
+fn linked_to(raw: &[crate::stsh::RawStyle], istd: usize) -> Option<usize> {
+    let st = raw.get(istd)?;
+    let link = usize::from(st.link);
+    let other = raw.get(link).filter(|_| link != 0)?;
+    (matches!((st.stk, other.stk), (1, 2) | (2, 1)) && usize::from(other.link) == istd).then_some(link)
 }
 
 /// Most `istdBase` links followed; a longer chain (or a cycle) in a corrupt file stops there.
@@ -795,76 +835,10 @@ fn style_chain(raw: &[crate::stsh::RawStyle], istd: usize) -> Vec<usize> {
     chain
 }
 
-/// The id each raw style has in the model: [`style_id`]'s, unless two names differ only in their
-/// capitals ("Body Text" and "Body text"). Word's own spelling keeps it then, and the other style
-/// gets one of its own, so that neither is taken for the other.
-pub(crate) fn style_ids(raw: &[crate::stsh::RawStyle]) -> Vec<String> {
-    let mut ids = vec![String::new(); raw.len()];
-    let mut taken = std::collections::HashSet::new();
-    for own_spelling in [true, false] {
-        for (istd, (st, slot)) in raw.iter().zip(&mut ids).enumerate() {
-            let name = st.name.trim();
-            if name.is_empty() || (display_name(name) == name) != own_spelling {
-                continue;
-            }
-            let free = [style_id(name), name.to_string(), format!("{name} ({istd})")].into_iter().find(|id| !taken.contains(id));
-            *slot = free.unwrap_or_default();
-            taken.insert(slot.clone());
-        }
-    }
-    ids
-}
-
-/// The style-id form of a stored (lower-case) built-in name, matching the docx reader's ids.
-pub(crate) fn style_id(name: &str) -> String {
-    let lower = name.trim().to_ascii_lowercase();
-    match lower.as_str() {
-        "normal" => "Normal".into(),
-        "title" => "Title".into(),
-        "subtitle" => "Subtitle".into(),
-        "quote" | "body text" | "body text 2" | "body text 3" | "body text indent" | "body text indent 2" | "body text indent 3" => {
-            let mut c = lower.chars();
-            match c.next() {
-                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-                None => String::new(),
-            }
-        }
-        "default paragraph font" => "Default Paragraph Font".into(),
-        _ => {
-            let mut out = String::with_capacity(name.len());
-            let mut up = true;
-            for ch in name.trim().chars() {
-                if ch == ' ' {
-                    up = true;
-                    out.push(ch);
-                } else if up {
-                    out.extend(ch.to_uppercase());
-                    up = false;
-                } else {
-                    out.push(ch);
-                }
-            }
-            out
-        }
-    }
-}
-
 /// "heading 3" → 3; 0 when not a heading.
 fn heading_level(name: &str) -> u8 {
     let lower = name.trim().to_ascii_lowercase();
     lower.strip_prefix("heading ").and_then(|d| d.parse().ok()).filter(|&l: &u8| (1..=9).contains(&l)).unwrap_or(0)
-}
-
-fn display_name(name: &str) -> String {
-    let lower = name.trim().to_ascii_lowercase();
-    let h = heading_level(&lower);
-    if h > 0 {
-        return format!("Heading {h}");
-    }
-    match lower.as_str() {
-        "body text" => "Body Text".into(),
-        _ => style_id(name),
-    }
 }
 
 /// Apply a grpprl of character sprms with a toggle base.

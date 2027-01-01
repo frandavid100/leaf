@@ -1,5 +1,48 @@
 # Current state of Leaf
 
+## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
+
+Word saves them in a DOC with their points, and Leaf drew a box instead: stars, the bars of a bar chart, the
+frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn point by point, in DOC and
+DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
+one engine change; tests: the vendored reader's and the engine's.
+
+## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
+
+Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
+small, not turned or not shown at all, a watermark among them (about 35 files). Drawings anchored in a table
+cell went to the wrong place: backgrounds and photos (57 files), and those Word places from the page (about
+45: logos, lines across the page, the seal of a form). Tables that Word 97 put in a text frame were at the
+wrong margin (about 15). A header that takes half the page no longer has the text over it, a page border no
+longer leaves the first page empty, and pictures in turned text stay upright. The text after a list number
+starts where Word starts it, also in lists made in Word 6. Old logos that came out blank show (9 files), and
+borders of a thin and a thick line are no longer a single one (about 120). The text of DOC files keeps its
+character styles (links, strong, emphasis and the author's own), which were lost on opening in 2,630 of the
+5,000, so it looks as it should and saving keeps them. Patch
+`patches/craft-libs-0.22-list-numbers-and-wordart.patch`, 14 engine changes; tests: the vendored readers', the
+engine's and `tests/real_documents.rs`.
+
+## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
+
+Saving a DOC as DOCX kept only the picture of what was embedded in it: Excel sheets, other documents, PDF
+files, equations of older editors and the controls of forms. Now the DOCX has them as Word writes them, and
+the shadows of shapes too. Of the 5,000 real DOC, 18 still lose something that Leaf warns of, instead of 423.
+The notice no longer depends on how many of the same the document keeps: a DOC with one sheet lost and two
+kept said nothing. Patch `patches/craft-libs-0.22-doc-objects.patch`, no engine change; tests: the vendored
+reader's. Results: [docs/REAL_DOCUMENTS.md](docs/REAL_DOCUMENTS.md).
+
+## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
+
+Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the
+commands that use them (headings, contents tables, comments) use the document's own, and a DOC saved as DOCX
+no longer shows them as styles of its author. Of the 5,000 real DOC, 70 change something when saved and opened
+again instead of 201, and 53 of those only write an empty field more simply. Pieces of a group turned on their
+side had the wrong size and place (25 DOC: organization charts, arrows). Text in a shape that is turned or
+upside down stays upright where the document says so (11 DOCX and 9 DOC), and runs along the side in groups.
+The empty paragraph that ends a section no longer takes a number of its list, and a box around words makes
+its line taller. Patch `patches/craft-libs-0.22-styles-and-turned-text.patch`, one engine change; tests: the
+vendored readers' and the engine's.
+
 ## 01/01/2027 — citations and sources that Word wrote, after beta.4
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,
