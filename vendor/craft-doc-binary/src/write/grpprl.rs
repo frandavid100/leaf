@@ -6,7 +6,9 @@ use craft_wordmodel::Rgb;
 use craft_wordmodel::props::{
     Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TextColor, Underline, VertAlign,
 };
-use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageVAlign, SectionProps, SectionStart};
+use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageBorderPages, PageVAlign, SectionProps, SectionStart};
+
+use crate::sections::{S_BRC, S_BRC_80, S_PGB_PROP};
 
 /// A grpprl being built: Prls appended one by one.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -270,7 +272,7 @@ pub(crate) fn twips(pt: f32) -> i16 {
     (pt * 20.0).round().clamp(-31_680.0, 31_680.0) as i16
 }
 
-/// A `COLORREF` (0x00BBGGRR, stored R, G, B, 0).
+/// A `COLORREF` (0x00BBgRR, stored R, G, B, 0).
 pub(crate) fn colorref(c: Rgb) -> u32 {
     u32::from_le_bytes([c.0, c.1, c.2, 0])
 }
@@ -522,6 +524,9 @@ pub(crate) fn papx(p: &ParaProps, ctx: &dyn ParaCtx) -> Grpprl {
     if let Some(l) = p.outline_level {
         g.u8(P_OUTLVL, l.min(9));
     }
+    if let Some(at) = p.text_alignment.and_then(|a| crate::fmt::TEXT_ALIGN.iter().position(|x| *x == a)) {
+        g.u16(crate::fmt::P_TEXT_ALIGN, at as u16);
+    }
     if let Some(n) = p.numbering {
         g.u8(P_ILVL, n.level.min(8));
         g.u16(P_ILFO, if n.num == 0 { 0 } else { ctx.lfo(n.num) });
@@ -530,7 +535,7 @@ pub(crate) fn papx(p: &ParaProps, ctx: &dyn ParaCtx) -> Grpprl {
         g.var(P_SHD, &shd(Some(c)));
     }
     if let Some(b) = &p.borders {
-        para_borders(&mut g, b);
+        para_borders(&mut g, b, p.box_shadow == Some(true));
     }
     if let Some(tabs) = &p.tabs {
         tab_stops(&mut g, tabs);
@@ -539,14 +544,24 @@ pub(crate) fn papx(p: &ParaProps, ctx: &dyn ParaCtx) -> Grpprl {
 }
 
 /// The paragraph's borders: the Word 97 form (palette colour) and the exact one, side by side.
-fn para_borders(g: &mut Grpprl, b: &Borders) {
+fn para_borders(g: &mut Grpprl, b: &Borders, shadow: bool) {
     for (i, side) in [b.top, b.left, b.bottom, b.right, b.between].iter().enumerate() {
         let Some(side) = side else { continue };
         if let (Some(&op80), Some(&op)) = (P_BRC80.get(i), P_BRC.get(i)) {
-            g.raw(op80, &brc80(side));
-            g.var(op, &brc(side));
+            side_brc(g, (op80, op), side, shadow);
         }
     }
+}
+
+/// One side of a box, in both forms; `shadow` is the flag after its space.
+fn side_brc(g: &mut Grpprl, (op80, op): (u16, u16), side: &Border, shadow: bool) {
+    let (mut old, mut new) = (brc80(side), brc(side));
+    if shadow && side.style != BorderStyle::None {
+        old[3] |= 0x20;
+        new[6] |= 0x20;
+    }
+    g.raw(op80, &old);
+    g.var(op, &new);
 }
 
 /// A border's `brcType` ([MS-DOC] §2.9.22).
@@ -655,6 +670,7 @@ pub(crate) fn in_table(g: &mut Grpprl, row_end: bool) {
 
 // Section sprms ([MS-DOC] §2.6.4).
 const S_BKC: u16 = 0x3009;
+const S_UNLOCKED: u16 = 0x3006;
 const S_TITLE_PAGE: u16 = 0x300A;
 const S_CCOLUMNS: u16 = 0x500B;
 const S_DXA_COLUMNS: u16 = 0x900C;
@@ -735,6 +751,9 @@ pub(crate) fn sepx(s: &SectionProps) -> Grpprl {
             SectionStart::OddPage => 4,
         },
     );
+    if s.form_prot == Some(false) {
+        g.u8(S_UNLOCKED, 1);
+    }
     if s.title_page {
         g.u8(S_TITLE_PAGE, 1);
     }
@@ -788,6 +807,19 @@ pub(crate) fn sepx(s: &SectionProps) -> Grpprl {
     }
     if s.rtl {
         g.u8(S_BIDI, 1);
+    }
+    if let Some(b) = &s.page_borders {
+        for ((side, op80), op) in [b.top, b.left, b.bottom, b.right].iter().zip(S_BRC_80).zip(S_BRC) {
+            let Some(side) = side else { continue };
+            side_brc(&mut g, (op80, op), side, s.page_border_place.shadow);
+        }
+        let place = s.page_border_place;
+        let pages = match place.pages {
+            PageBorderPages::All => 0,
+            PageBorderPages::First => 1,
+            PageBorderPages::NotFirst => 2,
+        };
+        g.u16(S_PGB_PROP, pages | u16::from(place.behind) << 3 | u16::from(!place.from_text) << 5);
     }
     g
 }

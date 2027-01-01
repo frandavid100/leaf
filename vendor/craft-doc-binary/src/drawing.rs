@@ -384,6 +384,7 @@ fn text_body(p: &Props, area: Option<[u32; 4]>) -> TextBody {
         },
         inset: (inset != TEXT_BOX_INSET).then_some(inset),
         auto_fit: p.fit_text,
+        no_wrap: p.no_wrap,
         area,
         ..TextBody::default()
     }
@@ -499,11 +500,11 @@ mod tests {
 
     #[test]
     fn a_shape_says_where_its_text_goes() {
-        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, ..Default::default() };
+        let p = Props { text_inset: [Some(0), None, Some(u32::MAX), None], text_anchor: 1, text_flow: 2, fit_text: true, no_wrap: true, ..Default::default() };
         let body = text_body(&p, Some([1, 2, 3, 4]));
         let inset = body.inset.expect("margins of its own");
         assert_eq!((inset[0], inset[1], inset[2]), (0, TEXT_BOX_INSET[1], MAX_TEXT_BOX_INSET));
-        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.area == Some([1, 2, 3, 4]));
+        assert!(body.anchor == VAlign::Center && body.vert == TextVert::Vert270 && body.auto_fit && body.no_wrap && body.area == Some([1, 2, 3, 4]));
         assert_eq!(text_body(&Props::default(), None), TextBody::default());
     }
 
