@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Leaf</title>
+    <item>
+      <title>Leaf 0.1.0-beta.3</title>
+      <pubDate>Fri, 01 Jan 2027 08:02:30 +0000</pubDate>
+      <sparkle:version>100.203.1</sparkle:version>
+      <sparkle:shortVersionString>0.1.0-beta.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description xml:lang="en" sparkle:format="markdown">**Saving no longer loses text, comments or notes that beta 2 could lose**
+
+- Beta 2 could lose, without telling you, the text of some boxes that have a picture inside or as their background, and the comments and some notes of older Word files (.doc). Leaf keeps them now. If you saved a document like that with beta 2, check that nothing is missing.
+- If another program changes the file you have open, Leaf tells you and asks before writing over it. When you open a .doc file, it also says what Leaf can't keep.
+- Pages, tables and drawings look closer to Word in many documents. Freely drawn shapes, WordArt and watermarks of .doc files appear, and shadows and soft edges fade smoothly.
+- Typing in long tables, and in documents whose footnotes start again on each page, is much faster and uses less memory. Leaf no longer reads Chinese fonts that the text doesn't need.
+- Home shows your recent documents with their first page. Symbols and Emoji is in the toolbar, pasted links look like links, and you can type at once in the font and language choosers.
+</description>
+      <description xml:lang="es" sparkle:format="markdown">**Guardar ya no pierde textos, comentarios ni notas que la beta 2 podía perder**
+
+- La beta 2 podía perder, sin avisar, el texto de algunos cuadros con una imagen dentro o de fondo, y los comentarios y algunas notas de los archivos antiguos de Word (.doc). Ahora Leaf los conserva. Si guardaste un documento así con la beta 2, comprueba que no falte nada.
+- Si otro programa cambia el archivo que tienes abierto, Leaf te avisa y pregunta antes de escribir encima. Al abrir un archivo .doc, también dice qué no puede conservar.
+- Las páginas, las tablas y los dibujos se parecen más a los de Word en muchos documentos. Aparecen las formas dibujadas a mano alzada, los WordArt y las marcas de agua de los .doc, y las sombras y los bordes suaves se difuminan sin escalones.
+- Escribir en tablas largas, y en documentos cuyas notas al pie empiezan de nuevo en cada página, es mucho más rápido y gasta menos memoria. Leaf ya no lee las fuentes chinas que el texto no necesita.
+- Inicio muestra tus documentos recientes con su primera página. «Símbolos y emojis» está en la barra de herramientas, los enlaces pegados se ven como enlaces y en los buscadores de fuentes y de idiomas puedes escribir directamente.
+</description>
+      <enclosure url="https://github.com/frandavid100/leaf/releases/download/v0.1.0-beta.3-macos.1/Leaf-0.1.0-beta.3-macos.1-macos-arm64.zip" length="45653191" type="application/octet-stream" sparkle:edSignature="8zwVlJ8uRBpIbZslxxm4Ryni1HtCCqG9P6qWpJ3kb5nH/tSNV9BCyn+l3nH8vUCidLPFfRxzniVvvJKVLx7SAQ==" />
+    </item>
+  </channel>
+</rss>
