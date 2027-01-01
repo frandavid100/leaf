@@ -489,7 +489,7 @@ pub(super) fn paint_reference_cue(
             bounds.push(r);
         }
     }
-    let color = widget.color();
+    let color = page_mark_color(widget);
     let _ = cr.save();
     cr.set_source_rgba(
         color.red() as f64,

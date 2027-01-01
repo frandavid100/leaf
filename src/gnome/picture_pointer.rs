@@ -95,42 +95,37 @@ pub(super) fn picture_drag_begin(ui: &Rc<Ui>, x: f64, y: f64) -> bool {
     };
     let inline = drawings::is_inline(&object);
     // Crop the already rendered document representation once, retaining image crop/effects.
-    let image = render_page(
-        &mut doc.session,
-        hit.page,
-        1.0,
-        adw::StyleManager::default().is_dark(),
-    )
-    .ok()
-    .and_then(|r| {
-        let left = hit.rect.x.floor().max(0.) as usize;
-        let top = hit.rect.y.floor().max(0.) as usize;
-        let w = (hit.rect.w.ceil() as usize).min((r.width as usize).saturating_sub(left));
-        let h = (hit.rect.h.ceil() as usize).min((r.height as usize).saturating_sub(top));
-        if w == 0 || h == 0 || w.saturating_mul(h) > 8_000_000 {
-            return None;
-        }
-        let mut bytes = Vec::with_capacity(w * h * 4);
-        for row in top..top + h {
-            let start = (row * r.width as usize + left) * 4;
-            bytes.extend_from_slice(&r.rgba[start..start + w * 4]);
-        }
-        for p in bytes.chunks_exact_mut(4) {
-            if cfg!(target_endian = "little") {
-                p.swap(0, 2)
-            } else {
-                p.rotate_right(1)
-            }
-        }
-        gtk::cairo::ImageSurface::create_for_data(
-            bytes,
-            gtk::cairo::Format::ARgb32,
-            w as i32,
-            h as i32,
-            w as i32 * 4,
-        )
+    let image = render_page(&mut doc.session, hit.page, 1.0, dark_pages())
         .ok()
-    });
+        .and_then(|r| {
+            let left = hit.rect.x.floor().max(0.) as usize;
+            let top = hit.rect.y.floor().max(0.) as usize;
+            let w = (hit.rect.w.ceil() as usize).min((r.width as usize).saturating_sub(left));
+            let h = (hit.rect.h.ceil() as usize).min((r.height as usize).saturating_sub(top));
+            if w == 0 || h == 0 || w.saturating_mul(h) > 8_000_000 {
+                return None;
+            }
+            let mut bytes = Vec::with_capacity(w * h * 4);
+            for row in top..top + h {
+                let start = (row * r.width as usize + left) * 4;
+                bytes.extend_from_slice(&r.rgba[start..start + w * 4]);
+            }
+            for p in bytes.chunks_exact_mut(4) {
+                if cfg!(target_endian = "little") {
+                    p.swap(0, 2)
+                } else {
+                    p.rotate_right(1)
+                }
+            }
+            gtk::cairo::ImageSurface::create_for_data(
+                bytes,
+                gtk::cairo::Format::ARgb32,
+                w as i32,
+                h as i32,
+                w as i32 * 4,
+            )
+            .ok()
+        });
     ui.document_box
         .set_cursor_from_name(Some(if edges == (0, 0) {
             "grabbing"

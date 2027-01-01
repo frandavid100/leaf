@@ -5065,3 +5065,9 @@ msgstr "On"
 
 msgid "Off"
 msgstr "Off"
+
+msgid "White Pages in Dark Style"
+msgstr "White Pages in Dark Style"
+
+msgid "Documents keep their own colors while the rest of Leaf is dark"
+msgstr "Documents keep their own colors while the rest of Leaf is dark"

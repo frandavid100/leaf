@@ -486,11 +486,7 @@ pub(super) fn snapshot_caret(ui: &Rc<Ui>, canvas: &gtk::Widget, snapshot: &gtk::
         return;
     };
     let now = canvas.frame_clock().map_or(0, |c| c.frame_time());
-    let ink = if adw::StyleManager::default().is_dark() {
-        1.0
-    } else {
-        0.0
-    };
+    let ink = if dark_pages() { 1.0 } else { 0.0 };
     let color = gdk::RGBA::new(ink, ink, ink, caret_opacity(ui, now) as f32);
     let density = f64::from(canvas.scale_factor().max(1));
     let place = |v: f64| ((v * z * density).round() / density) as f32;

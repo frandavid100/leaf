@@ -111,7 +111,7 @@ pub(super) fn update_status(ui: &Rc<Ui>) {
 }
 
 pub(super) fn refresh_document_appearance(ui: &Rc<Ui>) {
-    if adw::StyleManager::default().is_dark() {
+    if dark_pages() {
         ui.sidebar.add_css_class("leaf-dark-document");
     } else {
         ui.sidebar.remove_css_class("leaf-dark-document");
@@ -173,7 +173,7 @@ fn show_page(
         .and_downcast::<page_paintable::PagePaintable>();
     let patched = raster.as_ref().filter(|raster| raster.can_patch());
     let old = shown.remove(&index).filter(|_| patched.is_some());
-    let dark = adw::StyleManager::default().is_dark();
+    let dark = dark_pages();
     let (now, update) =
         wordcraft_gnome::update_page_screen(session, index, scale, dark, old.as_ref())?;
     shown.insert(index, now);
