@@ -5061,3 +5061,23 @@ msgstr "Una imagen en línea con el texto no se puede agrupar. Elige antes otro 
 
 msgid "Only images and shapes on the same page can be grouped."
 msgstr "Solo se pueden agrupar imágenes y formas que están en la misma página."
+msgid "Table, rows: {rows}, columns: {columns}"
+msgstr "Tabla, filas: {rows}, columnas: {columns}"
+
+msgid "Row {row}, column {column}"
+msgstr "Fila {row}, columna {column}"
+
+msgid "Outside the table"
+msgstr "Fuera de la tabla"
+
+msgid "Selected cells: {count}"
+msgstr "Celdas seleccionadas: {count}"
+
+msgid "Heading level {level}"
+msgstr "Título de nivel {level}"
+
+msgid "On"
+msgstr "Activado"
+
+msgid "Off"
+msgstr "Desactivado"

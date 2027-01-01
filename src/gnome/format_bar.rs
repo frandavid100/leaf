@@ -691,7 +691,16 @@ impl QuickTools {
             .and_downcast::<gtk::MenuButton>()
         {
             menu.follow_tooltip(Some(name));
-            accessible_name(&menu, name);
+            accessible_name(
+                &menu,
+                &wordcraft_gnome::i18n::interpolate(
+                    wordcraft_gnome::t!("{label}: {value}"),
+                    &[
+                        ("label", wordcraft_gnome::t!("Style").into()),
+                        ("value", name.into()),
+                    ],
+                ),
+            );
         }
         drop(current);
         for (group, _, tools) in &self.groups {
@@ -783,6 +792,12 @@ impl QuickTools {
                         } else {
                             wordcraft_gnome::t!("Place the cursor in a table.")
                         }));
+                    } else if let Some(tool) = wordcraft_gnome::toolbar::tools(group)
+                        .iter()
+                        .find(|tool| tool.id == id)
+                    {
+                        // It works now: say what it does, not what it needed.
+                        widget.follow_tooltip(Some(tool.label));
                     }
                 }
                 if *group == "paragraph" && tool_actions::split_tool(group, id) {

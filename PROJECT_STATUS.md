@@ -10,6 +10,29 @@ something moved with it. Not done: grouping inside tables, and, in headers, an o
 between objects of different paragraphs. Two engine changes; tests: `tests/arrange.rs`, the engine's and
 `tools/arrange03-key-test.sh`.
 
+## 01/01/2027 — citations and sources that Word wrote, after beta.4
+
+Saving a document with Word's citations lost content without saying so. In one of the real files,
+"(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
+2007)", because every save with page numbers or an index wrote the citations again from their first
+source. The sources lost the fields that Leaf doesn't show (institution, website, kind of thesis…), and the
+bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
+now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
+`tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
+
+## 01/01/2027 — what a screen reader is told, after beta.4
+
+- `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and
+  reads bookmarks and the ends of comments and fields as nothing, and a field, an equation or a phonetic guide
+  by its text. The list of attributes must never be empty: GTK 4.14 reads its first name without looking.
+- The canvas announces headings, the table and its row and column, several selected cells, and bold, italic,
+  underline and strikethrough when a shortcut changes them. `say` only announces with GTK's AT-SPI context:
+  the one for tests has no function for it, and GTK calls it all the same.
+- The page panel is one stop for Tab, at the current page, and the arrows go through it. A scrolled area
+  must have a name, or `can_focus` off when nothing inside can be used; `focusable` off leaves Tab stuck in it.
+- `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
+  `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
+
 ## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
 
 - Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's
@@ -487,6 +510,7 @@ level down.
   computer with its region. Without a region they keep Letter and en-US.
 
 Tests: `src/regional_defaults.rs`, and the existing interface checks with the new places.
+
 ## 28/12/2026 — ten thousand real documents, in alpha.49
 
 Item 61 of the second list. 5,000 DOCX and 5,000 DOC public documents were opened, laid

@@ -1,11 +1,12 @@
 //! Word bibliography sources: a `b:Sources` document — the custom XML part of a document, or
 //! Word's own `Sources.xml` master list, imported through Manage Sources (#2640).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use craft_wordmodel::Source;
+use craft_wordmodel::{Document, Source};
 
 use crate::DocxError;
+use crate::package::SOURCES_ORIG;
 use crate::xml::El;
 
 /// Bibliography sources kept from one file (Word's own source manager holds far fewer).
@@ -20,6 +21,9 @@ pub struct Sources {
     pub sources: Vec<Source>,
     pub style: Option<String>,
 }
+
+/// OOXML's bibliography namespace (ECMA-376 Part 1, §22.6).
+pub(crate) const NAMESPACE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
 
 /// The bibliography namespace Word's own `Sources.xml` files may carry instead of OOXML's (the
 /// VBA `Source.XML` format, `schemas.microsoft.com/office/word/2004/10/bibliography`).
@@ -37,6 +41,51 @@ pub fn read_sources(bytes: &[u8]) -> Result<Sources, DocxError> {
     Ok(parse(&root, &mut Seen::default(), MAX_SOURCES))
 }
 
+/// The bibliography as its file has it: each source with what the model doesn't hold (`b:Guid`,
+/// `b:Institution`, `b:InternetSiteTitle`, `b:ThesisType`, a book's or a performer's names…), and
+/// the style as its application names it. Saving writes it back for what hasn't changed since.
+#[derive(Default)]
+pub(crate) struct Original {
+    root: El,
+}
+
+impl Original {
+    /// What `doc` keeps of its bibliography; nothing when it doesn't come from a file.
+    pub(crate) fn of(doc: &Document) -> Original {
+        let root = doc.passthrough.get(SOURCES_ORIG).and_then(|b| crate::xml::parse(b).ok()).filter(|r| r.name == "b:Sources");
+        Original { root: root.unwrap_or_default() }
+    }
+
+    /// Its sources by tag, the first of each.
+    pub(crate) fn sources(&self) -> HashMap<String, &El> {
+        let mut by_tag = HashMap::new();
+        for e in self.root.children("b:Source") {
+            by_tag.entry(child_text(e, "Tag")).or_insert(e);
+        }
+        by_tag.remove("");
+        by_tag
+    }
+
+    /// The root's own attributes, while the document keeps the style they name.
+    pub(crate) fn style_attrs(&self, style: Option<&str>) -> Option<Vec<(&str, &str)>> {
+        style.filter(|st| style_name(&self.root).as_deref() == Some(*st))?;
+        Some(self.root.attrs.iter().filter(|(k, _)| !k.contains(':')).map(|(k, v)| (k.as_str(), v.as_str())).collect())
+    }
+
+    /// `root` added to what is kept: a document can have its sources in several parts.
+    pub(crate) fn keep(doc: &mut Document, root: &El) {
+        let mut all = Original::of(doc).root;
+        if all.name.is_empty() {
+            all = El { name: root.name.clone(), attrs: root.attrs.clone(), kids: Vec::new() };
+        }
+        all.kids.extend(root.kids.iter().filter(|k| matches!(k, crate::xml::Node::El(e) if e.name == "b:Source")).cloned());
+        let xml = all.to_xml();
+        let Some(rest) = xml.strip_prefix("<b:Sources") else { return };
+        let xml = format!("<b:Sources xmlns:b=\"{NAMESPACE}\"{rest}");
+        doc.passthrough.insert(SOURCES_ORIG.into(), std::sync::Arc::new(xml.into_bytes()));
+    }
+}
+
 /// Bibliography sources already read: tags, and (title, author) of untagged ones.
 #[derive(Default)]
 pub(crate) struct Seen {
@@ -44,44 +93,137 @@ pub(crate) struct Seen {
     untagged: HashSet<(String, String)>,
 }
 
-/// The fresh sources and style of a parsed `b:Sources` root element: `seen` carries the tags and
-/// untagged (title, author) keys already taken, so repeated parts collapse into one source, and
-/// at most `room` fresh sources are built (later ones are left unread, bounding hostile files).
-pub(crate) fn parse(root: &El, seen: &mut Seen, room: usize) -> Sources {
-    let style = root
-        .attrs
+fn child_text(el: &El, local: &str) -> String {
+    el.els().find(|e| e.local() == local).map(|e| e.text()).unwrap_or_default()
+}
+
+/// The citation style a `b:Sources` element names.
+fn style_name(root: &El) -> Option<String> {
+    root.attrs
         .iter()
         .find(|(k, _)| k.rsplit(':').next() == Some("StyleName"))
         .map(|(_, v)| v.trim())
         .filter(|name| !name.is_empty())
-        .map(|name| name.chars().take(MAX_STYLE_NAME).collect());
-    let child_text = |el: &El, local: &str| el.els().find(|e| e.local() == local).map(|e| e.text()).unwrap_or_default();
-    let parse_persons = |parent: &El| -> String {
-        let mut names = Vec::new();
-        let person_els: Vec<&El> = {
-            let in_lists: Vec<&El> =
-                parent.els().filter(|e| e.local() == "NameList").flat_map(|n| n.els().filter(|e| e.local() == "Person")).collect();
-            if in_lists.is_empty() { parent.els().filter(|e| e.local() == "Person").collect() } else { in_lists }
+        .map(|name| name.chars().take(MAX_STYLE_NAME).collect())
+}
+
+/// The people of a role, "Last, First Middle; …".
+fn parse_persons(parent: &El) -> String {
+    let mut names = Vec::new();
+    let person_els: Vec<&El> = {
+        let in_lists: Vec<&El> = parent.els().filter(|e| e.local() == "NameList").flat_map(|n| n.els().filter(|e| e.local() == "Person")).collect();
+        if in_lists.is_empty() { parent.els().filter(|e| e.local() == "Person").collect() } else { in_lists }
+    };
+    for name_el in person_els {
+        let last = child_text(name_el, "Last");
+        let first = child_text(name_el, "First");
+        let middle = child_text(name_el, "Middle");
+        let name = if !first.is_empty() && !middle.is_empty() {
+            format!("{last}, {first} {middle}")
+        } else if !first.is_empty() {
+            format!("{last}, {first}")
+        } else {
+            last
         };
-        for name_el in person_els {
-            let last = child_text(name_el, "Last");
-            let first = child_text(name_el, "First");
-            let middle = child_text(name_el, "Middle");
-            let name = if !first.is_empty() && !middle.is_empty() {
-                format!("{last}, {first} {middle}")
-            } else if !first.is_empty() {
-                format!("{last}, {first}")
+        if !name.is_empty() {
+            names.push(name);
+        }
+    }
+    names.join("; ")
+}
+
+/// A `b:Source` element as the model holds it.
+pub(crate) fn source(src_el: &El) -> Source {
+    let tag = child_text(src_el, "Tag");
+    let kind = crate::write::from_source_type(&child_text(src_el, "SourceType"));
+    // `b:Author` contributor containers and the roles in them may both repeat (ECMA-376
+    // `CT_SourceType` and `CT_AuthorType` are unbounded choices), so a role's names are
+    // gathered from every container and every element of that role.
+    let role_names = |role: &str| -> String {
+        src_el
+            .els()
+            .filter(|e| e.local() == "Author")
+            .flat_map(|a| a.els().filter(move |e| e.local() == role))
+            .map(parse_persons)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let (author, corporate, editor) = match src_el.els().find(|e| e.local() == "Author") {
+        Some(a) => {
+            let role = a.els().find(|e| e.local() == "Author");
+            let auth = role.map(parse_persons).filter(|s| !s.is_empty()).unwrap_or_else(|| parse_persons(a));
+            // Word's Corporate Author: one name, kept whole (`b:Corporate`, #4848).
+            let corporate = role.map(|r| child_text(r, "Corporate").trim().to_string()).unwrap_or_default();
+            (auth, corporate, role_names("Editor"))
+        }
+        None => (String::new(), String::new(), String::new()),
+    };
+    let editor = if editor.is_empty() { src_el.els().find(|e| e.local() == "Editor").map(parse_persons).unwrap_or_default() } else { editor };
+    // A translator is one more role inside `b:Author` (ECMA-376 `CT_AuthorType`), read like the editor.
+    let translator = role_names("Translator");
+    let translator =
+        if translator.is_empty() { src_el.els().find(|e| e.local() == "Translator").map(parse_persons).unwrap_or_default() } else { translator };
+    let title = child_text(src_el, "Title");
+    let year = child_text(src_el, "Year");
+    let month = child_text(src_el, "Month");
+    let day = child_text(src_el, "Day");
+    let city = child_text(src_el, "City");
+    let publisher = child_text(src_el, "Publisher");
+    let journal = child_text(src_el, "JournalName");
+    let edition = child_text(src_el, "Edition");
+    let volume = child_text(src_el, "Volume");
+    let issue = child_text(src_el, "Issue");
+    let pages = child_text(src_el, "Pages");
+    let url = child_text(src_el, "URL");
+    let accessed = match child_text(src_el, "Accessed") {
+        a if !a.is_empty() => a,
+        _ => {
+            let y = child_text(src_el, "YearAccessed");
+            let m = child_text(src_el, "MonthAccessed");
+            let d = child_text(src_el, "DayAccessed");
+            if !y.is_empty() && !m.is_empty() && !d.is_empty() {
+                format!("{y}-{m}-{d}")
+            } else if !y.is_empty() && !m.is_empty() {
+                format!("{y}-{m}")
             } else {
-                last
-            };
-            if !name.is_empty() {
-                names.push(name);
+                y
             }
         }
-        names.join("; ")
     };
+    let doi = match child_text(src_el, "DOI") {
+        d if !d.is_empty() => d,
+        _ => child_text(src_el, "StandardNumber"),
+    };
+    Source {
+        tag,
+        kind,
+        author,
+        corporate,
+        title,
+        year,
+        city,
+        publisher,
+        journal,
+        volume,
+        pages,
+        url,
+        editor,
+        translator,
+        edition,
+        issue,
+        month,
+        day,
+        accessed,
+        doi,
+    }
+}
 
-    let mut out = Sources { sources: Vec::new(), style };
+/// The fresh sources and style of a parsed `b:Sources` root element: `seen` carries the tags and
+/// untagged (title, author) keys already taken, so repeated parts collapse into one source, and
+/// at most `room` fresh sources are built (later ones are left unread, bounding hostile files).
+pub(crate) fn parse(root: &El, seen: &mut Seen, room: usize) -> Sources {
+    let mut out = Sources { sources: Vec::new(), style: style_name(root) };
     for src_el in root.els().filter(|e| e.local() == "Source") {
         #[cfg(test)]
         tests::VISITED.with(|n| n.set(n.get() + 1));
@@ -89,104 +231,20 @@ pub(crate) fn parse(root: &El, seen: &mut Seen, room: usize) -> Sources {
             log::warn!("docx: more than {MAX_SOURCES} bibliography sources; the rest are dropped");
             break;
         }
-        let tag = child_text(src_el, "Tag");
-        let raw_kind = child_text(src_el, "SourceType");
-        let kind = crate::write::from_source_type(&raw_kind);
-        // `b:Author` contributor containers and the roles in them may both repeat (ECMA-376
-        // `CT_SourceType` and `CT_AuthorType` are unbounded choices), so a role's names are
-        // gathered from every container and every element of that role.
-        let role_names = |role: &str| -> String {
-            src_el
-                .els()
-                .filter(|e| e.local() == "Author")
-                .flat_map(|a| a.els().filter(move |e| e.local() == role))
-                .map(parse_persons)
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join("; ")
-        };
-        let (author, corporate, editor) = match src_el.els().find(|e| e.local() == "Author") {
-            Some(a) => {
-                let role = a.els().find(|e| e.local() == "Author");
-                let auth = role.map(parse_persons).filter(|s| !s.is_empty()).unwrap_or_else(|| parse_persons(a));
-                // Word's Corporate Author: one name, kept whole (`b:Corporate`, #4848).
-                let corporate = role.map(|r| child_text(r, "Corporate").trim().to_string()).unwrap_or_default();
-                (auth, corporate, role_names("Editor"))
-            }
-            None => (String::new(), String::new(), String::new()),
-        };
-        let editor = if editor.is_empty() { src_el.els().find(|e| e.local() == "Editor").map(parse_persons).unwrap_or_default() } else { editor };
-        // A translator is one more role inside `b:Author` (ECMA-376 `CT_AuthorType`), read like the editor.
-        let translator = role_names("Translator");
-        let translator =
-            if translator.is_empty() { src_el.els().find(|e| e.local() == "Translator").map(parse_persons).unwrap_or_default() } else { translator };
-        let title = child_text(src_el, "Title");
-        let year = child_text(src_el, "Year");
-        let month = child_text(src_el, "Month");
-        let day = child_text(src_el, "Day");
-        let city = child_text(src_el, "City");
-        let publisher = child_text(src_el, "Publisher");
-        let journal = child_text(src_el, "JournalName");
-        let edition = child_text(src_el, "Edition");
-        let volume = child_text(src_el, "Volume");
-        let issue = child_text(src_el, "Issue");
-        let pages = child_text(src_el, "Pages");
-        let url = child_text(src_el, "URL");
-        let accessed = match child_text(src_el, "Accessed") {
-            a if !a.is_empty() => a,
-            _ => {
-                let y = child_text(src_el, "YearAccessed");
-                let m = child_text(src_el, "MonthAccessed");
-                let d = child_text(src_el, "DayAccessed");
-                if !y.is_empty() && !m.is_empty() && !d.is_empty() {
-                    format!("{y}-{m}-{d}")
-                } else if !y.is_empty() && !m.is_empty() {
-                    format!("{y}-{m}")
-                } else {
-                    y
-                }
-            }
-        };
-        let doi = match child_text(src_el, "DOI") {
-            d if !d.is_empty() => d,
-            _ => child_text(src_el, "StandardNumber"),
-        };
-
+        let src = source(src_el);
         // Keep sources with some content, once each (by tag, or title and first contributor untagged).
-        if tag.is_empty() && title.is_empty() && author.is_empty() && corporate.is_empty() && editor.is_empty() && translator.is_empty() {
+        let who = [&src.author, &src.corporate, &src.editor, &src.translator].into_iter().find(|w| !w.is_empty());
+        if src.tag.is_empty() && src.title.is_empty() && who.is_none() {
             continue;
         }
-        let fresh = if tag.is_empty() {
-            let who = [&author, &corporate, &editor, &translator].into_iter().find(|w| !w.is_empty()).cloned().unwrap_or_default();
-            seen.untagged.insert((title.clone(), who))
+        let fresh = if src.tag.is_empty() {
+            seen.untagged.insert((src.title.clone(), who.cloned().unwrap_or_default()))
         } else {
-            seen.tags.insert(tag.clone())
+            seen.tags.insert(src.tag.clone())
         };
-        if !fresh {
-            continue;
+        if fresh {
+            out.sources.push(src);
         }
-        out.sources.push(Source {
-            tag,
-            kind,
-            author,
-            corporate,
-            title,
-            year,
-            city,
-            publisher,
-            journal,
-            volume,
-            pages,
-            url,
-            editor,
-            translator,
-            edition,
-            issue,
-            month,
-            day,
-            accessed,
-            doi,
-        });
     }
     out
 }
