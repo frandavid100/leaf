@@ -48,8 +48,6 @@ def main():
     shutil.copy2(ROOT / 'LICENSE', package / 'share/licenses/Leaf/LICENSE')
     # WordCraft, its shared craft-libs and the notices of the fonts and codecs they embed.
     shutil.copytree(ROOT / 'vendor/licenses', package / 'share/licenses', dirs_exist_ok=True)
-    (package / 'share/licenses/AccessKit').mkdir()
-    shutil.copy2(ROOT / 'packaging/accesskit-license.txt', package / 'share/licenses/AccessKit/LICENSE')
     for source in ['data/icons/ICON_DEV_KIT_LICENSE.md', 'data/icons/NAUTILUS_SOURCES.md', 'data/THEME_SELECTOR_SOURCES.md']:
         shutil.copy2(ROOT / source, package / 'share/licenses/Leaf' / Path(source).name)
     # Retain runtime library notices, as well as Leaf/dictionary and embedded pack licenses.
@@ -77,8 +75,6 @@ def main():
                     queue.append(destination)
             elif not key.startswith(('api-ms-win-', 'ext-ms-win-')) and not (system / name).exists():
                 raise RuntimeError(f'Unresolved DLL {name}, required by {binary.name}')
-    if b'GtkAccessKitContext' not in (package / 'bin/libgtk-4-1.dll').read_bytes():
-        raise RuntimeError("This GTK can't be seen by screen readers: run packaging/gtk-accesskit.sh")
     (package / 'share/licenses/Leaf/Language-data.txt').write_text(
         run(str(package / 'bin/leaf.exe'), '--language-data-licenses'), encoding='utf-8')
     revision = run('git', 'rev-parse', 'HEAD').strip()
@@ -93,8 +89,7 @@ def main():
         'The portable ZIP stores user settings in these same folders.\n'
         'Use Preferences to enter your full author name and choose templates.\n'
         'This build is unsigned and Windows may show a reputation warning.\n'
-        'Screen readers can use the window, but not yet read the text of the page.\n'
-        'Printing has not been verified on Windows.\n'
+        'Printing and assistive technology have not been verified on Windows.\n'
         'Test with copies of documents. Export PDF if direct printing is unavailable.\n\n'
         f'Exact Leaf source: https://github.com/frandavid100/leaf/tree/{revision}\n'
         'Leaf: GPL-3.0-or-later. See share/licenses and share/hunspell.\n'

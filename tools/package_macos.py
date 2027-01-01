@@ -201,8 +201,6 @@ for name in ("XPCServices", "Headers", "PrivateHeaders", "Modules"):
     if link.is_symlink():
         link.unlink()
     shutil.rmtree(framework / "Versions/Current" / name, ignore_errors=True)
-(lic / "AccessKit").mkdir()
-shutil.copy2(ROOT / "packaging/accesskit-license.txt", lic / "AccessKit/LICENSE")
 (lic / "Sparkle").mkdir()
 shutil.copy2(ROOT / "packaging/sparkle-license.txt", lic / "Sparkle/LICENSE")
 shutil.rmtree(unpacked)
@@ -234,8 +232,6 @@ run(MACOS / "leaf", "--version")
 run(MACOS / "leaf", "--language-data-licenses", stdout=subprocess.DEVNULL)
 for binary in [MACOS / "leaf-bin", *FRAMEWORKS.glob("*.dylib"), *dest_loaders.glob("*.so")]:
     linked = subprocess.check_output(["otool", "-L", str(binary)], text=True)
-    if binary.name.startswith("libgtk-4") and b"GtkAccessKitContext" not in binary.read_bytes():
-        sys.exit("This GTK can't be seen by screen readers: run packaging/gtk-accesskit.sh")
     if "/opt/homebrew/" in linked or "/usr/local/opt/" in linked:
         sys.exit(f"Unbundled Homebrew dependency: {binary}\n{linked}")
 

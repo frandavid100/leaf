@@ -1066,6 +1066,9 @@ msgstr "Subscript"
 msgid "Superscript"
 msgstr "Superscript"
 
+msgid "Move the Section Selected in the Sidebar"
+msgstr "Move the Section Selected in the Sidebar"
+
 msgid "Switch Pane"
 msgstr "Switch Pane"
 
