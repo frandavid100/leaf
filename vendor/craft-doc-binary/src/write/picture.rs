@@ -141,7 +141,7 @@ impl Pictures {
         }
         let blip = Blip::of(bytes)?;
         let [cl, ct, cr, cb] = crop.map(|c| if c.is_finite() { c.clamp(0.0, 0.99) } else { 0.0 });
-        // The goal size is the uncropped picture's: the crop takes its share off it.
+        // The goal size is the uncropped picture's; the scale is what is shown of it against that.
         let gw = (w.max(1.0) / (1.0 - cl - cr).max(0.01)).min(1584.0);
         let gh = (h.max(1.0) / (1.0 - ct - cb).max(0.01)).min(1584.0);
         let emu = |pt: f32| (pt * 12_700.0).round() as i32;
@@ -201,8 +201,9 @@ impl Pictures {
         // PICMID: dxaGoal, dyaGoal, mx, my (1000 = 100 %).
         picf[28..30].copy_from_slice(&super::grpprl::twips(gw).to_le_bytes());
         picf[30..32].copy_from_slice(&super::grpprl::twips(gh).to_le_bytes());
-        picf[32..34].copy_from_slice(&1000u16.to_le_bytes());
-        picf[34..36].copy_from_slice(&1000u16.to_le_bytes());
+        let scale = |shown: f32, goal: f32| ((shown / goal * 1000.0).round().clamp(1.0, 65_535.0) as u16).to_le_bytes();
+        picf[32..34].copy_from_slice(&scale(w.max(1.0), gw));
+        picf[34..36].copy_from_slice(&scale(h.max(1.0), gh));
         self.data.extend_from_slice(&picf);
         self.data.extend_from_slice(&sp);
         self.data.extend_from_slice(&fbse);

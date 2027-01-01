@@ -27,7 +27,8 @@ fn stories(table: &[u8], fib: &crate::fib::Fib, (ref_pair, size): (usize, usize)
     let mut out = Vec::new();
     let mut kept_to = 0u32;
     // The reference PLC's aFtnIdx order matches the story order; pair them by index.
-    for (i, &cp) in refs.iter().enumerate() {
+    // The last CP of it is the limit of the PLC, not a reference.
+    for (i, &cp) in refs.iter().enumerate().take(refs.len().saturating_sub(1)) {
         if let (Some(&a), Some(&b)) = (txts.get(i), txts.get(i + 1))
             && b > a
             && a >= kept_to
@@ -167,9 +168,19 @@ pub(crate) fn parse_bookmarks(table: &[u8], fib: &crate::fib::Fib) -> Vec<(u32, 
     let starts = fib.pair(crate::fib::pair::PLCF_BKF).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 4)).unwrap_or_default();
     let ends = fib.pair(crate::fib::pair::PLCF_BKL).and_then(|(fc, lcb)| plc_of(table, fc, lcb, 0)).unwrap_or_default();
     let n = starts.len().saturating_sub(1).min(ends.len().saturating_sub(1)).min(names.len()).min(MAX);
+    // The ends are sorted too: which one is a bookmark's is in the number (`FBKF.ibkl`) after the
+    // starts. Where two have the same one the numbers say nothing, and the order is kept.
+    let after = fib.pair(crate::fib::pair::PLCF_BKF).and_then(|(fc, _)| table.get(fc as usize + starts.len() * 4..)).unwrap_or_default();
+    let mut numbers: Vec<usize> = after.as_chunks::<4>().0.iter().take(n).map(|b| usize::from(u16::from_le_bytes([b[0], b[1]]))).collect();
+    let mut sorted = numbers.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    if sorted.len() < n || sorted.last().is_some_and(|l| *l >= ends.len() - 1) {
+        numbers = (0..n).collect();
+    }
     let mut out = Vec::with_capacity(n * 2);
     for i in 0..n {
-        let (Some(&a), Some(&b)) = (starts.get(i), ends.get(i)) else { break };
+        let (Some(&a), Some(&b)) = (starts.get(i), numbers.get(i).and_then(|e| ends.get(*e))) else { break };
         if b < a {
             continue;
         }

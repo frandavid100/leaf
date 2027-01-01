@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `7dc7276aaa542d229c7080679daf1f7e523f09a4` of
+- Engine/doc/render: `ade1e239e387e92521c00bf0c38810f3f5c65b3e` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -101,6 +101,9 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Blank page before a section, and the non-breaking hyphen | Own, not proposed yet | An empty paragraph that only closes a section, after a page break, no longer starts a page of its own. A non-breaking hyphen is drawn with the hyphen of its font when the font has none. | The engine's layout tests |
 | Layout and drawing of only what a letter changes | Own, not proposed upstream yet | After an edit the layout starts at a checkpoint before it and stops where a page begins as it did; pages are shared (`crates/layout/src/reuse.rs`). `PageDraws` and `render_part` draw only what differs. A laid-out letter takes less than half the memory. | The engine's layout and render tests, `examples/page_updates.rs` |
 | Stacking of floating objects | Own | The objects of a page are drawn in the order of the file whatever their paragraphs, and those of a table cell over the cells after it. | `tests/real_documents.rs`; engine: `crates/layout/src/placed.rs` |
+| Boxes, turned merges and sections that only close | Own, not proposed upstream yet | A hanging paragraph joins the box before it; turned text in a vertical merge doesn't make its last row taller than the minimum it states; an empty paragraph that only closes a section ignores its page break before; a nested cell split with its outer row keeps its bottom margin. | The engine's layout tests |
+| The tab after a list label | Own, not proposed upstream yet | The text after a number or bullet goes to the next left tab stop, never to a right, centre or decimal one. | The engine's layout tests |
+| Notes pasted outside the text | Own, not proposed upstream yet | A note reference pasted into a note, a header or a text box is left out (Leaf #428); a note's own mark goes back into its note. | `crates/engine/src/cmd/references/tests.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
 | Corrections asked for upstream | storytold/wordcraft#12591, #12556 and #12625, as changed after review | A heading made of line breaks alone is no cross-reference target; a tall floating table keeps its place with a header, and leaves room for its footnotes; a page break inside a table row takes the header rows along, and nothing is kept beside that row. | The engine's tests |

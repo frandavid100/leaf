@@ -25,7 +25,7 @@ use std::collections::HashMap;
 
 use craft_wordmodel::Document;
 use craft_wordmodel::para::{NoteKind, Paragraph};
-use craft_wordmodel::section::SectionProps;
+use craft_wordmodel::section::{NoteOptions, NotePos, SectionProps};
 
 use crate::DocbinError;
 use crate::fib::pair;
@@ -119,7 +119,8 @@ pub fn write(doc: &Document) -> Result<Vec<u8>, DocbinError> {
     for (_, s) in &sections {
         pad_to(&mut word, 2);
         sepx_at.push(word.len() as u32);
-        let g = grpprl::sepx(s);
+        let mut g = grpprl::sepx(s);
+        grpprl::notes(&mut g, &doc.note_options(s, false), &doc.note_options(s, true));
         word.extend_from_slice(&(g.len() as u16).to_le_bytes());
         word.extend_from_slice(&g.0);
     }
@@ -383,15 +384,17 @@ fn fib(cb_mac: u32, ccp: [u32; 4], pairs: &HashMap<usize, (u32, u32)>, has_pic: 
     v
 }
 
-/// A Dop97 ([MS-DOC] §2.7.4): footnotes at the bottom of the page, endnotes at the end of the
-/// document, both numbered from 1; the default tab stop, hyphenation zone and the settings the
+/// A Dop97 ([MS-DOC] §2.7.4): the place and numbers of the notes, the default tab stop, hyphenation zone and the settings the
 /// document carries; 100 % zoom.
 fn dop(doc: &Document) -> Vec<u8> {
     let s = &doc.settings;
     let mut v = vec![0u8; DOP97_LEN];
-    // fFacingPages (different odd and even headers), fpc = 1 (bottom of page).
-    v[0] = u8::from(s.even_odd_headers) | (1 << 5);
-    v[2..4].copy_from_slice(&(1u16 << 2).to_le_bytes()); // rncFtn 0, nFtn 1
+    let (foot, end) = (doc.note_options(&doc.last_section, false), doc.note_options(&doc.last_section, true));
+    // fFacingPages (different odd and even headers), fpc.
+    v[0] = u8::from(s.even_odd_headers) | grpprl::fpc(&foot) << 5;
+    // rnc and the first number, of the footnotes here and of the endnotes below.
+    let numbers = |o: &NoteOptions| (u16::from(grpprl::rnc(o)) | (o.num_start.min(0x3FFF) as u16) << 2).to_le_bytes();
+    v[2..4].copy_from_slice(&numbers(&foot));
     let mut flags: u32 = 0;
     if s.auto_hyphenation {
         flags |= 1 << 12; // fAutoHyphen
@@ -413,8 +416,10 @@ fn dop(doc: &Document) -> Vec<u8> {
     v[20..24].copy_from_slice(&dttm(&doc.core.created).to_le_bytes());
     v[24..28].copy_from_slice(&dttm(&doc.core.modified).to_le_bytes());
     v[32..34].copy_from_slice(&(doc.core.revision.clamp(1, u16::MAX as u32) as u16).to_le_bytes());
-    v[52..54].copy_from_slice(&(1u16 << 2).to_le_bytes()); // rncEdn 0, nEdn 1
-    v[54..56].copy_from_slice(&3u16.to_le_bytes()); // epc: end of document
+    v[52..54].copy_from_slice(&numbers(&end));
+    v[54..56].copy_from_slice(&(if end.pos == NotePos::SectEnd { 0u16 } else { 3 }).to_le_bytes()); // epc
+    v[492] = grpprl::nfc(foot.num_fmt);
+    v[494] = grpprl::nfc(end.num_fmt);
     v[82..84].copy_from_slice(&((100u16 << 3) | (1 << 12)).to_le_bytes()); // pctWwdSaved, zkSaved
     v
 }

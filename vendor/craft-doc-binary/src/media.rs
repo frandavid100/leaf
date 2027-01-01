@@ -238,11 +238,11 @@ fn locate(data: &[u8], fc_pic: u32, pics: &mut Pictures) -> Option<Found> {
             at = at.checked_add(1 + *pic.get(at)? as usize)?;
         }
         let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
-        // The goal size is before cropping; the crop fractions take their share off it.
-        // The room of a canvas is written as a picture cropped to nothing, at its whole size.
-        let [cl, ct, cr, cb] = if picture.is_some() { props.crop } else { [0.0; 4] };
-        let w = (dxa_goal / 20.0 * (1.0 - cl - cr).max(0.01) * scale(mx)).clamp(1.0, 1584.0);
-        let h = (dya_goal / 20.0 * (1.0 - ct - cb).max(0.01) * scale(my)).clamp(1.0, 1584.0);
+        // The scale is that of what is left of a cropped picture against the whole one's goal size:
+        // 119 cropped pictures of real files keep their proportions only this way, and the signature
+        // at the foot of a letter its size.
+        let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
+        let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
         return Some(match picture {
             Some(key) => Found::Shape { w, h, key, props },
             None => Found::Room { w, h },

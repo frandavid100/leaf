@@ -511,7 +511,6 @@ impl<'d> Text<'d> {
     fn table(&mut self, t: &Table) {
         let was = self.in_cell;
         self.in_cell = true;
-        let rows = t.rows.len();
         let style_borders = t.props.style.as_deref().and_then(|s| self.look.doc.styles.get(s)).and_then(|s| s.table.as_ref()).and_then(|p| p.borders);
         for (ri, row) in t.rows.iter().enumerate() {
             // A row has at most 63 cells: the text of any past them goes in the last one.
@@ -535,7 +534,7 @@ impl<'d> Text<'d> {
                     self.paragraph(p, false, Some((mark, &in_table)));
                 }
             }
-            let tapx = tables::row_end(t, ri, rows, style_borders);
+            let tapx = tables::row_end(t, ri, style_borders);
             let mut extra = Grpprl::default();
             grpprl::in_table(&mut extra, true);
             extra.extend(&tapx);

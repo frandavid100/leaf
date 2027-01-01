@@ -265,7 +265,8 @@ fn level_of(l: &RawLvl, fonts: &[String]) -> Level {
             text.push(bullet_char(c));
         }
     }
-    if text.is_empty() {
+    // Only a bullet without a character gets one; any other level without text shows nothing.
+    if text.is_empty() && l.nfc == 0x17 {
         text.push('\u{2022}');
     }
     // Indents from the level's grpprlPapx.

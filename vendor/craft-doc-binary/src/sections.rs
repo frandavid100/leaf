@@ -28,6 +28,14 @@ const S_NFC_PGN: u16 = 0x300E; // sprmSNfcPgn
 const S_PGN_RESTART: u16 = 0x3011; // sprmSFPgnRestart
 const S_PGN_START97: u16 = 0x501C; // sprmSPgnStart97
 const S_PGN_START: u16 = 0x7044; // sprmSPgnStart
+// Footnotes and endnotes: place, where the numbers start again, first number and number format.
+const S_FPC: u16 = 0x303B;
+const S_RNC_FTN: u16 = 0x303C;
+const S_RNC_EDN: u16 = 0x303E;
+const S_N_FTN: u16 = 0x503F;
+const S_NFC_FTN: u16 = 0x5040;
+const S_N_EDN: u16 = 0x5041;
+const S_NFC_EDN: u16 = 0x5042;
 const S_ORIENTATION: u16 = 0x301D; // sprmSBOrientation
 const S_HDR_TOP: u16 = 0xB017;
 const S_HDR_BOTTOM: u16 = 0xB018;
@@ -211,6 +219,19 @@ fn apply_section(s: &mut SectionProps, prl: &Prl) {
         S_NFC_PGN => {
             if let Some(&format) = prl.operand.first() {
                 s.page_num_format = crate::list::num_format(format);
+            }
+        }
+        S_FPC | S_RNC_FTN | S_RNC_EDN | S_N_FTN | S_N_EDN | S_NFC_FTN | S_NFC_EDN => {
+            let Some(&v) = prl.operand.first() else { return };
+            let number = s16(prl).and_then(|n| u32::try_from(n).ok());
+            match prl.op {
+                S_FPC => s.footnote_pr.pos = Some(crate::dop::footnote_place(v)),
+                S_RNC_FTN => s.footnote_pr.num_restart = Some(crate::dop::note_restart(v)),
+                S_RNC_EDN => s.endnote_pr.num_restart = Some(crate::dop::note_restart(v)),
+                S_N_FTN => s.footnote_pr.num_start = number,
+                S_N_EDN => s.endnote_pr.num_start = number,
+                S_NFC_FTN => s.footnote_pr.num_fmt = Some(crate::list::num_format(v)),
+                _ => s.endnote_pr.num_fmt = Some(crate::list::num_format(v)),
             }
         }
         // SBOrientationOperand ([MS-DOC] §2.9.236): 1 portrait, 2 landscape.

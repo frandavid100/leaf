@@ -1344,6 +1344,31 @@ fn an_explicit_vertical_merge_or_alignment_overrides_the_tc80() {
     }
 }
 
+/// The borders of single cells, as Word writes them: in the TC80s, where a side without a type
+/// follows the table and one with all its bits set has no line, in the colours that come after, and
+/// in `sprmTSetBrc`, whose "no border" keeps some bits clear (the bytes of a real file).
+#[test]
+fn cells_keep_their_own_borders() {
+    let mut papx = t_def_table_tcgrf(&[0, 1000, 2000, 3000], &[0, 0, 0]);
+    // The first TC80 starts after the opcode, cb, itcMac and four edges; its borders 4 bytes on.
+    let at = 2 + 2 + 1 + 8 + 4;
+    papx[at..at + 8].copy_from_slice(&[12, 1, 6, 0, 0xFF, 0xFF, 0xFF, 0xFF]);
+    papx.extend_from_slice(&[0x1A, 0xD6, 4, 0xC0, 0x10, 0x20, 0]);
+    papx.extend_from_slice(&[0x2F, 0xD6, 11, 1, 3, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0xFF]);
+    papx.extend_from_slice(&[0x2F, 0xD6, 11, 1, 2, 0x0C, 0, 0, 0, 0xFF, 4, 1, 0, 0]);
+    let row = crate::table::decode(&papx);
+    let first = row.borders_of(0).expect("the first cell's");
+    assert_eq!(first.top.map(|b| (b.style, b.width, b.color)), Some((craft_wordmodel::props::BorderStyle::Single, 1.5, Some(craft_wordmodel::Rgb(0xC0, 0x10, 0x20)))));
+    assert!(first.left.is_some_and(|b| !b.is_drawn()), "{first:?}");
+    assert_eq!((first.bottom, first.right), (None, None));
+    let second = row.borders_of(1).expect("the second cell's");
+    assert!(second.top.is_some_and(|b| !b.is_drawn()), "{second:?}");
+    assert_eq!(second.right.map(|b| (b.width, b.color)), Some((0.5, None)));
+    assert_eq!(second.bottom, second.right);
+    assert_eq!(second.left, None);
+    assert!(row.borders_of(2).expect("the third cell's").top.is_some_and(|b| !b.is_drawn()));
+}
+
 /// TC80s are read only as far as the operand holds whole ones: a cut-off TC80 and the cells
 /// after it get nothing, and a `sprmTDefTable` with edges only (as the Word 6.0/95 translation
 /// writes) keeps every cell as it was.
@@ -2030,9 +2055,11 @@ fn plf_lfo(lsid: i32) -> Vec<u8> {
 
 #[test]
 fn list_numbering_parsed() {
-    let levels: Vec<Vec<u8>> = (0..9)
+    let mut levels: Vec<Vec<u8>> = (0..9)
         .map(|_| lvl(1, 0x00, &[0x0000, 0x002E], true)) // "%1." style, decimal
         .collect();
+    // No number, and a bullet: both without a text.
+    (levels[1], levels[2]) = (lvl(1, 0xFF, &[], true), lvl(1, 0x17, &[], true));
     let text = "one\rtwo\rplain\r";
     let listed = |off: bool| {
         if off { grpprl(&[(0x460B, &[0x00, 0x00])]) } else { [grpprl(&[(0x260A, &[0x00])]), grpprl(&[(0x460B, &[0x01, 0x00])])].concat() }
@@ -2060,6 +2087,8 @@ fn list_numbering_parsed() {
     assert_eq!(l0.indent, 36.0);
     assert_eq!(l0.hanging, 18.0);
     assert_eq!(l0.suffix, craft_wordmodel::numbering::LevelSuffix::Space);
+    let shown = |i| doc.numbering.level(1, i).map(|l| l.text.as_str());
+    assert_eq!((shown(1), shown(2)), (Some(""), Some("\u{2022}")));
     // Paragraphs 1-2 are in the list, paragraph 3 is not.
     let n = |i: usize| doc.body.get(i).and_then(|b| b.as_para()).and_then(|p| p.props.numbering);
     assert_eq!(n(0), Some(craft_wordmodel::props::NumRef { num: 1, level: 0 }));
@@ -2069,6 +2098,40 @@ fn list_numbering_parsed() {
     let mut c = craft_wordmodel::numbering::Counters::default();
     assert_eq!(c.next_label(&doc.numbering, 1, 0).unwrap().0, "1.");
     assert_eq!(c.next_label(&doc.numbering, 1, 0).unwrap().0, "2.");
+}
+
+/// What a style says of a list and of a frame holds in its paragraphs, which say only what
+/// differs; and a style whose name differs from Word's only in its capitals is another style.
+#[test]
+fn a_paragraph_takes_its_list_and_frame_from_its_style() {
+    let in_list = [grpprl(&[(0x260A, &[1])]), grpprl(&[(0x460B, &[1, 0])])].concat();
+    let framed = grpprl(&[(0x841A, &2000u16.to_le_bytes()), (0x261B, &[0x60]), (0x2423, &[2])]);
+    let styles = [
+        std_bytes(1, 0x0FFF, "Normal", &[], &[]),
+        std_bytes(1, 0, "Body text", &[], &[]),
+        std_bytes(1, 0, "Body Text", &[in_list, framed].concat(), &[]),
+    ];
+    let text = "a\rb\rc\rd\r";
+    let spec = StructSpec {
+        papx_entries: vec![
+            (0, 2, Vec::new()),
+            (2, 2, grpprl(&[(0x460B, &[0, 0]), (0x8419, &201u16.to_le_bytes())])),
+            (4, 2, grpprl(&[(0x260A, &[0]), (0x841A, &[0, 0]), (0x261B, &[0]), (0x2423, &[0])])),
+            (6, 1, Vec::new()),
+        ],
+        plf_lst: plf_lst(0x1000, false, &[(); 9].map(|()| lvl(1, 0x00, &[0x0000, 0x002E], true))),
+        plf_lfo: plf_lfo(0x1000),
+        extra_pairs: vec![(1, stsh_bytes(&styles))],
+        ..structured_spec(text, 8)
+    };
+    let doc = read(&struct_doc(&spec)).expect("opens");
+    let paras: Vec<_> = doc.body.iter().filter_map(|b| b.as_para()).map(|p| doc.styles.resolve_para(&p.props)).collect();
+    let lists: Vec<_> = paras.iter().map(|p| p.numbering.map(|n| (n.num, n.level))).collect();
+    assert_eq!(lists, [Some((1, 1)), None, Some((1, 0)), None]);
+    let frames: Vec<_> = paras.iter().map(|p| p.frame.as_ref().map(|f| (f.w, f.y, f.wrap.as_str()))).collect();
+    assert_eq!(frames, [Some((Some(100.0), 0.0, "around")), Some((Some(100.0), 10.0, "around")), None, None]);
+    let names: Vec<_> = doc.styles.styles.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Normal", "Body text", "Body Text"]);
 }
 
 #[test]
@@ -3494,6 +3557,16 @@ fn shd_arrays_keep_to_their_cell_ranges() {
     }
 }
 
+/// A solid pattern in the automatic colour is black, as `solid` is in a DOCX: Word's forms write
+/// white numbers and headings on it.
+#[test]
+fn a_solid_automatic_shading_is_black() {
+    let solid = [0, 0, 0, 0xFF, 0, 0, 0, 0xFF, 1, 0];
+    for papx in [sprm_cb(0xD612, &solid), sprm_cb(0xD609, &[0x00, 0x04])] {
+        assert_eq!(crate::table::decode(&papx).shading_of(0), Some(craft_wordmodel::Rgb(0, 0, 0)), "{papx:02X?}");
+    }
+}
+
 #[test]
 fn hostile_table_shading_and_spans_are_safe() {
     // SHD arrays longer than the row, odd lengths, empty ones; itcMac past 63; edges that
@@ -3825,7 +3898,7 @@ fn a_long_hyperlink_over_a_long_result_is_one_linked_run() {
         instr: format!("HYPERLINK \"http://{target}\""),
         sep: Some(result),
         hide_from: None,
-        anchor: craft_wordmodel::props::CharProps::default(),
+        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
     };
     let work = super::Work::new(u64::MAX);
     super::finish_field(&mut super::ParaBuild::default(), f, &work);
@@ -3845,7 +3918,7 @@ fn hyperlink_target_copies_are_charged_to_the_work_budget() {
         instr: format!("HYPERLINK \"{}\"", "u".repeat(100)),
         sep: Some(result),
         hide_from: None,
-        anchor: craft_wordmodel::props::CharProps::default(),
+        anchor: craft_wordmodel::props::CharProps::default(), form: String::new(),
     };
     let mut pb = super::ParaBuild::default();
     let budget = super::Work::new(10_000);
@@ -3985,7 +4058,7 @@ fn field_results_keep_their_text_and_runs() {
     {
         result.push(c, p);
     }
-    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default() };
+    let f = super::FieldBuild { depth: 1, instr: "HYPERLINK \"http://x\"".into(), sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() };
     let mut pb = super::ParaBuild::default();
     super::finish_field(&mut pb, f, &super::Work::new(u64::MAX));
     assert_eq!(pb.text, "a\u{e9}\u{20ac}bc");

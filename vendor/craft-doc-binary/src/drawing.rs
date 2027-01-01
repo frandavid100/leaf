@@ -170,7 +170,8 @@ fn spa_float(flags: u16, p: &crate::officeart::Props) -> Float {
     let bx = (flags >> 1) & 3;
     let by = (flags >> 3) & 3;
     let wr = (flags >> 5) & 0xF;
-    let below = flags & (1 << 14) != 0;
+    // Word can leave fBelowText off in the `Spa` of a shape whose own properties put it behind.
+    let below = p.behind.unwrap_or(flags & (1 << 14) != 0);
     let wrap = match wr {
         1 => Wrap::TopAndBottom,
         3 => {
@@ -218,6 +219,8 @@ fn spa_float(flags: u16, p: &crate::officeart::Props) -> Float {
         dist_bottom: emu(db, 0.0),
         // Layout in table cell off: placed outside the cell the shape is anchored in.
         outside_cell: p.layout_in_cell == Some(false),
+        // With text around it, it can still be under that text and the other objects.
+        behind: below && wr != 3,
         ..Float::default()
     }
 }
@@ -301,7 +304,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
     // Brackets and braces (85 to 88, bracket and brace pairs 185, 186) are unfilled unless
     // `fFilled` says otherwise, as Word's VML shapetypes for them say (`filled="f"`).
     let unfilled = p.filled == Some(false) || (matches!(sp.spt, 85..=88 | 185 | 186) && p.filled != Some(true));
-    let fill = if line || unfilled { None } else { Some(Fill::solid(p.fill_color.unwrap_or(Rgb::WHITE))) };
+    let fill = if line || unfilled { None } else { fill(p) };
     let stroke = if p.line == Some(false) { None } else { Some(p.line_color.unwrap_or(Rgb::BLACK)) };
     // Line widths are EMUs; Word's default is 0.75 pt.
     let stroke_width = p.line_width.map_or(0.75, |e| (e as f32 / 12_700.0).clamp(0.0, 100.0));
@@ -321,19 +324,41 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
     } else if freeform.is_some() {
         kind = ShapeKind::Freeform;
     }
-    Some(InlineObject::Shape {
+    // A picture that fills the shape is a member of its own under it, as in a DOCX.
+    let picture = p.fill_pib.filter(|_| fill.is_some() && matches!(p.fill_type, 2 | 3)).and_then(|pib| pics.bse(pib, b.bstore, b.delay));
+    let (fill, own, group) = if picture.is_some() { (None, Float::default(), Some(float)) } else { (fill, float, None) };
+    let shape = InlineObject::Shape {
         kind,
         w,
         h,
         fill,
         stroke,
         stroke_width,
-        float,
+        float: own,
         story,
         freeform,
         effects: Default::default(),
         extra: line_look(p, preset),
-    })
+    };
+    let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
+    let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
+    let children = [picture, shape].map(|obj| GroupChild { x: 0.0, y: 0.0, obj, link: Default::default() }).into();
+    Some(InlineObject::Group { w, h, float, ch_w: w.max(1.0), ch_h: h.max(1.0), children, canvas: None })
+}
+
+/// What fills a shape ([MS-ODRAW] §2.3.7): one colour or a gradient. Patterns show their colour.
+pub(crate) fn fill(p: &Props) -> Option<Fill> {
+    let clear = |opacity: Option<f32>| 100.0 - opacity.unwrap_or(1.0) * 100.0;
+    let first = (p.fill_color.unwrap_or(Rgb::WHITE), clear(p.fill_opacity));
+    if !(4..=8).contains(&p.fill_type) {
+        return Fill::Solid { color: first.0, transparency: first.1 }.sanitized();
+    }
+    let shade = p.fill_shade.map(|(darken, amount)| craft_docx::mso_shade(first.0, darken, amount));
+    let second = (shade.or(p.fill_back).unwrap_or(Rgb::WHITE), clear(p.fill_back_opacity));
+    let through = p.fill_shades.iter().map(|&(color, at)| craft_wordmodel::wordart::GradStop { pos: at * 100.0, color, transparency: first.1 }).collect();
+    // From the centre or the shape's edges; the others run along a line.
+    let centre = matches!(p.fill_type, 5 | 6).then(|| p.fill_centre.map(|v| v * 100.0));
+    craft_docx::mso_gradient([first, second], through, p.fill_focus as f32, centre, p.fill_angle)
 }
 
 /// How a shape shows its text ([MS-ODRAW] §2.3.21): its margins, where the text sits between top

@@ -24,6 +24,7 @@ mod drawing;
 mod fib;
 mod fkp;
 mod fmt;
+mod form;
 mod lang;
 mod list;
 mod media;
@@ -51,7 +52,6 @@ use craft_wordmodel::para::NoteKind;
 use craft_wordmodel::para::Paragraph;
 use craft_wordmodel::para::Run;
 use craft_wordmodel::props::CharProps;
-use craft_wordmodel::props::NumRef;
 use craft_wordmodel::section::HeaderSet;
 use craft_wordmodel::styles::StyleSheet;
 use craft_wordmodel::{Document, PartKind};
@@ -106,10 +106,13 @@ enum Cost {
     /// A paragraph's properties read from the Data stream (`sprmPHugePapx`), once per mark: past
     /// it a mark keeps the properties its own PAPX holds.
     ParagraphProps,
+    /// A form field's definition: past it the field keeps only its text.
+    FormField,
 }
 
 impl Cost {
-    const ALL: [Cost; 6] = [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark, Cost::ParagraphProps];
+    const ALL: [Cost; 7] =
+        [Cost::Formatting, Cost::LinkTarget, Cost::AltText, Cost::FloatingObject, Cost::Bookmark, Cost::ParagraphProps, Cost::FormField];
 
     /// What is left out, for the log.
     fn left_out(self) -> &'static str {
@@ -120,6 +123,7 @@ impl Cost {
             Cost::FloatingObject => "some floating shapes and pictures are left out",
             Cost::Bookmark => "some bookmarks are left out",
             Cost::ParagraphProps => "some paragraphs and table rows keep only the properties their own PAPX holds",
+            Cost::FormField => "some form fields keep only their text",
         }
     }
 }
@@ -195,8 +199,7 @@ const C_OBJ: u16 = 0x0856;
 /// text stream holds the placeholder U+0028 at its position.
 const C_SYMBOL: u16 = 0x6A09;
 /// `sprmPIlvl` / `sprmPIlfo`: the paragraph's list level and list.
-const P_ILVL: u16 = 0x260A;
-const P_ILFO: u16 = 0x460B;
+use fmt::{P_ILFO, P_ILVL};
 /// `sprmPHugePapx`: the whole PAPX of a paragraph that is too large for its FKP page (a table row with
 /// many cells) is this one sprm, whose operand is the offset of the real properties in the Data stream.
 const P_HUGE_PAPX: u16 = 0x6646;
@@ -359,9 +362,12 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     // 15 would apply Word 2013+ justification and line-breaking rules to them.
     doc.settings.compat_mode = Some(11);
     doc.settings.split_page_break_mark = true;
+    let mut page_colour = false;
     if let Some((f, l)) = fib.pair(fib::pair::DOP) {
         let from = f as usize;
-        dop::read(table.get(from..from.saturating_add(l as usize)).unwrap_or_default(), &mut doc.settings);
+        let dop = table.get(from..from.saturating_add(l as usize)).unwrap_or_default();
+        dop::read(dop, &mut doc.settings);
+        page_colour = dop::shows_background(dop);
     }
     if let Some(core) = metadata::read(&comp) {
         doc.core = core;
@@ -370,6 +376,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     doc.styles = Arc::new(fmt::stylesheet(&raw_styles, &fonts, standard_fonts));
     doc.numbering = Arc::new(list::parse(&table, &fib, &fonts));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
+    let style_ids = fmt::style_ids(&raw_styles);
     let revs = rmark::Revisions::new(&table, &fib);
     let sects = sections::parse(&word, &table, &fib, &revs);
     let stories = sections::header_stories(&table, &fib);
@@ -400,7 +407,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
         chpx_bins: &chpx_bins,
         papx_bins: &papx_bins,
         fonts: &fonts,
-        raw_styles: &raw_styles,
+        style_ids: &style_ids,
         sheet: &sheet,
         notes: &[],
         comments: &[],
@@ -432,6 +439,9 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
             let blocks = story_blocks(&ctx, a, b, &mut pics)?;
             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
         }
+    }
+    if let Some(behind) = art.background.as_ref().map(|sp| &sp.props).filter(|p| page_colour && p.filled != Some(false)) {
+        doc.settings.page_color = behind.fill_color.filter(|c| *c != craft_wordmodel::Rgb::WHITE);
     }
     let build = drawing::Build { bstore: &art.bstore, delay: &word, stories: &tb_stories, doc: std::cell::RefCell::new(&mut doc) };
     let mut drawn = drawing::anchors(&table, fib.pair(fib::pair::PLC_SPA_MOM), 0, &art.main, false, &build, &mut pics);
@@ -467,7 +477,8 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     let mut note_links: Vec<(u32, NoteKind, u32)> = Vec::new();
     for (cp, ab) in notes::parse_notes(&table, &fib, fib::pair::PLCF_FND_REF, fib::pair::PLCF_FND_TXT) {
         let Some((a, b)) = story(ftn_base, fib.ccp.ftn, ab) else { continue };
-        let blocks = story_blocks(&ctx, a, b, &mut pics)?;
+        let own = own_mark(&ctx, a, b).map(|at| (at, NoteKind::Footnote, next_part(&doc)));
+        let blocks = story_blocks(&WalkCtx { notes: own.as_slice(), ..ctx }, a, b, &mut pics)?;
         if !blocks.is_empty() && doc.parts.len() < MAX_PARTS {
             let id = doc.add_part(PartKind::Footnote, blocks);
             note_links.push((cp, NoteKind::Footnote, id));
@@ -475,7 +486,8 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     }
     for (cp, ab) in notes::parse_notes(&table, &fib, fib::pair::PLCF_END_REF, fib::pair::PLCF_END_TXT) {
         let Some((a, b)) = story(edn_base, fib.ccp.edn, ab) else { continue };
-        let blocks = story_blocks(&ctx, a, b, &mut pics)?;
+        let own = own_mark(&ctx, a, b).map(|at| (at, NoteKind::Endnote, next_part(&doc)));
+        let blocks = story_blocks(&WalkCtx { notes: own.as_slice(), ..ctx }, a, b, &mut pics)?;
         if !blocks.is_empty() && doc.parts.len() < MAX_PARTS {
             let id = doc.add_part(PartKind::Endnote, blocks);
             note_links.push((cp, NoteKind::Endnote, id));
@@ -572,6 +584,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
     // The paragraph styles, built as for Word 97 files from their translated formatting.
     doc.styles = Arc::new(fmt::stylesheet(&content.styles, &content.fonts, stsh::StandardFonts::default()));
     let sheet: StyleSheet = StyleSheet::clone(&doc.styles);
+    let style_ids = fmt::style_ids(&content.styles);
     // As for Word 97 files: the text read can't exceed twice the stream, nor `limits.max_chars`.
     let chars = CharBudget::new(word.len(), limits.max_chars);
     let work = Work::new(MAX_WORK);
@@ -585,7 +598,7 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
         chpx_bins: &content.chpx,
         papx_bins: &content.papx,
         fonts: &content.fonts,
-        raw_styles: &content.styles,
+        style_ids: &style_ids,
         sheet: &sheet,
         notes: &[],
         comments: &[],
@@ -610,6 +623,25 @@ fn read_word6(comp: &craft_cfb::CompoundFile<'_>, word: &[u8], limits: Limits) -
         ..fib.unread(word)
     };
     Ok((doc, unread))
+}
+
+/// The id [`Document::add_part`] gives the next part.
+fn next_part(doc: &Document) -> u32 {
+    doc.parts.keys().next_back().map_or(1, |last| last.saturating_add(1))
+}
+
+/// Where the note in `a..b` has its own number: the 0x02 that its text starts with.
+fn own_mark(ctx: &WalkCtx<'_>, a: u32, b: u32) -> Option<u32> {
+    let mut cp = a;
+    while cp < b {
+        match ctx.pieces.char_at(ctx.word, cp) {
+            Ok(('\u{2}', _)) => return Some(cp),
+            // Other special characters and spaces may come before it, no text.
+            Ok((c, units)) if c <= ' ' && c != '\r' => cp = cp.saturating_add(units.max(1)),
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// Walks one story into blocks. A walk that spent a shared budget is refused before its partial
@@ -717,7 +749,8 @@ struct WalkCtx<'a> {
     chpx_bins: &'a Bins,
     papx_bins: &'a Bins,
     fonts: &'a [String],
-    raw_styles: &'a [stsh::RawStyle],
+    /// The model's id of each style, by its index.
+    style_ids: &'a [String],
     sheet: &'a StyleSheet,
     /// (reference CP in the main document, kind, part id) for notes.
     notes: &'a [(u32, NoteKind, u32)],
@@ -1044,15 +1077,16 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                     combined = v;
                     &combined
                 };
-                if let Some(st) = ctx.raw_styles.get(istd as usize).filter(|s| !s.name.is_empty()) {
-                    pb.props.style = Some(fmt::style_id(&st.name));
+                if let Some(id) = ctx.style_ids.get(istd as usize).filter(|id| !id.is_empty()) {
+                    pb.props.style = Some(id.clone());
                 }
                 let mut row = table::decode_with_revs(papx, Some(ctx.revs));
                 row.cell_mark = c == '\u{7}';
                 // Only table marks keep their table context; a plain paragraph would carry
                 // a `RowInfo` (about 300 bytes) it never uses.
                 let row = row.is_table().then(|| Box::new(row));
-                apply_para_sprms(&mut pb.props, papx, ctx.revs);
+                let style = pb.props.style.as_deref().and_then(|id| ctx.sheet.get(id));
+                apply_para_sprms(&mut pb.props, papx, ctx.revs, style.map(|s| &s.para));
                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
                 let mark_prm = ctx.pieces.piece_prm(cp);
@@ -1082,7 +1116,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             f.hide_from = Some(f.depth);
                         }
                     }
-                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp) }),
+                    None => field = Some(FieldBuild { depth: 1, instr: String::new(), sep: None, hide_from: None, anchor: field_props(ctx, cp), form: String::new() }),
                 }
                 cp = cp.saturating_add(1);
                 continue;
@@ -1097,7 +1131,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             instr: f.instr.trim().to_string(),
                             locked: false,
                             dirty: false,
-                            form: String::new(),
+                            form: f.form,
                         });
                     }
                     Some(mut f) => {
@@ -1139,6 +1173,16 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 let fc = ctx.pieces.fc_of_cp(cp).unwrap_or(0);
                 let chpx = ctx.chpx_bins.chpx(ctx.word, fc);
                 let fc_pic = pic_location(chpx);
+                // In a form field's code it stands for the field's definition instead.
+                if let Some(f) = field.as_mut().filter(|f| f.depth == 1 && f.sep.is_none() && is_form_instr(&f.instr)) {
+                    if let Some(form) = fc_pic.and_then(|at| form::ff_data(ctx.data, at))
+                        && ctx.work.charge(form.len() as u64, Cost::FormField)
+                    {
+                        f.form = form;
+                    }
+                    cp = cp.saturating_add(1);
+                    continue;
+                }
                 match fc_pic.and_then(|at| pics.get(ctx.data, at)) {
                     Some(p) => {
                         // Every anchor of a picture gets its own copy of the alt text; the
@@ -1197,7 +1241,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                 // Footnote or endnote reference, with an automatic number.
                 let at = ctx.notes.partition_point(|(c, _, _)| *c < cp);
                 if let Some((_, kind, id)) = ctx.notes.get(at).filter(|(c, _, _)| *c == cp) {
-                    pb.push('\u{FFFC}', anchor_props(ctx, cp));
+                    pb.push('\u{FFFC}', field_props(ctx, cp));
                     pb.objects.push(InlineObject::NoteRef { kind: *kind, id: *id, custom: String::new() });
                 }
             }
@@ -1344,6 +1388,8 @@ struct FieldBuild {
     hide_from: Option<u32>,
     /// The begin character's revision marks, for the field object's anchor.
     anchor: CharProps,
+    /// A form field's definition, as `w:ffData`; empty for the others.
+    form: String,
 }
 
 /// Fields kept as ranges, as the .docx reader keeps them: those whose result another program
@@ -1351,6 +1397,11 @@ struct FieldBuild {
 /// fields).
 fn is_range_instr(instr: &str) -> bool {
     instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC") || k.eq_ignore_ascii_case("ADDIN"))
+}
+
+/// The fields of older forms, which have a definition beside their code.
+fn is_form_instr(instr: &str) -> bool {
+    matches!(instr.split_whitespace().next(), Some("FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN"))
 }
 
 /// A field's cached result: its text and, as runs, the formatting of that text. A run is added
@@ -1445,7 +1496,9 @@ fn field_props(ctx: &WalkCtx<'_>, cp: u32) -> CharProps {
 fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
     let instr = f.instr.trim().to_string();
     let result = f.sep.unwrap_or_default();
-    work.field(&instr);
+    if f.form.is_empty() {
+        work.field(&instr);
+    }
     if let Some(target) = hyperlink_target(&instr) {
         let cost = target.len() as u64;
         let mut chars = result.text.chars();
@@ -1475,7 +1528,7 @@ fn finish_field(pb: &mut ParaBuild, f: FieldBuild, work: &Work) {
         text.push_str(shown);
     }
     pb.push('\u{FFFC}', props);
-    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: String::new() });
+    pb.objects.push(InlineObject::Field { instr, result: text, locked: false, dirty: false, code: false, form: f.form });
 }
 
 /// The paragraph `pb` (number `para`) ends within the field `f`: what its result has so far is
@@ -1494,14 +1547,16 @@ fn split_field(pb: &mut ParaBuild, mut f: FieldBuild, work: &Work, (para, ranges
             f.sep = Some(result);
             return Some(f);
         }
-        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default() }, work);
+        finish_field(pb, FieldBuild { depth: 1, instr, sep: Some(result), hide_from: None, anchor: CharProps::default(), form: String::new() }, work);
         f.sep = Some(FieldResult::default());
         return Some(f);
     }
-    work.field(&instr);
+    if f.form.is_empty() {
+        work.field(&instr);
+    }
     ranges.push(Marker::at(para, pb));
     pb.push('\u{FFFC}', CharProps::default());
-    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: String::new() });
+    pb.objects.push(InlineObject::FieldStart { instr, locked: false, dirty: false, form: f.form });
     let mut text = result.text.chars();
     for (len, props) in result.runs {
         let mut left = len;
@@ -1544,18 +1599,6 @@ fn symbol_operand(chpx: &[u8]) -> Option<(u16, u16)> {
         }
     }
     None
-}
-
-/// `sprmPIlfo` operand (a signed 16-bit value, [MS-DOC] §2.6.2) → the num id, if the
-/// paragraph is in a list. 0x0001-0x07FE is a 1-based LFO index; 0xF802-0xFFFF (-2046..=-1)
-/// is the negation of one and keeps the paragraph's own indents, which we do by leaving the
-/// level's indents out of the paragraph (they never enter `ParaProps` anyway). 0 and 0xF801
-/// mean "not in a list".
-fn num_of(ilfo: i32) -> Option<u32> {
-    match ilfo {
-        0x0001..=0x07FE | -0x07FE..=-1 => Some(ilfo.unsigned_abs()),
-        _ => None,
-    }
 }
 
 /// Resolve the character properties for the character at `cp`: the CHPX grpprl of its FC,
@@ -1665,8 +1708,7 @@ fn inverts(grpprl: &[u8], prm: PrmRef<'_>) -> bool {
 
 /// The character formatting of a style, with that of the styles it is based on.
 fn style_chars<'c>(ctx: &'c WalkCtx<'_>, istd: u16) -> Option<&'c CharProps> {
-    let name = &ctx.raw_styles.get(istd as usize)?.name;
-    ctx.sheet.get(&fmt::style_id(name)).map(|s| &s.chr)
+    ctx.sheet.get(ctx.style_ids.get(istd as usize)?).map(|s| &s.chr)
 }
 
 /// The style of the paragraph `cp` is in, and the CP of its mark.
@@ -1714,40 +1756,42 @@ fn prm_paragraph_sprms(prm: PrmRef<'_>, work: &Work) -> Vec<u8> {
 }
 
 /// Apply paragraph sprms from `papx`, including numbering and tracked formatting revisions
-/// (`sprmPWall` + `sprmPPropRMark`).
-fn apply_para_sprms(props: &mut craft_wordmodel::props::ParaProps, papx: &[u8], revs: &rmark::Revisions) {
-    let mut ilvl = 0u8;
-    let mut ilfo = 0i32;
+/// (`sprmPWall` + `sprmPPropRMark`). What they leave unsaid of a text frame or of a
+/// list is as in the paragraph's `style`.
+fn apply_para_sprms(
+    props: &mut craft_wordmodel::props::ParaProps,
+    papx: &[u8],
+    revs: &rmark::Revisions,
+    style: Option<&craft_wordmodel::props::ParaProps>,
+) {
+    let style_frame = style.and_then(|s| s.frame.as_ref());
+    let mut list = fmt::ListSprms::default();
     let mut old_para: Option<craft_wordmodel::props::ParaProps> = None;
     let mut para_rmark = rmark::PropRMark::default();
     for prl in sprm::iter(papx) {
         match prl.op {
-            P_ILVL => ilvl = prl.operand.first().copied().unwrap_or(0).min(8),
-            P_ILFO => {
-                ilfo = match prl.operand {
-                    [b0, b1, ..] => i16::from_le_bytes([*b0, *b1]) as i32,
-                    _ => 0,
-                };
-            }
+            P_ILVL | P_ILFO => list.apply(&prl),
             rmark::P_WALL => {
                 old_para = if rmark::wall_on(prl.operand) {
                     let mut snap = props.clone();
-                    if let Some(num) = num_of(ilfo) {
-                        snap.numbering = Some(NumRef { num, level: ilvl });
-                    }
+                    snap.numbering = list.of(style);
                     Some(snap)
                 } else {
                     None
                 };
             }
             rmark::P_PROP_RMARK | rmark::P_PROP_RMARK_90 => para_rmark.apply(prl.operand),
-            _ if prl.sgc() == 1 => fmt::apply_para(props, &prl),
+            _ if prl.sgc() == 1 => {
+                if props.frame.is_none() && fmt::is_frame_sprm(prl.op) {
+                    props.frame = style_frame.cloned();
+                }
+                fmt::apply_para(props, &prl);
+            }
             _ => {}
         }
     }
-    if let Some(num) = num_of(ilfo) {
-        props.numbering = Some(NumRef { num, level: ilvl });
-    }
+    props.frame = props.frame.take().map(craft_docx::without_frame);
+    props.numbering = list.of(style);
     if let Some(mut prev) = old_para
         && let Some(rev) = para_rmark.revision(revs)
     {

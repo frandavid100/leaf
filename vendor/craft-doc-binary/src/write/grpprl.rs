@@ -6,7 +6,7 @@ use craft_wordmodel::Rgb;
 use craft_wordmodel::props::{
     Align, Border, BorderStyle, Borders, CharProps, Highlight, LineSpacing, ParaProps, TabAlign, TabLeader, TextColor, Underline, VertAlign,
 };
-use craft_wordmodel::section::{NumFormat, PageVAlign, SectionProps, SectionStart};
+use craft_wordmodel::section::{NoteOptions, NotePos, NoteRestart, NumFormat, PageVAlign, SectionProps, SectionStart};
 
 /// A grpprl being built: Prls appended one by one.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -660,6 +660,13 @@ const S_CCOLUMNS: u16 = 0x500B;
 const S_DXA_COLUMNS: u16 = 0x900C;
 const S_NFC_PGN: u16 = 0x300E;
 const S_PGN_RESTART: u16 = 0x3011;
+const S_FPC: u16 = 0x303B;
+const S_RNC_FTN: u16 = 0x303C;
+const S_RNC_EDN: u16 = 0x303E;
+const S_N_FTN: u16 = 0x503F;
+const S_NFC_FTN: u16 = 0x5040;
+const S_N_EDN: u16 = 0x5041;
+const S_NFC_EDN: u16 = 0x5042;
 const S_LNC: u16 = 0x3013;
 const S_NLNN_MOD: u16 = 0x5015;
 const S_DXA_LNN: u16 = 0x9016;
@@ -679,6 +686,40 @@ const S_DYA_BOTTOM: u16 = 0x9024;
 const S_DZA_GUTTER: u16 = 0xB025;
 const S_EVENLY_SPACED: u16 = 0x3005;
 const S_BIDI: u16 = 0x3228;
+
+/// The place, numbers and number formats of a section's notes, where Word's aren't the default ones.
+pub(crate) fn notes(g: &mut Grpprl, foot: &NoteOptions, end: &NoteOptions) {
+    if foot.pos == NotePos::BeneathText {
+        g.u8(S_FPC, fpc(foot));
+    }
+    for (o, restart, first, format, usual) in
+        [(foot, S_RNC_FTN, S_N_FTN, S_NFC_FTN, NumFormat::Decimal), (end, S_RNC_EDN, S_N_EDN, S_NFC_EDN, NumFormat::LowerRoman)]
+    {
+        if rnc(o) != 0 {
+            g.u8(restart, rnc(o));
+        }
+        if o.num_start != 1 {
+            g.u16(first, o.num_start.min(0x3FFF) as u16);
+        }
+        if o.num_fmt != usual {
+            g.u16(format, u16::from(nfc(o.num_fmt)));
+        }
+    }
+}
+
+/// Where footnotes go (`fpc`).
+pub(crate) fn fpc(o: &NoteOptions) -> u8 {
+    if o.pos == NotePos::BeneathText { 2 } else { 1 }
+}
+
+/// Where the numbers of notes start again (`rnc`).
+pub(crate) fn rnc(o: &NoteOptions) -> u8 {
+    match o.num_restart {
+        NoteRestart::Continuous => 0,
+        NoteRestart::EachSect => 1,
+        NoteRestart::EachPage => 2,
+    }
+}
 
 /// The SEPX grpprl of a section: every page property, so the section reads the same whatever
 /// the reader's defaults.
