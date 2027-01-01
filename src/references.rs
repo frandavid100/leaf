@@ -128,12 +128,51 @@ pub fn return_to_reference(s: &mut Session) -> Result<(), String> {
     crate::selection::set_caret(s, &pos, false)
 }
 
+/// Run `update` leaving citations and bibliographies as their application wrote them. The engine
+/// reads one source of each citation, so it would take the others out of the text, and it writes
+/// fewer styles and kinds of source than Word. Without sources it has no citation to write again.
+fn keeping_citations<T>(s: &mut Session, update: impl FnOnce(&mut Session) -> T) -> T {
+    fn is_bibliography(o: &InlineObject) -> bool {
+        matches!(o, InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. }
+            if instr.trim_start().starts_with("BIBLIOGRAPHY"))
+    }
+    let each = |s: &mut Session, change: &mut dyn FnMut(&mut bool)| {
+        for path in s.doc.para_paths(StoryRef::Body) {
+            // The others stay shared with the document's copies.
+            let has = s
+                .doc
+                .para(StoryRef::Body, &path)
+                .is_some_and(|p| p.objects.iter().any(is_bibliography));
+            if has && let Ok(p) = s.doc.para_mut(StoryRef::Body, &path) {
+                for o in p.objects.iter_mut().filter(|o| is_bibliography(o)) {
+                    if let InlineObject::Field { locked, .. }
+                    | InlineObject::FieldStart { locked, .. } = o
+                    {
+                        change(locked);
+                    }
+                }
+            }
+        }
+    };
+    if s.doc.sources.is_empty() {
+        return update(s);
+    }
+    let sources = std::mem::take(&mut s.doc.sources);
+    let mut locks = Vec::new();
+    each(s, &mut |locked| locks.push(std::mem::replace(locked, true)));
+    let result = update(s);
+    let mut locks = locks.into_iter();
+    each(s, &mut |locked| *locked = locks.next().unwrap_or(*locked));
+    s.doc.sources = sources;
+    result
+}
+
 pub fn update(s: &mut Session) -> Result<(), String> {
     let before = s.doc.clone();
     let snap = s.edit_snapshot();
     let mark = s.undo_mark();
     s.checkpoint(wordcraft_gnome::t!("Update References"));
-    let result = (|| {
+    let result = keeping_citations(s, |s| {
         s.join_next_undo();
         s.run("references.updateFields", &json!({"all":true}))
             .map_err(|e| e.to_string())?;
@@ -148,7 +187,7 @@ pub fn update(s: &mut Session) -> Result<(), String> {
             s.run("references.updateFields", &json!({"all":true})).map_err(|e| e.to_string())?;
         }
         Ok(())
-    })();
+    });
     if result.is_err() || s.doc == before {
         s.restore(snap);
     } else {

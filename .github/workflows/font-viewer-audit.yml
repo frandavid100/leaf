@@ -1,15 +1,10 @@
 # Issue 279: download and install Poppins through the real Windows and macOS font viewers.
 # Linux and Flatpak are covered by the main workflow. Nothing is packaged or published.
+# Run it by hand on the branch after changing how fonts are installed, in `src/font_install.rs`,
+# `src/gnome/font_install.rs` or `tools/font279-viewer-install*`.
 name: Leaf — font viewer audit
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/font-viewer-audit.yml'
-      - 'tools/font279-viewer-install.ps1'
-      - 'tools/font279-viewer-install-macos.sh'
-      - 'src/font_install.rs'
-      - 'src/gnome/font_install.rs'
 concurrency:
   group: leaf-font-viewer-${{ github.ref }}
   cancel-in-progress: true
