@@ -93,6 +93,29 @@ impl Document {
         self.story(story).map(|bl| scan_story(story, bl).ranges).unwrap_or_default()
     }
 
+    /// Word draws a table of contents' entry links without the Hyperlink character style (no blue,
+    /// no underline) though the entries carry it (measured in Word for Windows: a Hyperlink-styled
+    /// run in a hyperlink inside a TOC field's result is plain; one outside a hyperlink, another
+    /// style, direct formatting, or a hyperlink in another field keep their look). The style is
+    /// dropped from those runs so they look the same here; the links stay. The style is found by its
+    /// built-in name: localized Word and older files give it another id (`Hipervnculo`, `Hyperlnk`).
+    pub fn unstyle_toc_links(&mut self) {
+        let ids: std::collections::HashSet<String> = (self.styles.styles.iter())
+            .filter(|s| s.kind == crate::styles::StyleKind::Character && s.name.eq_ignore_ascii_case("Hyperlink"))
+            .map(|s| s.id.clone())
+            .chain(["Hyperlink".to_string()])
+            .collect();
+        for f in self.field_ranges(StoryRef::Body) {
+            if f.instr.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case("TOC")) {
+                let _ = self.format_range(&f.start, &f.end, &|c| {
+                    if c.link.is_some() && c.style.as_deref().is_some_and(|s| ids.contains(s)) {
+                        c.style = None;
+                    }
+                });
+            }
+        }
+    }
+
     /// `p` moved past the range-field ends right after it. A click just after a field's result
     /// lands before its end marker (the marker takes no room); typing or inserting there belongs
     /// after the field, as in Word, not in its result.

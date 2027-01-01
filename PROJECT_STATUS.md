@@ -1,5 +1,20 @@
 # Current state of Leaf
 
+## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
+
+Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
+small, not turned or not shown at all, a watermark among them (about 35 files). Drawings anchored in a table
+cell went to the wrong place: backgrounds and photos (57 files), and those Word places from the page (about
+45: logos, lines across the page, the seal of a form). Tables that Word 97 put in a text frame were at the
+wrong margin (about 15). A header that takes half the page no longer has the text over it, a page border no
+longer leaves the first page empty, and pictures in turned text stay upright. The text after a list number
+starts where Word starts it, also in lists made in Word 6. Old logos that came out blank show (9 files), and
+borders of a thin and a thick line are no longer a single one (about 120). The text of DOC files keeps its
+character styles (links, strong, emphasis and the author's own), which were lost on opening in 2,630 of the
+5,000, so it looks as it should and saving keeps them. Patch
+`patches/craft-libs-0.22-list-numbers-and-wordart.patch`, 14 engine changes; tests: the vendored readers', the
+engine's and `tests/real_documents.rs`.
+
 ## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
 
 Saving a DOC as DOCX kept only the picture of what was embedded in it: Excel sheets, other documents, PDF
