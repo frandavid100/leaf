@@ -39,6 +39,27 @@ Word. Older WordArt has the outline of its letters, and fits its box inside a gr
 Four documents lose an empty page that Leaf left before a page break, and 0117 has Word's 33. An object placed
 from the margin goes where the text starts, below a tall header: 13 more pages of 3180 start as in Word.
 
+Arial Black, used in 77 documents, takes the room it takes in Word and is drawn in a bold face when it isn't
+installed. A table row whose first paragraph has Keep with next goes to the next page whole instead of
+being split, also the last one of its table, and the heading above goes with it: 19 documents have more
+page breaks where Word saved them.
+
+## 01/01/2027 — Leaf updates itself on a Mac, for after beta.2
+
+The Mac package has [Sparkle](https://sparkle-project.org), which looks for new versions once a day
+and installs them (issue #376). `src/gnome/updates.rs` loads it and adds Check for Updates… to the
+menu of the application; the windows are Sparkle's. Beta.2 and older have to be replaced by hand.
+
+- `macos.yml` with `publish` signs the package and writes `appcast.xml` in the `mac-updates` branch,
+  which is what the installed copies read (`tools/macos_updates.py`). If only its `feed` job fails,
+  repeat that job. Without it nobody is offered the version.
+- The private key is the repository secret `SPARKLE_KEY`, and only the jobs in Linux have it. The
+  package isn't signed by Apple, so **if the key is lost or changed, the installed copies can't be
+  updated again**. Neither can they if the branch or the repository moves.
+- `CFBundleVersion` grows with the version (`build_number`). Each Mac build updates an older copy with
+  a key of its own, refuses a wrong signature and keeps unsaved changes
+  (`tools/check_macos_update.py`).
+
 ## 01/01/2027 — memory and letters in tables and theses, for after beta.2
 
 A letter in a long table, or in a document whose footnotes start again on each page, laid out the

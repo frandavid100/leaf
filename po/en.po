@@ -5041,3 +5041,6 @@ msgstr "Recoverable"
 
 msgid "Password Protected"
 msgstr "Password Protected"
+
+msgid "Check for Updates…"
+msgstr "Check for Updates…"

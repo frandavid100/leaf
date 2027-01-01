@@ -14,6 +14,9 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import urllib.request
+
+import macos_updates as updates
 
 import release_metadata
 
@@ -31,6 +34,9 @@ MACOS = APP / "Contents/MacOS"
 FRAMEWORKS = APP / "Contents/Frameworks"
 RESOURCES = APP / "Contents/Resources"
 SHARE = RESOURCES / "share"
+# What brings the new versions. To change it, take the checksum from Package.swift in its tag.
+SPARKLE = "2.11.2"
+SPARKLE_SHA256 = "0510ce38ba0f7404ea1898c90eb6126990f995fca74e6d0e6145651e5896fa68"
 LIB = RESOURCES / "lib"
 
 def run(*args, **kwargs):
@@ -85,10 +91,19 @@ with (APP / "Contents/Info.plist").open("wb") as f:
         "CFBundleIconFile": "Leaf",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": VERSION,
-        "CFBundleVersion": "1",
-        "LSMinimumSystemVersion": "15.0",
+        "CFBundleVersion": updates.build_number(PREVIEW),
+        "LSMinimumSystemVersion": updates.SYSTEM,
         "NSHighResolutionCapable": True,
         "NSHumanReadableCopyright": "Leaf contributors — GPL-3.0-or-later",
+        # The languages of the system's own windows, and of those of the updates.
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": sorted(p.stem for p in (ROOT / "po").glob("*.po")),
+        "SUFeedURL": updates.FEED,
+        "SUPublicEDKey": updates.PUBLIC_KEY,
+        # Once a day, without asking first. Nothing about the computer is sent.
+        "SUEnableAutomaticChecks": True,
+        "SUEnableSystemProfiling": False,
+        "SUVerifyUpdateBeforeExtraction": True,
         "CFBundleDocumentTypes": [
             {
                 "CFBundleTypeName": name,
@@ -165,6 +180,31 @@ for plugin in sorted(dest_loaders.glob("*.so")):
 dependencies.extend(["-d", FRAMEWORKS, "-p", "@executable_path/../Frameworks/"])
 run(*dependencies)
 
+# After dylibbundler, which empties the directory.
+archive = DIST / "sparkle.zip"
+with urllib.request.urlopen(
+    "https://github.com/sparkle-project/Sparkle/releases/download/"
+    f"{SPARKLE}/Sparkle-for-Swift-Package-Manager.zip", timeout=120
+) as response:
+    archive.write_bytes(response.read())
+if digest(archive) != SPARKLE_SHA256:
+    sys.exit("Sparkle is not the expected one")
+unpacked = DIST / "sparkle"
+run("ditto", "-x", "-k", archive, unpacked)
+framework = FRAMEWORKS / "Sparkle.framework"
+(source,) = unpacked.glob("Sparkle.xcframework/macos-*/Sparkle.framework")
+run("ditto", source, framework)
+# Only for applications in a sandbox, and for building against it.
+for name in ("XPCServices", "Headers", "PrivateHeaders", "Modules"):
+    link = framework / name
+    if link.is_symlink():
+        link.unlink()
+    shutil.rmtree(framework / "Versions/Current" / name, ignore_errors=True)
+(lic / "Sparkle").mkdir()
+shutil.copy2(ROOT / "packaging/sparkle-license.txt", lic / "Sparkle/LICENSE")
+shutil.rmtree(unpacked)
+archive.unlink()
+
 launcher = textwrap.dedent("""\
     #!/bin/sh
     set -eu
@@ -194,6 +234,9 @@ for binary in [MACOS / "leaf-bin", *FRAMEWORKS.glob("*.dylib"), *dest_loaders.gl
     if "/opt/homebrew/" in linked or "/usr/local/opt/" in linked:
         sys.exit(f"Unbundled Homebrew dependency: {binary}\n{linked}")
 
+# From the inside out: --deep doesn't look for the programs that Sparkle has.
+for inner in ("Autoupdate", "Updater.app", ""):
+    run("codesign", "--force", "--sign", "-", framework / "Versions/Current" / inner)
 run("codesign", "--force", "--deep", "--sign", "-", APP)
 run("codesign", "--verify", "--deep", "--strict", APP)
 
@@ -203,6 +246,7 @@ run("codesign", "--verify", "--deep", "--strict", APP)
     Open Leaf.app from the ZIP or drag it to Applications.
     This preview is ad-hoc signed, not Apple Developer ID notarized.
     macOS may block launch: use System Settings → Privacy & Security → Open Anyway.
+    Leaf looks for new versions once a day and offers to install them.
     Only CLI-level checks have run. The main window, documents, printing, clipboard
     and fonts still require testing on a real personal Mac.
     Use COPIES of important documents; {STAGE}.

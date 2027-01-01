@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `ba5c57e4748afc58268821953c6472b75f24f037` of
+- Engine/doc/render: `429d0dfe689c3a28ec8f7e2587e2a204ed3bb659` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -77,6 +77,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Slightly raised floating tables | Own, not proposed upstream yet | A floating table set up by less than a line moves the text it meets below it. | The engine's layout tests |
 | Far East fonts | Own, not proposed upstream yet | Text of MS Gothic, SimSun and the like is 1.3 em tall, and Segoe UI Symbol's has its own height, as in Word, so a line with a check box is taller. | The engine's layout tests |
 | Note marks at the end of a line | Own, not proposed upstream yet | A footnote's mark stays on the line of the word before it. | The engine's layout tests |
+| Rows kept with the next | Own, not proposed upstream yet | A table row whose first paragraph has Keep with next isn't split where the page ends: it starts the next page with what it is kept with, also when it is the table's last one and when a heading leads to it. | The engine's layout tests |
 | Space above footnotes | Own, not proposed upstream yet | The last paragraph above the footnotes keeps its space after only in Word 2013 mode, as Word does. | The engine's layout tests |
 | Room for cell borders | Own, not proposed upstream yet | Every cell of a row leaves the room of the row's thickest border, so forms with labels beside boxed fields are as tall as in Word. | The engine's layout tests |
 | Continuous sections on other paper | Own, not proposed upstream yet | A continuous section whose paper has another size or lies the other way starts a page, so wide tables aren't cut. | The engine's layout tests |

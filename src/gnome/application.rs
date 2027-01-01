@@ -83,9 +83,14 @@ pub(super) fn run() {
             gio::ApplicationFlags::NON_UNIQUE
         })
         .build();
-    app.connect_startup(|app| {
+    app.connect_startup(move |app| {
         if cfg!(target_os = "macos") {
             system_menu(app);
+        }
+        // Diagnostics never look for new versions.
+        #[cfg(target_os = "macos")]
+        if shared {
+            glib::idle_add_local_once(updates::start);
         }
         if let Some(display) = gdk::Display::default() {
             let icons = gtk::IconTheme::for_display(&display);
@@ -273,7 +278,7 @@ fn system_menu(app: &Application) {
 }
 
 /// The window in use, or the last one opened.
-fn current_workspace(app: &Application) -> Option<Rc<Workspace>> {
+pub(super) fn current_workspace(app: &Application) -> Option<Rc<Workspace>> {
     let current = app.active_window();
     WORKSPACES.with(|hosts| {
         let hosts = hosts.borrow();
