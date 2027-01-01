@@ -139,10 +139,16 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         until("the notice to go", || !button.is_visible()).await;
         assert!(!ui.dirty.get());
 
-        // ODT files: what Leaf may lose of another application's, and what only Leaf shows.
+        // ODT files: what Leaf may lose of another application's, and what only Leaf shows. Then
+        // an older Word file, which is never written over.
         for (name, path, icon) in [
             ("foreign", foreign(&folder), "dialog-warning-symbolic"),
             ("own", only_for_leaf(&folder), "dialog-information-symbolic"),
+            (
+                "older",
+                PathBuf::from("tests/fixtures/older-form.doc"),
+                "dialog-warning-symbolic",
+            ),
         ] {
             open(&path);
             until(name, || {

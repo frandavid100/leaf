@@ -26,6 +26,8 @@ pub(super) struct Losses {
     title: gtk::Label,
     lost: Section,
     hint: gtk::Box,
+    hint_text: gtk::Label,
+    copy: gtk::Button,
     only: Section,
     document: Cell<Option<u64>>,
 }
@@ -58,7 +60,7 @@ impl Losses {
         let lost = section();
         let hint = gtk::Box::new(gtk::Orientation::Vertical, 12);
         content.append(&hint);
-        text(&hint, "dim-label").set_text(t!("Save a copy to keep the original as it is."));
+        let hint_text = text(&hint, "dim-label");
         let only = section();
         let copy = gtk::Button::with_label(t!("Save a Copy…"));
         copy.set_widget_name("losses-copy");
@@ -78,6 +80,8 @@ impl Losses {
             title,
             lost,
             hint,
+            hint_text,
+            copy,
             only,
             document: Cell::new(None),
         }
@@ -108,6 +112,12 @@ impl Losses {
         };
         self.lost.show(lost, &found.lost);
         self.hint.set_visible(!found.lost.is_empty());
+        self.hint_text.set_text(if found.doc {
+            t!("Leaf saves a new DOCX file, and the original stays as it is.")
+        } else {
+            t!("Save a copy to keep the original as it is.")
+        });
+        self.copy.set_visible(!found.doc);
         self.only.show(
             t!(
                 "Leaf keeps these parts in the file, but other applications will not show them, or will show them as plain text:"
@@ -133,6 +143,8 @@ impl Losses {
 #[derive(Default)]
 struct Found {
     odt: bool,
+    /// An older Word file, which Leaf never writes over.
+    doc: bool,
     lost: Vec<Part>,
     /// What only Leaf shows of an ODT file.
     only: Vec<Part>,
@@ -156,7 +168,7 @@ pub(super) fn check(ui: &Rc<Ui>, path: &Path) {
             .map(|d| d.session.document_id())
     };
     let opened = document(ui);
-    let odt = losses::is_odt(path);
+    let (odt, old) = (losses::is_odt(path), losses::is_doc(path));
     let path = path.to_path_buf();
     let weak = Rc::downgrade(ui);
     glib::spawn_future_local(async move {
@@ -174,6 +186,7 @@ pub(super) fn check(ui: &Rc<Ui>, path: &Path) {
         };
         let found = gio::spawn_blocking(move || Found {
             odt,
+            doc: old,
             lost: losses::lost(&file, &doc, odt),
             only: if odt {
                 losses::only_for_leaf(&doc)

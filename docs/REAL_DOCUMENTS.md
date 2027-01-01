@@ -319,4 +319,6 @@ themselves changed, in 14 documents. The figures of the [website](../site/README
 Of the 5,000 DOC, 965 have something that Leaf doesn't read: form fields (489, whose text stays),
 embedded files (306, whose picture stays), freely drawn shapes (156), shadows, 3D and gradients (91),
 comments (12), patterns (6), equations (4) and pictures that can't be read (2). The original is never
-written over: Leaf saves a DOCX. Issue #412 is about saying so on opening.
+written over: Leaf saves a DOCX. Leaf says so on opening, with the button that DOCX already had (issue
+#412). None of them is a Word 6.0/95 file, so what it says of those has not been tried with a real
+one, and files with a password say nothing.
