@@ -89,7 +89,7 @@ def system_menu(app):
     """The menu that macOS shows with the name of the application, and quitting from outside."""
     items = "every menu item of menu 1 of menu bar item 2 of menu bar 1"
     print("MENU", script(MENU + f"get {{name, enabled}} of {items}"), flush=True)
-    for name, place in [("about", 1), ("preferences", 3), ("quit", -1)]:
+    for name, place in [("about", 1), ("updates", 2), ("preferences", 4), ("quit", -1)]:
         item = f"menu item {place} of menu 1 of menu bar item 2 of menu bar 1"
         # System Events may not find the menu for a while after a dialog closes.
         for _ in range(40):
@@ -101,7 +101,7 @@ def system_menu(app):
         print("ok   " if good else "WRONG", f"the {name} entry works in the system menu", flush=True)
         if not good:
             failed.append(name)
-        elif name != "quit":
+        elif name in ("about", "preferences"):
             script(MENU + f"click {item}")
             time.sleep(15)
             picture(f"menu-{name}")

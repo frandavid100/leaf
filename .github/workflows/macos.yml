@@ -16,6 +16,7 @@ on:
     paths:
       - '.github/workflows/macos.yml'
       - 'tools/package_macos.py'
+      - 'tools/macos_updates.py'
       - 'src/i18n.rs'
 permissions:
   contents: read
@@ -23,6 +24,16 @@ concurrency:
   group: leaf-macos-preview-${{ inputs.runner || 'macos-15' }}
   cancel-in-progress: false
 jobs:
+  # The key that signs the updates never reaches the Mac, which runs code of many projects.
+  key:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the private key is the one Leaf trusts
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+        run: python3 tools/macos_updates.py check-key
   build:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 120
@@ -59,6 +70,87 @@ jobs:
         run: |
           python3 tools/package_macos.py
           (cd dist/macos && shasum -a 256 -c SHA256SUMS)
+      # Before the checks in the real app, which can then be repeated without building again.
+      - name: Update an older copy of the packaged app
+        timeout-minutes: 15
+        run: OPENSSL="$(brew --prefix openssl@3)/bin/openssl" python3 tools/check_macos_update.py dist/macos/Leaf.app
+      - name: Open documents in the packaged app as Finder does
+        timeout-minutes: 10
+        run: python3 tools/check_macos_open.py dist/macos/Leaf.app
+      - name: Type the shortcuts of a Mac in the packaged app
+        timeout-minutes: 25
+        run: python3 tools/check_macos_keys.py "$(ls -d dist/macos/Leaf.app)/Contents/MacOS/leaf"
+  publish:
+        description: Publish the verified package as a macOS prerelease (only after David approves it)
+        type: boolean
+        default: false
+      runner:
+        description: Only macos-15 can publish; the others are for testing when GitHub has no free macos-15 Mac
+        type: choice
+        options: [macos-15, macos-14, macos-26]
+        default: macos-15
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos.yml'
+      - 'tools/package_macos.py'
+      - 'tools/macos_updates.py'
+      - 'src/i18n.rs'
+permissions:
+  contents: read
+concurrency:
+  group: leaf-macos-preview-${{ inputs.runner || 'macos-15' }}
+  cancel-in-progress: false
+jobs:
+  # The key that signs the updates never reaches the Mac, which runs code of many projects.
+  key:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the private key is the one Leaf trusts
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+        run: python3 tools/macos_updates.py check-key
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 120
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install native GTK, packaging and translation dependencies
+        run: |
+          brew install pkgconf gettext gtk4 libadwaita adwaita-icon-theme hicolor-icon-theme shared-mime-info librsvg gdk-pixbuf dylibbundler
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+          echo "LIBRARY_PATH=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=-L native=$(brew --prefix gettext)/lib" >> "$GITHUB_ENV"
+          pkg-config --modversion gtk4 libadwaita-1
+          uname -m
+      - name: Install required Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+          cargo --version
+      - name: Prepare pinned WordCraft language data
+        run: |
+          bash tools/prepare-language-data.sh
+      - name: Check translations and native build
+        run: |
+          python3 tools/update_translations.py --check --compile
+          cargo test --locked --no-fail-fast
+          cargo build --release --locked --features gui --bin wordcraft-gnome
+      - name: Create, relocate, and smoke-test Apple Silicon app
+        run: |
+          python3 tools/package_macos.py
+          (cd dist/macos && shasum -a 256 -c SHA256SUMS)
+      - name: Update an older copy of the packaged app
+        timeout-minutes: 15
+        run: OPENSSL="$(brew --prefix openssl@3)/bin/openssl" python3 tools/check_macos_update.py dist/macos/Leaf.app
       - name: Open documents in the packaged app as Finder does
         timeout-minutes: 10
         run: python3 tools/check_macos_open.py dist/macos/Leaf.app
@@ -78,7 +170,7 @@ jobs:
             dist/macos/VERSION
           if-no-files-found: error
   publish:
-    needs: build
+    needs: [key, build]
     # A push only builds. Publishing is always a deliberate choice, from main or a release tag.
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && inputs.runner == 'macos-15' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
@@ -108,6 +200,8 @@ jobs:
 
           Download the DMG or ZIP, then open Leaf.app. No separate Homebrew or GTK installation should be required. macOS 15 or newer and an Apple Silicon Mac are required.
 
+          From this version on, Leaf looks for new ones once a day and offers to install them. An older Leaf has to be replaced by hand.
+
           The bundle is ad-hoc signed but **not Apple notarized**. If macOS blocks it, open System Settings → Privacy & Security and select Open Anyway for Leaf. Do not bypass security warnings for untrusted downloads.
 
           **What was checked:** on a GitHub Mac, the build, its Rust tests, the package and its libraries, and the packaged app itself: writing, formatting and saving a document with the keyboard, the application menu, quitting, and opening documents as Finder does. File dialogs, fonts, copying from other applications and printing remain unverified. Work on copies of your documents, and report issues on GitHub.
@@ -115,3 +209,36 @@ jobs:
           Linux and Windows releases are unaffected. GPL-3.0-or-later; third-party components retain their respective licenses.
           NOTES
           gh release create "v$version" release/*.zip release/*.dmg release/SHA256SUMS release/README.txt release/BUILD.json --target "$GITHUB_SHA" --title "Leaf $version — macOS preview" --notes-file notes.md --prerelease --latest=false
+  # Apart from publishing, so that it can be repeated alone if it fails.
+  feed:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Leaf-macOS-arm64-preview
+          path: release
+      - name: Sign the update and write the list of versions
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          python3 tools/macos_updates.py feed release "$RUNNER_TEMP/appcast.xml"
+      - name: Offer it to the installed copies
+        run: |
+          branch=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import macos_updates; print(macos_updates.BRANCH)')
+          if git fetch --depth 1 origin "$branch"; then
+            git checkout --force -B "$branch" FETCH_HEAD
+          else
+            git checkout --orphan "$branch"
+            git rm -r --force --quiet .
+          fi
+          cp "$RUNNER_TEMP/appcast.xml" appcast.xml
+          git add appcast.xml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --cached --quiet || git commit -m "Offer Leaf $(cat release/VERSION) on Macs"
+          git push origin "$branch"

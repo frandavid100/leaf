@@ -1,0 +1,112 @@
+//! New versions on a Mac, which has no store or package manager to bring them.
+//!
+//! Sparkle (<https://sparkle-project.org>) looks for them once a day, shows its own windows and
+//! replaces the application. `tools/package_macos.py` puts it in the package, with the address of
+//! the list of versions and the key that they have to be signed with. It is loaded while Leaf
+//! runs: one built without the package simply has no updates.
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
+use std::os::unix::ffi::OsStrExt;
+
+type Id = *mut c_void;
+
+#[link(name = "objc")]
+unsafe extern "C" {
+    fn objc_getClass(name: *const c_char) -> Id;
+    fn sel_registerName(name: *const c_char) -> Id;
+    fn objc_msgSend();
+    fn objc_autoreleasePoolPush() -> *mut c_void;
+    fn objc_autoreleasePoolPop(pool: *mut c_void);
+}
+unsafe extern "C" {
+    fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+}
+const RTLD_NOW: c_int = 2;
+
+/// Call a method with these types. Like any message, `nil` answers nothing.
+macro_rules! send {
+    ($to:expr, $name:expr $(, $value:expr => $kind:ty)* => $answer:ty) => {{
+        let call: unsafe extern "C" fn(Id, Id $(, $kind)*) -> $answer =
+            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+        call($to, sel_registerName($name.as_ptr()) $(, $value)*)
+    }};
+}
+
+fn load() -> Option<()> {
+    let program = std::env::current_exe().ok()?;
+    let library = program
+        .parent()?
+        .join("../Frameworks/Sparkle.framework/Sparkle");
+    if !library.is_file() {
+        return None;
+    }
+    let library = CString::new(library.as_os_str().as_bytes()).ok()?;
+    // SAFETY: a library of the package, signed with it.
+    (!unsafe { dlopen(library.as_ptr(), RTLD_NOW) }.is_null()).then_some(())
+}
+
+/// Start looking for new versions, and add the entry that looks now to the menu with the name of
+/// the application. Call it once, in the main thread, when that menu exists.
+pub(super) fn start() {
+    if load().is_none() {
+        return;
+    }
+    let Ok(title) = CString::new(wordcraft_gnome::t!("Check for Updates…")) else {
+        return;
+    };
+    // SAFETY: the types are those of the methods in Apple's and Sparkle's headers. The updater is
+    // never released, because it lasts as long as Leaf.
+    unsafe {
+        let pool = objc_autoreleasePoolPush();
+        let updater = new_updater();
+        if !updater.is_null() {
+            add_entry(&title, updater);
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe fn new_updater() -> Id {
+    unsafe {
+        let class = objc_getClass(c"SPUStandardUpdaterController".as_ptr());
+        let new = send!(class, c"alloc" => Id);
+        let nil = std::ptr::null_mut();
+        send!(
+            new,
+            c"initWithStartingUpdater:updaterDelegate:userDriverDelegate:",
+            1 => i8, nil => Id, nil => Id => Id
+        )
+    }
+}
+
+/// Below About, where the applications of a Mac have it.
+unsafe fn add_entry(title: &CStr, updater: Id) {
+    unsafe {
+        let text = |text: &CStr| {
+            send!(
+                objc_getClass(c"NSString".as_ptr()),
+                c"stringWithUTF8String:",
+                text.as_ptr() => *const c_char => Id
+            )
+        };
+        let app = send!(objc_getClass(c"NSApplication".as_ptr()), c"sharedApplication" => Id);
+        let bar = send!(app, c"mainMenu" => Id);
+        if bar.is_null() || send!(bar, c"numberOfItems" => isize) < 1 {
+            return;
+        }
+        let first = send!(bar, c"itemAtIndex:", 0 => isize => Id);
+        let menu = send!(first, c"submenu" => Id);
+        if menu.is_null() || send!(menu, c"numberOfItems" => isize) < 1 {
+            return;
+        }
+        let entry = send!(
+            menu,
+            c"insertItemWithTitle:action:keyEquivalent:atIndex:",
+            text(title) => Id,
+            sel_registerName(c"checkForUpdates:".as_ptr()) => Id,
+            text(c"") => Id,
+            1 => isize
+            => Id
+        );
+        send!(entry, c"setTarget:", updater => Id => ());
+    }
+}

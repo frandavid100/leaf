@@ -151,6 +151,7 @@ pub const MESSAGES: &[&str] = &[
     "Characters that the installed fonts cannot display: {n}",
     "Characters without Spaces",
     "Check Installed Fonts",
+    "Check for Updates…",
     "Check the header/footer distances and starting page number.",
     "Check the page size and margins",
     "Checking…",
