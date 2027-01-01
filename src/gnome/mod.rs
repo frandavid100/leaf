@@ -33,7 +33,7 @@ use wordcraft_gnome::{
     pdf_export, pictures,
 };
 
-const APP_VERSION: &str = "0.1.0-beta.3";
+const APP_VERSION: &str = "0.1.0-beta.4";
 const APP_ID: &str = "io.github.frandavid100.leaf";
 /// The test package, installed beside the published one (packaging/devel-bundle.sh).
 const DEVEL_ID: &str = "io.github.frandavid100.leaf.Devel";
