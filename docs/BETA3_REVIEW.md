@@ -1,5 +1,7 @@
 # Beta.3: nothing known is lost on saving without a notice
 
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
+
 ## Contents
 
 | PR | Change |
