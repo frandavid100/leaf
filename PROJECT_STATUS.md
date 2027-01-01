@@ -8,7 +8,18 @@ engine. Checked in the 5,000 real DOCX with `examples/table_styles_audit.rs`: th
 be edited took a new style, were saved and opened again with nothing else changed, and undo brought back
 the document. The slowest took 7 ms. Tests: `tests/table_styles.rs`, `--gnome145-ui-test`.
 
-## 01/01/2027 — formatting, forms and notes of DOC files, for after beta.3
+## 01/01/2027 — page borders, text over links and table rows, in beta.4
+
+Saving a DOCX moved its page borders in Word (about 110 of the 5,000 real files) and lost the text shown over
+its links (259) and the shadows of boxes (about 45); text boxes that don't wrap were saved as if they did (16).
+All are kept now, and page borders are drawn on the pages and from the place their section says. DOC files
+also keep page borders (154), the text over links (268), the sections left open in a form (110), and the
+outline, shadow and relief of letters. Nine DOC had table rows out of their columns, and lists showed
+round bullets where Word has squares. In a form (0114) and a report (2186), shaded paragraphs painted over the
+floating tables beside them and hid their cells. Patch `patches/craft-libs-0.22-borders-and-links.patch`,
+three engine changes; tests: the vendored readers' and the engine's.
+
+## 01/01/2027 — formatting, forms and notes of DOC files, in beta.4
 
 Opening a DOC file lost or changed formatting without saying so. In the 5,000 real files: cells without
 their borders (986), yellow highlighting read as dark blue (367), notes without their number (about 300),
@@ -22,7 +33,7 @@ on reopening (#428). Layout, from the pages Word saved: turned text in merged ce
 minimum height, a hanging paragraph joins the box before it, and an empty paragraph that only closes a
 section ignores its page break before. Tests: the engine's.
 
-## 01/01/2027 — the save question and the language on a Mac, after beta.3
+## 01/01/2027 — the save question and the language on a Mac, in beta.4
 
 - On a Mac the window that asks about unsaved changes comes to the front first
   (`windows::bring_to_ask`), also before other applications. Before, when quitting from behind, the

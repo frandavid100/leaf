@@ -1,3 +1,5 @@
+use craft_wordmodel::section::PageBorderPages;
+
 use super::{LineNumberRestart, NoteProps, PartRels, SectionProps, SectionStart, W, Writer, borders, n, open_change, twips};
 
 impl Writer<'_> {
@@ -89,7 +91,17 @@ fn sectpr_body(w: &mut W, s: &SectionProps) {
         );
         paper_source(w, s);
         if let Some(b) = &s.page_borders {
-            borders(w, "w:pgBorders", b, None, &[("w:offsetFrom", "text")]);
+            let place = s.page_border_place;
+            let mut attrs = vec![("w:offsetFrom", if place.from_text { "text" } else { "page" })];
+            match place.pages {
+                PageBorderPages::All => {}
+                PageBorderPages::First => attrs.insert(0, ("w:display", "firstPage")),
+                PageBorderPages::NotFirst => attrs.insert(0, ("w:display", "notFirstPage")),
+            }
+            if place.behind {
+                attrs.insert(0, ("w:zOrder", "back"));
+            }
+            borders(w, "w:pgBorders", b, None, &attrs, place.shadow);
         }
         if let Some(l) = &s.line_numbers {
             let restart = match l.restart {
@@ -230,4 +242,23 @@ pub(super) fn comment_reference_style(doc: &craft_wordmodel::Document) -> &str {
         .iter()
         .find(|s| s.kind == craft_wordmodel::styles::StyleKind::Character && s.name.eq_ignore_ascii_case("annotation reference"))
         .map_or("CommentReference", |s| s.id.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use craft_wordmodel::props::{Border, Borders};
+    use craft_wordmodel::section::{PageBorderPages, PageBorderPlace};
+
+    /// Saved as measured from the text, borders around the paper moved when Word opened the file.
+    #[test]
+    fn page_borders_keep_their_place_and_their_pages() {
+        for (from_text, pages) in [(false, PageBorderPages::First), (true, PageBorderPages::All), (false, PageBorderPages::NotFirst)] {
+            let mut doc = craft_wordmodel::Document::from_text("x");
+            doc.last_section.page_borders = Some(Borders::box_(Border { space: 24.0, ..Border::single(0.5) }));
+            doc.last_section.page_border_place = PageBorderPlace { from_text, pages, shadow: from_text, behind: from_text };
+            let back = crate::read(&crate::write(&doc).unwrap()).unwrap();
+            assert_eq!(back.last_section.page_borders, doc.last_section.page_borders);
+            assert_eq!(back.last_section.page_border_place, doc.last_section.page_border_place);
+        }
+    }
 }

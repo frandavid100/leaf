@@ -2,7 +2,7 @@
 //! the `Plcfhdd` stories of the header subdocument ([MS-DOC] §2.8.25, §2.9.244).
 
 use craft_wordmodel::props::{BorderStyle, Borders, PropChange};
-use craft_wordmodel::section::{SectionProps, SectionStart};
+use craft_wordmodel::section::{PageBorderPages, PageBorderPlace, SectionProps, SectionStart};
 
 use crate::fib::{Fib, pair};
 use crate::rmark::{self, PropRMark, Revisions};
@@ -13,6 +13,8 @@ const MAX_SECTIONS: usize = 1024;
 
 // Section sprms ([MS-DOC] §2.6.4).
 const S_BKC: u16 = 0x3009;
+/// sprmSFProtected: the section stays open to editing when the document is protected for forms.
+const S_UNLOCKED: u16 = 0x3006;
 const S_TITLE_PAGE: u16 = 0x300A; // sprmSFTitlePage
 const S_CCOLUMNS: u16 = 0x500B;
 /// The space between columns, and a column's own width and space where they differ.
@@ -22,8 +24,10 @@ const S_DXA_COL_WIDTH: u16 = 0xF203;
 const S_DXA_COL_SPACING: u16 = 0xF204;
 const S_LINE_BETWEEN: u16 = 0x3019;
 /// Page borders (top, left, bottom, right), by palette and exact.
-const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
-const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
+pub(crate) const S_BRC_80: [u16; 4] = [0x702B, 0x702C, 0x702D, 0x702E];
+pub(crate) const S_BRC: [u16; 4] = [0xD234, 0xD235, 0xD236, 0xD237];
+/// sprmSPgbProp: on which pages the page borders are, and from where they are measured.
+pub(crate) const S_PGB_PROP: u16 = 0x522F;
 const S_NFC_PGN: u16 = 0x300E; // sprmSNfcPgn
 const S_PGN_RESTART: u16 = 0x3011; // sprmSFPgnRestart
 const S_PGN_START97: u16 = 0x501C; // sprmSPgnStart97
@@ -69,6 +73,8 @@ pub(crate) fn parse(word: &[u8], table: &[u8], fib: &Fib, revs: &Revisions) -> V
         let sed_at = (n + 1) * 4 + i * 12;
         let fc_sepx = plc.get(sed_at + 2..sed_at + 6).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).unwrap_or(0xFFFF_FFFF);
         let mut props = SectionProps::default();
+        // Measured from the text unless the section says otherwise.
+        props.page_border_place.from_text = true;
         // [MS-DOC] 2.6.4: restart and start are independent, defaulting to false and 0.
         // Resolve them after the group; a start can precede its restart flag.
         let mut restart = false;
@@ -128,6 +134,9 @@ pub(crate) fn parse(word: &[u8], table: &[u8], fib: &Fib, revs: &Revisions) -> V
             props.columns.widths.clear();
         }
         props.page_borders = props.page_borders.filter(|b| *b != Borders::default());
+        if props.page_borders.is_none() {
+            props.page_border_place = PageBorderPlace::default();
+        }
         let infer_orient = |p: &mut SectionProps, explicit: bool| {
             if !explicit {
                 if p.page_w < p.page_h {
@@ -174,6 +183,7 @@ fn apply_section(s: &mut SectionProps, prl: &Prl) {
                 _ => SectionStart::NextPage,
             };
         }
+        S_UNLOCKED => s.form_prot = prl.operand.first().is_some_and(|&v| v != 0).then_some(false),
         S_TITLE_PAGE => s.title_page = prl.operand.first().is_some_and(|&v| v != 0),
         S_CCOLUMNS => {
             if let Some(c) = s16(prl) {
@@ -205,8 +215,22 @@ fn apply_section(s: &mut SectionProps, prl: &Prl) {
                 }
             }
         }
+        S_PGB_PROP => {
+            let bits = prl.operand.first().copied().unwrap_or(0);
+            s.page_border_place = PageBorderPlace {
+                from_text: bits >> 5 != 1,
+                pages: match bits & 7 {
+                    1 => PageBorderPages::First,
+                    2 => PageBorderPages::NotFirst,
+                    _ => PageBorderPages::All,
+                },
+                behind: bits >> 3 & 3 == 1,
+                ..s.page_border_place
+            };
+        }
         op if S_BRC_80.contains(&op) || S_BRC.contains(&op) => {
             let border = if S_BRC.contains(&op) { crate::fmt::brc(prl.operand) } else { crate::fmt::brc80(prl.operand) };
+            s.page_border_place.shadow = crate::fmt::brc_shadow(prl.operand).unwrap_or(s.page_border_place.shadow);
             let borders = s.page_borders.get_or_insert_default();
             let border = border.filter(|b| b.style != BorderStyle::None);
             match S_BRC.iter().position(|o| *o == op).or_else(|| S_BRC_80.iter().position(|o| *o == op)) {

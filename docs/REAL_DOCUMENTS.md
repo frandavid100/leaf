@@ -350,6 +350,15 @@ from the paragraph's style (190), cropped pictures shown whole (81), cells shade
 where a list shows nothing (19). Leaf tells of something it doesn't read in 423 of the 5,000, not 838:
 embedded files (306), shadows and 3D (66), form fields (49), patterns (7), equations (4) and pictures (2).
 
+## What saving loses, 1/1/2027
+
+The elements and attributes of the 5,000 DOCX were compared with those of the copies Leaf saves. Nearly all
+that is missing is harmless: caches, old copies of drawings, colours of the theme written as colours. What did
+change the document is kept now: where page borders are measured from and the pages they are on (about 110),
+the text shown over links (259), shadows of boxes (about 45) and text boxes that don't wrap (16). Still not
+kept: diagonal borders of cells (2 documents use them), and patterns of shading, saved as the plain colour
+they look like (about 135).
+
 ## Table styles, 1/1/2027, for 0.2
 
 `examples/table_styles_audit.rs` gives a design to every table of each file, saves it, opens it again and

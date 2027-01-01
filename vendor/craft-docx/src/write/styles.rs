@@ -126,7 +126,7 @@ fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
         w.empty("w:tblInd", &[("w:w", &crate::units::twips(i)), ("w:type", "dxa")]);
     }
     if let Some(b) = &t.borders {
-        props::borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+        props::borders(w, "w:tblBorders", b, Some("w:insideH"), &[], false);
     }
     if let Some(m) = &t.cell_margins {
         props::margins(w, "w:tblCellMar", m);
@@ -215,7 +215,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind]) 
             if has_tc {
                 w.open("w:tcPr", &[]);
                 if let Some(bs) = borders {
-                    props::borders(w, "w:tcBorders", &bs, Some("w:insideH"), &[]);
+                    props::borders(w, "w:tcBorders", &bs, Some("w:insideH"), &[], false);
                 }
                 if let Some(c) = f.fill {
                     w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &c.hex())]);
