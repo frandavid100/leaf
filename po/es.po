@@ -1066,6 +1066,9 @@ msgstr "Subíndice"
 msgid "Superscript"
 msgstr "Superíndice"
 
+msgid "Move the Section Selected in the Sidebar"
+msgstr "Mover el apartado elegido en el panel lateral"
+
 msgid "Switch Pane"
 msgstr "Cambiar de zona"
 
