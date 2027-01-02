@@ -205,6 +205,18 @@ impl Spin {
         Spin { deg: normalize_degrees(deg), flip_h, flip_v }
     }
 
+    /// The spin that VML (`rotation`, `flip`) and the drawings of .doc files mean, which turn first
+    /// and mirror after: mirrored one way, the angle is the opposite of DrawingML's. Word writes
+    /// `rotation:-90;flip:x` beside `rot="5400000" flipH="1"` for the same shape.
+    pub fn from_vml(deg: f32, flip_h: bool, flip_v: bool) -> Spin {
+        Spin::new(if flip_h == flip_v { deg } else { -deg }, flip_h, flip_v)
+    }
+
+    /// The angle that [`Spin::from_vml`] reads back.
+    pub fn vml_deg(&self) -> f32 {
+        normalize_degrees(if self.flip_h == self.flip_v { self.deg } else { -self.deg })
+    }
+
     /// No rotation and no mirroring.
     pub fn is_identity(&self) -> bool {
         normalize_degrees(self.deg) == 0.0 && !self.flip_h && !self.flip_v
@@ -332,6 +344,17 @@ pub fn fit_to_paper(page_w: f32, page_h: f32, paper_w: f32, paper_h: f32) -> Pap
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The same shape in both forms, as Word wrote it: `rotation:-90;flip:x` and
+    /// `rot="5400000" flipH="1"`.
+    #[test]
+    fn a_vml_shape_mirrored_one_way_turns_the_other_way() {
+        assert_eq!(Spin::from_vml(-90.0, true, false), Spin::new(90.0, true, false));
+        for (h, v) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert_eq!(Spin::from_vml(30.0, h, v).vml_deg(), 30.0);
+        }
+        assert_eq!(Spin::from_vml(30.0, true, true).deg, 30.0);
+    }
 
     #[test]
     fn unit_round_trips() {

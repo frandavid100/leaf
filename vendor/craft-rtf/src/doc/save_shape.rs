@@ -326,7 +326,7 @@ impl Saver<'_> {
                 flag(&mut p, "fRelFlipH", f.flip_h);
                 flag(&mut p, "fRelFlipV", f.flip_v);
                 if f.rot != 0.0 {
-                    sp(&mut p, "relRotation", units(f.rot, 65_536.0));
+                    sp(&mut p, "relRotation", units(vml_deg(f), 65_536.0));
                 }
                 f
             }
@@ -338,7 +338,7 @@ impl Saver<'_> {
                 }
             }
             if float.rot != 0.0 {
-                sp(&mut p, "rotation", units(float.rot, 65_536.0));
+                sp(&mut p, "rotation", units(vml_deg(float), 65_536.0));
             }
         }
         let alt = o.alt_text();
@@ -565,4 +565,9 @@ impl Saver<'_> {
         flag(p, "fBehindDocument", behind);
         flag(p, "fLayoutInCell", !f.outside_cell);
     }
+}
+
+/// The angle of `f` as RTF says it: turned first and mirrored after, as in a .doc file.
+fn vml_deg(f: &craft_wordmodel::para::Float) -> f32 {
+    craft_wordmodel::geom::Spin::new(f.rot, f.flip_h, f.flip_v).vml_deg()
 }

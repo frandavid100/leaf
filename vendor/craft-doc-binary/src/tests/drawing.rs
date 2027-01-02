@@ -107,6 +107,42 @@ fn picf_shape(rest: &[u8]) -> Vec<u8> {
     [picf.as_slice(), rest].concat()
 }
 
+/// WordArt in line with text, Word 97's way: letters, not a picture.
+#[test]
+fn word_art_in_line_with_text_keeps_its_letters() {
+    let data = picf_shape(&sp(&[fsp(136, 1026, 0xA00), fopt(&[], &[(0x00C0, wz("Top\r\nTips"))])]));
+    let text = "A\u{1}B\r";
+    let spec = StructSpec { text, data_stream: data, chpx_runs: vec![(0, grpprl(&[(0x6A03, &0u32.to_le_bytes())]))], ..structured_spec(text, 4) };
+    let doc = read(&struct_doc(&spec)).expect("opens");
+    let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
+    let [InlineObject::Shape { float, story: Some(story), .. }] = &p.objects[..] else { panic!("{:?}", p.objects) };
+    assert_eq!(float.wrap, Wrap::Inline);
+    let letters = doc.parts[story].blocks.first().and_then(|b| b.as_para()).expect("letters");
+    assert_eq!((letters.text.as_str(), letters.props.align), ("Top\nTips", Some(craft_wordmodel::props::Align::Center)));
+}
+
+/// Where a shape's handles were moved to: 21600ths of its frame, unlike DrawingML's.
+#[test]
+fn a_shape_keeps_its_proportions() {
+    let shape = |spt: u16, handles: &[(u16, u32)]| {
+        let art = art_content(&[], &[sp(&[fsp(spt, 1026, 0xA00), fopt(handles, &[])])]);
+        let spas = plc(&[0, 2], &spa(1026, [0, 0, 4000, 1000], spa_flags(2, 2, 3, false)));
+        let text = "\u{8}\r";
+        let doc = read(&struct_doc(&StructSpec { text, extra_pairs: vec![(40, spas), (50, art)], ..structured_spec(text, 2) })).expect("opens");
+        let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
+        let Some(InlineObject::Shape { freeform, extra, .. }) = p.objects.first().cloned() else { panic!("{:?}", p.objects) };
+        (freeform, extra)
+    };
+    assert_eq!(shape(2, &[]).1.corner, None);
+    assert_eq!(shape(2, &[(0x0147, 2160)]).1.corner, Some(10_000));
+    // An arrow 200 pt long and 50 pt high, its head from three quarters of the way.
+    let (drawn, extra) = shape(13, &[]);
+    let drawn = drawn.expect("its own outline");
+    let xs: Vec<f32> = drawn.paths[0].pts.iter().map(|p| p[0]).collect();
+    assert!(xs.iter().any(|x| (x - 150.0).abs() < 0.1), "{xs:?}");
+    assert!(extra.preset.is_some_and(|p| p.contains("rightArrow")));
+}
+
 #[test]
 fn inline_officeart_picture_with_crop_and_alt_text() {
     let png = tiny_png();
@@ -128,6 +164,27 @@ fn inline_officeart_picture_with_crop_and_alt_text() {
     assert_eq!(alt, "Logo");
     assert_eq!(float.wrap, Wrap::Inline);
     assert_eq!(doc.media.get(media).map(|b| b.as_slice()), Some(png.as_slice()));
+}
+
+/// The logos of real letters are kept in colour and shown in grey.
+#[test]
+fn an_inline_picture_keeps_its_changes_of_colour() {
+    let fx = |props: &[(u16, u32)]| {
+        let shape = sp(&[fsp(75, 1025, 0xA00), fopt(&[&[(0x0104, 1)], props].concat(), &[])]);
+        let data = picf_shape(&[shape, fbse_png(&tiny_png())].concat());
+        let chpx_runs = vec![(0, grpprl(&[(0x6A03, &0u32.to_le_bytes())]))];
+        let doc = read(&struct_doc(&StructSpec { text: "\u{1}\r", data_stream: data, chpx_runs, ..structured_spec("\u{1}\r", 2) })).expect("opens");
+        match doc.body[0].as_para().expect("para").objects.first() {
+            Some(InlineObject::Image { fx, .. }) => fx.clone(),
+            o => panic!("no image: {o:?}"),
+        }
+    };
+    assert_eq!(fx(&[(0x013F, 0x0006_0000)]), Default::default(), "both said to be off");
+    assert!(fx(&[(0x013F, 0x0006_0004)]).recolor.gray);
+    assert!(fx(&[(0x013F, 0x0006_0002)]).recolor.black_white.is_some());
+    assert_eq!(fx(&[(0x0107, 0x0000_00FF)]).recolor.clear, Some(Rgb(255, 0, 0)));
+    let washed = fx(&[(0x0108, 19_661), (0x0109, 22_938)]);
+    assert!(washed.bright > 0 && washed.contrast < 0, "{washed:?}");
 }
 
 #[test]
@@ -217,15 +274,15 @@ fn shapes_keep_kind_colours_wrap_and_text_box_text() {
     let ftxbxs =
         [1i32.to_le_bytes().as_slice(), &0i32.to_le_bytes(), &0i16.to_le_bytes(), &0i32.to_le_bytes(), &1027u32.to_le_bytes(), &0i32.to_le_bytes()]
             .concat();
-    let txbx = plc(&[0, 7], &ftxbxs);
+    let txbx = plc(&[0, 8], &ftxbxs);
     let text = "A\u{8}\u{8}B\r";
     let ccp = text.chars().count() as u32;
     // The text box story is stored as the subdocument right after the main text; the endnote
     // slot of the fixture writes it there and the FIB is then patched to call it the text box
-    // subdocument (ccpEdn = 0, ccpTxbx = 7).
+    // subdocument (ccpEdn = 0, ccpTxbx = 8).
     let spec =
-        StructSpec { text, endnote_stories: vec!["Inside\r"], extra_pairs: vec![(40, spas), (50, art), (56, txbx)], ..structured_spec(text, ccp) };
-    let file = patch_word(&struct_doc(&spec), &[(0x60, 0), (0x64, 7)]);
+        StructSpec { text, endnote_stories: vec!["Inside\r\r"], extra_pairs: vec![(40, spas), (50, art), (56, txbx)], ..structured_spec(text, ccp) };
+    let file = patch_word(&struct_doc(&spec), &[(0x60, 0), (0x64, 8)]);
     let doc = read(&file).expect("opens");
     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
     assert_eq!(p0.objects.len(), 2, "{:?}", p0.objects);
@@ -237,6 +294,7 @@ fn shapes_keep_kind_colours_wrap_and_text_box_text() {
     assert_eq!((*kind, fill.clone(), float.wrap), (ShapeKind::TextBox, None, Wrap::TopAndBottom));
     let part = story.and_then(|id| doc.parts.get(&id)).expect("text box story part");
     assert_eq!(part.kind, craft_wordmodel::PartKind::TextBox);
+    assert_eq!(part.blocks.len(), 1, "the mark that ends the story is no paragraph of the box");
     assert_eq!(part.blocks.first().and_then(|b| b.as_para()).map(|p| p.text.as_str()), Some("Inside"));
 }
 

@@ -127,17 +127,14 @@ pub(crate) fn placed(node: &Node, [xl, yt, xr, yb]: [i32; 4], flags: u16, header
     let (mut x, mut y) = (tw(xl as i64), tw(yt as i64));
     let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
     let sp = node.sp();
-    let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
-    if on_its_side(rot) {
+    if on_its_side(sp.props.rot) {
         (x, y, w, h) = unturned(x, y, w, h);
     }
     let mut float = spa_float(flags, &sp.props);
     float.x = x;
     float.y = y;
-    float.rot = rot;
     float.z = sp.z;
-    float.flip_h = sp.flip_h();
-    float.flip_v = sp.flip_v();
+    float.set_spin(sp.spin());
     if header
         && let Some(mark) = watermark(sp, w, h)
     {
@@ -155,6 +152,53 @@ pub(crate) fn placed(node: &Node, [xl, yt, xr, yb]: [i32; 4], flags: u16, header
 /// Whether shape `sp` is WordArt: letters drawn as the shape says ([MS-ODRAW] §2.4.24).
 pub(crate) fn is_art(sp: &Sp) -> bool {
     matches!(sp.spt, 24..=31 | 136..=175) && !sp.props.art.is_empty()
+}
+
+/// What stands for the part of inline WordArt `i` (`Pictures::arts`) until
+/// [`finish_inline_art`]: no part has so high a number.
+pub(crate) fn art_place(i: usize) -> u32 {
+    u32::MAX - u32::try_from(i).unwrap_or(u32::MAX / 2).min(u32::MAX / 2)
+}
+
+/// Put the letters of the WordArt that is in line with text where its place was kept.
+pub(crate) fn finish_inline_art(doc: &mut Document, arts: &[Sp]) {
+    if arts.is_empty() {
+        return;
+    }
+    let mut pics = Pictures::default();
+    let first = art_place(arts.len() - 1);
+    let none = HashMap::new();
+    let mut ids: Vec<Option<u32>> = vec![None];
+    ids.extend(doc.parts.keys().copied().map(Some));
+    for id in ids {
+        let blocks = match id {
+            None => Some(&mut doc.body),
+            Some(id) => doc.parts.get_mut(&id).map(|p| &mut p.blocks),
+        };
+        let Some(mut blocks) = blocks.map(std::mem::take) else { continue };
+        let build = Build { bstore: &[], delay: &[], stories: &none, doc: std::cell::RefCell::new(&mut *doc) };
+        for b in &mut blocks {
+            craft_wordmodel::walk::each_para_mut(std::sync::Arc::make_mut(b), 0, &mut |p| {
+                for obj in &mut p.objects {
+                    let InlineObject::Shape { w, h, story: story @ Some(_), .. } = obj else { continue };
+                    let Some(place) = story.filter(|s| *s >= first) else { continue };
+                    *story = None;
+                    let sp = arts.get((u32::MAX - place) as usize);
+                    if let Some(art) = sp.and_then(|sp| draw(sp, *w, *h, Float::default(), &build, &mut pics)) {
+                        *obj = art;
+                    }
+                }
+            });
+        }
+        match id {
+            None => doc.body = blocks,
+            Some(id) => {
+                if let Some(p) = doc.parts.get_mut(&id) {
+                    p.blocks = blocks;
+                }
+            }
+        }
+    }
 }
 
 /// Word's text watermark (Design › Watermark), a WordArt shape of that name in a header, or one
@@ -256,7 +300,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
     let p = &sp.props;
     if let Some(pib) = p.pib {
         let media = pics.bse(pib, b.bstore, b.delay)?;
-        return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: Default::default(), ole: None });
+        return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: p.picture_effects(), ole: None });
     }
     let story = b.stories.get(&sp.spid).copied().filter(|_| sp.textbox || sp.spt == 202);
     let mut figures = Vec::new();
@@ -279,6 +323,11 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
             }),
             outline,
             shadow: shadow(p),
+            align: match p.art_align {
+                2 => Some(craft_wordmodel::props::Align::Left),
+                3 => Some(craft_wordmodel::props::Align::Right),
+                _ => None,
+            },
         };
         return Some(InlineObject::Shape {
             kind: ShapeKind::TextBox,
@@ -363,7 +412,7 @@ fn draw(sp: &Sp, w: f32, h: f32, float: Float, b: &Build, pics: &mut Pictures) -
         story,
         freeform,
         effects: ShapeEffects { shadow: shadow(p), ..ShapeEffects::default() },
-        extra: line_look(p, preset),
+        extra: ShapeExtra { corner: shape.corner, ..line_look(p, preset) },
     };
     let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
     let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
@@ -555,7 +604,8 @@ fn members_into(nodes: &[Node], t: (f32, f32, f32, f32), depth: usize, b: &Build
                 members_into(members, nt, depth + 1, b, pics, out);
             }
             Node::Shape(sp) => {
-                let float = Float { rot: sp.props.rot, flip_h: sp.flip_h(), flip_v: sp.flip_v(), ..Float::default() };
+                let mut float = Float::default();
+                float.set_spin(sp.spin());
                 let (mut x, mut y, mut w, mut h) = (fit(x0 + ox * sx), fit(y0 + oy * sy), fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
                 if on_its_side(float.rot) {
                     (x, y, w, h) = unturned(x, y, w, h);

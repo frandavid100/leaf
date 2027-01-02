@@ -220,3 +220,17 @@ fn the_flow_reader_is_unchanged() {
         FBlock::Table(_) => true,
     }));
 }
+
+/// RTF turns a shape first and mirrors it after, and a document the other way round.
+#[test]
+fn a_shape_turned_and_mirrored_points_the_same_way_after_saving() {
+    let rtf = r"{\rtf1\ansi {\shp{\*\shpinst\shpleft1440\shptop1440\shpright4320\shpbottom2880\shpbxpage\shpbypage\shpwr3
+{\sp{\sn shapeType}{\sv 13}}{\sp{\sn rotation}{\sv 1966080}}{\sp{\sn fFlipH}{\sv 1}}}}Text\par}";
+    let d = import(rtf.as_bytes()).unwrap();
+    let saved = crate::doc::export(&d);
+    assert!(saved.contains(r"{\sn rotation}{\sv 1966080}"));
+    for d in [d, import(saved.as_bytes()).unwrap()] {
+        let (.., float, _) = &shapes(&d)[0];
+        assert_eq!((float.rot, float.flip_h), (330.0, true));
+    }
+}

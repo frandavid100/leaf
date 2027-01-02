@@ -326,8 +326,13 @@ pub(crate) struct Props {
     pub(crate) drawing: Vec<u8>,
     /// Crop fractions (left, top, right, bottom).
     pub(crate) crop: [f32; 4],
-    /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
-    pub(crate) adjust: [Option<i64>; 2],
+    /// `pictureContrast` and `pictureBrightness`, which VML calls `gain` and `blacklevel`.
+    pub(crate) gain: Option<u32>,
+    pub(crate) black_level: u32,
+    /// `pictureTransparent`, and `fPictureGray` and `fPictureBiLevel`.
+    pub(crate) recolor: craft_wordmodel::picfx::Recolor,
+    /// `adjustValue` to `adjust4Value`: what the first handles of a preset shape are set to.
+    pub(crate) adjust: [Option<i64>; 4],
     pub(crate) fill_color: Option<Rgb>,
     pub(crate) filled: Option<bool>,
     /// `fillType` (MSOFILLTYPE): 0 is one colour.
@@ -380,6 +385,8 @@ pub(crate) struct Props {
     pub(crate) art: String,
     pub(crate) art_font: String,
     pub(crate) art_bold: bool,
+    /// `gtextAlign`: 2 to the left, 3 to the right, mostly in the middle.
+    pub(crate) art_align: u32,
     pub(crate) art_italic: bool,
     /// `fillOpacity`, 0 to 1.
     pub(crate) fill_opacity: Option<f32>,
@@ -576,6 +583,7 @@ impl Props {
                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
                 0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
                 0x00BF => {}
+                0x00C2 => self.art_align = op,
                 // fItalic (bit 4) and fBold (bit 5) are valid when bits 20 and 21 are set.
                 0x00FF => {
                     self.art_italic = op & (1 << 20 | 1 << 4) == 1 << 20 | 1 << 4;
@@ -588,10 +596,17 @@ impl Props {
                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
                 }
                 0x0104 => self.pib = Some(op),
+                0x0107 => self.recolor.clear = color(op),
+                0x0108 => self.gain = Some(op),
+                0x0109 => self.black_level = op,
+                // fPictureBiLevel (bit 1) and fPictureGray (bit 2) are valid with bits 17 and 18.
+                0x013F => {
+                    self.recolor.black_white = (op & (1 << 17 | 1 << 1) == 1 << 17 | 1 << 1).then_some(50_000);
+                    self.recolor.gray = op & (1 << 18 | 1 << 2) == 1 << 18 | 1 << 2;
+                }
                 0x0140..=0x0143 => self.path.space[(pid - 0x0140) as usize] = op as i32,
                 0x0144 => self.path.join = op,
-                0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
-                0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
+                0x0147..=0x014A => self.adjust[(pid - 0x0147) as usize] = Some(i64::from(op as i32)),
                 0x0180 => self.fill_type = op,
                 0x0181 => self.fill_color = color(op),
                 0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
@@ -645,6 +660,15 @@ impl Props {
     }
 }
 
+impl Props {
+    /// What the picture's colours go through before they are drawn.
+    pub(crate) fn picture_effects(&self) -> craft_wordmodel::picfx::PicFx {
+        let fixed = |v: u32| f64::from(v as i32) / 65_536.0;
+        let fx = craft_wordmodel::picfx::PicFx::from_vml(self.gain.map_or(1.0, fixed), fixed(self.black_level));
+        craft_wordmodel::picfx::PicFx { recolor: self.recolor, ..fx }
+    }
+}
+
 /// An `OfficeArtCOLORREF` holding a literal RGB value (palette, scheme and system colour
 /// references are not resolved).
 pub(crate) fn color(v: u32) -> Option<Rgb> {
@@ -676,6 +700,11 @@ pub(crate) struct Sp {
 }
 
 impl Sp {
+    /// How it is turned and mirrored.
+    pub(crate) fn spin(&self) -> craft_wordmodel::geom::Spin {
+        craft_wordmodel::geom::Spin::from_vml(self.props.rot, self.flip_h(), self.flip_v())
+    }
+
     pub(crate) fn flip_h(&self) -> bool {
         self.flags & (1 << 6) != 0
     }

@@ -396,6 +396,22 @@ four files whose pages changed were compared with LibreOffice: the outlines are 
 again: no failure and the same differences after saving as before. Not drawn yet: the glow and the soft edges
 of a shape drawn point by point.
 
+## Lost WordArt, upside-down logos and old shapes, 1/1/2027
+
+Another 90 DOC pages, those that differ most from LibreOffice's, were looked at, and each fault counted in all
+the files. Titles of WordArt in line with the text were lost with their words (5 DOC), a loss no check had seen
+because the words are inside a drawing. About 30 DOC have a logo that came out upside down. The 10,000 files
+again: no failure, no word of the text, comment or note missing that wasn't before, and the same differences after saving.
+2,956 of 3,354 DOC have the page count Word saved (2,951 before), and of the 25,726 page starts Word recorded
+in DOCX Leaf has 21,641 where Word does.
+
+Then, from the same pages: pictures of a DOC keep being shown in grey, in black and white, lighter or with a
+see-through colour (about 180 files); shapes turned and mirrored at once pointed the opposite way (21 files;
+three DOCX keep such a shape in both of Word's forms, which settles it); and logos, banners and boxes of a DOC
+placed past the side of the paper were cut or not seen (about 150 files). That last rule is only for DOC: covers
+of later documents run off the edge on purpose. Objects placed past the foot of the paper stay out of sight: they
+are second copies and remains of templates, and would cover questions and addresses.
+
 ## RTF and ODT files of other programs, 1/1/2027
 
 NapierOne has no RTF or ODT. Three other sets were opened and saved in Leaf, unedited and edited; don't publish

@@ -497,8 +497,8 @@ the text after a list number and on WordArt: change them together.
 
 ### Outlines of DOC shapes that older versions don't have
 
-[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary,
-on top of all the above. Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
+[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary, on top of
+all the above. Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
 drawn as a rectangle. It is now read as the shapes of no type are (`draw`).
 
 ### Argentine Spanish
@@ -511,10 +511,29 @@ its own now (`ProofLang::EsAr`): `es_AR` first, then Uruguay's, Latin America's 
 of `crates/proof` at the same revision to `vendor/craft-proof`. Upstream's tests pass with it applied; one
 expected the Mexican dictionary for `es-AR`, and now expects its own. Not proposed upstream yet.
 
+### Sides of boxes, old shapes and WordArt in line
+
+[craft-libs-0.22-box-sides-and-old-shapes.patch](craft-libs-0.22-box-sides-and-old-shapes.patch) changes
+craft-doc-binary, craft-docx and craft-wordmodel, on top of
+all the above.
+
+- A side of a box that a paragraph doesn't say comes from its style, as in Word (`take_box_sides_of_styles`).
+  A side taken off is written as `nil`, or it would come back from the style on reopening.
+- List number 0 in a DOC paragraph also takes off the indents of its style's list.
+- The handles of old shapes (VML `adj` and `arcsize`, DOC properties 0x147 to 0x14A) give them their
+  proportions (`legacy_handles`).
+- The paragraph that closes each text box of a DOC isn't the document's (`guarded_story_blocks`).
+- WordArt in line with the text of a DOC was lost with its words (`finish_inline_art`). Its lines are centred
+  unless the file says otherwise (`WordArt::align`).
+- Pictures of a DOC keep what was done to their colours: grey, black and white, brightness, contrast and the
+  colour made see-through (`Props::picture_effects`).
+- VML and DOC turn a shape first and mirror it after, DrawingML the other way round: mirrored one way, the
+  angle changes sign (`Spin::from_vml`). Word's own files say so, where they keep a shape in both forms.
+
 ### RTF without losses, and ODT of other programs
 
 [craft-libs-0.22-rtf-and-odt-of-others.patch](craft-libs-0.22-rtf-and-odt-of-others.patch) changes craft-rtf,
-craft-flow, craft-odf and craft-doc-binary. **Apply it last.** For craft-rtf, first copy `src`, `tests` and
+craft-flow, craft-odf and craft-doc-binary, **after all the others**. For craft-rtf, first copy `src`, `tests` and
 `README.md` of `crates/rtf` at the same revision to `vendor/craft-rtf`.
 
 - craft-rtf writes the whole document model (`save.rs`, `looks.rs`, `save_shape.rs`, `object.rs`, `lists.rs`) and
