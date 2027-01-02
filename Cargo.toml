@@ -23,11 +23,11 @@ path = "src/main.rs"
 
 [dependencies]
 # Anclado a una revisión concreta para reproducir cada compilación.
-wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "9c1bccf82db32600f9f4a3f75da2e6b7f966615c" }
-wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "9c1bccf82db32600f9f4a3f75da2e6b7f966615c" }
-wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "9c1bccf82db32600f9f4a3f75da2e6b7f966615c" }
-wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "9c1bccf82db32600f9f4a3f75da2e6b7f966615c" }
-wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "9c1bccf82db32600f9f4a3f75da2e6b7f966615c" }
+wordcraft-doc = { git = "https://github.com/frandavid100/wordcraft", rev = "b9c0a00ef03e6723493f9c824215b948ee82b32d" }
+wordcraft-engine = { git = "https://github.com/frandavid100/wordcraft", rev = "b9c0a00ef03e6723493f9c824215b948ee82b32d" }
+wordcraft-render = { git = "https://github.com/frandavid100/wordcraft", rev = "b9c0a00ef03e6723493f9c824215b948ee82b32d" }
+wordcraft-fonts = { git = "https://github.com/frandavid100/wordcraft", rev = "b9c0a00ef03e6723493f9c824215b948ee82b32d" }
+wordcraft-formats = { git = "https://github.com/frandavid100/wordcraft", rev = "b9c0a00ef03e6723493f9c824215b948ee82b32d" }
 # Already locked through WordCraft: tells what an older Word file has that it leaves out.
 craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
 # Reuse the locked tokenizer for bounded native clipboard attribute adaptation.
@@ -64,6 +64,8 @@ strip = "symbols"
 [patch."https://github.com/storytold/craft-libs"]
 craft-odf = { path = "vendor/craft-odf" }
 craft-flow = { path = "vendor/craft-flow" }
+# Argentine Spanish checked with its own dictionary.
+craft-proof = { path = "vendor/craft-proof" }
 craft-docx = { path = "vendor/craft-docx" }
 craft-wordmodel = { path = "vendor/craft-wordmodel" }
 # Tables of older Word files (.doc).

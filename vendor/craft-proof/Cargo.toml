@@ -1,0 +1,22 @@
+# Standalone snapshot of craft-libs' craft-proof for WordCraft 0.22.0; delta: patches/README.md.
+[package]
+name = "craft-proof"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+description = "Pinned craft-proof checking Argentine Spanish with its own dictionary"
+build = "build.rs"
+
+[lib]
+doctest = false
+
+[dependencies]
+log = "0.4"
+miniz_oxide = "0.9"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+unicode-normalization = "0.1"
+
+[build-dependencies]
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }

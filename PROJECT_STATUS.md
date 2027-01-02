@@ -16,6 +16,29 @@ file and moves it over the old one. Three things were wrong:
 A hard link is still separated from its other names, which keep the version before: writing in place would put
 the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
 
+## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
+
+Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
+"querés" and "decime" were underlined as mistakes. Now it uses its own, and suggests the forms of *vos*. Of the
+languages Leaf brings, no other was mixed up. Countries without a dictionary in Leaf (Chile, Colombia...) still
+use Mexico's. Patch `patches/craft-libs-0.22-argentine-spanish.patch`; test: `tests/proofing.rs`.
+
+## 01/01/2027 — memory of pictures and contents, for after beta.4
+
+After going through a document with photos, Leaf gives back the decoded pictures that are no longer
+in view and the gaps large blocks leave: a brochure stays at 45 MB instead of 80. The recovery copy's
+pictures are checked one by one. The first pause after opening a thesis whose contents LibreOffice
+wrote keeps 84 MB instead of 127. Typing and opening take as long as before, and nothing changes in
+the interface nor in the pages.
+Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fifth-round-pictures-and-the-first-pause).
+
+## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
+
+Word saves them in a DOC with their points, and Leaf drew a box instead: stars, the bars of a bar chart, the
+frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn point by point, in DOC and
+DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
+one engine change; tests: the vendored reader's and the engine's.
+
 ## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
 
 Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
@@ -61,6 +84,15 @@ source. The sources lost the fields that Leaf doesn't show (institution, website
 bibliography was left outside its field, so updating it in Word repeated it. All stay as Word wrote them
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
+
+## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
+
+- The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
+  offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
+  after the letter is on screen. A new item in the middle of a list is told with its own number
+  (`change_to_tell`), although the ones after it change too.
+- The headings of the structure panel are read by their text, and say if they are expanded.
+- libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
 ## 01/01/2027 — what a screen reader is told, after beta.4
 

@@ -483,7 +483,8 @@ all the above.
 ### List numbers of DOC files and WordArt
 
 [craft-libs-0.22-list-numbers-and-wordart.patch](craft-libs-0.22-list-numbers-and-wordart.patch) changes
-craft-doc-binary, craft-docx and craft-wordmodel, on top of all the others (**apply it last**); it goes with the engine commits on
+craft-doc-binary, craft-docx and craft-wordmodel, on top of all
+the above; it goes with the engine commits on
 the text after a list number and on WordArt: change them together.
 
 - What follows a number made in Word 6 (`w:legacy`): its least distance and its width, in DOC and DOCX.
@@ -493,6 +494,22 @@ the text after a list number and on WordArt: change them together.
 - The character styles of DOC text (`sprmCIstd`: links, strong, emphasis, the author's own) were dropped
   (`run_props`). The links of a contents table are plain in DOC too, as the DOCX reader already had it: that
   rule is now `Document::unstyle_toc_links`.
+
+### Outlines of DOC shapes that older versions don't have
+
+[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary. **Apply it
+last.** Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
+drawn as a rectangle. It is now read as the shapes of no type are (`draw`).
+
+### Argentine Spanish
+
+[craft-libs-0.22-argentine-spanish.patch](craft-libs-0.22-argentine-spanish.patch) changes craft-proof and
+touches none of the other crates. Text in `es-AR` shared the entry of Latin America, which looks for
+`es_MX` before `es_AR`, so the Mexican dictionary marked "tenés" or "decime" as mistakes. It is a variety of
+its own now (`ProofLang::EsAr`): `es_AR` first, then Uruguay's, Latin America's and the generic ones, with the
+`vos` forms Uruguay already had. To reproduce, copy `src`, `data`, `build.rs`, `build_packs.rs` and `README.md`
+of `crates/proof` at the same revision to `vendor/craft-proof`. Upstream's tests pass with it applied; one
+expected the Mexican dictionary for `es-AR`, and now expects its own. Not proposed upstream yet.
 
 ## Historical: WordCraft 0.17.0
 

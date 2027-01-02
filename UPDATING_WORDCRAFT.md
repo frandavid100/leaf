@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `9c1bccf82db32600f9f4a3f75da2e6b7f966615c` of
+- Engine/doc/render: `b9c0a00ef03e6723493f9c824215b948ee82b32d` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -17,7 +17,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
   [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
   words-only underlining to and from DOCX, and [vendor/craft-doc-binary](vendor/craft-doc-binary),
-  which reads the tables of older Word files.
+  which reads the tables of older Word files, and [vendor/craft-proof](vendor/craft-proof),
+  which checks Argentine Spanish with its own dictionary.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.
@@ -124,6 +125,7 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Floating tables, wrapped objects and empty paragraphs | Own, not proposed yet | A floating table that doesn't fit goes whole to the next page, also in a section that starts low on its page. An object with the text around it goes to the next page rather than over the text before it. Empty paragraphs keep clear of a table placed on the page. | The engine's layout tests |
 | Line separators in the text | Own, not proposed yet | The line and paragraph separators of Unicode, pasted with a text, draw nothing instead of a box. | The engine's fonts tests |
 | Shadows without steps | Own, not proposed upstream yet | The shadow and glow of a picture or a shape fade in half-point steps with round corners, on screen and in PDF. See-through pictures, pointed shapes and WordArt letters are blurred by copies side by side. Soft edges fade the same way; a picture with one is drawn once, through a mask. | The engine's render tests |
+| Shapes drawn point by point | Own, not proposed upstream yet | They cast their shadow, and the open ones keep their dashes. Their glow and soft edges are still not drawn. | The engine's layout tests |
 | East Asian fonts nobody writes in | Own, not proposed upstream yet | The East Asian font of a style is read only when a paragraph has Chinese, Japanese or Korean text, not for accents, curly quotes or page numbers. | The engine's layout tests |
 | Leaf #401 | Own, not proposed upstream yet | Links pasted from HTML or RTF get the Hyperlink style; the formatting they bring still wins. | `tests/clipboard217.rs` |
 | Pages left empty, and room for pictures | Own, not proposed yet | A kept heading that starts with a page break, and an empty heading that closes a section, leave no empty page. A picture that goes to the next page with its paragraph leaves no empty room behind. An object after a right tab stays on its line when it ends before the edge. A picture in the footer taller than half the page runs off it instead of taking the room of the text. | The engine's layout tests |

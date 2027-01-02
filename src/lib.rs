@@ -139,6 +139,16 @@ pub struct ShownPage {
     rows: Option<(u32, PageImage)>,
 }
 
+impl ShownPage {
+    /// Let go of the document's decoded pictures that none of the `shown` pages draws.
+    pub fn keep_only_pictures_of<'a>(
+        doc: &wordcraft_doc::Document,
+        shown: impl Iterator<Item = &'a ShownPage>,
+    ) {
+        wordcraft_render::PageDraws::keep_only_pictures_of(doc, shown.map(|page| &page.draws));
+    }
+}
+
 /// How the raster of a [`ShownPage`] becomes the page as it is now.
 pub enum PageUpdate {
     Same,
