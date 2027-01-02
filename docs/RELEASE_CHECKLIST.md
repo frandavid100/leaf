@@ -11,6 +11,8 @@ is historical. A source/documentation cleanup does not by itself require a relea
 - [ ] Update APP_VERSION in [native module](../src/gnome/mod.rs), version assertions,
   package filenames/scripts, release notes and AppStream metadata together.
 - [ ] Preserve the pinned engine/dependencies or document an explicitly authorized upgrade.
+- [ ] Record the functions that run at startup again on the final code: `tools/record-startup.sh`
+  ([why](HOST_PERFORMANCE_AUDIT.md#sixth-round-opening-and-the-program-itself)).
 - [ ] Check formatting, documentation links and gettext generation; run cargo test --locked
   and build the optimized GUI. Run interaction regressions appropriate to the change.
 - [ ] Identify the source revision/native workflow run. Reuse a native artifact only after

@@ -493,10 +493,33 @@ pub(super) fn open_path(host: &Rc<Workspace>, path: &Path) {
     open_files(host, &[gio::File::for_path(path)]);
 }
 
+type Reading = gio::JoinHandle<Result<Session, String>>;
+
+thread_local! {
+    /// The file that is being read while the window that will show it is built.
+    static AHEAD: RefCell<Option<(PathBuf, Reading)>> = const { RefCell::new(None) };
+}
+
+fn read(path: PathBuf) -> Reading {
+    gio::spawn_blocking(move || wordcraft_gnome::open_laid_out(&path))
+}
+
+/// Start reading a file before the window that will show it exists.
+pub(super) fn read_ahead(file: &gio::File) {
+    if let Some(path) = file.path() {
+        AHEAD.with(|ahead| {
+            ahead
+                .borrow_mut()
+                .get_or_insert_with(|| (path.clone(), read(path)));
+        });
+    }
+}
+
 /// Read the files one after another, away from the interface: a large one takes seconds.
 pub(super) fn open_files(host: &Rc<Workspace>, files: &[gio::File]) {
     let files = files.to_vec();
     let weak = Rc::downgrade(host);
+    let mut ahead = AHEAD.take();
     glib::spawn_future_local(async move {
         for file in files {
             let Some(host) = weak.upgrade() else { return };
@@ -526,8 +549,11 @@ pub(super) fn open_files(host: &Rc<Workspace>, files: &[gio::File]) {
                 ),
             );
             drop(host);
-            let source = path.clone();
-            let result = gio::spawn_blocking(move || open_document(&source)).await;
+            let result = ahead
+                .take()
+                .filter(|(source, _)| *source == path)
+                .map_or_else(|| read(path.clone()), |(_, reading)| reading)
+                .await;
             let cancelled = task.finish();
             let Some(host) = weak.upgrade().filter(|_| !cancelled) else {
                 continue;
