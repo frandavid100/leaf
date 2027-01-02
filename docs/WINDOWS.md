@@ -68,10 +68,10 @@ are recorded in BUILD.json, with licenses and source links in the package.
 It uses the same application source as the Linux beta.5 package.
 
 - Executable source: `a82bae974eea55dee62e0bc53e6f262adeb6045f`, the tag of the Linux beta.5.
-- [Build and 476 Windows/479 Linux Rust tests](https://github.com/frandavid100/leaf/actions/runs/53127161109),
-  [portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/53133098710).
-- Installer: 41,152,954 bytes; SHA-256 `3f66610ec56a9c4f7dc279fab9e667fb833e4a007bc4e26637f89f67f3d4d37a`.
-- Portable ZIP: 63,254,054 bytes; SHA-256 `a8e7977ad632b13bb7bd0feed2411ffac5c896c645660459996bd2a6bd99b321`.
+- [Build and 491 Windows/495 Linux Rust tests](https://github.com/frandavid100/leaf/actions/runs/53272917396),
+  [portable/installed checks and publication](https://github.com/frandavid100/leaf/actions/runs/53279943981).
+- Installer: 41,893,960 bytes; SHA-256 `2cb6e6633db121408db2b7c72577b3261c5344a99759bf8abfed22983102bd7d`.
+- Portable ZIP: 64,431,800 bytes; SHA-256 `76547d8e39d6f0df38332128751c57394c59037eda18671a40731eaa20a9fe4a`.
 
 The sizes and checksums are GitHub's; `BUILD.txt`
 identifies the source and successful workflow above.
