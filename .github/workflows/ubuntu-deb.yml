@@ -8,7 +8,7 @@ name: Leaf — experimental Ubuntu deb
       source_tag:
         description: Published Linux version to repackage without recompiling
         required: true
-        default: v0.1.0-beta.4
+        default: v0.1.0-beta.5
       publish:
         description: Add the tested deb to that release (only after David approves it)
         type: boolean
@@ -24,7 +24,7 @@ jobs:
       - name: Authenticate and download the existing published application tree
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-beta.4' }}
+          SOURCE_TAG: ${{ inputs.source_tag || 'v0.1.0-beta.5' }}
         run: |
           [[ "$SOURCE_TAG" =~ ^v0\.1\.(0-(alpha|beta|rc)\.[1-9][0-9]*|0|[1-9][0-9]*)$ ]]
           mkdir -p deb-input

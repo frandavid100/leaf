@@ -21,10 +21,13 @@ Citations with several sources and the sources' fields that Leaf doesn't show, i
 `.doc` files (2,630 of the 5,000 real ones) and some of their WordArt titles (5). In RTF files most of the
 formatting was lost, with a notice: of 1,125 real files, 26 still lose something instead of 997.
 
-## Memory
+## Memory and speed
 
-Before publishing, the memory with the same documents is measured against beta.4. The result is added here
-after publishing.
+Measured before publishing with posy-ui's `tools/consumo`: 13 documents opened five times without a graphics
+card, against beta.3, the published version that used the least memory. Beta.5 takes 119.4 MiB on average and
+beta.3, 137.5: 13.2 % less, and less in every document, from 6 % to 26 %. A 452-page novel opens in 0.89 s
+instead of 0.96. Opening Leaf (0.28 s) and typing (4.4 ms) take the same: these three differences are smaller
+than what the measure itself varies.
 
 ## Limits
 
