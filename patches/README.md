@@ -497,8 +497,8 @@ the text after a list number and on WordArt: change them together.
 
 ### Outlines of DOC shapes that older versions don't have
 
-[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary. **Apply it
-last.** Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
+[craft-libs-0.22-doc-outlines.patch](craft-libs-0.22-doc-outlines.patch) changes craft-doc-binary,
+on top of all the above. Word saves a shape with no legacy type, such as a six-pointed star, as type 100 with its points; it was
 drawn as a rectangle. It is now read as the shapes of no type are (`draw`).
 
 ### Argentine Spanish
@@ -510,6 +510,24 @@ its own now (`ProofLang::EsAr`): `es_AR` first, then Uruguay's, Latin America's 
 `vos` forms Uruguay already had. To reproduce, copy `src`, `data`, `build.rs`, `build_packs.rs` and `README.md`
 of `crates/proof` at the same revision to `vendor/craft-proof`. Upstream's tests pass with it applied; one
 expected the Mexican dictionary for `es-AR`, and now expects its own. Not proposed upstream yet.
+
+### RTF without losses, and ODT of other programs
+
+[craft-libs-0.22-rtf-and-odt-of-others.patch](craft-libs-0.22-rtf-and-odt-of-others.patch) changes craft-rtf,
+craft-flow, craft-odf and craft-doc-binary. **Apply it last.** For craft-rtf, first copy `src`, `tests` and
+`README.md` of `crates/rtf` at the same revision to `vendor/craft-rtf`.
+
+- craft-rtf writes the whole document model (`save.rs`, `looks.rs`, `save_shape.rs`, `object.rs`, `lists.rs`) and
+  reads it back (`sheet.rs`, `more.rs`, `word.rs`). Each run and paragraph states all its formatting, as Word
+  does, always with its font and size: that tells the reader to keep the style and only what differs from it.
+  Shapes go through the reader of craft-doc-binary, as their properties have the same names (`art.rs`).
+  `unread` counts what was read past, for Leaf's warning.
+- craft-odf puts the field of an index around its entries and leaves its title outside, as DOCX does. Entries
+  made by another program then stay as they are until someone updates the index. Two upstream tests expected the
+  earlier place and were changed on purpose.
+- Boxes inside boxes, comments in boxes and notes (they go to the paragraph that holds the box), deleted tables,
+  pictures, notes and fields, measure lines, captions, and the form fields and lists of LibreOffice.
+- craft-flow lost the right-to-left mark of runs that have other formatting too; it is kept now.
 
 ## Historical: WordCraft 0.17.0
 

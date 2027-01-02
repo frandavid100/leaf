@@ -611,7 +611,9 @@ enum Frame {
 impl Frame {
     fn hold(&mut self, tag: &BytesStart) {
         *self = match (&self, tag.name().as_ref()) {
-            (_, b"draw:object" | b"draw:object-ole" | b"draw:plugin" | b"draw:applet") => Self::Object,
+            (_, b"draw:object" | b"draw:object-ole" | b"draw:plugin" | b"draw:applet") => {
+                Self::Object
+            }
             (Self::Empty | Self::Picture | Self::Linked, b"draw:text-box") => Self::Text,
             (Self::Empty, b"draw:image") => {
                 match attribute(tag, "xlink:href").unwrap_or_default().as_str() {
@@ -649,11 +651,24 @@ fn in_odf(tag: &BytesStart, content: bool) -> Option<Part> {
         | "text:drop-down"
         | "draw:control"
         | "loext:content-control" => Part::FormFields,
-        "draw:object" | "draw:object-ole" | "draw:plugin" | "draw:applet"
+        "draw:object"
+        | "draw:object-ole"
+        | "draw:plugin"
+        | "draw:applet"
         | "draw:floating-frame" => Part::EmbeddedFiles,
-        "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:line" | "draw:custom-shape"
-        | "draw:polygon" | "draw:polyline" | "draw:path" | "draw:regular-polygon"
-        | "draw:connector" | "draw:measure" | "draw:caption" | "dr3d:scene"
+        "draw:rect"
+        | "draw:ellipse"
+        | "draw:circle"
+        | "draw:line"
+        | "draw:custom-shape"
+        | "draw:polygon"
+        | "draw:polyline"
+        | "draw:path"
+        | "draw:regular-polygon"
+        | "draw:connector"
+        | "draw:measure"
+        | "draw:caption"
+        | "dr3d:scene"
             if content =>
         {
             Part::Shapes
