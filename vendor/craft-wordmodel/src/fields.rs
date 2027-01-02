@@ -84,7 +84,7 @@ fn scan_story(story: StoryRef, bl: &Blocks) -> Scan {
 }
 
 impl Document {
-    fn story_refs(&self) -> Vec<StoryRef> {
+    pub(crate) fn story_refs(&self) -> Vec<StoryRef> {
         std::iter::once(StoryRef::Body).chain(self.parts.keys().map(|k| StoryRef::Part(*k))).collect()
     }
 

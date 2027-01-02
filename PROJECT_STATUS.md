@@ -1,5 +1,35 @@
 # Current state of Leaf
 
+## 01/01/2027 — what a save does to the file already there, after beta.4
+
+Checked with every way Leaf writes a file (DOCX, ODT, RTF, Markdown, automatic saving, copies, pictures,
+templates), on a full disk, in a folder that refuses new files, on files with a hard link, a symbolic link or
+another owner, and on an SFTP server with its disk full. Documents were never lost: the engine writes a new
+file and moves it over the old one. Three things were wrong:
+
+- A picture saved over another on a server with no mounted folder went through GIO's `replace_contents`, which
+  empties the old one first: with the disk full it stayed at 0 bytes. `server_file.rs` writes a new file
+  beside it and moves it. Never call `replace` or `replace_contents` on a file of the user.
+- Saving through a symbolic link replaced the link, and the file it leads to kept its old contents.
+- The file's group became that of the person saving, which could close a shared document to the others.
+
+A hard link is still separated from its other names, which keep the version before: writing in place would put
+the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
+
+## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, for after beta.4
+
+Titles made with WordArt in line with the text of a DOC were lost, with their words (5 of the 5,000 DOC), and
+logos of about 30 DOC were drawn upside down. Boxes take the sides they don't say from their style (51 files),
+rounded and other old shapes have the proportions they were given (about 50), text boxes of DOC have no empty
+line at their end (about 700), and a paragraph taken out of a list loses the list's indents (76). Check boxes
+whose font isn't installed are empty boxes and not unrelated icons (about 60), the text of old headers stays
+over its banner, two floating tables that share a border stay side by side, text frames don't cover each
+other's text, and an organisation chart in a table row that splits goes whole to one page. Pictures of a DOC
+shown in grey, in black and white, lighter or with a see-through colour are shown so (about 180), shapes turned
+and mirrored at once no longer point the opposite way (21), and logos, banners and boxes of a DOC that were cut
+by the side of the paper are seen whole (about 150). Patch `patches/craft-libs-0.22-box-sides-and-old-shapes.patch`,
+6 engine changes; tests: the vendored readers', the engine's and `tests/real_documents.rs`.
+
 ## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
 
 Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
@@ -84,6 +114,10 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
   after the letter is on screen. A new item in the middle of a list is told with its own number
   (`change_to_tell`), although the ones after it change too.
 - The headings of the structure panel are read by their text, and say if they are expanded.
+- In that panel, Alt+Up and Alt+Down move the focused section and Ctrl+Z undoes it. The rows are made again
+  after each change, so `refresh` gives the focus back to the one of the caret. Moving up goes before the
+  previous section of the same or a higher level, as moving down did; before, it could land between a
+  heading and its subsections.
 - libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
 ## 01/01/2027 — what a screen reader is told, after beta.4
@@ -98,6 +132,19 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
   must have a name, or `can_focus` off when nothing inside can be used; `focusable` off leaves Tab stuck in it.
 - `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
   `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
+
+## 01/01/2027 — dragging tabs could close Leaf, after beta.4
+
+libadwaita (1.5 to 1.10) closed the program in two ways. Each tab has its own tab bar, and the dragged tab is
+lost when that bar is hidden or when another tab opens, closes or changes window meanwhile: with the real
+pointer and random keys, 8 of 24 runs of 50 drags with GTK 4.14 and 1 of 24 with GTK 4.24. And a tab pulled
+out in one move, after closing others, is looked for in a place that no longer exists: every time.
+
+`steady_tabs.rs` is Posy's `tabs` (posy-ui 0a68002), kept the same to compare them. Only the tab in view can be
+dragged (the others never could: the press shows them, which hides their bar), and no drag starts for 0.6 s
+after tabs change. Every new tab bar needs `watch`, every `close_page_finish` needs `prepare_close` first, and
+no tab may be opened or closed while `is_transferring_page`. The 24 runs and eleven fixed cases pass with both
+versions of GTK.
 
 ## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
 
