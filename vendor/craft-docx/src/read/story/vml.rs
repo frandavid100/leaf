@@ -358,13 +358,21 @@ impl Reader<'_> {
         // What that preset is drawn from, when no kind draws it.
         let mso = if kind.is_some() && shape.local() == "shape" {
             let mut adj = shape.attr("adj").unwrap_or("").split(',').map(|v| v.trim().parse::<i64>().ok());
-            let adj = [adj.next().flatten(), adj.next().flatten()];
+            let adj = std::array::from_fn(|_| adj.next().flatten());
             let painted = Painted { outline: stroke.is_some(), fill: fill.is_some() };
             vml_spt(shape, shapetype, type_id).map(|spt| mso_shape(spt, adj, w, h, painted)).unwrap_or_default()
+        } else if shape.local() == "roundrect" {
+            // `arcsize`: a part of the shorter side, in 65536ths with an `f` after it.
+            let arc = shape.attr("arcsize").map(str::trim).and_then(|v| match v.strip_suffix('f') {
+                Some(v) => v.parse::<f32>().ok().map(|v| v / 65_536.0),
+                None => measure(v.trim_end_matches('%'), 1.0).map(|n| if v.ends_with('%') { n / 100.0 } else { n }),
+            });
+            let adj = [arc.filter(|v| (0.0..=1.0).contains(v)).map(|v| (v * 21_600.0).round() as i64), None, None, None];
+            mso_shape(2, adj, w, h, Painted { outline: stroke.is_some(), fill: fill.is_some() })
         } else {
             MsoShape::default()
         };
-        let area = mso.area;
+        let (area, corner) = (mso.area, mso.corner);
         let (geometry, preset) = mso.own.unzip();
         // Word 2007 WordArt: a `v:shape` whose `v:textpath` draws its `string` (the header watermark
         // is taken before this). Shown as a text box holding that text, in the textpath's font and the
@@ -386,7 +394,13 @@ impl Reader<'_> {
                 transparency: (1.0 - stroke_opacity) * 100.0,
             });
             let warp = vml_spt(shape, shapetype, type_id).and_then(mso_text_warp);
-            let art = WordArt { text: &text, font, color: attr("fillcolor").and_then(vml_color), outline, shadow: effects.shadow, ..WordArt::default() };
+            let align = tp.attr("style").and_then(|s| vml_style(s, "v-text-align")).and_then(|v| match v {
+                "left" => Some(craft_wordmodel::props::Align::Left),
+                "right" => Some(craft_wordmodel::props::Align::Right),
+                _ => None,
+            });
+            let color = attr("fillcolor").and_then(vml_color);
+            let art = WordArt { text: &text, font, color, outline, shadow: effects.shadow, align, ..WordArt::default() };
             let id = art.add(&mut self.doc, w, h);
             return Some(InlineObject::Shape {
                 kind: ShapeKind::TextBox,
@@ -463,7 +477,7 @@ impl Reader<'_> {
                 story,
                 freeform: geometry,
                 effects,
-                extra: ShapeExtra { cap, preset, dash, ..Default::default() },
+                extra: ShapeExtra { cap, preset, dash, corner, ..Default::default() },
             });
         }
         // A freeform: its `path`, in its `coordsize` space; a `v:fill` with no opacity
@@ -496,7 +510,7 @@ impl Reader<'_> {
             });
         }
         let kind = if geometry.is_some() { ShapeKind::Freeform } else { kind? };
-        let mut extra = ShapeExtra { cap, preset, dash, ..Default::default() };
+        let mut extra = ShapeExtra { cap, preset, dash, corner, ..Default::default() };
         // A horizontal rule (`o:hr`, a pasted `<hr>`): across `o:hrpct` tenths of a percent of its
         // line, or its own width (`o:hrpct="0"`); a width of 0 with no percentage is the whole
         // line. `o:hralign` places a shorter one (Word, measured: 50 % centred, left, right).
@@ -901,5 +915,5 @@ fn vml_spin(style: &str) -> craft_wordmodel::geom::Spin {
         None => v.trim().parse::<f32>().ok(),
     });
     let flip = get("flip").unwrap_or("");
-    craft_wordmodel::geom::Spin::new(rot.unwrap_or(0.0), flip.contains('x'), flip.contains('y'))
+    craft_wordmodel::geom::Spin::from_vml(rot.unwrap_or(0.0), flip.contains('x'), flip.contains('y'))
 }

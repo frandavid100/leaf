@@ -63,6 +63,9 @@ pub(crate) struct Pictures {
     pub(crate) unread: crate::unread::Unread,
     /// Pictures kept as placeholders (formats we can't draw).
     placeholders: usize,
+    /// WordArt in line with text: its letters are added as a text box once the stories are read
+    /// (`drawing::finish_inline_art`).
+    pub(crate) arts: Vec<officeart::Sp>,
 }
 
 impl Default for Pictures {
@@ -78,18 +81,22 @@ impl Default for Pictures {
             dropped: 0,
             unread: Default::default(),
             placeholders: 0,
+            arts: Vec::new(),
         }
     }
 }
 
-/// An inline picture: its media key, display size (points), crop fractions and alt text.
+/// An inline picture: its media key, display size (points), crop fractions and alt text. With no
+/// key it is the room of a drawing, or the WordArt `art` of `Pictures::arts`.
 #[derive(Clone, Debug)]
 pub(crate) struct Inline {
     pub(crate) key: String,
     pub(crate) w: f32,
     pub(crate) h: f32,
     pub(crate) crop: [f32; 4],
+    pub(crate) fx: craft_wordmodel::picfx::PicFx,
     pub(crate) alt: String,
+    pub(crate) art: Option<usize>,
 }
 
 impl Pictures {
@@ -124,10 +131,16 @@ impl Pictures {
             Found::Range(pic) => {
                 let bytes = data.get(pic.range.clone()).filter(|b| b.len() <= room)?.to_vec();
                 let key = self.insert(bytes, pic.ext, false)?;
-                Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], alt: String::new() })
+                Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], fx: Default::default(), alt: String::new(), art: None })
             }
-            Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, alt: props.alt }),
-            Found::Room { w, h } => Some(Inline { key: String::new(), w, h, crop: [0.0; 4], alt: String::new() }),
+            Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, fx: props.picture_effects(), alt: props.alt, art: None }),
+            Found::Room { w, h, art } => {
+                let art = art.map(|sp| {
+                    self.arts.push(*sp);
+                    self.arts.len() - 1
+                });
+                Some(Inline { key: String::new(), w, h, crop: [0.0; 4], fx: Default::default(), alt: String::new(), art })
+            }
         }
     }
 
@@ -204,10 +217,12 @@ enum Found {
         props: officeart::Props,
     },
     /// A shape with no picture: the room in the line of a drawing in line with text, itself a
-    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`).
+    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`); or WordArt
+    /// that is in the line itself.
     Room {
         w: f32,
         h: f32,
+        art: Option<Box<officeart::Sp>>,
     },
 }
 
@@ -237,15 +252,15 @@ fn locate(data: &[u8], fc_pic: u32, pics: &mut Pictures) -> Option<Found> {
         if mm == MM_SHAPEFILE {
             at = at.checked_add(1 + *pic.get(at)? as usize)?;
         }
-        let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
+        let (picture, sp) = inline_shape(pic.get(at..end)?, data, pics)?;
         // The scale is that of what is left of a cropped picture against the whole one's goal size:
         // 119 cropped pictures of real files keep their proportions only this way, and the signature
         // at the foot of a letter its size.
         let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
         let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
         return Some(match picture {
-            Some(key) => Found::Shape { w, h, key, props },
-            None => Found::Room { w, h },
+            Some(key) => Found::Shape { w, h, key, props: sp.props },
+            None => Found::Room { w, h, art: crate::drawing::is_art(&sp).then(|| Box::new(sp)) },
         });
     }
     let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
@@ -262,7 +277,7 @@ fn locate(data: &[u8], fc_pic: u32, pics: &mut Pictures) -> Option<Found> {
 /// once per record, however many pictures (and FBSE sizes) name it. The outer `None` is no shape;
 /// the next, one without a picture; the last, a picture that can't be read.
 #[allow(clippy::option_option)]
-fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Props)> {
+fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Sp)> {
     let mut budget = 10_000usize;
     let recs = officeart::children(buf, &mut budget);
     let sp = recs.iter().find(|r| r.typ == officeart::rt::SP_CONTAINER).map(|r| officeart::shape(r.body, &mut budget))?;
@@ -273,7 +288,7 @@ fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<
         None if sp.props.pib.is_none() => None,
         None => Some(None),
     };
-    Some((key, sp.props))
+    Some((key, sp))
 }
 
 /// Offset of the first embedded raster image inside the payload, skipping the small

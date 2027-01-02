@@ -5,6 +5,7 @@ use super::parts::{MAX_LINKED_BOXES, NoteSeparators, Part, PartKind, PermRange, 
 use super::position::{Path, Pos, StoryRef};
 use super::settings::{CoreProps, CustomProp, Settings};
 use super::text_walk::{TextMode, notes_and_boxes, story_word_count_of, text_of, walk};
+use crate::props::Borders;
 use std::sync::Arc;
 
 use super::{BTreeMap, CharProps, Document, InlineObject, Paragraph, SectionProps, StyleSheet, Table, numbering, para, section};
@@ -200,6 +201,40 @@ impl Document {
             && same_bytes(passthrough, other_passthrough)
             && same_glossary(glossary, other_glossary)
             && skipped_parts == other_skipped_parts
+    }
+
+    /// Give every box of a file just read the sides it leaves unsaid from its paragraph's style, and
+    /// every style's from the styles it builds on. Word takes each side of a box on its own, where
+    /// the model takes the whole box of whoever says anything of it.
+    pub fn take_box_sides_of_styles(&mut self) {
+        let boxes: std::collections::HashMap<String, Borders> =
+            self.styles.styles.iter().filter_map(|s| Some((s.id.clone(), self.styles.box_of(&s.id)?))).collect();
+        if !boxes.values().any(Borders::any_drawn) {
+            return;
+        }
+        for st in &mut Arc::make_mut(&mut self.styles).styles {
+            if st.para.borders.is_some() {
+                st.para.borders = boxes.get(&st.id).copied();
+            }
+        }
+        let from_style = |p: &mut Paragraph| {
+            let Some(own) = p.props.borders else { return };
+            if let Some(mut all) = boxes.get(p.props.style.as_deref().unwrap_or("Normal")).copied() {
+                all.overlay(&own);
+                p.props.borders = Some(all);
+            }
+        };
+        let says = |b: &Block| {
+            let mut any = false;
+            crate::walk::each_para(b, 0, &mut |p| any |= p.props.borders.is_some());
+            any
+        };
+        for s in self.story_refs() {
+            let Ok(blocks) = self.story_mut(s) else { continue };
+            for b in blocks.iter_mut().filter(|b| says(b)) {
+                crate::walk::each_para_mut(Arc::make_mut(b), 0, &mut |p| from_style(p));
+            }
+        }
     }
 
     pub fn story(&self, s: StoryRef) -> Option<&Blocks> {

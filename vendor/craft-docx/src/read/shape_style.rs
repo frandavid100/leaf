@@ -197,26 +197,71 @@ pub struct MsoShape {
     pub own: Option<(Arc<Freeform>, Arc<String>)>,
     /// How far in from each side it keeps its text (`TextBody::area`).
     pub area: Option<[u32; 4]>,
+    /// The corner of a rounded rectangle that isn't the usual one (`ShapeExtra::corner`).
+    pub corner: Option<u32>,
 }
 
-/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first two adjust
-/// values, used where they mean the same as the DrawingML preset's: the tip of a callout, in
-/// 21600ths of the frame. The others take the preset's own.
-pub fn mso_shape(spt: u32, adj: [Option<i64>; 2], w: f32, h: f32, painted: Painted) -> MsoShape {
+/// Most a DrawingML handle may differ from the preset's own and still be drawn as the plain kind,
+/// in 100000ths.
+const SAME_HANDLE: f64 = 500.0;
+
+/// What the handles of legacy shape type `spt` come to in the DrawingML preset of the same shape,
+/// for the types whose proportions the two measure differently. A legacy handle is a coordinate in
+/// 21600ths of the frame; DrawingML's is a length in 100000ths, most often of the shorter side.
+fn legacy_handles(spt: u32, adj: [Option<i64>; 4], w: f32, h: f32) -> Vec<Option<i64>> {
+    let (w, h) = (f64::from(w), f64::from(h));
+    let short = w.min(h);
+    let at = |i: usize, default: i64| adj.get(i).copied().flatten().unwrap_or(default).clamp(0, 21_600) as f64 / 21_600.0;
+    let part = |v: f64| Some((v * 100_000.0).round() as i64);
+    let length = |v: f64| if short > 0.0 { part(v / short) } else { None };
+    let shaft = |v: f64| part((1.0 - 2.0 * v).max(0.0));
+    match spt {
+        2 | 185 => vec![part(at(0, 3_600))],
+        186 => vec![part(at(0, 1_800))],
+        10 => vec![part(at(0, 6_326))],
+        7..=9 => vec![length(at(0, 5_400) * w)],
+        13 | 94 => vec![shaft(at(1, 5_400)), length((1.0 - at(0, 16_200)) * w)],
+        67 => vec![shaft(at(1, 5_400)), length((1.0 - at(0, 16_200)) * h)],
+        66 => vec![shaft(at(1, 5_400)), length(at(0, 5_400) * w)],
+        68 => vec![shaft(at(1, 5_400)), length(at(0, 5_400) * h)],
+        69 => vec![shaft(at(1, 5_400)), length(at(0, 4_320) * w)],
+        70 => vec![shaft(at(0, 5_400)), length(at(1, 4_320) * h)],
+        15 | 55 => vec![length((1.0 - at(0, 16_200)) * w)],
+        22 => vec![length(at(0, 5_400) * h)],
+        85 | 86 => vec![length(at(0, 1_800) * h)],
+        87 | 88 => vec![length(at(0, 1_800) * h), part(at(1, 10_800))],
+        78 => vec![
+            length((1.0 - 2.0 * at(3, 8_100)).max(0.0) * h),
+            length((0.5 - at(1, 5_400)).max(0.0) * h),
+            length((1.0 - at(2, 18_000)) * w),
+            part(at(0, 14_400)),
+        ],
+        // The tip of a callout, from the middle of the frame.
+        61..=63 | 106 => {
+            let tip = |v: i64| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600;
+            adj.iter().take(2).map(|v| v.map(tip)).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first adjust
+/// values, used where it is known what they are in DrawingML ([`legacy_handles`]). The others take
+/// the preset's own.
+pub fn mso_shape(spt: u32, adj: [Option<i64>; 4], w: f32, h: f32, painted: Painted) -> MsoShape {
     let Some(name) = mso_preset(spt).filter(|_| spt != 202) else { return MsoShape::default() };
     let kind = preset_kind(name);
-    let adj: Vec<Option<i64>> = if matches!(spt, 61..=63 | 106) {
-        adj.iter().map(|v| v.map(|v| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600)).collect()
-    } else {
-        Vec::new()
-    };
+    let adj = legacy_handles(spt, adj, w, h);
     let Some((f, area)) = preset_geom(name, &adj, w, h, painted).filter(|_| !kind.is_open() && name != "rect") else { return MsoShape::default() };
-    let own = !crate::write::preset_name(kind).eq(name) && name != "flowChartProcess";
+    let usual = craft_drawingml::preset::adjust_defaults(name);
+    let reshaped = adj.iter().zip(usual).any(|(a, usual)| a.is_some_and(|a| (a as f64 - usual).abs() > SAME_HANDLE));
+    let corner = adj.first().copied().flatten().filter(|_| reshaped && kind == ShapeKind::RoundedRectangle).map(|c| c as u32);
+    let own = (!crate::write::preset_name(kind).eq(name) || reshaped && corner.is_none()) && name != "flowChartProcess";
     let markup = || {
         let gd = |(i, v): (usize, &Option<i64>)| v.map(|v| format!(r#"<a:gd name="adj{}" fmla="val {v}"/>"#, i + 1));
         format!(r#"<a:prstGeom prst="{name}"><a:avLst>{}</a:avLst></a:prstGeom>"#, adj.iter().enumerate().filter_map(gd).collect::<String>())
     };
-    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area) }
+    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area), corner }
 }
 
 /// A shape's fill and outline.

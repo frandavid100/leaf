@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `b9c0a00ef03e6723493f9c824215b948ee82b32d` of
+- Engine/doc/render: `aa599ab2e19436125c2416975af6a13685971e17` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -117,6 +117,14 @@ per Leaf issue, with its tests. Never force-push it: released versions pin its c
 | Old metafiles that came out blank | Own, not proposed upstream yet; the real fix belongs in craft-metafile | `read_metafile` puts two shapes of WMF in order before craft-metafile reads them: one that saves its state before setting its window, and one padded inside an EMF+ picture. Use it instead of `craft_metafile::parse`. | The engine's layout tests |
 | Borders of thin and thick lines | Own, not proposed upstream yet | They are drawn as their lines (`Border::bands`), which meet at the corners of a box; they were one line. | The engine's layout tests |
 | Boxes and floating tables beside text | Own, not proposed upstream yet | A text box that doesn't wrap its text grows to its width. Floating tables aligned to the left, or that run on to the next page, have the text beside them. | The engine's layout tests |
+| Old headers and footers beside their own banner | Own, not proposed upstream yet | In files of Word 2010 and before, the text of a header or footer stays over a banner anchored in it, also with Tight wrapping. | The engine's layout tests |
+| Symbols whose font is gone | Own, not proposed upstream yet | A code of a symbol font in a run of another font is an empty box of that font's height, as in Word, not the icon some installed font has there. Monotype Sorts is read as Zapf Dingbats. | `crates/layout/src/tests.rs`, `symbol_codes_without_their_font_are_drawn_as_empty_boxes` |
+| Floating tables that share a border | Own, not proposed upstream yet | Two side by side stay so when one reaches into the other by less than a border; the second went to the next page. | `crates/layout/src/tests/floating_tables.rs` |
+| Less memory with pictures and fields | Own, not proposed upstream yet | Decoded pictures out of view and the copies made to refresh fields are given back. | The engine's tests; [audit](docs/HOST_PERFORMANCE_AUDIT.md) |
+| Old WMF logos upside down | Own, not proposed upstream yet; the real fix belongs in craft-metafile | A WMF without a placeable header whose window grows upwards is played stretched to its picture also when it sets no map mode (`metafile.rs`, `mended`). | `crates/layout/src/metafile.rs`, `a_wmf_whose_window_grows_upwards_is_not_upside_down` |
+| Groups and text boxes in a row that splits | Own, not proposed upstream yet | They go whole to one page, with their text, as pictures do. | `crates/layout/src/tests/cell_floats.rs` |
+| Text frames anchored to the same text | Own, not proposed upstream yet | One whose text would cover the text of the frame before it goes below it. An empty frame is a background and may lie under the others. | `crates/layout/src/tests/frames.rs` |
+| Objects over the text past the side of old pages | Own, not proposed upstream yet | In the layout of .doc files, an object over or under the text placed from its column moves sideways onto the paper, also in headers and footers; in later ones only those text wraps around do, now in headers too. Down the page it stays where it was placed: those are second copies and remains of templates. | `old_documents_keep_an_object_over_the_text_beside_the_edge` and `a_wrapped_object_of_the_header_moves_onto_the_paper` in `crates/layout/src/tests.rs` |
 | Notes pasted outside the text | Own, not proposed upstream yet | A note reference pasted into a note, a header or a text box is left out (Leaf #428); a note's own mark goes back into its note. | `crates/engine/src/cmd/references/tests.rs` |
 | Shading taken off, and a tall picture beside a box | Own; it goes with the preset shapes patch in `vendor/`: change both together | A text, paragraph or cell that says it has no shading loses the one of its style. A picture taller than its line stands beside a text box instead of below it. | `tests/real_documents.rs`, the engine's document and layout tests |
 | Preset shapes | Own; it goes with the preset shapes patch in `vendor/`: change both together | Each path of a freeform is painted as it says, a shape's text stays in the area its geometry gives it, and a shape remembers which preset it is. | `tests/real_documents.rs`, the engine's layout tests |
