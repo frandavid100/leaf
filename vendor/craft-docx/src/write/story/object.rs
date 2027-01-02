@@ -310,7 +310,7 @@ impl Writer<'_> {
         let mut style = format!("width:{width};height:{:.2}pt", sh.max(0.0));
         let spin = float.spin();
         if spin.deg != 0.0 {
-            style.push_str(&format!(";rotation:{}", spin.deg));
+            style.push_str(&format!(";rotation:{}", spin.vml_deg()));
         }
         match (spin.flip_h, spin.flip_v) {
             (true, true) => style.push_str(";flip:x y"),
@@ -442,7 +442,7 @@ impl Writer<'_> {
         style.push(format!("height:{}", pt(sh.max(0.0))));
         let spin = float.spin();
         if spin.deg != 0.0 {
-            style.push(format!("rotation:{}", spin.deg));
+            style.push(format!("rotation:{}", spin.vml_deg()));
         }
         match (spin.flip_h, spin.flip_v) {
             (true, true) => style.push("flip:x y".into()),

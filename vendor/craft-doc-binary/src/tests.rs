@@ -2144,6 +2144,41 @@ fn a_paragraph_takes_its_list_and_frame_from_its_style() {
     assert_eq!(names, ["Normal", "Body text", "Body Text"]);
 }
 
+/// List number 0 takes the style's indents from a paragraph too, unless it gives its own after.
+#[test]
+fn a_paragraph_taken_out_of_its_list_has_no_indents_of_the_style() {
+    let indent = |left: u16, first: u16| grpprl(&[(0x840F, &left.to_le_bytes()), (0x8411, &first.to_le_bytes())]);
+    let none = grpprl(&[(0x460B, &[0, 0])]);
+    let spec = RichSpec {
+        text: "a\rb\rc\rd\r",
+        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Indented", indent(1985, 20), Vec::new())],
+        fonts: vec!["Times New Roman"],
+        chpx_runs: vec![(0, Vec::new())],
+        papx_entries: vec![(0, 1, Vec::new()), (2, 1, none.clone()), (4, 1, [none.clone(), indent(360, 40)].concat()), (6, 0, none)],
+    };
+    let doc = read(&rich_doc(&spec)).expect("opens");
+    let paras = doc.body.iter().filter_map(|b| b.as_para()).map(|p| (p.props.indent_left, p.props.indent_first));
+    assert_eq!(paras.collect::<Vec<_>>(), [(None, None), (Some(0.0), Some(0.0)), (Some(18.0), Some(2.0)), (None, None)]);
+}
+
+/// A paragraph that says one side of its box has the others of its style.
+#[test]
+fn a_box_has_the_sides_its_paragraph_leaves_unsaid_from_the_style() {
+    let side = |op: u16, eighths: u8| (op, [eighths, 1, 0, 0]);
+    let sides = |all: &[(u16, [u8; 4])]| grpprl(&all.iter().map(|(op, b)| (*op, &b[..])).collect::<Vec<_>>());
+    let boxed = sides(&[side(0x6424, 8), side(0x6425, 8), side(0x6426, 8), side(0x6427, 8)]);
+    let spec = RichSpec {
+        text: "a\rb\r",
+        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Boxed", boxed, Vec::new())],
+        fonts: vec!["Times New Roman"],
+        chpx_runs: vec![(0, Vec::new())],
+        papx_entries: vec![(0, 1, sides(&[side(0x6424, 24)])), (2, 0, sides(&[side(0x6424, 24)]))],
+    };
+    let doc = read(&rich_doc(&spec)).expect("opens");
+    let widths = doc.body.iter().filter_map(|b| b.as_para()?.props.borders).map(|b| [b.top, b.right].map(|s| s.map(|s| s.width)));
+    assert_eq!(widths.collect::<Vec<_>>(), [[Some(3.0), Some(1.0)], [Some(3.0), None]]);
+}
+
 #[test]
 fn more_than_the_list_cap_keeps_the_first_lists() {
     // 2001 simple lists: the 2001st is dropped, the numbering of the others stays.
