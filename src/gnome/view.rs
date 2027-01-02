@@ -285,6 +285,7 @@ pub(super) fn refresh_thumbnails(ui: &Rc<Ui>) {
     {
         return;
     }
+    page_groups::refresh(ui);
     release_memory_later(ui);
     let adj = ui.thumbnails_scroll.vadjustment();
     let top = adj.value() - thumbnail_content_top(ui);
@@ -914,6 +915,7 @@ pub(super) fn opened(ui: &Rc<Ui>, mut session: Session, label: &str) {
         overlay_pages: HashSet::new(),
         overlay_header: None,
         thumbnail_fallback,
+        page_groups: Default::default(),
         active: 0,
         status_active: None,
     }));

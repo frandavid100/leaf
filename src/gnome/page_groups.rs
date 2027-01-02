@@ -1,0 +1,124 @@
+//! The names of the document's main parts, above the thumbnails of their pages.
+use super::section_name::SectionName;
+use super::*;
+use wordcraft_gnome::navigation::{self, PageGroup};
+
+/// What the Pages panel shows. It is worked out only while the panel is in view, and once for
+/// each revision of the document.
+#[derive(Default)]
+pub(super) struct PageGroups {
+    revision: Option<u64>,
+    shown: Vec<PageGroup>,
+    names: Vec<SectionName>,
+}
+
+/// A thumbnail: its page, 169 pixels once rounded, and its border.
+const WIDTH: i32 = 169 + 2;
+
+/// Show the groups of the current revision. Only for a visible Pages panel.
+pub(super) fn refresh(ui: &Rc<Ui>) {
+    let _perf = perf_scope("leaf.page_groups");
+    let Ok(mut current) = ui.current.try_borrow_mut() else {
+        return;
+    };
+    let Some(doc) = current.as_mut() else { return };
+    let revision = doc.session.rev();
+    if doc.page_groups.revision == Some(revision) {
+        return;
+    }
+    let groups = navigation::page_groups(&mut doc.session);
+    // After an edit that adds or removes pages, the thumbnails come first.
+    if groups.iter().any(|g| g.page >= doc.thumb_buttons.len()) {
+        return;
+    }
+    doc.page_groups.revision = Some(revision);
+    if doc.page_groups.shown == groups {
+        return;
+    }
+    let places: Vec<gtk::Button> = groups
+        .iter()
+        .map(|g| doc.thumb_buttons[g.page].clone())
+        .collect();
+    let old = std::mem::take(&mut doc.page_groups.names);
+    // Changing the widgets can move the focus, which reads the document.
+    drop(current);
+    for name in old {
+        ui.thumbnails_box.remove(&name.root);
+    }
+    let names: Vec<SectionName> = groups
+        .iter()
+        .enumerate()
+        .map(|(i, group)| heading(ui, i, group))
+        .collect();
+    for (name, page) in names.iter().zip(&places) {
+        name.root.insert_before(&ui.thumbnails_box, Some(page));
+    }
+    if let Some(doc) = ui.current.borrow_mut().as_mut() {
+        doc.page_groups.shown = groups;
+        doc.page_groups.names = names;
+    }
+}
+
+/// The name of a group, with the menu that moves it.
+fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> SectionName {
+    let spoken = wordcraft_gnome::i18n::interpolate(
+        wordcraft_gnome::t!("Heading Actions: {heading}"),
+        &[("heading", group.text.clone())],
+    );
+    let weak = Rc::downgrade(ui);
+    let (up, down) = (group.up.is_some(), group.down.is_some());
+    let name = SectionName::new(&group.text, &spoken, WIDTH, move |button| {
+        let actions = gio::SimpleActionGroup::new();
+        let menu = gio::Menu::new();
+        for (name, label, enabled) in [
+            ("up", wordcraft_gnome::t!("Move Section Up"), up),
+            ("down", wordcraft_gnome::t!("Move Section Down"), down),
+        ] {
+            let action = gio::SimpleAction::new(name, None);
+            action.set_enabled(enabled);
+            let weak = weak.clone();
+            action.connect_activate(move |action, _| {
+                if let Some(ui) = weak.upgrade().filter(|u| !u.closed.get()) {
+                    move_group(&ui, i, action.name() == "up");
+                }
+            });
+            actions.add_action(&action);
+            menu.append(Some(label), Some(&format!("group.{name}")));
+        }
+        button.insert_action_group("group", Some(&actions));
+        menu
+    });
+    name.button.set_widget_name(&format!("page-group-{i}"));
+    name
+}
+
+fn move_group(ui: &Rc<Ui>, i: usize, up: bool) {
+    let group = {
+        let mut current = ui.current.borrow_mut();
+        let Some(doc) = current.as_mut() else { return };
+        // The document may have changed since the names were shown.
+        let now = navigation::page_groups(&mut doc.session);
+        match doc.page_groups.shown.get(i) {
+            Some(group) if now == doc.page_groups.shown => group.clone(),
+            _ => return,
+        }
+    };
+    let Some(destination) = (if up { group.up } else { group.down }) else {
+        return;
+    };
+    if !tools_change(ui, |s| {
+        navigation::move_section(s, group.heading, destination)
+    }) {
+        return;
+    }
+    refresh(ui);
+    // The keyboard stays on the group that moved.
+    let name = ui.current.borrow().as_ref().and_then(|doc| {
+        let same = |g: &PageGroup| g.text == group.text && (g.heading < group.heading) == up;
+        let at = doc.page_groups.shown.iter().position(same)?;
+        Some(doc.page_groups.names.get(at)?.button.clone())
+    });
+    if let Some(name) = name {
+        name.grab_focus();
+    }
+}

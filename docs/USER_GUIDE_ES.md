@@ -213,7 +213,8 @@ nota o un cuadro de texto queda en su marca del texto; en un encabezado, Leaf av
 ## Navegar y buscar
 
 El panel lateral tiene tres vistas: Páginas, Estructura y Revisión; la búsqueda es temporal. F9 muestra u oculta
-el panel. Estructura permite filtrar por tipo de elemento y mantiene los títulos
+el panel. En Páginas, cada apartado principal tiene su nombre encima de sus páginas, tomado de los
+títulos; el menú del nombre mueve el apartado. Estructura permite filtrar por tipo de elemento y mantiene los títulos
 y secciones como contexto. Las imágenes y tablas muestran su leyenda cuando
 está disponible; la leyenda también tiene una entrada diferenciada debajo.
 Seleccionar una tabla activa esa tabla, y seleccionar una imagen activa la imagen.

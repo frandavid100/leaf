@@ -233,6 +233,103 @@ async fn page_stops(ui: &Rc<Ui>, window: &ApplicationWindow) {
     assert!(!list.child_focus(gtk::DirectionType::TabForward));
 }
 
+/// The pages are listed under the name of their part, and a part can change places.
+async fn page_groups(ui: &Rc<Ui>) {
+    let run = |ui: &Rc<Ui>, command: &str, args: serde_json::Value| {
+        assert!(tools_change(ui, |s| s
+            .run(command, &args)
+            .map(|_| ())
+            .map_err(|e| e.to_string())));
+    };
+    opened(
+        ui,
+        Session::new(wordcraft_doc::Document::from_text("Cover\nOne\nTwo\nThree")),
+        "Pages in groups",
+    );
+    for para in 1..4 {
+        run(
+            ui,
+            "caret.set",
+            serde_json::json!({"pos": Pos::body(para, 0)}),
+        );
+        run(ui, "para.heading1", serde_json::json!({}));
+        run(ui, "para.pageBreakBefore", serde_json::json!({}));
+    }
+    settle().await;
+    settle().await;
+    let label = |clamp: &adw::Clamp| {
+        let button = clamp.child().and_downcast::<gtk::MenuButton>().unwrap();
+        let content = button.child().unwrap();
+        content.first_child().and_downcast::<gtk::Label>().unwrap()
+    };
+    // What the list has from top to bottom: a name, or the number of a page.
+    let listed = || {
+        let pages = ui.current.borrow().as_ref().unwrap().thumb_buttons.clone();
+        let mut rows = Vec::new();
+        let mut next = ui.thumbnails_box.first_child();
+        while let Some(widget) = next {
+            rows.push(match pages.iter().position(|p| *p == widget) {
+                Some(page) => (page + 1).to_string(),
+                None => {
+                    let clamp = widget.downcast_ref::<adw::Clamp>().unwrap();
+                    label(clamp).text().to_string()
+                }
+            });
+            next = widget.next_sibling();
+        }
+        rows
+    };
+    assert_eq!(listed(), ["1", "One", "2", "Two", "3", "Three", "4"]);
+    let name = |i: usize| {
+        find_widget(&ui.thumbnails_box, &format!("page-group-{i}"))
+            .and_then(|w| w.downcast::<gtk::MenuButton>().ok())
+            .unwrap()
+    };
+    let act = |i: usize, action: &str| {
+        name(i).popup();
+        name(i)
+            .activate_action(&format!("group.{action}"), None)
+            .unwrap();
+        name(i).popdown();
+    };
+    act(0, "up");
+    assert_eq!(listed(), ["1", "One", "2", "Two", "3", "Three", "4"]);
+    act(0, "down");
+    settle().await;
+    assert_eq!(listed(), ["1", "Two", "2", "One", "3", "Three", "4"]);
+    act(2, "up");
+    settle().await;
+    assert_eq!(listed(), ["1", "Two", "2", "Three", "3", "One", "4"]);
+    // A name keeps within the edges of the pages, and a long one is cut.
+    run(ui, "caret.set", serde_json::json!({"pos": Pos::body(1, 0)}));
+    let long = "A very long name that no thumbnail has room for ";
+    run(ui, "text.insert", serde_json::json!({"text": long}));
+    settle().await;
+    settle().await;
+    let edges = |widget: &gtk::Widget| {
+        let r = widget.compute_bounds(&ui.thumbnails_box).unwrap();
+        (r.x(), r.x() + r.width())
+    };
+    let page = edges(ui.current.borrow().as_ref().unwrap().thumbs[1].upcast_ref());
+    for i in 0..3 {
+        let content = name(i).child().unwrap();
+        let (start, end) = edges(&content);
+        assert!((start - page.0).abs() <= 1., "{start} {page:?}");
+        assert!(end <= page.1 + 1., "{end} {page:?}");
+        let cut = content.first_child().and_downcast::<gtk::Label>().unwrap();
+        assert_eq!(cut.layout().is_ellipsized(), i == 0);
+    }
+    run(ui, "edit.undo", serde_json::json!({}));
+    // Without headings there are only pages.
+    run(ui, "edit.undo", serde_json::json!({}));
+    run(ui, "edit.undo", serde_json::json!({}));
+    run(ui, "select.all", serde_json::json!({}));
+    run(ui, "para.normal", serde_json::json!({}));
+    settle().await;
+    settle().await;
+    assert_eq!(listed(), ["1", "2", "3", "4"]);
+}
+
 /// Every element has one menu, to insert and to edit. What cannot be used now is greyed.
 async fn element_menus(ui: &Rc<Ui>, window: &ApplicationWindow) {
     opened(
@@ -430,6 +527,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _: &Applica
         zoom_list(&ui, &window).await;
         element_menus(&ui, &window).await;
         page_stops(&ui, &window).await;
+        page_groups(&ui).await;
         // Orca passes over a decoration.
         let number = adw::SpinRow::with_range(0., 9., 1.);
         assert_eq!(number.accessible_role(), gtk::AccessibleRole::ListItem);

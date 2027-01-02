@@ -53,7 +53,8 @@ to show the bars.
 ## Sidebar
 
 F9 shows or hides it. The list at its top chooses between **Pages**, the thumbnails, and
-**Structure**, the headings, tables, images and bookmarks. **Review** has the comments, corrections and suggested changes. Ctrl+F searches
+**Structure**, the headings, tables, images and bookmarks. In Pages, each part of the document has
+its name above its pages, taken from the main headings; the menu of the name moves the part. **Review** has the comments, corrections and suggested changes. Ctrl+F searches
 and Ctrl+H replaces.
 
 To suggest changes instead of making them, choose **Suggest** in the document menu. The header

@@ -53,6 +53,14 @@ frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn
 DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
 one engine change; tests: the vendored reader's and the engine's.
 
+## 01/01/2027 — pages grouped by headings, on its own branch until 0.1 is out
+
+David asked for Petal's sections in Leaf. In the Pages panel, the pages are under the name of their part,
+and its menu moves the part up or down. The parts are the headings of the highest level used more than once,
+and those above it (`page_groups` in `src/navigation.rs`), so nothing is stored in the document. A document
+with fewer than two parts looks as before. It is worked out only with the panel in view, once for each
+revision (`src/gnome/page_groups.rs`). `section_name.rs` is a copy of Posy's `SectionName` (9b1f211), shared with Petal. Tests: the module's own and `--gnome145-ui-test`.
+
 ## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
 
 Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
