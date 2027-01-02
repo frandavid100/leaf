@@ -182,6 +182,7 @@ mod spellcheck;
 use spellcheck::*;
 mod state;
 use state::*;
+mod steady_tabs;
 mod styles;
 use styles::*;
 mod tab;

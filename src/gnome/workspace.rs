@@ -222,12 +222,19 @@ pub(super) fn empty_window(app: &Application, narrow: bool) -> Rc<Workspace> {
                     ui.pending_tab_close
                         .replace(Some((view.clone(), page.clone())));
                     ask_discard(&ui, &host2.window, move || {
+                        // It may have gone to another window in the meantime.
+                        if !steady_tabs::is_here(&view, &page) {
+                            next.pending_tab_close.borrow_mut().take();
+                            return;
+                        }
+                        steady_tabs::prepare_close(&view, &page);
                         release_document(&next);
                         next.pending_tab_close.borrow_mut().take();
                         view.close_page_finish(&page, true);
                     });
                     glib::Propagation::Stop
                 } else {
+                    steady_tabs::prepare_close(view, page);
                     glib::Propagation::Proceed
                 }
             }

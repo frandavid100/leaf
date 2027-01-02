@@ -259,6 +259,21 @@ pub(in crate::gnome) fn test(
         assert_eq!(text(&ui), "B\nbody B\nA\nbody A");
         apply_user_edit(&ui, Edit::Undo);
         assert!(text(&ui).starts_with("A"));
+        // The keyboard moves the focused section and the focus goes with it.
+        outline.refresh();
+        let row = find_widget(&outline.list, "outline-heading-1").unwrap();
+        assert!(row.grab_focus());
+        let focused = || outline.list.focus_child().map(|row| row.widget_name());
+        outline.move_focused("move-up");
+        assert_eq!(text(&ui), "B\nbody B\nA\nbody A");
+        assert_eq!(focused().as_deref(), Some("outline-heading-0"));
+        outline.move_focused("move-up");
+        assert_eq!(text(&ui), "B\nbody B\nA\nbody A");
+        assert_eq!(focused().as_deref(), Some("outline-heading-0"));
+        apply_user_edit(&ui, Edit::Undo);
+        outline.ensure_fresh();
+        assert!(text(&ui).starts_with("A"));
+        assert!(focused().is_some());
         let before = document_identity(&ui);
         let properties = show_document_properties(&ui, &window);
         dialog_presented_async(&properties.window).await;
