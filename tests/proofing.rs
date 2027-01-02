@@ -208,3 +208,38 @@ fn british_english_takes_words_its_dictionary_leaves_out() {
         assert_eq!(found, wrong, "{lang}");
     }
 }
+
+/// Each country that Leaf has a dictionary for is checked with its own.
+#[test]
+fn bundled_spanish_dictionaries_check_their_own_country() {
+    proofing::initialize();
+    let misspelled = |tag: &str| {
+        let mut s = Session::new(Document::from_text(
+            "Vos tenés razón, decime qué querés y si podés venir. Una pruevva.",
+        ));
+        proofing::language(&mut s, tag, false, true).unwrap();
+        proofing::issues(&s)
+            .into_iter()
+            .filter(|i| i.spelling)
+            .map(|i| i.text)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(misspelled("es-AR"), ["pruevva"]);
+    for tag in ["es-ES", "es-MX"] {
+        let found = misspelled(tag);
+        assert!(found.iter().any(|w| w == "tenés"), "{tag}: {found:?}");
+        assert!(found.iter().any(|w| w == "pruevva"), "{tag}: {found:?}");
+    }
+    for (tag, name) in [
+        ("es-AR", "es_AR.dic"),
+        ("es-ES", "es_ES.dic"),
+        ("es-MX", "es_MX.dic"),
+        ("es-CL", "es_MX.dic"),
+    ] {
+        let path = wordcraft_engine::proof::installed_dictionaries()
+            .into_iter()
+            .find(|(l, _)| *l == wordcraft_engine::proof::lang::ProofLang::from_tag(Some(tag)))
+            .and_then(|(_, p)| p);
+        assert!(path.is_some_and(|p| p.ends_with(name)), "{tag}");
+    }
+}
