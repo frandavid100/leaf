@@ -95,7 +95,9 @@ caption\par}";
     let s = shapes(&d);
     assert_eq!(s.len(), 1, "{s:?}");
     let (kind, w, h, fill, stroke, float, _) = &s[0];
-    assert_eq!(*kind, ShapeKind::Arrow);
+    // Its own points, as the head of an old arrow is longer than DrawingML's.
+    assert_eq!(*kind, ShapeKind::Freeform);
+    assert!(format!("{d:?}").contains("rightArrow"));
     assert_eq!((*w, *h), (120.0, 40.0));
     assert_eq!(*fill, Some(Fill::solid(Rgb(255, 165, 0))));
     assert_eq!(*stroke, None);
