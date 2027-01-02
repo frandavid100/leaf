@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-beta.4",
-  "en": "Older Word files (.doc) keep the lines of their tables, highlighting, lists, notes and form fields.\nSaving a .docx file keeps its page borders, the text shown over links and the shadow of boxes.\nShaded text no longer covers the table beside it.\nLeaf's icon is larger.",
-  "es": "Los archivos antiguos de Word (.doc) conservan las líneas de sus tablas, el resaltado, las listas, las notas y los campos de formulario.\nGuardar un .docx conserva los bordes de página, el texto que aparece sobre los enlaces y la sombra de los cuadros.\nEl texto sombreado ya no tapa la tabla que tiene al lado.\nEl icono de Leaf es más grande."
+  "version": "0.1.0-beta.5",
+  "en": "RTF, OpenDocument and older Word files lose much less when you save them, and Word's citations stay complete.\nDragging tabs no longer closes Leaf.\nLeaf uses less memory and opens large files sooner.\nScreen readers can read Leaf and its documents. Nobody has yet tried it with NVDA or Narrator: tell us how it works for you.",
+  "es": "Los archivos RTF, OpenDocument y antiguos de Word pierden mucho menos al guardarlos, y las citas de Word quedan completas.\nArrastrar pestañas ya no cierra Leaf.\nLeaf gasta menos memoria y abre antes los archivos grandes.\nLos lectores de pantalla pueden leer Leaf y sus documentos. Nadie lo ha probado todavía con NVDA o Narrador: cuéntanos qué tal te funciona."
 }

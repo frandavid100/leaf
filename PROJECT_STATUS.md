@@ -1,6 +1,6 @@
 # Current state of Leaf
 
-## 02/01/2027 — opening sooner with less memory, for after beta.4
+## 02/01/2027 — opening sooner with less memory, in beta.5
 
 Against beta.4 in the same run, Leaf uses 12.7 % less memory on average (119 MiB instead of 137, and less in
 each of the 13 documents), and a large file opens 13 % sooner. Spelling is checked as each page is drawn,
@@ -8,7 +8,7 @@ the file is read while the window is built, and the program keeps together the f
 Nothing changes in the interface nor in the pages (2,516 documents compared).
 Causes, figures and what was rejected: [audit](docs/HOST_PERFORMANCE_AUDIT.md#sixth-round-opening-and-the-program-itself).
 
-## 01/01/2027 — what a save does to the file already there, after beta.4
+## 01/01/2027 — what a save does to the file already there, in beta.5
 
 Checked with every way Leaf writes a file (DOCX, ODT, RTF, Markdown, automatic saving, copies, pictures,
 templates), on a full disk, in a folder that refuses new files, on files with a hard link, a symbolic link or
@@ -24,7 +24,7 @@ file and moves it over the old one. Three things were wrong:
 A hard link is still separated from its other names, which keep the version before: writing in place would put
 the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
 
-## 02/01/2027 — screen readers on Windows and macOS, after beta.4
+## 02/01/2027 — screen readers on Windows and macOS, in beta.5
 
 The GTK of MSYS2 and of Homebrew has no AccessKit, so a screen reader saw nothing of Leaf there.
 `packaging/gtk-accesskit.sh` builds the same GTK with it before packaging (the library is kept in the
@@ -33,7 +33,7 @@ as Leaf's, the announcements, and not closing or hanging with a reader on. Both 
 fccd59b), but here a patch that doesn't fit stops the package. `check_windows_reader.ps1` and
 `check_macos_reader.py` ask each system for Leaf's controls and for the text of the page.
 
-## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, for after beta.4
+## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, in beta.5
 
 Titles made with WordArt in line with the text of a DOC were lost, with their words (5 of the 5,000 DOC), and
 logos of about 30 DOC were drawn upside down. Boxes take the sides they don't say from their style (51 files),
@@ -47,14 +47,14 @@ and mirrored at once no longer point the opposite way (21), and logos, banners a
 by the side of the paper are seen whole (about 150). Patch `patches/craft-libs-0.22-box-sides-and-old-shapes.patch`,
 6 engine changes; tests: the vendored readers', the engine's and `tests/real_documents.rs`.
 
-## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
+## 01/01/2027 — Argentine Spanish with its own dictionary, in beta.5
 
 Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
 "querés" and "decime" were underlined as mistakes. Now it uses its own, and suggests the forms of *vos*. Of the
 languages Leaf brings, no other was mixed up. Countries without a dictionary in Leaf (Chile, Colombia...) still
 use Mexico's. Patch `patches/craft-libs-0.22-argentine-spanish.patch`; test: `tests/proofing.rs`.
 
-## 01/01/2027 — memory of pictures and contents, for after beta.4
+## 01/01/2027 — memory of pictures and contents, in beta.5
 
 After going through a document with photos, Leaf gives back the decoded pictures that are no longer
 in view and the gaps large blocks leave: a brochure stays at 45 MB instead of 80. The recovery copy's
@@ -63,14 +63,14 @@ wrote keeps 84 MB instead of 127. Typing and opening take as long as before, and
 the interface nor in the pages.
 Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fifth-round-pictures-and-the-first-pause).
 
-## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
+## 01/01/2027 — shapes of DOC files that older Word versions don't have, in beta.5
 
 Word saves them in a DOC with their points, and Leaf drew a box instead: stars, the bars of a bar chart, the
 frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn point by point, in DOC and
 DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
 one engine change; tests: the vendored reader's and the engine's.
 
-## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
+## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, in beta.5
 
 Found by looking at the pages that differ most from Word's in the 10,000 real documents. WordArt was cut, too
 small, not turned or not shown at all, a watermark among them (about 35 files). Drawings anchored in a table
@@ -85,7 +85,7 @@ character styles (links, strong, emphasis and the author's own), which were lost
 `patches/craft-libs-0.22-list-numbers-and-wordart.patch`, 14 engine changes; tests: the vendored readers', the
 engine's and `tests/real_documents.rs`.
 
-## 01/01/2027 — embedded files, controls and shadows of DOC files, for after beta.4
+## 01/01/2027 — embedded files, controls and shadows of DOC files, in beta.5
 
 Saving a DOC as DOCX kept only the picture of what was embedded in it: Excel sheets, other documents, PDF
 files, equations of older editors and the controls of forms. Now the DOCX has them as Word writes them, and
@@ -94,7 +94,7 @@ The notice no longer depends on how many of the same the document keeps: a DOC w
 kept said nothing. Patch `patches/craft-libs-0.22-doc-objects.patch`, no engine change; tests: the vendored
 reader's. Results: [docs/REAL_DOCUMENTS.md](docs/REAL_DOCUMENTS.md).
 
-## 01/01/2027 — styles and turned drawings of DOC files, for after beta.4
+## 01/01/2027 — styles and turned drawings of DOC files, in beta.5
 
 Headings, contents and the other styles of Word in a DOC file are now the same styles as in a DOCX, so the
 commands that use them (headings, contents tables, comments) use the document's own, and a DOC saved as DOCX
@@ -106,7 +106,7 @@ The empty paragraph that ends a section no longer takes a number of its list, an
 its line taller. Patch `patches/craft-libs-0.22-styles-and-turned-text.patch`, one engine change; tests: the
 vendored readers' and the engine's.
 
-## 01/01/2027 — citations and sources that Word wrote, after beta.4
+## 01/01/2027 — citations and sources that Word wrote, in beta.5
 
 Saving a document with Word's citations lost content without saying so. In one of the real files,
 "(Montiglio & Cespedes, 2007; Borgermann…, 2010; Moore & Lucas, 2010)" became "(Montiglio & Cespedes,
@@ -116,7 +116,7 @@ bibliography was left outside its field, so updating it in Word repeated it. All
 now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch`; tests:
 `tests/bibliography.rs`. Of the 5,000 real DOCX, 7 have sources and 4 have citations.
 
-## 01/01/2027 — lists and rows with a number for a screen reader, after beta.4
+## 01/01/2027 — lists and rows with a number for a screen reader, in beta.5
 
 - The text index puts each paragraph's number, or "•", before its text. It isn't in the document: any
   offset in it is the start of the paragraph. With 20,000 list items the index takes 11 ms instead of 4,
@@ -129,7 +129,7 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
   heading and its subsections.
 - libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
-## 01/01/2027 — what a screen reader is told, after beta.4
+## 01/01/2027 — what a screen reader is told, in beta.5
 
 - `accessible_text.rs` gives AT-SPI the formatting of the text (font, size, weight, style of the paragraph) and
   reads bookmarks and the ends of comments and fields as nothing, and a field, an equation or a phonetic guide
@@ -142,7 +142,7 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
 - `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
   `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
 
-## 01/01/2027 — dragging tabs could close Leaf, after beta.4
+## 01/01/2027 — dragging tabs could close Leaf, in beta.5
 
 libadwaita (1.5 to 1.10) closed the program in two ways. Each tab has its own tab bar, and the dragged tab is
 lost when that bar is hidden or when another tab opens, closes or changes window meanwhile: with the real
@@ -155,7 +155,7 @@ after tabs change. Every new tab bar needs `watch`, every `close_page_finish` ne
 no tab may be opened or closed while `is_transferring_page`. The 24 runs and eleven fixed cases pass with both
 versions of GTK.
 
-## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
+## 01/01/2027 — two crashes of GTK that Leaf avoids, in beta.5
 
 - Opening Preferences could close Leaf, about once in 150 times on an overloaded computer (#413). GTK's
   icon cache can take an icon that a loading thread is freeing. `icons.rs` holds a reference to the icons
