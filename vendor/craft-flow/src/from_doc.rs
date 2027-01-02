@@ -896,6 +896,16 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
             let obj = p.objects.get(k);
             k += 1;
             control.interrupt(obj, &mut out, &f);
+            // Leaf: a deleted object that can say so stays (see `mark_objects`).
+            let hidden_obj = hidden_obj
+                && !(tracked
+                    && opts.boxes
+                    && props.del.is_some()
+                    && (opts.chars || !props.hidden.unwrap_or(false))
+                    && obj.is_some_and(|o| {
+                        o.frame().is_some()
+                            || matches!(o, InlineObject::Equation { .. } | InlineObject::NoteRef { .. } | InlineObject::Field { .. } | InlineObject::Ruby { .. })
+                    }));
             // Hidden text a format leaves out, a deleted object, or a hidden drawing: not in the
             // copy (a format keeping hidden text keeps its objects too, as it keeps the text).
             if hidden_obj || obj.and_then(InlineObject::frame).is_some_and(|(_, _, f)| f.hidden) {

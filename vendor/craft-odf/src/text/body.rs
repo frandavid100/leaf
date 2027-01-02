@@ -965,13 +965,35 @@ impl<'a> Body<'a> {
                     });
                 }
             }
+            // Leaf: a form field of a Word document, with the text it covers or none.
+            Ev::Start(q, a) if matches!(q.as_str(), "field:fieldmark" | "field:fieldmark-start" | "text:drop-down") => {
+                if let Some(p) = self.para.as_ref().filter(|_| self.field.is_none() && self.content_control.is_none()) {
+                    self.content_control = super::forms::read_fieldmark(&q, &a).map(|c| {
+                        let text = p.inlines.last().map_or(0, |i| if let Inline::Text(t, _) = i { t.len() } else { 0 });
+                        (c, p.inlines.len(), text)
+                    });
+                }
+            }
+            Ev::Start(q, a) if matches!(q.as_str(), "field:param" | "text:label") => {
+                if let Some((c, ..)) = &mut self.content_control {
+                    super::forms::read_field_param(c, &a);
+                }
+            }
+            Ev::End(q) if matches!(q.as_str(), "field:param" | "text:label" | "field:fieldmark-start") => {}
+            Ev::End(q) if q == "field:fieldmark" => {
+                if let Some((mut control, ..)) = self.content_control.take() {
+                    let (text, fmt) = (super::forms::field_text(&mut control), self.cur_fmt());
+                    self.push_inline(Inline::Control { control: Box::new(control), text, fmt });
+                }
+            }
+            Ev::Start(q, _) if q == "field:fieldmark-end" => {}
             Ev::Start(q, a) if q == "loext:list-item" => {
                 if let Some((c, ..)) = &mut self.content_control {
                     super::forms::read_list_item(c, &a);
                 }
             }
             Ev::End(q) if q == "loext:list-item" => {}
-            Ev::End(q) if q == "loext:content-control" => {
+            Ev::End(q) if matches!(q.as_str(), "loext:content-control" | "field:fieldmark-end" | "text:drop-down") => {
                 if let Some((mut control, from, before)) = self.content_control.take()
                     && let Some(p) = &mut self.para
                 {
@@ -984,7 +1006,10 @@ impl<'a> Body<'a> {
                         let own = Inline::Text(t.split_off(before), f.clone());
                         p.inlines.push(own);
                     }
-                    if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
+                    if p.inlines.len() == from {
+                        let (text, fmt) = (super::forms::field_text(&mut control), self.fmt.last().cloned().unwrap_or_default());
+                        p.inlines.push(Inline::Control { control: Box::new(control), text, fmt });
+                    } else if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
                         let (text, fmt) = (text.clone(), fmt.clone());
                         if control.showing_placeholder {
                             control.placeholder_text.clone_from(&text);

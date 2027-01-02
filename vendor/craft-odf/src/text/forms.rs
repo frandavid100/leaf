@@ -493,6 +493,78 @@ pub(in crate::text) fn read_content_control(a: &Attrs) -> Option<ContentControl>
     Some(c)
 }
 
+/// Leaf: a form field of a Word document as LibreOffice writes it (`field:fieldmark`), or a list
+/// to choose from (`text:drop-down`), as the content control that does the same.
+pub(in crate::text) fn read_fieldmark(q: &str, a: &Attrs) -> Option<ContentControl> {
+    let list = || ControlKind::DropDown { items: Vec::new(), last_value: String::new() };
+    let kind = match get(a, "field:type").and_then(|t| t.rsplit('.').next()).unwrap_or_default() {
+        _ if q == "text:drop-down" => list(),
+        "FORMDROPDOWN" => list(),
+        "FORMCHECKBOX" => ControlKind::CheckBox {
+            checked: false,
+            checked_char: craft_wordmodel::control::CHECKED,
+            checked_font: String::new(),
+            unchecked_char: craft_wordmodel::control::UNCHECKED,
+            unchecked_font: String::new(),
+        },
+        "FORMDATE" => {
+            ControlKind::Date { full_date: String::new(), format: String::new(), lid: String::new(), calendar: String::new(), store_as: String::new() }
+        }
+        "FORMTEXT" => ControlKind::Text { multi_line: false },
+        _ => return None,
+    };
+    let mut c = ContentControl::new(kind);
+    if q == "text:drop-down" {
+        c.tag = get(a, "text:name").unwrap_or_default().chars().take(MAX_VALUE).collect();
+    }
+    Some(c)
+}
+
+/// Leaf: something a form field says of itself (`field:param`), or an entry of a list
+/// (`text:label`).
+pub(in crate::text) fn read_field_param(c: &mut ContentControl, a: &Attrs) {
+    let value = |k: &str| get(a, k).unwrap_or_default().chars().take(MAX_VALUE).collect::<String>();
+    match (&mut c.kind, get(a, "field:name").unwrap_or("text:label")) {
+        (ControlKind::DropDown { items, .. }, "Dropdown_ListEntry") if items.len() < MAX_ITEMS => {
+            items.push(ListItem { display: value("field:value"), value: String::new() });
+        }
+        (ControlKind::DropDown { items, .. }, "text:label") if items.len() < MAX_ITEMS => {
+            items.push(ListItem { display: value("text:value"), value: String::new() });
+        }
+        (ControlKind::DropDown { last_value, .. }, "Dropdown_Selected") => *last_value = value("field:value"),
+        (ControlKind::CheckBox { checked, .. }, "Checkbox_Checked") => *checked = value("field:value").trim() == "true",
+        (ControlKind::Date { full_date, .. }, "DateField_CurrentDate") => {
+            *full_date = value("field:value");
+            if full_date.len() == 10 {
+                full_date.push_str("T00:00:00Z");
+            }
+        }
+        (ControlKind::Date { format, .. }, "DateField_DateFormat") => {
+            // Word's letters: capitals only for months.
+            *format = value("field:value").replace('D', "d").replace('Y', "y");
+        }
+        (ControlKind::Date { lid, .. }, "DateField_DateFormat_Language") => *lid = value("field:value"),
+        _ => {}
+    }
+}
+
+/// Leaf: what form field `c`, which has no text of its own, shows.
+pub(in crate::text) fn field_text(c: &mut ContentControl) -> String {
+    let shown = match &mut c.kind {
+        ControlKind::CheckBox { checked, checked_char, unchecked_char, .. } => if *checked { *checked_char } else { *unchecked_char }.to_string(),
+        ControlKind::DropDown { items, last_value } => {
+            let at = std::mem::take(last_value).trim().parse::<usize>().ok();
+            at.and_then(|at| items.get(at)).map(|i| i.display.clone()).unwrap_or_default()
+        }
+        _ => String::new(),
+    };
+    if shown.is_empty() {
+        c.showing_placeholder = true;
+        return c.placeholder_shown().to_string();
+    }
+    shown
+}
+
 /// Leaf: a list entry (`loext:list-item`) of control `c`.
 pub(in crate::text) fn read_list_item(c: &mut ContentControl, a: &Attrs) {
     if let ControlKind::DropDown { items, .. } | ControlKind::ComboBox { items, .. } = &mut c.kind
