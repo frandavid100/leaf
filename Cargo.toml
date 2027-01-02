@@ -43,7 +43,7 @@ ureq = "3.5"
 unicode-segmentation = "1.13"
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"], optional = true }
 # The optional assistant: its conversation, its settings and the connection to the service.
-posy-ui = { git = "https://github.com/frandavid100/posy-ui", rev = "8e5025a7fe530b63d31fef6f3431fc96f8b05f28", features = ["ai"], optional = true }
+posy-ui = { git = "https://github.com/frandavid100/posy-ui", rev = "d57c31e25ff2937862342ac8753180831a7564c1", features = ["ai"], optional = true }
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"], optional = true }
 
 

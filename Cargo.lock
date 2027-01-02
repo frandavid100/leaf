@@ -2677,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "posy-ai"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=8e5025a7fe530b63d31fef6f3431fc96f8b05f28#8e5025a7fe530b63d31fef6f3431fc96f8b05f28"
+source = "git+https://github.com/frandavid100/posy-ui?rev=d57c31e25ff2937862342ac8753180831a7564c1#d57c31e25ff2937862342ac8753180831a7564c1"
 dependencies = [
  "libloading",
  "rustls",
@@ -2690,7 +2690,7 @@ dependencies = [
 [[package]]
 name = "posy-disk"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=8e5025a7fe530b63d31fef6f3431fc96f8b05f28#8e5025a7fe530b63d31fef6f3431fc96f8b05f28"
+source = "git+https://github.com/frandavid100/posy-ui?rev=d57c31e25ff2937862342ac8753180831a7564c1#d57c31e25ff2937862342ac8753180831a7564c1"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -2699,7 +2699,7 @@ dependencies = [
 [[package]]
 name = "posy-ui"
 version = "0.1.0"
-source = "git+https://github.com/frandavid100/posy-ui?rev=8e5025a7fe530b63d31fef6f3431fc96f8b05f28#8e5025a7fe530b63d31fef6f3431fc96f8b05f28"
+source = "git+https://github.com/frandavid100/posy-ui?rev=d57c31e25ff2937862342ac8753180831a7564c1#d57c31e25ff2937862342ac8753180831a7564c1"
 dependencies = [
  "futures-channel",
  "futures-util",
