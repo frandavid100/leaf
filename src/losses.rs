@@ -460,11 +460,26 @@ impl Scan {
 
     fn read_odf(&mut self, content: bool, xml: &[u8]) {
         let mut reader = quick_xml::Reader::from_reader(xml);
+        // The frames open, and what each one holds.
+        let mut frames: Vec<Frame> = Vec::new();
         loop {
-            match reader.read_event() {
-                Ok(Event::Start(tag) | Event::Empty(tag)) => {
-                    if let Some(found) = in_odf(&tag, content) {
-                        *self.found.entry(found).or_default() += 1;
+            let event = reader.read_event();
+            if let Ok(Event::Start(tag) | Event::Empty(tag)) = &event {
+                if let Some(found) = in_odf(tag, content) {
+                    *self.found.entry(found).or_default() += 1;
+                }
+                if let Some(frame) = frames.last_mut() {
+                    frame.hold(tag);
+                }
+            }
+            match event {
+                // Headers and footers come back as many times as pages need them.
+                Ok(Event::Start(tag)) if content && tag.name().as_ref() == b"draw:frame" => {
+                    frames.push(Frame::Empty);
+                }
+                Ok(Event::End(tag)) if tag.name().as_ref() == b"draw:frame" => {
+                    if let Some(part) = frames.pop().and_then(Frame::part) {
+                        *self.found.entry(part).or_default() += 1;
                     }
                 }
                 Ok(Event::Eof) | Err(_) => return,
@@ -583,6 +598,44 @@ const ODF_INDEXES: [&str; 7] = [
     "user-index",
 ];
 
+/// What a frame of an ODT file holds: one thing, with pictures of it for who can't read it.
+enum Frame {
+    Empty,
+    Picture,
+    Linked,
+    Text,
+    /// An object, which counts for itself.
+    Object,
+}
+
+impl Frame {
+    fn hold(&mut self, tag: &BytesStart) {
+        *self = match (&self, tag.name().as_ref()) {
+            (_, b"draw:object" | b"draw:object-ole" | b"draw:plugin" | b"draw:applet") => {
+                Self::Object
+            }
+            (Self::Empty | Self::Picture | Self::Linked, b"draw:text-box") => Self::Text,
+            (Self::Empty, b"draw:image") => {
+                match attribute(tag, "xlink:href").unwrap_or_default().as_str() {
+                    "" => return,
+                    link if link.starts_with("..") || link.contains("://") => Self::Linked,
+                    _ => Self::Picture,
+                }
+            }
+            _ => return,
+        };
+    }
+
+    fn part(self) -> Option<Part> {
+        match self {
+            Self::Picture => Some(Part::Images),
+            Self::Linked => Some(Part::LinkedPictures),
+            Self::Text => Some(Part::Shapes),
+            Self::Empty | Self::Object => None,
+        }
+    }
+}
+
 /// What element `tag` of an ODT file is, when Leaf may lose it. The common styles name bullets
 /// that no list uses, so those count only in the content.
 fn in_odf(tag: &BytesStart, content: bool) -> Option<Part> {
@@ -598,7 +651,30 @@ fn in_odf(tag: &BytesStart, content: bool) -> Option<Part> {
         | "text:drop-down"
         | "draw:control"
         | "loext:content-control" => Part::FormFields,
-        "draw:object" | "draw:object-ole" => Part::EmbeddedFiles,
+        "draw:object"
+        | "draw:object-ole"
+        | "draw:plugin"
+        | "draw:applet"
+        | "draw:floating-frame" => Part::EmbeddedFiles,
+        "draw:rect"
+        | "draw:ellipse"
+        | "draw:circle"
+        | "draw:line"
+        | "draw:custom-shape"
+        | "draw:polygon"
+        | "draw:polyline"
+        | "draw:path"
+        | "draw:regular-polygon"
+        | "draw:connector"
+        | "draw:measure"
+        | "draw:caption"
+        | "dr3d:scene"
+            if content =>
+        {
+            Part::Shapes
+        }
+        "office:annotation" if content => Part::Comments,
+        "text:note" if content => Part::Notes,
         "loext:style-ref" => Part::Fields,
         "text:section-source" => Part::Sections,
         "text:section"

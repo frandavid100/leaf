@@ -12,7 +12,7 @@ async fn until(what: &str, done: impl Fn() -> bool) {
     panic!("timed out waiting for {what}");
 }
 
-/// An ODT file with a list to choose from, which Leaf reads as its text.
+/// An ODT file with a field of a database, which Leaf reads as its text.
 fn foreign(folder: &Path) -> PathBuf {
     let doc = wordcraft_doc::Document::from_text("Prices");
     let bytes = wordcraft_formats::odt::export(&doc).unwrap();
@@ -26,9 +26,9 @@ fn foreign(folder: &Path) -> PathBuf {
         part.read_to_end(&mut content).unwrap();
         if name == "content.xml" {
             let xml = String::from_utf8(content).unwrap();
-            let list = r#"<text:drop-down text:name="d"><text:label text:value="Prices"/>Prices</text:drop-down>"#;
+            let field = r#"<text:database-display text:table-name="t" text:table-type="table" text:column-name="c">Prices</text:database-display>"#;
             assert!(xml.contains(">Prices<"));
-            content = xml.replace(">Prices<", &format!(">{list}<")).into_bytes();
+            content = xml.replace(">Prices<", &format!(">{field}<")).into_bytes();
         }
         out.start_file(name, zip::write::SimpleFileOptions::default())
             .unwrap();

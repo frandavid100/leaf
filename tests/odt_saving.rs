@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use wordcraft_doc::Document;
 use wordcraft_engine::Session;
 use wordcraft_gnome::losses::{self, Part};
-use wordcraft_gnome::{open_document, saving};
+use wordcraft_gnome::{
+    editing::{self, Edit},
+    open_document, saving,
+};
 
 fn file(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("leaf-odt-{}-{name}", std::process::id()))
@@ -101,10 +104,11 @@ fn what_leaf_does_not_know_in_an_odt_is_reported() {
     rewritten(&path, |xml| {
         xml.replace(
             "Between fields",
-            r#"<text:drop-down text:name="d"><text:label text:value="a"/>a</text:drop-down><text:database-display text:table-name="t" text:table-type="table" text:column-name="c">2</text:database-display>"#,
+            r#"<text:drop-down text:name="d"><text:label text:value="a"/>a</text:drop-down><text:database-display text:table-name="t" text:table-type="table" text:column-name="c">2</text:database-display><draw:frame svg:width="1in" svg:height="1in" text:anchor-type="as-char"><draw:image xlink:href="Pictures/drawing.svm"/></draw:frame>"#,
         )
     });
-    assert_eq!(lost(&path), [Part::FormFields, Part::Fields]);
+    // The list is a content control; the picture's format can't be read.
+    assert_eq!(lost(&path), [Part::Fields, Part::Images]);
     // What the file says isn't confused with what Leaf writes itself.
     let own = file("own.odt");
     let mut s = Session::new(Document::from_text("Text"));
@@ -115,4 +119,48 @@ fn what_leaf_does_not_know_in_an_odt_is_reported() {
     assert_eq!(lost(&own), []);
     std::fs::remove_file(path).unwrap();
     std::fs::remove_file(own).unwrap();
+}
+
+/// Things other applications write inside one another, after editing beside them.
+#[test]
+fn what_other_applications_write_survives_an_edit() {
+    let path = file("other.odt");
+    saving::save(&mut Session::new(Document::from_text("Here")), &path).unwrap();
+    rewritten(&path, |xml| {
+        let at = xml.find("<office:text").unwrap();
+        let (head, body) = xml.split_at(at);
+        let start = body.find('>').unwrap() + 1;
+        let end = body.find("</office:text>").unwrap();
+        format!(
+            r##"{head}{}<text:tracked-changes><text:changed-region text:id="c1" xml:id="c1"><text:deletion><office:change-info><dc:creator>Ann</dc:creator><dc:date>2026-01-02T03:04:05</dc:date></office:change-info><text:p>gone</text:p><table:table table:name="T"><table:table-column/><table:table-row><table:table-cell><text:p>removed cell</text:p></table:table-cell></table:table-row></table:table><text:p/></text:deletion></text:changed-region></text:tracked-changes><text:p>First</text:p><text:table-of-content text:name="TOC"><text:table-of-content-source text:outline-level="2"/><text:index-body><text:index-title text:name="H"><text:p>My contents</text:p></text:index-title><text:p>A chapter nobody wrote<text:tab/>7</text:p></text:index-body></text:table-of-content><text:p>Box<draw:frame svg:width="2in" svg:height="1in" text:anchor-type="as-char"><draw:text-box><text:p>outer text<office:annotation><dc:creator>Ann</dc:creator><text:p>remark in the box</text:p></office:annotation><draw:frame svg:width="1in" svg:height="0.5in" text:anchor-type="as-char"><draw:text-box><text:p>inner text</text:p></draw:text-box></draw:frame></text:p></draw:text-box></draw:frame></text:p><text:p>Pick <text:drop-down text:name="d"><text:label text:value="red"/><text:label text:value="blue" text:current-selected="true"/>blue</text:drop-down></text:p><text:p>Before<text:change text:change-id="c1"/>after</text:p>{}"##,
+            &body[..start],
+            &body[end..],
+        )
+    });
+    assert_eq!(lost(&path), []);
+    let mut session = open_document(&path).unwrap();
+    editing::apply(&mut session, Edit::Insert("Edited ".into())).unwrap();
+    saving::save(&mut session, &path).unwrap();
+    let mut content = String::new();
+    zip::ZipArchive::new(std::fs::File::open(&path).unwrap())
+        .unwrap()
+        .by_name("content.xml")
+        .unwrap()
+        .read_to_string(&mut content)
+        .unwrap();
+    for kept in [
+        "Edited",
+        "My contents",
+        "A chapter nobody wrote",
+        "outer text",
+        "inner text",
+        "remark in the box",
+        "blue",
+        "red",
+        "gone",
+        "removed cell",
+    ] {
+        assert!(content.contains(kept), "{kept} is missing: {content}");
+    }
+    std::fs::remove_file(path).unwrap();
 }

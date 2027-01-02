@@ -128,7 +128,7 @@ fn what_a_simple_format_leaves_out_is_known_before_saving() {
             "format.highlight",
             json!({"value": "yellow"}),
             Some(Part::TextFormat),
-            Some(Part::TextFormat),
+            None,
         ),
         (
             "para.alignCenter",
@@ -144,12 +144,7 @@ fn what_a_simple_format_leaves_out_is_known_before_saving() {
             Some(Part::Images),
             None,
         ),
-        (
-            "insert.textBox",
-            json!({}),
-            Some(Part::Shapes),
-            Some(Part::Shapes),
-        ),
+        ("insert.textBox", json!({}), Some(Part::Shapes), None),
         (
             "insert.equation",
             json!({"linear": "x^2"}),
@@ -160,7 +155,7 @@ fn what_a_simple_format_leaves_out_is_known_before_saving() {
             "insert.header",
             json!({"text": "Top"}),
             Some(Part::HeadersFooters),
-            Some(Part::HeadersFooters),
+            None,
         ),
         ("references.footnote", json!({}), Some(Part::Notes), None),
         (
@@ -206,24 +201,32 @@ fn what_leaf_does_not_show_of_a_file_is_announced() {
         (
             "comment.md",
             "Text\n\n<!-- a secret -->\n\nmore\n",
-            Part::HiddenText,
+            Some(Part::HiddenText),
         ),
-        ("code.md", "```rust\nfn main() {}\n```\n", Part::HiddenText),
-        ("image.md", "Text ![words](picture.png)\n", Part::HiddenText),
+        (
+            "code.md",
+            "```rust\nfn main() {}\n```\n",
+            Some(Part::HiddenText),
+        ),
+        (
+            "image.md",
+            "Text ![words](picture.png)\n",
+            Some(Part::HiddenText),
+        ),
         (
             "object.rtf",
             "{\\rtf1 Text {\\object\\objemb{\\*\\objdata 0105}{\\result shown}}\\par}",
-            Part::EmbeddedFiles,
+            Some(Part::EmbeddedFiles),
         ),
         (
             "field.rtf",
             "{\\rtf1 On {\\field{\\*\\fldinst DATE }{\\fldrslt today}}\\par}",
-            Part::Fields,
+            None,
         ),
         (
             "picture.rtf",
             "{\\rtf1 Text {\\pict\\wmetafile8 0100}\\par}",
-            Part::Images,
+            Some(Part::Images),
         ),
     ] {
         let path = folder.join(name);
@@ -237,7 +240,7 @@ fn what_leaf_does_not_show_of_a_file_is_announced() {
         s.run("text.insert", &json!({"text": "x"})).unwrap();
         assert_eq!(
             simple_formats::dropped(&s, &path).unwrap(),
-            [part],
+            Vec::from_iter(part),
             "{name}"
         );
     }

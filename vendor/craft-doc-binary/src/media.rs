@@ -144,6 +144,11 @@ impl Pictures {
         }
     }
 
+    /// The BLIP store entry `pib` is the media entry `key` of the document already.
+    pub(crate) fn known(&mut self, pib: u32, key: String) {
+        self.by_bse.insert(pib, Some(key));
+    }
+
     /// The media key of BLIP store entry `pib` (1-based), decoding it the first time; `delay`
     /// is the stream that holds BLIPs not embedded in the store (the WordDocument stream).
     pub(crate) fn bse(&mut self, pib: u32, bstore: &[&[u8]], delay: &[u8]) -> Option<String> {

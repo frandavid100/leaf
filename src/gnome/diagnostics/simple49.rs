@@ -56,7 +56,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             // Automatic saving leaves the file alone, and says so.
             if name == "notes.rtf" {
                 wordcraft_gnome::preferences::set_autosave_mode(2).unwrap();
-                run("insert.header", serde_json::json!({"text": "Unasked"}));
+                run("insert.equation", serde_json::json!({"linear": "y^2"}));
                 until("the first check", || ui.autosave_error.borrow().is_some()).await;
                 let before = std::fs::read(&path).unwrap();
                 for _ in 0..33 {
@@ -67,9 +67,10 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
                 wordcraft_gnome::preferences::set_autosave_mode(1).unwrap();
             }
 
-            // A header has no place in either format.
-            run("insert.header", serde_json::json!({"text": "Top"}));
-            run("insert.closeHeader", serde_json::json!({}));
+            // An equation has no place in either format.
+            run("caret.docEnd", serde_json::json!({}));
+            run("insert.equation", serde_json::json!({"linear": "x^2"}));
+            run("caret.docStart", serde_json::json!({}));
             run("text.insert", serde_json::json!({"text": "Newer "}));
             act(&window, "save");
             until("the question", || asked().is_some()).await;

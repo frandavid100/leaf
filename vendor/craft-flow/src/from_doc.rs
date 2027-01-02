@@ -438,7 +438,7 @@ fn marker_props(doc: &Document, p: &Paragraph) -> Option<Box<CharProps>> {
     (!own.is_empty()).then(|| Box::new(own))
 }
 
-fn media_ext(key: &str, data: &[u8]) -> String {
+pub fn media_ext(key: &str, data: &[u8]) -> String {
     match image::guess_format(data) {
         Ok(image::ImageFormat::Png) => "png".into(),
         Ok(image::ImageFormat::Jpeg) => "jpeg".into(),
@@ -532,7 +532,7 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts, links
                 Vec::new()
             }
         }
-        // A text box's content, without notes, comments or boxes of its own.
+        // A text box's content, without notes or comments of its own.
         // A drawing shape, text box or group (pictures have their own place below).
         InlineObject::Shape { .. } | InlineObject::Group { .. } if opts.boxes => {
             let mut inline = drawing_inline(doc, o, opts, 0, (1.0, 1.0), links)?;
@@ -588,9 +588,23 @@ fn frame_freeform(corner: Option<u32>, w: f32, h: f32) -> craft_wordmodel::freef
 
 /// Comment `c` (a reply to `parent`) of `doc` as a flow comment: its text holds no comments or
 /// notes of its own.
+/// Leaf: the drawings and equations from `from` on, of a run with the tracked changes of `f`, with
+/// those (see [`Inline::object_mark`]).
+fn mark_objects(inlines: &mut Vec<Inline>, from: usize, f: &Fmt, opts: FlowOpts) {
+    if opts.boxes
+        && let Some(at) = inlines.iter().skip(from).position(Inline::is_object)
+        && let Some(mark) = Inline::object_mark(f.ins.clone(), f.del.clone())
+    {
+        inlines.insert(from + at, mark);
+    }
+}
+
+/// Leaf: how deep text boxes are read in the text of others.
+const MAX_BOXED: u8 = 6;
+
 /// The flow inline for picture, shape or group `o` of `doc` (a member of groups `depth` deep),
 /// its size scaled by `scale` (a group's members are in its own coordinates). A shape or text
-/// box keeps its text, but not notes, comments or boxes of its own. `None` for what a flow has
+/// box keeps its text and the boxes in it, but not notes or comments of its own. `None` for what a flow has
 /// no drawing for: a freeform's paths, a picture whose data is missing.
 fn drawing_inline(doc: &Document, o: &InlineObject, opts: FlowOpts, depth: usize, scale: (f32, f32), links: &mut DrawingLinks) -> Option<Inline> {
     use craft_wordmodel::para::ShapeKind;
@@ -610,7 +624,7 @@ fn drawing_inline(doc: &Document, o: &InlineObject, opts: FlowOpts, depth: usize
                 ShapeKind::Frame => ShapeKind::Freeform,
                 k => *k,
             };
-            let inner = FlowOpts { notes: false, comments: false, boxes: false, ..opts };
+            let inner = FlowOpts { notes: false, comments: false, boxes: opts.boxes && opts.boxed < MAX_BOXED, boxed: opts.boxed.saturating_add(1), ..opts };
             let part = story.and_then(|id| doc.parts.get(&id));
             let blocks = part.map(|p| flow_blocks(doc, &p.blocks, 0, inner, links)).unwrap_or_default();
             let look = BoxLook {
@@ -882,6 +896,16 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
             let obj = p.objects.get(k);
             k += 1;
             control.interrupt(obj, &mut out, &f);
+            // Leaf: a deleted object that can say so stays (see `mark_objects`).
+            let hidden_obj = hidden_obj
+                && !(tracked
+                    && opts.boxes
+                    && props.del.is_some()
+                    && (opts.chars || !props.hidden.unwrap_or(false))
+                    && obj.is_some_and(|o| {
+                        o.frame().is_some()
+                            || matches!(o, InlineObject::Equation { .. } | InlineObject::NoteRef { .. } | InlineObject::Field { .. } | InlineObject::Ruby { .. })
+                    }));
             // Hidden text a format leaves out, a deleted object, or a hidden drawing: not in the
             // copy (a format keeping hidden text keeps its objects too, as it keeps the text).
             if hidden_obj || obj.and_then(InlineObject::frame).is_some_and(|(_, _, f)| f.hidden) {
@@ -894,6 +918,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
                 }
                 out.inlines.extend(items);
                 raise_drawings(&mut out.inlines, from, props.position.filter(|_| opts.paras));
+                mark_objects(&mut out.inlines, from, &f, opts);
                 continue;
             }
             match obj {
@@ -954,6 +979,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts, links: &mut Draw
                 None => {}
             }
             raise_drawings(&mut out.inlines, from, props.position.filter(|_| opts.paras));
+            mark_objects(&mut out.inlines, from, &f, opts);
         }
         if !hidden_text {
             control.run_end(&buf, &mut out, &f);
@@ -1542,10 +1568,34 @@ fn with_cell_text(doc: &Document, blocks: &Blocks, styled: &StyledCell, margins:
         .collect()
 }
 
+/// Leaf: a table cell as it looks once its table's style and borders are worked out (see
+/// [`cell_look`]).
+pub struct CellLook {
+    pub fill: Option<craft_wordmodel::props::Rgb>,
+    /// Its four edges; a side without a line is a "none" border.
+    pub borders: craft_wordmodel::props::Borders,
+    pub v_align: Option<craft_wordmodel::props::VAlign>,
+    /// Its text, stating what the style's formatting changes in it.
+    pub blocks: Blocks,
+}
+
+/// Leaf: how cell `ci` of row `ri` of `t`, which has `ncols` columns, looks; for a format that
+/// has no table styles.
+pub fn cell_look(doc: &Document, t: &Table, style: Option<&craft_wordmodel::styles::TableStyleProps>, (ri, ci): (usize, usize), ncols: usize) -> Option<CellLook> {
+    let cell = t.rows.get(ri)?.cells.get(ci)?;
+    let styled = styled_cell(t, style, (ri, ci), ncols)?;
+    Some(CellLook {
+        fill: cell.props.shading.or(styled.fill.filter(|_| cell.props.no_shading != Some(true))).or(t.props.shading),
+        borders: styled.borders,
+        v_align: cell.props.valign.or(styled.v_align),
+        blocks: with_cell_text(doc, &cell.blocks, &styled, false),
+    })
+}
+
 /// Leaf: how far past its indent a table's edge stands from the text around it: up to Word 2010
 /// a table outside others lines its first cell's text up with that, when it has an indent of its
 /// own or a style (as the engine lays it out).
-pub(super) fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
+pub fn table_outdent(doc: &Document, t: &Table, depth: usize) -> f32 {
     if depth > 0 || doc.settings.effective_compat_mode() >= 15 || (t.props.indent.is_none() && t.props.style.is_none()) {
         return 0.0;
     }
@@ -1659,6 +1709,8 @@ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts, links:
             space: [t.props.space_before, t.props.space_after],
             header_rows: t.rows.iter().take_while(|r| r.props.header).count(),
             rtl: t.props.bidi_visual,
+            margins: None,
+            gaps: Vec::new(),
         }
     });
     // The others still get its direction (RTF's `\taprtl`), when it runs right to left.

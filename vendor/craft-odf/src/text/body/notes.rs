@@ -125,12 +125,14 @@ impl Body<'_> {
     /// schema, never written by Word or LibreOffice), or one in deleted text or a frame, is left
     /// out with its content.
     pub(in crate::text) fn start_note_part(&mut self, q: &str, a: &Attrs) -> bool {
-        let free = self.note.is_none() && self.del.is_none() && !self.in_tc && self.frame.is_none();
+        let free = self.note.is_none() && (self.del.is_some() || !self.in_tc) && self.frame.is_none();
+        let in_comment = std::iter::successors(self.note.as_ref(), |n| n.outer.as_deref()).any(|n| n.comment.is_some());
+        let commentable = !in_comment && self.del.is_none() && !self.in_tc && self.frame.is_none();
         if let Some(c) = self.note.as_mut().and_then(|n| n.comment.as_mut()) {
             c.field = match q {
                 "dc:creator" => Some(0),
                 "dc:date" => Some(1),
-                "meta:creator-initials" => Some(2),
+                "meta:creator-initials" | "loext:sender-initials" => Some(2),
                 _ => None,
             };
             if c.field.is_some() {
@@ -138,9 +140,9 @@ impl Body<'_> {
             }
         }
         match q {
-            "office:annotation" if free && self.comment_names.len() < MAX_COMMENTS => self.start_comment(a),
+            "office:annotation" if commentable && self.comment_names.len() < MAX_COMMENTS => self.start_comment(a),
             // A text box: its content read as a note's, the frame it is in put aside meanwhile.
-            "draw:text-box" if self.frame.is_some() && self.note.is_none() && self.del.is_none() && !self.in_tc && self.frame_box.is_none() => {
+            "draw:text-box" if self.frame.is_some() && self.shape_room() && (self.del.is_some() || !self.in_tc) && self.frame_box.is_none() => {
                 // A least height (ODF 1.3 §20.207 `fo:min-height`): the box grows to its text.
                 if let Some(min) = get(a, "fo:min-height").and_then(length).filter(|v| v.is_finite() && *v >= 0.0)
                     && let Some(fr) = &mut self.frame
@@ -160,7 +162,9 @@ impl Body<'_> {
                 }
             }
             "office:annotation-end" => {
-                if let Some(id) = get(a, "office:name").and_then(|n| self.comment_names.get(n)).copied() {
+                if let Some(id) = get(a, "office:name").and_then(|n| self.comment_names.get(n)).copied()
+                    && !self.inner_comment_ids.contains(&id)
+                {
                     self.push_inline(Inline::CommentEnd(id));
                 }
             }
@@ -206,8 +210,21 @@ impl Body<'_> {
         if self.para.is_none() {
             self.start_para(None, None);
         }
+        // Leaf: a drawing in inserted text is inserted too.
+        let mark = if inline.is_object() { Inline::object_mark(self.open_insertion(), None) } else { None };
         if let Some(p) = &mut self.para {
+            p.inlines.extend(mark);
             p.inlines.push(inline);
+        }
+    }
+
+    /// Leaf: the comments read in boxes and notes of the paragraph being read, put in it.
+    pub(in crate::text) fn place_inner_comments(&mut self) {
+        if self.note.is_none()
+            && !self.inner_comments.is_empty()
+            && let Some(p) = &mut self.para
+        {
+            p.inlines.append(&mut self.inner_comments);
         }
     }
 
@@ -265,6 +282,7 @@ impl Body<'_> {
         self.lists = n.lists;
         self.item_used = n.item_used;
         self.list_id = n.list_id;
+        self.leave_drawings(self.level() + 1);
         if let Some((frame, float, look)) = n.text_box {
             // Back in the frame, which holds the box's content until it ends.
             (self.frame, self.frame_float, self.frame_look) = (frame, float, look);
@@ -291,10 +309,18 @@ impl Body<'_> {
                     parent: c.parent,
                     blocks,
                 };
-                self.push_inline(Inline::Comment { id: c.id, comment: Box::new(comment) });
                 // A comment without a name has no end to wait for: it covers nothing.
-                if !c.named && c.parent.is_none() {
-                    self.push_inline(Inline::CommentEnd(c.id));
+                let end = (!c.named && c.parent.is_none()).then_some(Inline::CommentEnd(c.id));
+                let comment = Inline::Comment { id: c.id, comment: Box::new(comment) };
+                if self.note.is_some() {
+                    // Leaf: on the text of a box or a note: on the paragraph that is in, whole.
+                    self.inner_comment_ids.insert(c.id);
+                    self.inner_comments.extend([comment, Inline::CommentEnd(c.id)]);
+                    return;
+                }
+                self.push_inline(comment);
+                if let Some(end) = end {
+                    self.push_inline(end);
                 }
             }
             None => {
