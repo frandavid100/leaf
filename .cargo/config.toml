@@ -1,0 +1,6 @@
+# The published program is linked with what runs at startup together: see the script.
+[target.x86_64-unknown-linux-gnu]
+linker = "tools/link_in_order.py"
+
+[target.aarch64-unknown-linux-gnu]
+linker = "tools/link_in_order.py"

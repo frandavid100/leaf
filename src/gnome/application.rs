@@ -83,8 +83,13 @@ pub(super) fn run() {
             gio::ApplicationFlags::NON_UNIQUE
         })
         .build();
+    let first_file = shared.then(|| input_files.first().cloned()).flatten();
     app.connect_startup(move |app| {
         show_spin_rows();
+        // This process is the one that will show it: the others only send their files here.
+        if let Some(file) = &first_file {
+            read_ahead(&gio::File::for_commandline_arg(file));
+        }
         if cfg!(target_os = "macos") {
             system_menu(app);
         }
@@ -297,6 +302,9 @@ fn receive(app: &Application, new_window: bool, files: &[gio::File]) {
     let host = match open {
         Some(host) if !new_window => host,
         _ => {
+            if let Some(file) = files.first() {
+                read_ahead(file);
+            }
             let window = make_window(
                 app,
                 false,

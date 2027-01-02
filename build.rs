@@ -7,7 +7,13 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+    let target = std::env::var("CARGO_CFG_TARGET_OS");
+    if target.as_deref() == Ok("linux") {
+        // The table of addresses to correct when the program starts is read whole every time:
+        // packed, it takes 20 KB instead of 1.6 MB. glibc reads it since 2.36.
+        println!("cargo:rustc-link-arg-bin=wordcraft-gnome=-Wl,-z,pack-relative-relocs");
+    }
+    if target.as_deref() != Ok("windows") {
         return;
     }
     let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());

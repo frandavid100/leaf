@@ -17,7 +17,7 @@ msgstr ""
 msgid "A bookmark with this name already exists."
 msgstr ""
 
-#: src/proofing.rs:314
+#: src/proofing.rs:394
 msgid "A dictionary with this name is already installed."
 msgstr ""
 
@@ -197,7 +197,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:445
+#: src/gnome/columns.rs:118 src/gnome/document_properties_dialog.rs:111 src/gnome/elements.rs:341 src/gnome/links.rs:73 src/gnome/list_options.rs:413 src/gnome/references.rs:118 src/gnome/spellcheck.rs:441
 msgid "Apply"
 msgstr ""
 
@@ -505,7 +505,7 @@ msgstr ""
 msgid "Capitalize Each Word"
 msgstr ""
 
-#: src/proofing.rs:33
+#: src/proofing.rs:34
 msgid "Capitalize the first word of a sentence"
 msgstr ""
 
@@ -625,7 +625,7 @@ msgstr ""
 msgid "Check the page size and margins"
 msgstr ""
 
-#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:206 src/gnome/spellcheck.rs:253
+#: src/gnome/review.rs:285 src/gnome/spellcheck.rs:207 src/gnome/spellcheck.rs:254
 msgid "Checking…"
 msgstr ""
 
@@ -749,7 +749,7 @@ msgstr ""
 msgid "Clickable Entries"
 msgstr ""
 
-#: src/gnome/application.rs:189 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:563 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:296 src/gnome/popovers.rs:297 src/gnome/windows.rs:182
+#: src/gnome/application.rs:194 src/gnome/diagnostics/alpha43.rs:422 src/gnome/files.rs:589 src/gnome/font_install.rs:174 src/gnome/font_install.rs:207 src/gnome/popovers.rs:296 src/gnome/popovers.rs:297 src/gnome/windows.rs:182
 msgid "Close"
 msgstr ""
 
@@ -941,7 +941,7 @@ msgstr ""
 msgid "Correction"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:500
+#: src/gnome/spellcheck.rs:496
 msgid "Correction Options"
 msgstr ""
 
@@ -969,7 +969,7 @@ msgstr ""
 msgid "Could Not Load Recovery List"
 msgstr ""
 
-#: src/gnome/application.rs:186
+#: src/gnome/application.rs:191
 msgid "Could Not Open Document"
 msgstr ""
 
@@ -985,7 +985,7 @@ msgstr ""
 msgid "Could Not Open the Font Viewer"
 msgstr ""
 
-#: src/gnome/files.rs:557
+#: src/gnome/files.rs:583
 msgid "Could Not Open “{name}”"
 msgstr ""
 
@@ -1409,7 +1409,7 @@ msgstr ""
 msgid "Do not check spelling or grammar"
 msgstr ""
 
-#: src/gnome/application.rs:124 src/gnome/files.rs:575 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
+#: src/gnome/application.rs:129 src/gnome/files.rs:601 src/gnome/word_count.rs:62 src/save_name.rs:41 src/save_name.rs:193
 msgid "Document"
 msgstr ""
 
@@ -1765,7 +1765,7 @@ msgstr ""
 msgid "External Link"
 msgstr ""
 
-#: src/proofing.rs:31
+#: src/proofing.rs:32
 msgid "Extra space"
 msgstr ""
 
@@ -2025,7 +2025,7 @@ msgstr ""
 msgid "Go to Page…"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:404
+#: src/gnome/spellcheck.rs:400
 msgid "Grammar Correction"
 msgstr ""
 
@@ -2173,7 +2173,7 @@ msgstr ""
 msgid "If you continue without saving, your changes will be lost."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:465
+#: src/gnome/spellcheck.rs:461
 msgid "Ignore"
 msgstr ""
 
@@ -2181,7 +2181,7 @@ msgstr ""
 msgid "Ignore All"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:468
+#: src/gnome/spellcheck.rs:464
 msgid "Ignore This Occurrence"
 msgstr ""
 
@@ -2577,7 +2577,7 @@ msgstr ""
 msgid "Language, font and templates"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:346
+#: src/gnome/spellcheck.rs:342
 msgid "Languages without installed dictionaries are skipped."
 msgstr ""
 
@@ -2609,7 +2609,7 @@ msgstr ""
 msgid "Leaf can't check this kind of password."
 msgstr ""
 
-#: src/proofing.rs:331
+#: src/proofing.rs:411
 msgid "Leaf cannot use a dictionary with this language or file name."
 msgstr ""
 
@@ -2637,7 +2637,7 @@ msgstr ""
 msgid "Leaf only has access to this file, not to its folder. Use Save As to give it another name."
 msgstr ""
 
-#: src/gnome/files.rs:507
+#: src/gnome/files.rs:530
 msgid "Leaf only opens files on this computer or in a folder that Files keeps available"
 msgstr ""
 
@@ -3057,7 +3057,7 @@ msgstr ""
 msgid "No application could open the PDF"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:343
+#: src/gnome/spellcheck.rs:339
 msgid "No corrections found in text with available proofing tools."
 msgstr ""
 
@@ -3173,7 +3173,7 @@ msgstr ""
 msgid "One"
 msgstr ""
 
-#: src/gnome/file_actions.rs:242 src/lib.rs:68
+#: src/gnome/file_actions.rs:242 src/lib.rs:77
 msgid "Only DOCX, DOC, ODT, TXT, RTF, Markdown and HTML files are supported"
 msgstr ""
 
@@ -3181,7 +3181,7 @@ msgstr ""
 msgid "Only comments can be added to this document."
 msgstr ""
 
-#: src/gnome/application.rs:116
+#: src/gnome/application.rs:121
 msgid "Only local files are supported"
 msgstr ""
 
@@ -3237,7 +3237,7 @@ msgstr ""
 msgid "Opening a document preserves its font names. Replace changes the document and can be undone."
 msgstr ""
 
-#: src/gnome/disk_watch.rs:253 src/gnome/files.rs:524
+#: src/gnome/disk_watch.rs:253 src/gnome/files.rs:547
 msgid "Opening “{name}”…"
 msgstr ""
 
@@ -3493,7 +3493,7 @@ msgstr ""
 msgid "Positions are measured from the left text indent, as on the ruler. Style tab stops are inherited; removing one adds an explicit override."
 msgstr ""
 
-#: src/proofing.rs:19
+#: src/proofing.rs:20
 msgid "Possible spelling mistake"
 msgstr ""
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Reload “{name}”?"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:430
+#: src/gnome/spellcheck.rs:426
 msgid "Remove"
 msgstr ""
 
@@ -3677,7 +3677,7 @@ msgstr ""
 msgid "Remove Shape"
 msgstr ""
 
-#: src/proofing.rs:29
+#: src/proofing.rs:30
 msgid "Remove the space before the punctuation"
 msgstr ""
 
@@ -3737,7 +3737,7 @@ msgstr ""
 msgid "Repeat {count} actions"
 msgstr ""
 
-#: src/proofing.rs:41
+#: src/proofing.rs:42
 msgid "Repeated word: {word}"
 msgstr ""
 
@@ -4241,7 +4241,7 @@ msgstr ""
 msgid "Select the documents to save. Changes in unchecked documents will be discarded."
 msgstr ""
 
-#: src/proofing.rs:282
+#: src/proofing.rs:362
 msgid "Select the matching .aff and .dic files for one Hunspell dictionary."
 msgstr ""
 
@@ -4497,7 +4497,7 @@ msgstr ""
 msgid "Special"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:402
+#: src/gnome/spellcheck.rs:398
 msgid "Spelling Correction"
 msgstr ""
 
@@ -4505,7 +4505,7 @@ msgstr ""
 msgid "Spelling Suggestions"
 msgstr ""
 
-#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:614 src/gnome/workspace.rs:433
+#: src/gnome/menus.rs:879 src/gnome/spellcheck.rs:610 src/gnome/workspace.rs:433
 msgid "Spelling and Grammar"
 msgstr ""
 
@@ -4625,7 +4625,7 @@ msgstr ""
 msgid "Suggesting"
 msgstr ""
 
-#: src/gnome/spellcheck.rs:435
+#: src/gnome/spellcheck.rs:431
 msgid "Suggestion: {text}"
 msgstr ""
 
@@ -4821,7 +4821,7 @@ msgstr ""
 msgid "Text Highlight Color"
 msgstr ""
 
-#: src/proofing.rs:236
+#: src/proofing.rs:316
 msgid "Text Language"
 msgstr ""
 
@@ -4969,15 +4969,15 @@ msgstr ""
 msgid "The downloaded file does not contain the requested font."
 msgstr ""
 
-#: src/lib.rs:65
+#: src/lib.rs:74
 msgid "The file does not exist or is not a regular file"
 msgstr ""
 
-#: src/gnome/disk_watch.rs:279 src/gnome/files.rs:545
+#: src/gnome/disk_watch.rs:279 src/gnome/files.rs:571
 msgid "The file is damaged or has content that Leaf cannot read."
 msgstr ""
 
-#: src/gnome/file_actions.rs:257 src/lib.rs:84
+#: src/gnome/file_actions.rs:257 src/lib.rs:93
 msgid "The file is damaged or has content that Leaf cannot read. Details: {e}"
 msgstr ""
 
@@ -4989,7 +4989,7 @@ msgstr ""
 msgid "The file is no longer in its folder."
 msgstr ""
 
-#: src/lib.rs:73 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:70 src/saving.rs:144 src/saving.rs:175 src/templates.rs:115 src/templates.rs:149
+#: src/lib.rs:82 src/pdf_export.rs:91 src/pictures.rs:73 src/pictures.rs:125 src/saving.rs:70 src/saving.rs:144 src/saving.rs:175 src/templates.rs:115 src/templates.rs:149
 msgid "The file name has characters that Leaf cannot use. Rename the file and try again."
 msgstr ""
 
@@ -5061,11 +5061,11 @@ msgstr ""
 msgid "The next table has header rows that repeat on each page."
 msgstr ""
 
-#: src/lib.rs:313
+#: src/lib.rs:322
 msgid "The page could not be drawn"
 msgstr ""
 
-#: src/lib.rs:301
+#: src/lib.rs:310
 msgid "The page exceeds the preview size limit"
 msgstr ""
 
@@ -5081,7 +5081,7 @@ msgstr ""
 msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
 msgstr ""
 
-#: src/lib.rs:175 src/lib.rs:296
+#: src/lib.rs:184 src/lib.rs:305
 msgid "The requested page does not exist"
 msgstr ""
 
@@ -5117,7 +5117,7 @@ msgstr ""
 msgid "The selection has its own margins."
 msgstr ""
 
-#: src/gnome/spellcheck.rs:320
+#: src/gnome/spellcheck.rs:316
 msgid "The spelling check could not finish."
 msgstr ""
 
@@ -5137,7 +5137,7 @@ msgstr ""
 msgid "The text follows the outline of this image. Leaf keeps it until you choose another wrapping."
 msgstr ""
 
-#: src/gnome/context.rs:812 src/proofing.rs:177 src/proofing.rs:187 src/proofing.rs:195
+#: src/gnome/context.rs:812 src/proofing.rs:257 src/proofing.rs:267 src/proofing.rs:275
 msgid "The text has changed. Check it again."
 msgstr ""
 
@@ -5437,11 +5437,11 @@ msgstr ""
 msgid "Update from Selection"
 msgstr ""
 
-#: src/proofing.rs:26
+#: src/proofing.rs:27
 msgid "Use \"a\" before a consonant sound"
 msgstr ""
 
-#: src/proofing.rs:23
+#: src/proofing.rs:24
 msgid "Use \"an\" before a vowel sound"
 msgstr ""
 
@@ -5465,7 +5465,7 @@ msgstr ""
 msgid "Use a .docx or .odt extension"
 msgstr ""
 
-#: src/preferences.rs:104 src/proofing.rs:222
+#: src/preferences.rs:104 src/proofing.rs:302
 msgid "Use a language tag such as es-ES or en-GB."
 msgstr ""
 
@@ -5605,7 +5605,7 @@ msgstr ""
 msgid "Words: {total}"
 msgstr ""
 
-#: src/proofing.rs:211
+#: src/proofing.rs:291
 msgid "Write a single word"
 msgstr ""
 

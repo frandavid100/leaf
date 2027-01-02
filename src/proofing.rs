@@ -1,5 +1,6 @@
 //! WordCraft proofing and language adapters; no second spell-checking engine.
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::Session;
 
@@ -64,9 +65,23 @@ impl Rules {
 
 /// Findings for one canonical paragraph, also used to revalidate retained UI entries.
 pub fn paragraph_issues(s: &Session, pos: &Pos) -> Vec<Issue> {
-    let Some(p) = s.doc.para_at(pos) else {
-        return Vec::new();
-    };
+    found(s, pos).map(|(issue, _)| issue).collect()
+}
+
+/// The findings of a paragraph, each with the engine's own.
+fn found(s: &Session, pos: &Pos) -> impl Iterator<Item = (Issue, wordcraft_engine::proof::Issue)> {
+    s.doc
+        .para_at(pos)
+        .map(|p| found_in(s, p, pos))
+        .into_iter()
+        .flatten()
+}
+
+fn found_in(
+    s: &Session,
+    p: &wordcraft_doc::Paragraph,
+    pos: &Pos,
+) -> Vec<(Issue, wordcraft_engine::proof::Issue)> {
     let runs = wordcraft_engine::layout::para::proof_runs(&s.doc, p, None);
     wordcraft_engine::layout::para::paragraph_issues(
         p,
@@ -76,21 +91,86 @@ pub fn paragraph_issues(s: &Session, pos: &Pos) -> Vec<Issue> {
         wordcraft_engine::layout::para::is_list_item(&s.doc, p),
     )
     .into_iter()
-    .map(|i| Issue {
-        start: Pos {
-            off: i.start,
-            ..pos.clone()
-        },
-        end: Pos {
-            off: i.end,
-            ..pos.clone()
-        },
-        text: p.text.get(i.start..i.end).unwrap_or("").into(),
-        message: i.message,
-        spelling: i.kind == wordcraft_engine::proof::IssueKind::Spelling,
+    .map(|i| {
+        let issue = Issue {
+            start: Pos {
+                off: i.start,
+                ..pos.clone()
+            },
+            end: Pos {
+                off: i.end,
+                ..pos.clone()
+            },
+            text: p.text.get(i.start..i.end).unwrap_or("").into(),
+            message: i.message.clone(),
+            spelling: i.kind == wordcraft_engine::proof::IssueKind::Spelling,
+        };
+        (issue, i)
     })
     .collect()
 }
+
+/// The corrections already looked for, under the rules they were. Looking for those of one word
+/// takes longer than checking a page, and a word that a document repeats, such as a name, would
+/// otherwise be looked for each time it appears and each time the document is checked.
+#[derive(Default)]
+pub struct Corrections {
+    rules: Option<Rules>,
+    words: HashMap<(String, wordcraft_engine::proof::ProofLang), Vec<String>>,
+}
+
+/// The findings of a document, as [`issues`] gives them, each with its corrections. `None` once
+/// `cancelled` says that they are no longer wanted.
+pub fn issues_with_corrections(
+    s: &Session,
+    known: &mut Corrections,
+    cancelled: impl Fn() -> bool,
+) -> Option<Vec<(Issue, Vec<String>)>> {
+    let rules = Some(Rules::of(s));
+    let mut before = std::mem::take(&mut known.words);
+    if std::mem::replace(&mut known.rules, rules) != rules {
+        before.clear();
+    }
+    let mut out = Vec::new();
+    for story in s.doc.shown_stories() {
+        for path in s.doc.para_paths(story) {
+            let pos = Pos {
+                story,
+                path,
+                off: 0,
+            };
+            for (issue, engine) in found(s, &pos) {
+                if cancelled() {
+                    return None;
+                }
+                let corrections = if issue.spelling {
+                    let word = (issue.text.clone(), engine.lang);
+                    let kept = before.remove(&word);
+                    known
+                        .words
+                        .entry(word)
+                        .or_insert_with_key(|(text, lang)| {
+                            kept.unwrap_or_else(|| {
+                                wordcraft_engine::proof::suggest_in(text, 6, *lang)
+                            })
+                        })
+                        .clone()
+                } else {
+                    engine.suggestions
+                };
+                out.push((issue, corrections));
+                if out.len() == MOST_ISSUES {
+                    return Some(out);
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The findings that are looked for in a document at most.
+const MOST_ISSUES: usize = 500;
+
 pub fn issues(s: &Session) -> Vec<Issue> {
     let mut out = Vec::new();
     for story in s.doc.shown_stories() {
@@ -103,8 +183,8 @@ pub fn issues(s: &Session) -> Vec<Issue> {
                     off: 0,
                 },
             ));
-            if out.len() >= 500 {
-                out.truncate(500);
+            if out.len() >= MOST_ISSUES {
+                out.truncate(MOST_ISSUES);
                 return out;
             }
         }
@@ -354,6 +434,26 @@ pub fn initialize() {
         );
     });
 }
+/// Have another thread read the dictionary of the document's language, which the first page drawn
+/// needs, while this one lays the pages out.
+pub fn read_dictionary(s: &Session) {
+    let text = &s.doc.styles.default_chr;
+    if text.no_proof.unwrap_or(false) {
+        return;
+    }
+    let lang = wordcraft_engine::proof::ProofLang::from_tag(text.lang.as_deref());
+    let _ = std::thread::Builder::new()
+        .name("leaf-dictionary".into())
+        .spawn(move || {
+            use wordcraft_engine::proof::{ProofLang, is_correct_in};
+            is_correct_in("a", lang);
+            // A word that is wrong in another English is looked for in the American one too.
+            if lang.is_english() {
+                is_correct_in("a", ProofLang::En);
+            }
+        });
+}
+
 pub fn configure(s: &mut Session) {
     initialize();
     let name = crate::preferences::user_name();

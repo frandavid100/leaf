@@ -40,7 +40,7 @@ jobs:
     - name: Install GNOME libraries, Flatpak and a virtual display
       run: |
         sudo apt-get update
-        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev xvfb xauth adwaita-icon-theme librsvg2-common gettext locales dbus-x11 python3-gi flatpak fuse3 scrot xdotool xclip xcompmgr poppler-utils
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev xvfb xauth adwaita-icon-theme librsvg2-common gettext locales dbus-x11 python3-gi flatpak fuse3 scrot xdotool xclip xcompmgr poppler-utils lld
         sudo locale-gen en_US.UTF-8
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
     - name: Compile gettext catalogs

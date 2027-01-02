@@ -1,5 +1,13 @@
 # Current state of Leaf
 
+## 02/01/2027 — opening sooner with less memory, for after beta.4
+
+Against beta.4 in the same run, Leaf uses 12.7 % less memory on average (119 MiB instead of 137, and less in
+each of the 13 documents), and a large file opens 13 % sooner. Spelling is checked as each page is drawn,
+the file is read while the window is built, and the program keeps together the functions it runs at startup.
+Nothing changes in the interface nor in the pages (2,516 documents compared).
+Causes, figures and what was rejected: [audit](docs/HOST_PERFORMANCE_AUDIT.md#sixth-round-opening-and-the-program-itself).
+
 ## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
 
 Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
