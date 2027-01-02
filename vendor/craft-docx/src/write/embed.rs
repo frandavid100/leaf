@@ -923,7 +923,7 @@ fn vml_style_with(style: &str, w: f32, h: f32, float: &Float) -> String {
     // VML `rotation`: degrees clockwise; `flip`: `x` and/or `y` (as `read::story::vml_float` reads them).
     let spin = float.spin();
     if spin.deg != 0.0 {
-        out.push(format!("rotation:{}", pt(spin.deg)));
+        out.push(format!("rotation:{}", pt(spin.vml_deg())));
     }
     let flip: Vec<&str> = [(spin.flip_h, "x"), (spin.flip_v, "y")].into_iter().filter(|(on, _)| *on).map(|(_, f)| f).collect();
     if !flip.is_empty() {

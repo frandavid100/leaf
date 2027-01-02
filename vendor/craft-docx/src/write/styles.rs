@@ -249,6 +249,9 @@ fn style_property_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style) {
             probe.style = Some(st.id.clone());
             ppr.kashida = Some(wr.styles().resolve_para(&probe).kashida);
         }
+        if let Some(base) = &st.based_on {
+            wr.styles().with_unsaid_sides_off(&mut ppr, base);
+        }
         props::ppr_inner(w, &ppr, false, None);
         if let Some(ch) = para_change {
             let a = wr.change_attrs(ch.rev);
