@@ -1069,8 +1069,12 @@ fn what_follows_a_list_number_stays_after_saving() {
 #[test]
 fn a_box_takes_the_sides_it_does_not_say_from_the_style_also_after_saving() {
     // Word takes each side of a box on its own: an unsaid one comes from the style.
-    let side = |name: &str, sz: u8| format!(r#"<w:{name} w:val="single" w:sz="{sz}" w:space="4" w:color="auto"/>"#);
-    let all = ["top", "left", "bottom", "right"].map(|n| side(n, 8)).concat();
+    let side = |name: &str, sz: u8| {
+        format!(r#"<w:{name} w:val="single" w:sz="{sz}" w:space="4" w:color="auto"/>"#)
+    };
+    let all = ["top", "left", "bottom", "right"]
+        .map(|n| side(n, 8))
+        .concat();
     let styles = format!(
         r#"<w:style w:type="paragraph" w:styleId="Base"><w:name w:val="Base"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr>{all}</w:pBdr></w:pPr></w:style><w:style w:type="paragraph" w:styleId="Boxed"><w:name w:val="Boxed"/><w:basedOn w:val="Base"/><w:pPr><w:pBdr>{}</w:pBdr></w:pPr></w:style>"#,
         side("top", 16)
@@ -1081,7 +1085,13 @@ fn a_box_takes_the_sides_it_does_not_say_from_the_style_also_after_saving() {
     );
     let widths = |s: &Session| {
         let path = &s.doc.para_paths(StoryRef::Body)[0];
-        let b = s.doc.para(StoryRef::Body, path).unwrap().props.borders.unwrap();
+        let b = s
+            .doc
+            .para(StoryRef::Body, path)
+            .unwrap()
+            .props
+            .borders
+            .unwrap();
         [b.top, b.left, b.bottom, b.right].map(|b| b.filter(|b| b.is_visible()).map(|b| b.width))
     };
     let path = docx("box.docx", &body, &styles, "");
@@ -1089,10 +1099,20 @@ fn a_box_takes_the_sides_it_does_not_say_from_the_style_also_after_saving() {
     assert_eq!(widths(&s), [Some(2.0), Some(3.0), None, Some(1.0)]);
     // A side taken away in Leaf doesn't come back from the style.
     let at = s.doc.para_paths(StoryRef::Body)[0].clone();
-    s.doc.para_mut(StoryRef::Body, &at).unwrap().props.borders.as_mut().unwrap().right = None;
+    s.doc
+        .para_mut(StoryRef::Body, &at)
+        .unwrap()
+        .props
+        .borders
+        .as_mut()
+        .unwrap()
+        .right = None;
     let copy = file("box-copy.docx");
     saving::save(&mut s, &copy).unwrap();
-    assert_eq!(widths(&open_document(&copy).unwrap()), [Some(2.0), Some(3.0), None, None]);
+    assert_eq!(
+        widths(&open_document(&copy).unwrap()),
+        [Some(2.0), Some(3.0), None, None]
+    );
     for f in [path, copy] {
         std::fs::remove_file(f).unwrap();
     }
