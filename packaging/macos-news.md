@@ -1,6 +1,4 @@
 **Changed for Mac**
 
-- New documents use the language and the paper size of your Mac, and the rulers its units.
-- If you choose a language only for Leaf in System Settings, new documents use it too.
-- When you quit with unsaved changes, the window that asks comes to the front and takes the keyboard.
+- VoiceOver can find Leaf's buttons and menus and read the text of the page. It was checked by asking macOS for them, not by a person with VoiceOver: tell us how it works for you.
 - Everything new in the Linux version with the same number.
