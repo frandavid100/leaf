@@ -11,7 +11,9 @@ pub(in crate::text) struct Region {
     pub(in crate::text) id: u32,
     pub(in crate::text) author: String,
     pub(in crate::text) date: String,
-    /// A deletion's deleted paragraphs.
+    /// Leaf: who inserted what this region deletes, and when (LibreOffice writes both).
+    pub(in crate::text) under: Option<(String, String)>,
+    /// A deletion's deleted paragraphs and tables.
     pub(in crate::text) blocks: Vec<FBlock>,
 }
 
@@ -53,6 +55,42 @@ pub(in crate::text) fn change_mark(regions: &HashMap<String, Region>, open: &mut
     }
 }
 
+/// Leaf: the text of `blocks` deleted by `mark`, and inserted by `under` before.
+fn mark_deleted(blocks: &mut [FBlock], mark: &RevMark, under: Option<&RevMark>, depth: usize) {
+    for b in blocks {
+        match b {
+            FBlock::Para(p) => {
+                // What can't say that it is deleted (a comment, a content control) is left out.
+                p.inlines.retain(|i| matches!(i, Inline::Text(..) | Inline::Field { .. } | Inline::Note { .. } | Inline::Ruby { .. } | Inline::Anchor(_)) || i.is_object());
+                let mut k = 0;
+                while let Some(i) = p.inlines.get(k) {
+                    if i.is_object() && k.checked_sub(1).and_then(|k| p.inlines.get(k)).is_none_or(|i| i.marks_object().is_none()) {
+                        p.inlines.extend(Inline::object_mark(None, Some(mark.clone())));
+                        p.inlines.get_mut(k..).unwrap_or_default().rotate_right(1);
+                        k += 1;
+                    }
+                    k += 1;
+                }
+                for i in &mut p.inlines {
+                    if let Inline::Text(_, f) | Inline::Field { fmt: f, .. } | Inline::Note { fmt: f, .. } | Inline::Ruby { fmt: f, .. } = i {
+                        f.del = Some(mark.clone());
+                        f.ins = f.ins.take().or_else(|| under.cloned());
+                    }
+                }
+                if depth > 0 {
+                    p.mark_del = Some(Box::new(mark.clone()));
+                }
+            }
+            FBlock::Table(t) if depth < super::model::MAX_DEPTH => {
+                for c in t.rows.iter_mut().flatten() {
+                    mark_deleted(&mut c.blocks, mark, under, depth + 1);
+                }
+            }
+            FBlock::Table(_) => {}
+        }
+    }
+}
+
 impl Body<'_> {
     /// An element inside `text:tracked-changes`, outside deleted content.
     pub(in crate::text) fn tracked_start(&mut self, q: &str, a: &Attrs) {
@@ -87,6 +125,11 @@ impl Body<'_> {
                     });
                 }
             }
+            "insertion" if self.region.as_ref().is_some_and(|(_, r)| r.kind == Some(RevisionKind::Delete) && r.under.is_none()) => {
+                if let Some((_, r)) = &mut self.region {
+                    r.under = Some(Default::default());
+                }
+            }
             "change-info" if self.region.is_some() => self.info_at = Some(self.depth),
             _ => self.skip = 1,
         }
@@ -100,7 +143,7 @@ impl Body<'_> {
         self.end_para();
         let Some(d) = self.del.take() else { return };
         let base = d.containers.saturating_sub(1).min(self.containers.len());
-        let blocks: Vec<FBlock> = self.containers.split_off(base).into_iter().flatten().filter(|b| matches!(b, FBlock::Para(_))).collect();
+        let blocks: Vec<FBlock> = self.containers.split_off(base).into_iter().flatten().collect();
         if self.containers.is_empty() {
             self.containers.push(Vec::new());
         }
@@ -123,46 +166,44 @@ impl Body<'_> {
         }
     }
 
-    /// Put a deletion's paragraphs back at a `text:change` point, as deleted text. Inside a
-    /// paragraph, each deleted paragraph mark splits it; between paragraphs, each deleted
-    /// paragraph stands alone with its mark deleted.
-    pub(in crate::text) fn place_deletion(&mut self, blocks: Vec<FBlock>, mark: RevMark) {
-        let mut paras: Vec<Para> = Vec::new();
-        for b in blocks {
-            let FBlock::Para(mut p) = b else { continue };
-            // Pictures and other objects carry no revision mark: leave them out.
-            p.inlines.retain(|i| matches!(i, Inline::Text(..) | Inline::Anchor(_)));
-            for i in &mut p.inlines {
-                if let Inline::Text(_, f) = i {
-                    f.del = Some(mark.clone());
-                }
-            }
-            paras.push(p);
-        }
+    /// Put a deletion's paragraphs and tables back at a `text:change` point, as deleted text
+    /// (inserted by `under` before, when it says so). Inside a paragraph, each deleted paragraph
+    /// mark splits it; between paragraphs, each deleted paragraph stands alone with its mark
+    /// deleted.
+    pub(in crate::text) fn place_deletion(&mut self, mut blocks: Vec<FBlock>, mark: RevMark, under: Option<RevMark>) {
+        mark_deleted(&mut blocks, &mark, under.as_ref(), 0);
         let append = |dst: &mut Para, src: Vec<Inline>| {
             for i in src {
                 match i {
-                    Inline::Text(t, f) => dst.push_text(&t, &f),
+                    Inline::Text(t, f) if !t.is_empty() => dst.push_text(&t, &f),
                     other => dst.inlines.push(other),
                 }
             }
         };
         let Some(mut cur) = self.para.take() else {
             self.para_cont = false;
-            for mut p in paras {
-                p.mark_del = Some(Box::new(mark.clone()));
-                self.finish_para(p);
+            for b in blocks {
+                match b {
+                    FBlock::Para(mut p) => {
+                        p.mark_del = Some(Box::new(mark.clone()));
+                        self.finish_para(p);
+                    }
+                    table => self.container().push(table),
+                }
             }
             return;
         };
-        let n = paras.len();
-        let mut it = paras.into_iter();
+        let n = blocks.len();
+        let mut it = blocks.into_iter().peekable();
         let mut first_mark_ins = None;
-        if let Some(first) = it.next() {
+        if let Some(FBlock::Para(first)) = it.next_if(|b| matches!(b, FBlock::Para(_))) {
             first_mark_ins = first.mark_ins;
             append(&mut cur, first.inlines);
+        } else if n == 0 {
+            self.para = Some(cur);
+            return;
         }
-        if n < 2 {
+        if n < 2 && it.peek().is_none() {
             self.para = Some(cur);
             return;
         }
@@ -171,15 +212,19 @@ impl Body<'_> {
         cur.mark_del = Some(Box::new(mark.clone()));
         cur.mark_ins = first_mark_ins;
         self.finish_para(cur);
-        for (k, mut p) in it.enumerate() {
-            if k + 2 == n {
-                // The last deleted paragraph runs on into the rest of the body paragraph.
-                rest.kind = p.kind;
-                rest.align = p.align.or(rest.align);
-                append(&mut rest, p.inlines);
-            } else {
-                p.mark_del = Some(Box::new(mark.clone()));
-                self.finish_para(p);
+        while let Some(b) = it.next() {
+            match b {
+                FBlock::Para(p) if it.peek().is_none() => {
+                    // The last deleted paragraph runs on into the rest of the body paragraph.
+                    rest.kind = p.kind;
+                    rest.align = p.align.or(rest.align);
+                    append(&mut rest, p.inlines);
+                }
+                FBlock::Para(mut p) => {
+                    p.mark_del = Some(Box::new(mark.clone()));
+                    self.finish_para(p);
+                }
+                table => self.container().push(table),
             }
         }
         self.para = Some(rest);

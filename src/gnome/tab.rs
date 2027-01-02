@@ -425,6 +425,7 @@ pub(super) fn build_tab(
     let tab_bar = adw::TabBar::new();
     tab_bar.set_view(Some(&host.tabs));
     tab_bar.set_autohide(true);
+    steady_tabs::watch(&tab_bar);
     let tab_row = gtk::Box::new(gtk::Orientation::Vertical, 0);
     tab_row.set_widget_name("document-header-secondary");
     tab_row.append(&tab_bar);

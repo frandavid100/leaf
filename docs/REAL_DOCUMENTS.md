@@ -395,3 +395,47 @@ use one (links in 2,321, footnote numbers, strong, emphasis, the author's own); 
 four files whose pages changed were compared with LibreOffice: the outlines are the same. The 10,000 files
 again: no failure and the same differences after saving as before. Not drawn yet: the glow and the soft edges
 of a shape drawn point by point.
+
+## Lost WordArt, upside-down logos and old shapes, 1/1/2027
+
+Another 90 DOC pages, those that differ most from LibreOffice's, were looked at, and each fault counted in all
+the files. Titles of WordArt in line with the text were lost with their words (5 DOC), a loss no check had seen
+because the words are inside a drawing. About 30 DOC have a logo that came out upside down. The 10,000 files
+again: no failure, no word of the text, comment or note missing that wasn't before, and the same differences after saving.
+2,956 of 3,354 DOC have the page count Word saved (2,951 before), and of the 25,726 page starts Word recorded
+in DOCX Leaf has 21,641 where Word does.
+
+Then, from the same pages: pictures of a DOC keep being shown in grey, in black and white, lighter or with a
+see-through colour (about 180 files); shapes turned and mirrored at once pointed the opposite way (21 files;
+three DOCX keep such a shape in both of Word's forms, which settles it); and logos, banners and boxes of a DOC
+placed past the side of the paper were cut or not seen (about 150 files). That last rule is only for DOC: covers
+of later documents run off the edge on purpose. Objects placed past the foot of the paper stay out of sight: they
+are second copies and remains of templates, and would cover questions and addresses.
+
+## RTF and ODT files of other programs, 1/1/2027
+
+NapierOne has no RTF or ODT. Three other sets were opened and saved in Leaf, unedited and edited; don't publish
+them either:
+
+- 1,125 RTF files of US agencies, from [GovDocs1](https://digitalcorpora.org/corpora/file-corpora/files/), most
+  of them saved by Word.
+- 601 RTF and 1,172 ODT test files of LibreOffice. They are the hard cases its users reported, so the numbers
+  are not those of ordinary documents. Only the files were used, never its source code.
+
+| | Before | After |
+| --- | ---: | ---: |
+| GovDocs1 RTF files with something lost on saving, which Leaf warns of | 997 | 26 |
+| LibreOffice's ODT files whose text lost something after an edit | about 75 | 42 |
+| Failures to open, save or reopen, other than files that are damaged or have a password | 0 | 0 |
+
+- **RTF** kept little more than text and its basic formatting. Now Leaf writes styles, lists, sections, headers
+  and footers, notes, comments, tracked changes, tables, pictures, shapes, fields and embedded files. The 26 left
+  have embedded files (7), shapes (6), pictures (6), links (5) or others (2) that can't be read.
+  Equations still have no place in an RTF file that Leaf writes, and it says so before saving.
+- **ODT**: tables of contents that Leaf emptied or made again when any other thing was edited, boxes inside
+  boxes, comments inside boxes and notes, deleted tables and pictures, and lists to choose from. Of the 42, most
+  differ in what is not the document's text: the number of an index, or the description of a picture that the
+  file lacks.
+- **Warnings**: Leaf now also warns of pictures in formats it can't read (`.svm`, some TIFF), linked pictures,
+  media and other objects of an ODT file.
+- **Word files**, which share part of this code: the 10,000 again, with the same result as before.

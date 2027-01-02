@@ -94,6 +94,10 @@ impl Writer<'_> {
             if pp.align == Some(craft_wordmodel::props::Align::Justify) && pp.kashida.is_none() {
                 pp.kashida = Some(self.styles().resolve_para(&pp).kashida);
             }
+            if pp.borders.is_some() {
+                let style = pp.style.clone().unwrap_or_else(|| "Normal".into());
+                self.styles().with_unsaid_sides_off(&mut pp, &style);
+            }
             ppr_inner(w, &pp, framed, num_change.as_ref());
             if has_mark {
                 self.write_mark_rpr(w, &p.mark, &mark_revs);

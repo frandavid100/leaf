@@ -18,6 +18,7 @@
 #[doc = include_str!("../README.md")]
 struct ReadmeExamples;
 
+pub mod art;
 mod crypt;
 mod dop;
 mod drawing;
@@ -25,7 +26,7 @@ mod fib;
 mod fkp;
 mod fmt;
 mod form;
-mod lang;
+pub mod lang;
 mod list;
 mod media;
 mod metadata;
@@ -43,6 +44,8 @@ mod unread;
 mod word6;
 mod write;
 
+pub use ole::Embedder;
+pub use style_ids::named as style_names;
 pub use unread::Unread;
 pub use write::write;
 
@@ -441,7 +444,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
             if doc.parts.len() >= MAX_PARTS || tb_stories.contains_key(&spid) {
                 continue;
             }
-            let blocks = story_blocks(&ctx, a, b, &mut pics)?;
+            let blocks = guarded_story_blocks(&ctx, a, b, &mut pics)?;
             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
         }
     }
@@ -469,7 +472,7 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
                 0 | 1 | 4 => PartKind::Header,
                 _ => PartKind::Footer,
             };
-            let blocks = header_story_blocks(&ctx, a, b, &mut pics)?;
+            let blocks = guarded_story_blocks(&ctx, a, b, &mut pics)?;
             if !blocks.is_empty() {
                 let id = doc.add_part(kind, blocks);
                 hf_ids.push((si, k, id));
@@ -567,8 +570,10 @@ fn read_all(bytes: &[u8], password: Option<&str>, limits: Limits) -> Result<(Doc
     doc.media.extend(pics.media);
     doc.revisions = revs.take();
     doc.body = table::assemble(paras);
+    drawing::finish_inline_art(&mut doc, &pics.arts);
     doc.ensure_nonempty();
     doc.unstyle_toc_links();
+    doc.take_box_sides_of_styles();
     work.log();
     Ok((doc, unread))
 }
@@ -661,16 +666,17 @@ fn story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -
     Ok(table::assemble(paras))
 }
 
-/// A header or footer story's blocks without its guard paragraph mark. [MS-DOC] 2.3.3: a
+/// The blocks of a header, footer or text box story without its guard paragraph mark. [MS-DOC] 2.3.3: a
 /// non-empty header story ends with a paragraph mark that only separates it from the next story
 /// and is not part of its contents, so a one-line header is stored as `text\r\r`. Laid out, the
 /// guard would add an empty paragraph to every header and footer and push the body down when
-/// the header reaches past the top margin (#5922).
+/// the header reaches past the top margin (#5922). A text box's story ends with one too: without
+/// it a box that fits its text comes to the height Word wrote for it.
 ///
 /// Only an empty last paragraph after an ordinary one is dropped: a story that is nothing but a
 /// mark stays a part (an empty header, not one linked to the previous section), and a mark right
 /// after a table row stays the paragraph that closes the table.
-fn header_story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -> Result<craft_wordmodel::Blocks, DocbinError> {
+fn guarded_story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -> Result<craft_wordmodel::Blocks, DocbinError> {
     let mut paras = walk(ctx, a, b, pics);
     ctx.check_budgets()?;
     let outside_table = |p: &table::ParaOut| p.row.as_ref().is_none_or(|r| !r.in_table && !r.ttp && !r.cell_mark);
@@ -1214,7 +1220,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                                 stroke: None,
                                 stroke_width: 0.0,
                                 float: Default::default(),
-                                story: None,
+                                story: p.art.map(drawing::art_place),
                                 freeform: None,
                                 effects: Default::default(),
                                 extra: Default::default(),
@@ -1229,7 +1235,7 @@ fn walk<'a>(ctx: &WalkCtx<'a>, cp_start: u32, cp_end: u32, pics: &mut media::Pic
                             alt,
                             float: Default::default(),
                             crop: p.crop,
-                            fx: Default::default(),
+                            fx: p.fx.clone(),
                             ole: None,
                         };
                         attach_object(ctx, field.as_mut(), &mut image);
@@ -1817,7 +1823,14 @@ fn apply_para_sprms(
     let mut para_rmark = rmark::PropRMark::default();
     for prl in sprm::iter(papx) {
         match prl.op {
-            P_ILVL | P_ILFO => list.apply(&prl),
+            P_ILVL | P_ILFO => {
+                list.apply(&prl);
+                // Taken out of any list, a paragraph has no indents but those that follow.
+                if prl.op == P_ILFO && prl.operand == [0, 0] {
+                    props.indent_left = style.and_then(|s| s.indent_left).map(|_| 0.0);
+                    props.indent_first = style.and_then(|s| s.indent_first).map(|_| 0.0);
+                }
+            }
             rmark::P_WALL => {
                 old_para = if rmark::wall_on(prl.operand) {
                     let mut snap = props.clone();

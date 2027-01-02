@@ -436,6 +436,13 @@ pub(super) struct Body<'a> {
     /// read sits (unturned, from where the group is anchored).
     group: Option<OpenGroup>,
     member_at: Option<(f32, f32)>,
+    /// Leaf: the shapes and groups whose text is being read, put aside, and how deep in notes,
+    /// comments and text boxes the one being read is.
+    outer_drawings: Vec<drawing::OuterDrawing>,
+    drawing_level: usize,
+    /// Leaf: comments on the text of a box or a note, which go to the paragraph it is in.
+    inner_comments: Vec<Inline>,
+    inner_comment_ids: std::collections::HashSet<u32>,
     /// The note or comment being read.
     note: Option<OpenNote>,
     /// The list being read (its flow number, [`ListInfo::list`]), the last one, the next number,
@@ -556,6 +563,10 @@ impl<'a> Body<'a> {
             index: None,
             group: None,
             member_at: None,
+            outer_drawings: Vec::new(),
+            drawing_level: 0,
+            inner_comments: Vec::new(),
+            inner_comment_ids: std::collections::HashSet::new(),
             note: None,
             comment_names: HashMap::new(),
             next_comment: 0,
@@ -954,13 +965,35 @@ impl<'a> Body<'a> {
                     });
                 }
             }
+            // Leaf: a form field of a Word document, with the text it covers or none.
+            Ev::Start(q, a) if matches!(q.as_str(), "field:fieldmark" | "field:fieldmark-start" | "text:drop-down") => {
+                if let Some(p) = self.para.as_ref().filter(|_| self.field.is_none() && self.content_control.is_none()) {
+                    self.content_control = super::forms::read_fieldmark(&q, &a).map(|c| {
+                        let text = p.inlines.last().map_or(0, |i| if let Inline::Text(t, _) = i { t.len() } else { 0 });
+                        (c, p.inlines.len(), text)
+                    });
+                }
+            }
+            Ev::Start(q, a) if matches!(q.as_str(), "field:param" | "text:label") => {
+                if let Some((c, ..)) = &mut self.content_control {
+                    super::forms::read_field_param(c, &a);
+                }
+            }
+            Ev::End(q) if matches!(q.as_str(), "field:param" | "text:label" | "field:fieldmark-start") => {}
+            Ev::End(q) if q == "field:fieldmark" => {
+                if let Some((mut control, ..)) = self.content_control.take() {
+                    let (text, fmt) = (super::forms::field_text(&mut control), self.cur_fmt());
+                    self.push_inline(Inline::Control { control: Box::new(control), text, fmt });
+                }
+            }
+            Ev::Start(q, _) if q == "field:fieldmark-end" => {}
             Ev::Start(q, a) if q == "loext:list-item" => {
                 if let Some((c, ..)) = &mut self.content_control {
                     super::forms::read_list_item(c, &a);
                 }
             }
             Ev::End(q) if q == "loext:list-item" => {}
-            Ev::End(q) if q == "loext:content-control" => {
+            Ev::End(q) if matches!(q.as_str(), "loext:content-control" | "field:fieldmark-end" | "text:drop-down") => {
                 if let Some((mut control, from, before)) = self.content_control.take()
                     && let Some(p) = &mut self.para
                 {
@@ -973,7 +1006,10 @@ impl<'a> Body<'a> {
                         let own = Inline::Text(t.split_off(before), f.clone());
                         p.inlines.push(own);
                     }
-                    if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
+                    if p.inlines.len() == from {
+                        let (text, fmt) = (super::forms::field_text(&mut control), self.fmt.last().cloned().unwrap_or_default());
+                        p.inlines.push(Inline::Control { control: Box::new(control), text, fmt });
+                    } else if let Some([Inline::Text(text, fmt)]) = p.inlines.get(from..) {
                         let (text, fmt) = (text.clone(), fmt.clone());
                         if control.showing_placeholder {
                             control.placeholder_text.clone_from(&text);
@@ -1053,8 +1089,8 @@ impl<'a> Body<'a> {
         }
         self.end_para();
         self.hide_read();
-        // Drawings after the last paragraph: a paragraph of their own.
-        if !self.loose.is_empty() {
+        // Drawings after the last paragraph: a paragraph of their own. Comments in them too.
+        if !self.loose.is_empty() || !self.inner_comments.is_empty() {
             self.start_para(None, None);
             self.end_para();
         }
@@ -1284,6 +1320,7 @@ impl Body<'_> {
     }
 
     fn end_para(&mut self) {
+        self.place_inner_comments();
         // An index entry is marked within one paragraph.
         self.index_marks.clear();
         let Some(mut p) = self.para.take() else { return };
@@ -1392,7 +1429,8 @@ impl Body<'_> {
         }
         if self.info_at.is_some() {
             if let (Some(field), Some((_, r))) = (self.info_field, &mut self.region) {
-                let s = if field { &mut r.author } else { &mut r.date };
+                let (author, date) = r.under.as_mut().map_or((&mut r.author, &mut r.date), |(author, date)| (author, date));
+                let s = if field { author } else { date };
                 let room = MAX_INFO_CHARS.saturating_sub(s.chars().count());
                 s.extend(t.chars().take(room));
             }
@@ -1500,6 +1538,10 @@ impl Body<'_> {
         }
         // A custom shape's geometry: its kind, or, for a type WordCraft has no kind for, its
         // path, worked out from its equations when the element ends. Its handles aren't read.
+        if q == "draw:enhanced-geometry" {
+            // After the shape's text and the drawings in it.
+            self.leave_drawings(self.level());
+        }
         if q == "draw:enhanced-geometry" && self.shape_kind.is_some() {
             let t = get(a, "draw:type").unwrap_or_default();
             if let Some(wm) = &mut self.watermark_shape {
@@ -1535,7 +1577,8 @@ impl Body<'_> {
                     && let Some(r) = self.regions.remove(id)
                 {
                     let mark = r.mark();
-                    self.place_deletion(r.blocks, mark);
+                    let under = r.under.map(|(author, date)| RevMark { author: author.trim().into(), date: date.trim().into(), id: Some(r.id) });
+                    self.place_deletion(r.blocks, mark, under);
                 }
             }
             "change-start" | "change-end" => {
@@ -1547,16 +1590,19 @@ impl Body<'_> {
                 self.skip = 1;
             }
             // Drawing shapes (ODF 1.3 §10.3) anchored in the text or a text box's, with their text.
-            "rect" | "ellipse" | "circle" | "line" | "custom-shape" | "polygon" | "polyline" | "path" | "regular-polygon" | "connector"
-                if q.starts_with("draw:") && self.frame.is_none() && self.shape_room() && self.del.is_none() && !self.in_tc =>
+            "rect" | "ellipse" | "circle" | "line" | "custom-shape" | "polygon" | "polyline" | "path" | "regular-polygon" | "connector" | "measure"
+            | "caption"
+                if q.starts_with("draw:") && self.frame.is_none() && self.shape_room() && (self.del.is_some() || !self.in_tc) =>
             {
+                self.enter_drawing();
                 self.start_shape(q, a);
             }
             // A group of shapes and pictures (§10.3.15): read as one object. Groups in it are walked,
             // their members its own.
-            "g" if q == "draw:g" && self.group_at.is_none() => {
+            "g" if q == "draw:g" && (self.group_at.is_none() || self.level() > self.drawing_level) => {
+                self.enter_drawing();
                 self.group_at = Some(self.depth);
-                if self.frame.is_none() && self.note.is_none() && self.del.is_none() && !self.in_tc {
+                if self.frame.is_none() && self.shape_room() && (self.del.is_some() || !self.in_tc) {
                     self.group = Some(OpenGroup {
                         anchor: get(a, "text:anchor-type").map(String::from),
                         page: get(a, "text:anchor-page-number").map(String::from),
@@ -1566,9 +1612,8 @@ impl Body<'_> {
                     });
                 }
             }
-            // Connectors, captions and measures, and shapes where none is read (in a note, a
-            // comment, a shape's text, a group in a text box or deleted text), are left out with
-            // their text.
+            // Shapes where none is read (in a comment, deleted text or too many others) are left
+            // out with their text.
             "rect" | "line" | "polyline" | "polygon" | "regular-polygon" | "path" | "circle" | "ellipse" | "connector" | "caption" | "measure"
             | "custom-shape"
                 if q.starts_with("draw:") =>
@@ -1668,6 +1713,7 @@ impl Body<'_> {
                 self.skip = 1;
             }
             "frame" => {
+                self.enter_drawing();
                 let w = get(a, "svg:width").and_then(length);
                 let h = get(a, "svg:height").and_then(length);
                 self.frame = Some((w, h, None, String::new(), None, None, None));
@@ -1732,7 +1778,7 @@ impl Body<'_> {
         // Leaf: where a table at the left stands from the margin.
         let left = get(a, "table:style-name").and_then(|s| self.styles.table_left(s)).filter(|_| !rtl && align == Some(craft_wordmodel::Align::Left));
         let extra =
-            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl };
+            model::TableExtra { align, width: None, left, word: false, float: None, width_pct, heights: Vec::new(), keep_rows: Vec::new(), fixed: true, space, header_rows: 0, rtl, ..Default::default() };
         let background = get(a, "table:style-name").and_then(|s| self.styles.table_background(s));
         self.tables.push(TableB {
             rows: Vec::new(),

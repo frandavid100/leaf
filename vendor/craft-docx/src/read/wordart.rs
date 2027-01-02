@@ -4,7 +4,7 @@
 
 use craft_wordmodel::effects::{Glow, Shadow};
 use craft_wordmodel::para::Paragraph;
-use craft_wordmodel::props::{CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
+use craft_wordmodel::props::{Align, CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
 use craft_wordmodel::styles::StyleSheet;
 use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
 use craft_wordmodel::{Document, PartKind, para_block};
@@ -128,6 +128,8 @@ pub struct WordArt<'a> {
     pub color: Option<Rgb>,
     pub outline: Option<TextOutline>,
     pub shadow: Option<Shadow>,
+    /// Where its shorter lines go against the longest; in the middle when the file doesn't say.
+    pub align: Option<Align>,
 }
 
 impl WordArt<'_> {
@@ -151,7 +153,8 @@ impl WordArt<'_> {
                 .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
             ..CharProps::default()
         };
-        let (para, chr) = plain_format(&doc.styles, props);
+        let (mut para, chr) = plain_format(&doc.styles, props);
+        para.align = Some(self.align.unwrap_or(Align::Center));
         let mut text = Paragraph::with_text(self.text, chr);
         text.props = para;
         let id = doc.add_part(PartKind::TextBox, vec![para_block(text)]);
@@ -257,7 +260,7 @@ mod tests {
         normal.para.indent_left = Some(54.0);
         normal.para.space_after = Some(12.0);
         normal.chr.spacing = Some(3.0);
-        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None };
+        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None, align: None };
         let id = art.add(&mut doc, 200.0, 40.0);
         let Some(Block::Para(p)) = doc.parts[&id].blocks.first().map(|b| &**b) else { panic!("no paragraph") };
         let (para, chr) = (doc.styles.resolve_para(&p.props), doc.styles.resolve_char(None, &p.runs[0].props));

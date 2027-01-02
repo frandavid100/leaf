@@ -472,6 +472,27 @@ pub fn shows_nothing(instr: &str) -> bool {
     name.eq_ignore_ascii_case("ASK") || name.eq_ignore_ascii_case("SET")
 }
 
+impl Inline {
+    /// Leaf: whether it is a drawing or an equation, which has no formatting of its own. An empty
+    /// text before one carries the tracked insertion and deletion of its run.
+    pub fn is_object(&self) -> bool {
+        matches!(self, Inline::Image(_) | Inline::Chart(_) | Inline::Shape { .. } | Inline::Group { .. } | Inline::Equation { .. })
+    }
+
+    /// Leaf: that empty text, when `ins` or `del` say something.
+    pub fn object_mark(ins: Option<RevMark>, del: Option<RevMark>) -> Option<Inline> {
+        (ins.is_some() || del.is_some()).then(|| Inline::Text(String::new(), Fmt { ins, del, ..Fmt::default() }))
+    }
+
+    /// Leaf: the changes the empty text this is says the object after it has.
+    pub fn marks_object(&self) -> Option<&Fmt> {
+        match self {
+            Inline::Text(t, f) if t.is_empty() && (f.ins.is_some() || f.del.is_some()) => Some(f),
+            _ => None,
+        }
+    }
+}
+
 /// What [`super::from_doc_with`] keeps besides text and formatting.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FlowOpts {
@@ -506,6 +527,8 @@ pub struct FlowOpts {
     /// A heading numbered through its style stays a list paragraph, for a format without
     /// heading numbering of its own (HTML: the browser numbers the list).
     pub numbered_headings: bool,
+    /// Leaf: how many text boxes the text being read is in ([`FlowOpts::boxes`]).
+    pub boxed: u8,
 }
 
 /// Base text size (points) a phonetic guide falls back to when the source states none: the
@@ -740,7 +763,7 @@ pub struct Para {
     /// `<p>&nbsp;</p>`).
     pub mark: Option<Box<craft_wordmodel::props::CharProps>>,
     /// Leaf: the formatting of a list item's label beyond its style's (the paragraph mark's and
-    /// its level's own), for formats that keep it.
+    /// its level's own), for formats that keep it; from a reader, that of the paragraph mark.
     pub marker: Option<Box<craft_wordmodel::props::CharProps>>,
     /// The paragraph's markup in the file it came from, while it still is what was read
     /// ([`craft_wordmodel::kept`]): a format that keeps it (ODT) writes it as it was.
@@ -1048,6 +1071,10 @@ pub struct TableExtra {
     /// Its columns run right to left: the first stands at the right edge (Word's
     /// `w:bidiVisual`, ODT's `style:writing-mode="rl-tb"` on the table, RTF's `\taprtl`).
     pub rtl: bool,
+    /// Leaf: its cells' padding (top, left, bottom, right), points.
+    pub margins: Option<[f32; 4]>,
+    /// Leaf: the rows whose first cell is only the room left before the row, by row.
+    pub gaps: Vec<bool>,
 }
 
 impl FTable {
