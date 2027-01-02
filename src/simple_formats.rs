@@ -5,9 +5,10 @@ use crate::losses::{self, Part};
 use std::collections::BTreeMap;
 use std::path::Path;
 use wordcraft_doc::{
-    Document, InlineObject, StoryRef,
+    Blocks, Document, InlineObject, StoryRef,
     para::Paragraph,
     props::{Align, CharProps, ParaProps},
+    resolve::ResolvedPara,
 };
 use wordcraft_engine::Session;
 
@@ -23,20 +24,29 @@ pub fn format(path: &Path) -> Option<&'static str> {
 
 /// The parts of `doc` that the format of `path` would leave out.
 pub fn lost(doc: &Document, path: &Path) -> Result<Vec<Part>, String> {
+    let mut parts: Vec<Part> = missing(doc, path)?
+        .into_keys()
+        .map(|(part, _)| part)
+        .collect();
+    parts.dedup();
+    Ok(parts)
+}
+
+/// What the format of `path` would leave out of `doc`, and how many of each.
+pub fn missing(doc: &Document, path: &Path) -> Result<Contents, String> {
     let Some(format) = format(path) else {
-        return Ok(Vec::new());
+        return Ok(Contents::new());
     };
     let name = format!("copy.{format}");
     let bytes = wordcraft_engine::io::save_bytes(&name, doc)?;
     let written = contents(&wordcraft_engine::io::open_bytes(&name, &bytes)?);
-    let mut parts: Vec<Part> = contents(doc)
+    Ok(contents(doc)
         .into_iter()
-        .filter(|(what, n)| written.get(what).unwrap_or(&0) < n)
-        .map(|((part, _), _)| part)
-        .collect();
-    parts.sort();
-    parts.dedup();
-    Ok(parts)
+        .filter_map(|(what, n)| {
+            let less = n.checked_sub(*written.get(&what).unwrap_or(&0))?;
+            (less > 0).then_some((what, less))
+        })
+        .collect())
 }
 
 /// Everything that saving the document in the file `path` would leave out: what the format has
@@ -63,18 +73,16 @@ pub fn dropped(session: &Session, path: &Path) -> Result<Vec<Part>, String> {
 }
 
 /// What the file has and Leaf reads past: comments and the language of the code in a Markdown
-/// file; embedded files, fields and unusual pictures in an RTF one.
+/// file; equations, controls and unusual pictures in an RTF one.
 fn unread(path: &Path) -> Vec<Part> {
     let (Some(format), Ok(bytes)) = (format(path), std::fs::read(path)) else {
         return Vec::new();
     };
-    let name = format!("copy.{format}");
-    let Ok(doc) = wordcraft_engine::io::open_bytes(&name, &bytes) else {
-        return Vec::new();
-    };
-    let source = String::from_utf8_lossy(&bytes);
     if format == "md" {
-        let Ok(written) = wordcraft_engine::io::save_bytes(&name, &doc) else {
+        let source = String::from_utf8_lossy(&bytes);
+        let written = wordcraft_engine::io::open_bytes("copy.md", &bytes)
+            .and_then(|doc| wordcraft_engine::io::save_bytes("copy.md", &doc));
+        let Ok(written) = written else {
             return Vec::new();
         };
         let mut kept = words(&String::from_utf8_lossy(&written));
@@ -83,34 +91,22 @@ fn unread(path: &Path) -> Vec<Part> {
             .any(|(word, n)| kept.remove(&word).unwrap_or(0) < n);
         return hidden.then_some(Part::HiddenText).into_iter().collect();
     }
-    let count = |word: &str| source.matches(word).count();
-    let found = contents(&doc);
-    let read = |parts: &[Part]| -> usize {
-        found
-            .iter()
-            .filter(|((part, _), _)| parts.contains(part))
-            .map(|(_, n)| n)
-            .sum()
+    let Ok(left) = craft_rtf::doc::unread(&bytes) else {
+        return Vec::new();
     };
-    let mut parts = Vec::new();
-    if count("\\objdata") > 0 {
-        parts.push(Part::EmbeddedFiles);
-    }
-    // A picture for older applications repeats the one before it.
-    if count("{\\pict") > count("{\\nonshppict") + read(&[Part::Images, Part::Shapes]) {
-        parts.push(Part::Images);
-    }
-    // Fields of other kinds are read as their text.
-    let updates = ["TOC", "DATE", "TIME", "MERGEFIELD", "REF", "SEQ"];
-    if source.split("\\fldinst").skip(1).any(|field| {
-        let name = field
-            .split(|c: char| !c.is_ascii_uppercase())
-            .find(|w| w.len() > 1);
-        name.is_some_and(|name| updates.contains(&name))
-    }) {
-        parts.push(Part::Fields);
-    }
-    parts
+    [
+        (Part::Images, left.pictures),
+        (Part::Shapes, left.shapes),
+        (Part::EmbeddedFiles, left.embedded),
+        (Part::Equations, left.equations),
+        (Part::FormFields, left.form_fields),
+        (Part::Comments, left.comments),
+        (Part::Notes, left.notes),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0)
+    .map(|(part, _)| part)
+    .collect()
 }
 
 fn words(text: &str) -> BTreeMap<String, usize> {
@@ -124,7 +120,8 @@ fn words(text: &str) -> BTreeMap<String, usize> {
     found
 }
 
-type Contents = BTreeMap<(Part, String), usize>;
+/// How many there are of each part of a document, by its name or value.
+pub type Contents = BTreeMap<(Part, String), usize>;
 
 /// What the document shows and a text format may have no form for. Formatting counts the
 /// characters that have it, and only where it differs from the style of its paragraph.
@@ -153,16 +150,7 @@ fn contents(doc: &Document) -> Contents {
             }
         }
     }
-    for table in doc.body.iter().filter_map(|b| b.as_table()) {
-        for cell in table.rows.iter().flat_map(|row| &row.cells) {
-            if cell.props.span > 1 {
-                add(Part::Tables, "span".into(), 1);
-            }
-            if let Some(color) = cell.props.shading {
-                add(Part::Tables, format!("{color:?}"), 1);
-            }
-        }
-    }
+    tables(&doc.body, 0, &mut add);
     let sections = doc.sections();
     add(Part::PageSetup, "sections".into(), sections.len());
     for (_, section) in &sections {
@@ -172,6 +160,16 @@ fn contents(doc: &Document) -> Contents {
         if section.columns.count > 1 {
             add(Part::PageSetup, "columns".into(), 1);
         }
+        if section.page_borders.is_some() {
+            add(Part::PageSetup, "borders".into(), 1);
+        }
+    }
+    let settings = &doc.settings;
+    if settings.page_color.is_some() || settings.page_picture.is_some() {
+        add(Part::PageSetup, "color".into(), 1);
+    }
+    if settings.watermark.is_some() {
+        add(Part::Shapes, "watermark".into(), 1);
     }
     if !doc.comments.is_empty() {
         add(Part::Comments, String::new(), doc.comments.len());
@@ -180,6 +178,21 @@ fn contents(doc: &Document) -> Contents {
         add(Part::TrackedChanges, String::new(), 1);
     }
     found
+}
+
+fn tables(blocks: &Blocks, depth: usize, add: &mut impl FnMut(Part, String, usize)) {
+    for table in blocks.iter().filter_map(|b| b.as_table()) {
+        add(Part::Tables, format!("depth {depth}"), 1);
+        for cell in table.rows.iter().flat_map(|row| &row.cells) {
+            if cell.props.span > 1 {
+                add(Part::Tables, "span".into(), 1);
+            }
+            if let Some(color) = cell.props.shading {
+                add(Part::Tables, format!("{color:?}"), 1);
+            }
+            tables(&cell.blocks, depth + 1, add);
+        }
+    }
 }
 
 fn paragraph(doc: &Document, p: &Paragraph, add: &mut impl FnMut(Part, String, usize)) {
@@ -218,6 +231,31 @@ fn paragraph(doc: &Document, p: &Paragraph, add: &mut impl FnMut(Part, String, u
         shown.borders.is_some().to_string(),
         plain.borders.is_some().to_string(),
     );
+    differs("direction", shown.bidi.to_string(), plain.bidi.to_string());
+    differs(
+        "together",
+        format!("{} {}", shown.keep_next, shown.keep_lines),
+        format!("{} {}", plain.keep_next, plain.keep_lines),
+    );
+    differs(
+        "frame",
+        shown.frame.is_some().to_string(),
+        plain.frame.is_some().to_string(),
+    );
+    let tabs = |p: &ResolvedPara| -> String {
+        let stops = p.tabs.iter();
+        stops
+            .map(|t| format!("{:.0} {:?} {:?},", t.pos, t.align, t.leader))
+            .collect()
+    };
+    differs("tabs", tabs(&shown), tabs(&plain));
+    let level = shown
+        .numbering
+        .and_then(|n| doc.numbering.level(n.num, n.level));
+    if let Some(level) = level.filter(|_| !p.text.is_empty()) {
+        let item = format!("item {:?} {}", level.format, level.text);
+        add(Part::ParagraphFormat, item, 1);
+    }
     let plain = doc.styles.resolve_char(style, &CharProps::default());
     for (range, props) in p.run_ranges() {
         let text = &p.text[range];
@@ -258,6 +296,29 @@ fn paragraph(doc: &Document, p: &Paragraph, add: &mut impl FnMut(Part, String, u
                 format!("{} {}", shown.caps, shown.small_caps),
                 format!("{} {}", plain.caps, plain.small_caps),
             ),
+            (
+                "spacing",
+                format!(
+                    "{:.1} {:.0} {:.1}",
+                    shown.spacing, shown.scale, shown.position
+                ),
+                format!(
+                    "{:.1} {:.0} {:.1}",
+                    plain.spacing, plain.scale, plain.position
+                ),
+            ),
+            (
+                "relief",
+                format!(
+                    "{} {} {} {}",
+                    shown.outline, shown.shadow, shown.emboss, shown.engrave
+                ),
+                format!(
+                    "{} {} {} {}",
+                    plain.outline, plain.shadow, plain.emboss, plain.engrave
+                ),
+            ),
+            ("hidden", shown.hidden.to_string(), plain.hidden.to_string()),
             // A link has its own.
             (
                 "underline",

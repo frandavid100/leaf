@@ -65,6 +65,32 @@ struct State {
     shapes: usize,
 }
 
+impl State {
+    /// Gives `doc` the parts of the objects; `media` has their pictures.
+    fn finish(mut self, doc: &mut Document, media: &BTreeMap<String, Arc<Vec<u8>>>) {
+        if self.pictures.is_empty() {
+            return;
+        }
+        for key in self.pictures {
+            if let Some(bytes) = media.get(&key) {
+                let part = Part { content_type: media_type(&key), bytes: Arc::clone(bytes), uses: None };
+                self.parts.insert(format!("word/media/{key}"), part);
+            }
+        }
+        let mut manifest = String::new();
+        for (name, part) in &self.parts {
+            let _ = writeln!(manifest, "P\t{name}\t{}", part.content_type);
+        }
+        for (name, part) in &self.parts {
+            if let Some(binary) = &part.uses {
+                let _ = writeln!(manifest, "R\t{name}\trId1\t{BINARY_REL}\t{binary}\tI");
+            }
+        }
+        doc.passthrough.insert(MANIFEST.into(), Arc::new(manifest.into_bytes()));
+        doc.passthrough.extend(self.parts.into_iter().map(|(name, part)| (name, part.bytes)));
+    }
+}
+
 /// The objects of a document, taken from its `ObjectPool` when a field asks for them.
 pub(crate) struct Objects<'a> {
     /// None of an encrypted file, whose storages aren't decrypted.
@@ -100,7 +126,7 @@ impl<'a> Objects<'a> {
     /// Gives the picture `image` the object `id` of a field whose code is `instr`: whether it
     /// could be read.
     pub(crate) fn attach(&self, image: &mut InlineObject, id: u32, instr: &str) -> bool {
-        let InlineObject::Image { media, w, h, crop, ole, .. } = image else { return false };
+        let InlineObject::Image { media, .. } = image else { return false };
         let mut words = instr.split_whitespace();
         let kind = match words.next() {
             Some(k) if k.eq_ignore_ascii_case("EMBED") => Kind::File,
@@ -127,53 +153,7 @@ impl<'a> Objects<'a> {
             }
         };
         let Some(object) = object else { return false };
-        let picture = format!("word/media/{media}");
-        if !state.pictures.contains(media) {
-            state.pictures.push(media.clone());
-        }
-        state.shapes += 1;
-        let shape = format!("_x0000_i{}", 1024 + state.shapes);
-        let mut xml = format!(
-            concat!(
-                r#"<w:object xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{rel}" "#,
-                r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" "#,
-                r#"xmlns:w10="urn:schemas-microsoft-com:office:word" w:dxaOrig="{dxa}" w:dyaOrig="{dya}">"#,
-                r##"<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" "##,
-                r#"path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/>"#,
-                r#"<v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/>"#,
-                r#"<v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/>"#,
-                r#"<v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/>"#,
-                r#"<v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/>"#,
-                r#"<v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas>"#,
-                r#"<v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>"#,
-                r#"<o:lock v:ext="edit" aspectratio="t"/></v:shapetype>"#,
-                r##"<v:shape id="{shape}" type="#_x0000_t75" style="width:{w:.2}pt;height:{h:.2}pt" o:ole="">"##,
-                r#"<v:imagedata r:id="rId1" o:title=""{crop}/></v:shape>"#,
-            ),
-            rel = REL,
-            shape = shape,
-            w = *w,
-            h = *h,
-            dxa = twips(*w),
-            dya = twips(*h),
-            crop = crops(crop),
-        );
-        // Writing to a `String` can't fail.
-        let _ = match kind {
-            Kind::File => write!(
-                xml,
-                r#"<o:OLEObject Type="Embed" ProgID="{}" ShapeID="{shape}" DrawAspect="{}" ObjectID="_{id}" r:id="rId2"/>"#,
-                attribute(&program),
-                if object.icon { "Icon" } else { "Content" },
-            ),
-            Kind::Control => write!(xml, r#"<w:control r:id="rId2" w:name="{}" w:shapeid="{shape}"/>"#, attribute(&object.name)),
-        };
-        xml.push_str("</w:object>");
-        let reference = |id: &str, kind: String, target: String| EmbeddedRef { id: id.into(), kind, target, external: false };
-        *ole = Some(Arc::new(Embedded {
-            xml,
-            refs: vec![reference("rId1", format!("{REL}/image"), picture), reference("rId2", format!("{REL}/{}", object.rel), object.part)],
-        }));
+        show(state, image, kind, &object, &program, id);
         true
     }
 
@@ -215,23 +195,7 @@ impl<'a> Objects<'a> {
             state.parts.insert(name.to_string(), Part { content_type, bytes: Arc::new(bytes), uses });
         };
         let object = match kind {
-            Kind::File => {
-                let package = file.child(storage, "Package").zip(package_type(program));
-                let (part, rel) = match package.and_then(|(at, kind)| Some((take(file, at, &mut left)?, kind))) {
-                    Some((bytes, (ext, content_type))) if bytes.starts_with(b"PK\x03\x04") => {
-                        let part = format!("word/embeddings/object{at}.{ext}");
-                        keep(state, &part, content_type, bytes, None);
-                        (part, "package")
-                    }
-                    _ => {
-                        let part = format!("word/embeddings/oleObject{at}.bin");
-                        let bytes = copy(file, storage, &mut left)?;
-                        keep(state, &part, "application/vnd.openxmlformats-officedocument.oleObject", bytes, None);
-                        (part, "oleObject")
-                    }
-                };
-                Object { part, rel, icon: flags & 0x40 != 0, name: String::new() }
-            }
+            Kind::File => return keep_file(state, file, storage, at, program).map(|o| Object { icon: flags & 0x40 != 0, ..o }),
             Kind::Control => {
                 let (bytes, persistence) = if flags & 0x2000 != 0 {
                     (take(file, file.child(storage, "\u{3}OCXDATA")?, &mut left)?, "persistStream")
@@ -261,28 +225,105 @@ impl<'a> Objects<'a> {
 
     /// Gives `doc` the parts of the objects; `media` has their pictures.
     pub(crate) fn finish(self, doc: &mut Document, media: &BTreeMap<String, Arc<Vec<u8>>>) {
-        let mut state = self.state.into_inner();
-        if state.pictures.is_empty() {
-            return;
-        }
-        for key in state.pictures {
-            if let Some(bytes) = media.get(&key) {
-                let part = Part { content_type: media_type(&key), bytes: Arc::clone(bytes), uses: None };
-                state.parts.insert(format!("word/media/{key}"), part);
-            }
-        }
-        let mut manifest = String::new();
-        for (name, part) in &state.parts {
-            let _ = writeln!(manifest, "P\t{name}\t{}", part.content_type);
-        }
-        for (name, part) in &state.parts {
-            if let Some(binary) = &part.uses {
-                let _ = writeln!(manifest, "R\t{name}\trId1\t{BINARY_REL}\t{binary}\tI");
-            }
-        }
-        doc.passthrough.insert(MANIFEST.into(), Arc::new(manifest.into_bytes()));
-        doc.passthrough.extend(state.parts.into_iter().map(|(name, part)| (name, part.bytes)));
+        self.state.into_inner().finish(doc, media);
     }
+}
+
+/// Gives the picture `image` its object, as a DOCX has it.
+fn show(state: &mut State, image: &mut InlineObject, kind: Kind, object: &Object, program: &str, id: u32) {
+    let InlineObject::Image { media, w, h, crop, ole, .. } = image else { return };
+    let picture = format!("word/media/{media}");
+    if !state.pictures.contains(media) {
+        state.pictures.push(media.clone());
+    }
+    state.shapes += 1;
+    let shape = format!("_x0000_i{}", 1024 + state.shapes);
+    let mut xml = format!(
+        concat!(
+            r#"<w:object xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="{rel}" "#,
+            r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" "#,
+            r#"xmlns:w10="urn:schemas-microsoft-com:office:word" w:dxaOrig="{dxa}" w:dyaOrig="{dya}">"#,
+            r##"<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" "##,
+            r#"path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/>"#,
+            r#"<v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/>"#,
+            r#"<v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/>"#,
+            r#"<v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/>"#,
+            r#"<v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/>"#,
+            r#"<v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas>"#,
+            r#"<v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>"#,
+            r#"<o:lock v:ext="edit" aspectratio="t"/></v:shapetype>"#,
+            r##"<v:shape id="{shape}" type="#_x0000_t75" style="width:{w:.2}pt;height:{h:.2}pt" o:ole="">"##,
+            r#"<v:imagedata r:id="rId1" o:title=""{crop}/></v:shape>"#,
+        ),
+        rel = REL,
+        shape = shape,
+        w = *w,
+        h = *h,
+        dxa = twips(*w),
+        dya = twips(*h),
+        crop = crops(crop),
+    );
+    // Writing to a `String` can't fail.
+    let _ = match kind {
+        Kind::File => write!(
+            xml,
+            r#"<o:OLEObject Type="Embed" ProgID="{}" ShapeID="{shape}" DrawAspect="{}" ObjectID="_{id}" r:id="rId2"/>"#,
+            attribute(&program),
+            if object.icon { "Icon" } else { "Content" },
+        ),
+        Kind::Control => write!(xml, r#"<w:control r:id="rId2" w:name="{}" w:shapeid="{shape}"/>"#, attribute(&object.name)),
+    };
+    xml.push_str("</w:object>");
+    let reference = |id: &str, kind: String, target: String| EmbeddedRef { id: id.into(), kind, target, external: false };
+    *ole = Some(Arc::new(Embedded {
+        xml,
+        refs: vec![reference("rId1", format!("{REL}/image"), picture), reference("rId2", format!("{REL}/{}", object.rel), object.part.clone())],
+    }));
+}
+
+/// Objects that come one by one, each as a compound file of its own: those of an RTF file.
+#[derive(Default)]
+pub struct Embedder {
+    state: State,
+}
+
+impl Embedder {
+    /// Gives the picture `image` the object of `program` that the compound file `data` holds:
+    /// whether it could be read.
+    pub fn attach(&mut self, image: &mut InlineObject, program: &str, icon: bool, data: &[u8]) -> bool {
+        let InlineObject::Image { media, .. } = image else { return false };
+        let Ok(file) = CompoundFile::open(data) else { return false };
+        if media_type(media).is_empty() || self.state.pictures.len() >= MAX_OBJECTS {
+            return false;
+        }
+        let id = self.state.shapes as u32 + 1;
+        let Some(part) = keep_file(&mut self.state, &file, 0, id as usize, program) else { return false };
+        show(&mut self.state, image, Kind::File, &Object { icon, ..part }, program, id);
+        true
+    }
+
+    /// Gives `doc`, which has their pictures, the parts of the objects.
+    pub fn finish(self, doc: &mut Document) {
+        let media = doc.media.clone();
+        self.state.finish(doc, &media);
+    }
+}
+
+/// Keeps the file that the storage `storage` holds, as the part number `at`.
+fn keep_file(state: &mut State, file: &CompoundFile<'_>, storage: usize, at: usize, program: &str) -> Option<Object> {
+    let room = MAX_BYTES.checked_sub(state.bytes)?;
+    let mut left = room;
+    let package = file.child(storage, "Package").zip(package_type(program));
+    let (part, rel, content_type, bytes) = match package.and_then(|(at, kind)| Some((take(file, at, &mut left)?, kind))) {
+        Some((bytes, (ext, content_type))) if bytes.starts_with(b"PK\x03\x04") => (format!("word/embeddings/object{at}.{ext}"), "package", content_type, bytes),
+        _ => {
+            let content_type = "application/vnd.openxmlformats-officedocument.oleObject";
+            (format!("word/embeddings/oleObject{at}.bin"), "oleObject", content_type, copy(file, storage, &mut left)?)
+        }
+    };
+    state.parts.insert(part.clone(), Part { content_type, bytes: Arc::new(bytes), uses: None });
+    state.bytes += room - left;
+    Some(Object { part, rel, icon: false, name: String::new() })
 }
 
 /// The stream `at`, if `left` has room for it.

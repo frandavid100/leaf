@@ -98,15 +98,19 @@ impl Body<'_> {
         let instr = index_instr(&kind);
         let blocks = self.container();
         let start = ix.start.min(blocks.len());
-        let titled = match ix.title {
-            (Some(s), Some(e)) if s == start && e > s => blocks.get_mut(s),
-            _ => None,
+        // Leaf: the field goes around the entries, as Word writes it, so what they say stays until
+        // they are asked to be updated. Without entries, the title holds it.
+        let entries_at = match ix.title {
+            (Some(s), Some(e)) if s == start && e > s => e,
+            _ => start,
         };
+        let end = blocks.len();
+        let titled = blocks.get_mut(start).filter(|_| entries_at > start && entries_at >= end);
         if let Some(FBlock::Para(p)) = titled {
             p.inlines.push(Inline::Field { instr, result: String::new(), fmt: Fmt::default(), locked: false });
             return;
         }
-        let Some(entries) = blocks.get_mut(start..) else { return };
+        let Some(entries) = blocks.get_mut(entries_at..) else { return };
         let first = entries.iter().position(|b| matches!(b, FBlock::Para(_)));
         let last = entries.iter().rposition(|b| matches!(b, FBlock::Para(_)));
         let (Some(first), Some(last)) = (first, last) else { return };

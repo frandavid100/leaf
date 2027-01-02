@@ -1,12 +1,14 @@
 //! Tracked changes written (ODF 1.3 §5.5): changed regions, insertions open around the text, and
 //! deleted content, paragraph marks included.
 
-use super::{FBlock, HashMap, Inline, Para, RevMark, Writer, x};
+use super::{FBlock, HashMap, Inline, Para, RevMark, Writer, model, x};
 
 /// One piece of a paragraph being written: an inline, or the deleted mark of a paragraph
 /// joined to the next one.
 pub(in crate::text) enum Item<'a> {
     Inl(&'a Inline),
+    /// Leaf: a drawing or equation, and the formatting that says its changes.
+    Object(&'a Inline, &'a model::Fmt),
     Mark(&'a Para),
 }
 
@@ -14,7 +16,8 @@ impl Item<'_> {
     /// Its tracked insertion and deletion.
     pub(in crate::text) fn marks(&self) -> (Option<&RevMark>, Option<&RevMark>) {
         match self {
-            Item::Inl(Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. }) => (f.ins.as_ref(), f.del.as_ref()),
+            Item::Inl(Inline::Text(_, f) | Inline::Ruby { fmt: f, .. } | Inline::Field { fmt: f, .. } | Inline::Note { fmt: f, .. }) => (f.ins.as_ref(), f.del.as_ref()),
+            Item::Object(_, f) => (f.ins.as_ref(), f.del.as_ref()),
             Item::Inl(_) => (None, None),
             Item::Mark(p) => (p.mark_ins.as_deref(), p.mark_del.as_deref()),
         }
@@ -31,7 +34,7 @@ impl Item<'_> {
 
     pub(in crate::text) fn inline(&self) -> Option<&Inline> {
         match self {
-            Item::Inl(i) => Some(i),
+            Item::Inl(i) | Item::Object(i, _) => Some(i),
             Item::Mark(_) => None,
         }
     }

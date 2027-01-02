@@ -70,6 +70,12 @@ fn is_entry(p: &Para) -> bool {
 /// WordCraft inserts a table), or a field starting a paragraph and ending in a later one.
 pub(in crate::text) fn index_at(blocks: &[FBlock], i: usize) -> Option<(usize, IndexKind, bool)> {
     let Some(FBlock::Para(p)) = blocks.get(i) else { return None };
+    // Leaf: a heading of an index before the one whose field goes around its entries.
+    if is_title(p)
+        && let Some((n, kind, false)) = index_at_field(blocks, i + 1)
+    {
+        return Some((n + 1, kind, true));
+    }
     // A heading holding the field, anywhere in it.
     if let Some(kind) = p.inlines.iter().find_map(|inl| match inl {
         Inline::Field { instr, .. } => index_kind(instr),
@@ -81,7 +87,19 @@ pub(in crate::text) fn index_at(blocks: &[FBlock], i: usize) -> Option<(usize, I
         let entries = blocks.get(i + 1..).unwrap_or(&[]).iter().take_while(entry).count();
         return Some((entries + 1, kind, true));
     }
-    // A field starting the paragraph.
+    index_at_field(blocks, i)
+}
+
+/// Whether `p` has a style of the titles of indexes, and no index's field.
+fn is_title(p: &Para) -> bool {
+    let style = p.extra.as_ref().and_then(|x| x.style.as_deref()).unwrap_or("").to_ascii_lowercase().replace([' ', '_', '-'], "");
+    let field = |i: &Inline| matches!(i, Inline::FieldStart(instr) | Inline::Field { instr, .. } if index_kind(instr).is_some());
+    (style.ends_with("heading") && ["contents", "toc", "index", "bibliography"].iter().any(|w| style.contains(w))) && !p.inlines.iter().any(field)
+}
+
+/// An index whose field starts paragraph `blocks[i]` and ends in it or in a later one.
+fn index_at_field(blocks: &[FBlock], i: usize) -> Option<(usize, IndexKind, bool)> {
+    let Some(FBlock::Para(p)) = blocks.get(i) else { return None };
     for inline in &p.inlines {
         match inline {
             Inline::FieldStart(instr) => {
@@ -119,6 +137,15 @@ impl Writer {
         self.indexes += 1;
         let n = self.indexes;
         let name = format!("{}Index{n}", self.prefix);
+        // Leaf: its title, which LibreOffice writes again when it updates the index.
+        let heading = match blocks.first() {
+            Some(FBlock::Para(p)) if titled => p.inlines.iter().filter_map(|i| if let Inline::Text(t, _) = i { Some(t.as_str()) } else { None }).collect(),
+            _ => String::new(),
+        };
+        let template = |style: &str| match heading.trim() {
+            "" => String::new(),
+            t => format!("<text:index-title-template text:style-name=\"{style}_20_Heading\">{}</text:index-title-template>", x(t)),
+        };
         let (element, source) = match kind {
             IndexKind::Contents(levels) => {
                 // An entry per level as LibreOffice makes it: linked text, a right tab with dots
@@ -132,15 +159,15 @@ impl Writer {
                     .collect();
                 (
                     "text:table-of-content",
-                    format!("<text:table-of-content-source text:outline-level=\"{levels}\">{templates}</text:table-of-content-source>"),
+                    format!("<text:table-of-content-source text:outline-level=\"{levels}\">{}{templates}</text:table-of-content-source>", template("Contents")),
                 )
             }
             IndexKind::Captions(c) => (
                 "text:illustration-index",
-                format!("<text:illustration-index-source text:caption-sequence-name=\"{}\" text:caption-sequence-format=\"text\"/>", x(c)),
+                format!("<text:illustration-index-source text:caption-sequence-name=\"{}\" text:caption-sequence-format=\"text\">{}</text:illustration-index-source>", x(c), template("Illustration_20_Index")),
             ),
-            IndexKind::Alphabetical => ("text:alphabetical-index", "<text:alphabetical-index-source/>".to_string()),
-            IndexKind::Bibliography => ("text:bibliography", "<text:bibliography-source/>".to_string()),
+            IndexKind::Alphabetical => ("text:alphabetical-index", format!("<text:alphabetical-index-source>{}</text:alphabetical-index-source>", template("Index"))),
+            IndexKind::Bibliography => ("text:bibliography", format!("<text:bibliography-source>{}</text:bibliography-source>", template("Bibliography"))),
         };
         out.push_str(&format!("<{element} text:name=\"{name}\">{source}<text:index-body>"));
         let (title, entries) = if titled { blocks.split_at(blocks.len().min(1)) } else { (&[][..], blocks) };

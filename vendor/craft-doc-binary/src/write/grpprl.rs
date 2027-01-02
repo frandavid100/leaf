@@ -242,15 +242,15 @@ pub(crate) fn chpx(p: &CharProps, ctx: &mut dyn CharCtx) -> Grpprl {
         let i = ctx.font(f);
         g.u16(C_FTC_BI, i);
     }
-    if let Some(lid) = p.lang.as_deref().and_then(lcid) {
+    if let Some(lid) = p.lang.as_deref().and_then(crate::lang::lcid) {
         g.u16(C_LID0_80, lid);
         g.u16(C_LID0, lid);
     }
-    if let Some(lid) = p.lang_ea.as_deref().and_then(lcid) {
+    if let Some(lid) = p.lang_ea.as_deref().and_then(crate::lang::lcid) {
         g.u16(C_LID1_80, lid);
         g.u16(C_LID1, lid);
     }
-    if let Some(lid) = p.lang_bidi.as_deref().and_then(lcid) {
+    if let Some(lid) = p.lang_bidi.as_deref().and_then(crate::lang::lcid) {
         g.u16(C_LID_BI, lid);
     }
     if let Some(c) = p.shading {
@@ -360,67 +360,6 @@ fn kul(u: Underline) -> u8 {
         Underline::Wave => 0x0B,
         Underline::DoubleWave => 0x2B,
     }
-}
-
-/// The Windows language id (LCID) of a BCP 47 tag, for the common languages; `None` for a tag
-/// not in the table (the text keeps the style's language).
-pub(crate) fn lcid(tag: &str) -> Option<u16> {
-    let t = tag.trim().to_ascii_lowercase().replace('_', "-");
-    Some(match t.as_str() {
-        "ar-sa" | "ar" => 0x0401,
-        "bg-bg" | "bg" => 0x0402,
-        "ca-es" | "ca" => 0x0403,
-        "zh-tw" => 0x0404,
-        "cs-cz" | "cs" => 0x0405,
-        "da-dk" | "da" => 0x0406,
-        "de-de" | "de" => 0x0407,
-        "el-gr" | "el" => 0x0408,
-        "en-us" | "en" => 0x0409,
-        "es-es" | "es" => 0x0C0A,
-        "fi-fi" | "fi" => 0x040B,
-        "fr-fr" | "fr" => 0x040C,
-        "he-il" | "he" => 0x040D,
-        "hu-hu" | "hu" => 0x040E,
-        "is-is" | "is" => 0x040F,
-        "it-it" | "it" => 0x0410,
-        "ja-jp" | "ja" => 0x0411,
-        "ko-kr" | "ko" => 0x0412,
-        "nl-nl" | "nl" => 0x0413,
-        "nb-no" | "nb" | "no" => 0x0414,
-        "pl-pl" | "pl" => 0x0415,
-        "pt-br" => 0x0416,
-        "ro-ro" | "ro" => 0x0418,
-        "ru-ru" | "ru" => 0x0419,
-        "hr-hr" | "hr" => 0x041A,
-        "sk-sk" | "sk" => 0x041B,
-        "sv-se" | "sv" => 0x041D,
-        "th-th" | "th" => 0x041E,
-        "tr-tr" | "tr" => 0x041F,
-        "id-id" | "id" => 0x0421,
-        "uk-ua" | "uk" => 0x0422,
-        "sl-si" | "sl" => 0x0424,
-        "et-ee" | "et" => 0x0425,
-        "lv-lv" | "lv" => 0x0426,
-        "lt-lt" | "lt" => 0x0427,
-        "fa-ir" | "fa" => 0x0429,
-        "vi-vn" | "vi" => 0x042A,
-        "hi-in" | "hi" => 0x0439,
-        "gu-in" | "gu" => 0x0447,
-        "ne-np" | "ne" => 0x0461,
-        "zh-cn" | "zh" => 0x0804,
-        "de-ch" => 0x0807,
-        "en-gb" => 0x0809,
-        "es-mx" => 0x080A,
-        "pt-pt" | "pt" => 0x0816,
-        "sr-latn-rs" => 0x241A,
-        "sr-cyrl-rs" | "sr" => 0x281A,
-        "en-au" => 0x0C09,
-        "en-ca" => 0x1009,
-        "fr-ca" => 0x0C0C,
-        "es-uy" => 0x380A,
-        "es-419" => 0x580A,
-        _ => return None,
-    })
 }
 
 // Paragraph sprms ([MS-DOC] §2.6.2).

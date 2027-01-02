@@ -23,6 +23,8 @@ pub(super) fn is_shape(q: &str) -> bool {
             | "draw:path"
             | "draw:regular-polygon"
             | "draw:connector"
+            | "draw:measure"
+            | "draw:caption"
     )
 }
 
@@ -30,7 +32,8 @@ pub(super) fn is_shape(q: &str) -> bool {
 pub(super) fn element_kind(name: &str) -> ShapeKind {
     match name {
         "ellipse" | "circle" => ShapeKind::Ellipse,
-        "line" => ShapeKind::Line,
+        // Leaf: a dimension line, with the length it shows as its text.
+        "line" | "measure" => ShapeKind::Line,
         "connector" => ShapeKind::ElbowConnector,
         "polygon" | "polyline" | "path" | "regular-polygon" => ShapeKind::Freeform,
         _ => ShapeKind::Rectangle,

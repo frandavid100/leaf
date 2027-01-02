@@ -54,10 +54,11 @@ fn a_table_of_contents_opens_as_wordcrafts() {
     assert_eq!(
         paras(&d),
         [
-            // Its title carries the field, as a table WordCraft inserts does.
-            ("Table of Contents".to_string(), "TOCHeading".to_string(), vec![TOC_INSTR.to_string()]),
-            ("Chapter 1\t1".into(), "TOC1".into(), vec![]),
-            ("Section 1.1\t2".into(), "TOC2".into(), vec![]),
+            // Leaf: its field goes around its entries, as Word's does: they stay as their
+            // author left them until an update is asked for.
+            ("Table of Contents".to_string(), "TOCHeading".to_string(), vec![]),
+            ("Chapter 1\t1".into(), "TOC1".into(), vec![format!("[{TOC_INSTR}")]),
+            ("Section 1.1\t2".into(), "TOC2".into(), vec!["]".to_string()]),
             ("After.".into(), String::new(), vec![]),
         ]
     );
@@ -117,8 +118,11 @@ fn a_wordcraft_table_of_contents_is_written_as_an_odf_one() {
     assert!(c.contains("<text:index-title ") && c.contains(r#"text:style-name="Contents_20_1""#), "{c}");
     // The TOC styles are LibreOffice's Contents styles.
     assert!(styles_of(&bytes).contains(r#"style:name="Contents_20_2" style:display-name="Contents 2""#), "{}", styles_of(&bytes));
+    assert!(c.contains(r#"<text:index-title-template text:style-name="Contents_20_Heading">Contents</text:index-title-template>"#), "{c}");
     let back = paras(&import(&bytes).unwrap());
-    assert_eq!(back, paras(&d));
+    let text = |p: &[(String, String, Vec<String>)]| p.iter().map(|(t, s, _)| (t.clone(), s.clone())).collect::<Vec<_>>();
+    assert_eq!(text(&back), text(&paras(&d)));
+    assert_eq!(back[1].2, [format!("[{TOC_INSTR}")]);
 }
 
 #[test]

@@ -72,6 +72,26 @@ pub(in crate::text) struct OpenGroup {
     pub(in crate::text) members: Vec<model::Member>,
 }
 
+/// Leaf: the shape or group being read when a drawing starts in its text, put aside until that text
+/// goes on without one.
+#[derive(Default)]
+pub(in crate::text) struct OuterDrawing {
+    /// How deep in notes, comments and text boxes what is put aside is.
+    level: usize,
+    shape_kind: Option<craft_wordmodel::para::ShapeKind>,
+    shape_flip: (bool, bool),
+    shape_path: Option<std::sync::Arc<craft_wordmodel::freeform::Freeform>>,
+    shape_geometry: Option<std::sync::Arc<String>>,
+    watermark_shape: Option<((f32, f32), f32, Option<craft_wordmodel::props::Rgb>, bool, bool)>,
+    group_at: Option<usize>,
+    group: Option<OpenGroup>,
+    member_at: Option<(f32, f32)>,
+    member_rot: Option<f32>,
+}
+
+/// Leaf: how deep a text box is read in the text of others.
+const MAX_BOX_DEPTH: usize = 6;
+
 /// Leaf: a picture's original size in points, which LibreOffice measures its crop in: its pixels
 /// at the density it states (PNG's `pHYs`, JPEG's JFIF header), else at 96 per inch; a metafile's
 /// own size.
@@ -216,9 +236,10 @@ impl Body<'_> {
                     Inline::Image(img)
                 }),
             };
+            let in_group = self.level() == self.drawing_level;
             if let Some(inline) = inline {
                 // A group's member goes into the group, at its place in it.
-                if let Some(((x, y), g)) = self.member_at.take().zip(self.group.as_mut().filter(|_| self.note.is_none())) {
+                if let Some(((x, y), g)) = self.member_at.take().zip(self.group.as_mut().filter(|_| in_group)) {
                     if g.members.len() < craft_wordmodel::para::MAX_GROUP_CHILDREN {
                         g.members.push(model::Member { x, y, inline, link: None });
                     }
@@ -366,7 +387,7 @@ impl Body<'_> {
     /// it sits in it, from its `svg:x`/`svg:y` or `draw:transform` (a line's from its ends, `line`).
     pub(in crate::text) fn member_start(&mut self, a: &Attrs, w: f32, h: f32, line: Option<(Option<f32>, Option<f32>)>) {
         self.member_rot = None;
-        if self.group.is_none() || self.note.is_some() {
+        if self.group.is_none() || self.level() != self.drawing_level {
             return;
         }
         let len = |k: &str| get(a, k).and_then(length).filter(|v| v.is_finite()).map(|v| v.clamp(-MAX_LEN, MAX_LEN));
@@ -412,13 +433,54 @@ impl Body<'_> {
         self.push_inline(Inline::Group { w: fit(x1 - x0), h: fit(y1 - y0), float, members, link: None });
     }
 
-    /// Whether a drawing shape starting here is read: in the text, or in a frame's text box (not
-    /// a shape's text, a note or a comment), outside a group. A text box in it isn't read, nor a
-    /// shape in its text, so this nests no deeper.
+    /// How many notes, comments and text boxes are open around what is being read.
+    pub(in crate::text) fn level(&self) -> usize {
+        std::iter::successors(self.note.as_ref(), |n| n.outer.as_deref()).count()
+    }
+
+    /// Whether a text box or drawing shape starting here is read: in the text, or in the text of
+    /// another one or of a note (not of a comment), [`MAX_BOX_DEPTH`] deep at most.
     pub(in crate::text) fn shape_room(&self) -> bool {
-        match &self.note {
-            None => true,
-            Some(n) => n.outer.is_none() && n.comment.is_none() && n.text_box.is_some() && self.shape_kind.is_none() && self.group_at.is_none(),
+        let mut open = std::iter::successors(self.note.as_ref(), |n| n.outer.as_deref());
+        open.all(|n| n.comment.is_none()) && self.level() < MAX_BOX_DEPTH
+    }
+
+    /// Leaf: a drawing starts here: a shape or group whose text this is, put aside.
+    pub(in crate::text) fn enter_drawing(&mut self) {
+        let level = self.level();
+        if level <= self.drawing_level {
+            return;
+        }
+        self.outer_drawings.push(OuterDrawing {
+            level: std::mem::replace(&mut self.drawing_level, level),
+            shape_kind: self.shape_kind.take(),
+            shape_flip: std::mem::take(&mut self.shape_flip),
+            shape_path: self.shape_path.take(),
+            shape_geometry: self.shape_geometry.take(),
+            watermark_shape: self.watermark_shape.take(),
+            group_at: self.group_at.take(),
+            group: self.group.take(),
+            member_at: self.member_at.take(),
+            member_rot: self.member_rot.take(),
+        });
+    }
+
+    /// Leaf: the drawings of the text `level` deep and of what is deeper are over: the one that
+    /// text belongs to goes on.
+    pub(in crate::text) fn leave_drawings(&mut self, level: usize) {
+        while self.drawing_level >= level.max(1)
+            && let Some(o) = self.outer_drawings.pop()
+        {
+            self.drawing_level = o.level;
+            self.shape_kind = o.shape_kind;
+            self.shape_flip = o.shape_flip;
+            self.shape_path = o.shape_path;
+            self.shape_geometry = o.shape_geometry;
+            self.watermark_shape = o.watermark_shape;
+            self.group_at = o.group_at;
+            self.group = o.group;
+            self.member_at = o.member_at;
+            self.member_rot = o.member_rot;
         }
     }
 
