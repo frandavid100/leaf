@@ -5085,3 +5085,9 @@ msgstr "1 respuesta"
 
 msgid "{count} replies"
 msgstr "{count} respuestas"
+
+msgid "Ask the Assistant…"
+msgstr "Preguntar al asistente…"
+
+msgid "Ask the Assistant"
+msgstr "Preguntar al asistente"

@@ -261,6 +261,25 @@ pub(super) fn build_tab(
     sidebar_pages.add_named(&navigation, Some("navigation"));
     sidebar_pages.set_visible_child_name("navigation");
     sidebar_toolbar.set_content(Some(&sidebar_pages));
+    // An open conversation brings its own bar: two in a row would say different things.
+    for pages in [&sidebar_pages, &navigation_pages] {
+        pages.connect_visible_child_name_notify(glib::clone!(
+            #[weak]
+            sidebar_bars,
+            #[weak]
+            sidebar_pages,
+            #[weak]
+            navigation_pages,
+            move |_| {
+                let open = sidebar_pages.visible_child_name().as_deref() == Some("navigation")
+                    && matches!(
+                        navigation_pages.visible_child_name().as_deref(),
+                        Some("comment" | "assistant")
+                    );
+                sidebar_bars.set_visible(!open);
+            }
+        ));
+    }
 
     let canvas_overlay = gtk::Overlay::new();
     canvas_overlay.set_child(Some(&scroll));

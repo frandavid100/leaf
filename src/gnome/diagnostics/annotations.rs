@@ -233,16 +233,16 @@ pub(in crate::gnome) fn annotations_ui_test(
     edit.submit.emit_clicked();
     panel.refresh();
     let page = find_widget(&ui.navigation_pages, "comment-page").unwrap();
-    let resolve = page
-        .first_child()
-        .unwrap()
-        .first_child()
-        .unwrap()
-        .next_sibling()
-        .unwrap()
-        .next_sibling()
-        .and_downcast::<gtk::ToggleButton>()
-        .unwrap();
+    fn resolver(w: &gtk::Widget) -> Option<gtk::ToggleButton> {
+        w.downcast_ref()
+            .filter(|b: &&gtk::ToggleButton| b.icon_name().is_some())
+            .cloned()
+            .or_else(|| {
+                std::iter::successors(w.first_child(), |c| c.next_sibling())
+                    .find_map(|c| resolver(&c))
+            })
+    }
+    let resolve = resolver(&page).unwrap();
     resolve.set_active(true);
     assert!(model::comments(&ui.current.borrow().as_ref().unwrap().session)[0].resolved);
     apply_user_edit(ui, Edit::Undo);

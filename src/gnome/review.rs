@@ -1,5 +1,5 @@
 use super::*;
-use posy_ui::cards;
+use posy_ui::{cards, thread::Begin};
 use wordcraft_gnome::review as revisions;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -9,6 +9,7 @@ pub(super) enum ReviewKind {
     Comment,
 }
 pub(super) struct ReviewPanel {
+    pub(super) begin: Begin,
     ui: std::rc::Weak<Ui>,
     toggle: gtk::ToggleButton,
     pub(super) filter: gtk::DropDown,
@@ -488,8 +489,39 @@ pub(super) fn install_review(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Revi
     annotations.scroll.set_child(Some(&body));
     ui.navigation_pages
         .add_named(&annotations.scroll, Some("review"));
+    // Comments and conversations begin the same way, with text selected or without.
+    let begin = Begin::new();
+    begin.root.set_widget_name("review-begin");
+    begin.comment.set_widget_name("review-comment");
+    begin.ask.set_widget_name("review-ask");
+    begin.comment.set_action_name(Some("win.insert-comment"));
+    begin.set_can_comment(true);
+    begin.set_can_ask(assistant::available(ui));
+    let weak = Rc::downgrade(ui);
+    begin.ask.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade().filter(|ui| !ui.closed.get()) {
+            assistant::ask(&ui);
+        }
+    });
+    let foot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    foot.add_css_class("posy-add");
+    foot.append(&begin.root);
+    begin.root.set_hexpand(true);
+    if let Some(bars) = ui
+        .navigation_pages
+        .ancestor(ToolbarView::static_type())
+        .and_downcast::<ToolbarView>()
+    {
+        bars.add_bottom_bar(&foot);
+    }
+    ui.navigation_pages
+        .bind_property("visible-child-name", &foot, "visible")
+        .transform_to(|_, name: Option<String>| Some(name.as_deref() == Some("review")))
+        .sync_create()
+        .build();
     let s = Rc::new(ReviewPanel {
         ui: Rc::downgrade(ui),
+        begin,
         toggle: toggle.clone(),
         filter,
         content: annotations.content.clone(),

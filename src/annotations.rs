@@ -226,6 +226,19 @@ fn quote(text: &str) -> String {
         .join(" ")
 }
 
+/// What a comment written with nothing selected is about: the paragraph of the caret, and its words.
+/// A word alone, which is what the engine takes, says little of what the comment is about.
+pub fn paragraph(session: &Session) -> Option<(Pos, Pos, String)> {
+    let at = &session.sel.focus;
+    if !session.sel.is_collapsed() || at.story != StoryRef::Body {
+        return None;
+    }
+    let text = &session.doc.para_at(at)?.text;
+    let said = quote(text);
+    let [start, end] = [0, text.len()].map(|off| Pos { off, ..at.clone() });
+    (!said.is_empty()).then_some((start, end, said))
+}
+
 /// A thread in the order it is read: the comment and every reply below it.
 pub fn thread(list: &[Comment], root: u32) -> Vec<Comment> {
     let mut seen = std::collections::HashSet::new();

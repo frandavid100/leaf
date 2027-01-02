@@ -282,6 +282,14 @@ pub(super) fn install_keyboard_input(
                         compose_comment(&ui);
                         return glib::Propagation::Stop;
                     }
+                    if control
+                        && modifiers.contains(gdk::ModifierType::ALT_MASK)
+                        && matches!(key, gdk::Key::a | gdk::Key::A)
+                        && assistant::available(&ui)
+                    {
+                        assistant::ask(&ui);
+                        return glib::Propagation::Stop;
+                    }
                     if key == gdk::Key::Escape
                         && ui
                             .current

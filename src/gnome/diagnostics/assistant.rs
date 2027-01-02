@@ -115,6 +115,12 @@ fn pond() -> Session {
     selection::set_caret(&mut s, &Pos::body(0, 0), false).unwrap();
     s
 }
+/// The sidebar's own bar is in sight.
+fn button_bar(window: &ApplicationWindow) -> bool {
+    find_widget(window.upcast_ref::<gtk::Widget>(), "sidebar-primary-header")
+        .unwrap()
+        .is_mapped()
+}
 fn select(s: &mut Session, line: usize, words: &str) {
     let text = s.doc.para_at(&Pos::body(line, 0)).unwrap().text.clone();
     let at = text.find(words).unwrap();
@@ -148,17 +154,33 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             ),
         ]);
         assistant::set_account(Some(Account::new(Service::Ollama).base(&base).model("m")));
-        let field = window
-            .content()
-            .and_then(|root| find_widget(&root, "assistant-field"))
-            .unwrap();
-        assert!(field.is_visible());
+        let button = |name: &str| {
+            find_widget(window.upcast_ref::<gtk::Widget>(), name)
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+        };
+        let bar = || button_bar(&window);
+        assert!(button("review-ask").is_mapped() && button("review-comment").is_mapped());
+        show("buttons").await;
         {
             let mut current = ui.current.borrow_mut();
             select(&mut current.as_mut().unwrap().session, 1, old);
         }
         refresh_selection(&ui);
-        show("field").await;
+        // A comment and a question begin the same way, each with its page.
+        button("review-comment").emit_clicked();
+        until("the new comment", || {
+            list.visible_child_name().as_deref() == Some("comment")
+        })
+        .await;
+        assert!(!button("review-ask").is_mapped() && !bar());
+        show("new-comment").await;
+        ui.review.borrow().as_ref().unwrap().show(None);
+        until("the list", || button("review-ask").is_mapped() && bar()).await;
+        button("review-ask").emit_clicked();
+        let field = find_widget(&list, "assistant-start").unwrap();
+        until("the page", || field.is_mapped() && !bar()).await;
+        show("new-question").await;
         let write = |root: &gtk::Widget, said: &str| {
             fn view(w: &gtk::Widget) -> Option<gtk::TextView> {
                 w.downcast_ref().cloned().or_else(|| {
@@ -189,7 +211,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
         };
         write(&field, "Hazlo más cercano y di que es a las diez");
         assert_eq!(list.visible_child_name().as_deref(), Some("assistant"));
-        assert!(!field.is_visible());
+        assert!(!field.is_mapped());
         until("the change", || !changes().is_empty()).await;
         let sent = asked.recv().unwrap();
         assert!(sent.contains(old) && sent.contains("[1] El estanque"));
@@ -254,7 +276,7 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             find_widget(&list, "assistant-talk-1").is_some_and(|w| w.is_mapped())
         })
         .await;
-        assert!(field.is_visible());
+        assert!(button("review-ask").is_mapped() && bar());
         show("list").await;
         let card = find_widget(&ui.navigation_pages, "comment-go-0").and_downcast::<gtk::Button>();
         card.unwrap().emit_clicked();
@@ -272,6 +294,23 @@ pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Appl
             selection::set_caret(s, &Pos::body(0, 0), false).unwrap();
         }
         refresh_selection(&ui);
+        // Nothing selected: a comment is about its paragraph and a question, about the document.
+        compose_comment(&ui);
+        until("the paragraph", || {
+            fn any(w: &gtk::Widget, text: &str) -> bool {
+                w.is_mapped()
+                    && w.downcast_ref::<gtk::Label>()
+                        .is_some_and(|l| l.text().contains(text))
+                    || std::iter::successors(w.first_child(), |c| c.next_sibling())
+                        .any(|c| any(&c, text))
+            }
+            any(list.upcast_ref(), LINES[0])
+        })
+        .await;
+        show("paragraph").await;
+        assistant::ask(&ui);
+        until("the page", || field.is_mapped()).await;
+        show("whole").await;
         write(&field, "¿Qué le falta para llevarla a un colegio?");
         let sent = asked
             .recv_timeout(std::time::Duration::from_secs(5))

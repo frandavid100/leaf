@@ -229,11 +229,21 @@ impl AnnotationPanel {
                     return;
                 };
                 if model::can_comment(session) {
-                    model::comment_place(session).map(|_| Opened::New {
-                        identity,
-                        selection: session.sel.clone(),
-                        page_hint: session.page_hint,
-                        quote: model::selection_quote(session),
+                    model::comment_place(session).map(|_| {
+                        let mut selection = session.sel.clone();
+                        let quote = match model::paragraph(session) {
+                            Some((start, end, quote)) => {
+                                (selection.anchor, selection.focus) = (start, end);
+                                quote
+                            }
+                            None => model::selection_quote(session),
+                        };
+                        Opened::New {
+                            identity,
+                            selection,
+                            page_hint: session.page_hint,
+                            quote,
+                        }
                     })
                 } else {
                     Err(

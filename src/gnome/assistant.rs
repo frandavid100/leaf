@@ -1,5 +1,5 @@
-//! The optional assistant inside Review: a field that starts a conversation about the selection
-//! or the document, a card for each conversation and, when one opens, its bubbles. Without a
+//! The optional assistant inside Review: a button that starts a conversation about the selection
+//! or the document, as a comment does, a card for each conversation and, when one opens, its bubbles. Without a
 //! service chosen in its settings there is no panel: nothing is built, shown or connected.
 use super::*;
 use posy_ui::{
@@ -68,15 +68,37 @@ fn apply(ui: &Rc<Ui>) {
             for talk in panel.talks.borrow().iter() {
                 talk.conversation.set_account(account.clone());
             }
-            panel.sync_hint();
         }
         (Some(_), None) => {
             let panel = AssistantPanel::new(ui);
-            ui.assistant.replace(panel);
+            ui.assistant.replace(Some(panel));
         }
         (None, _) => close(ui),
     }
+    sync_button(ui);
     refresh_review(ui);
+}
+
+/// «Ask» is beside «Comment» when there is somebody to ask.
+pub(super) fn sync_button(ui: &Ui) {
+    if let Some(review) = ui.review.borrow().as_ref() {
+        review.begin.set_can_ask(available(ui));
+    }
+}
+/// There is a service chosen in the settings.
+pub(super) fn chosen() -> bool {
+    ACCOUNT.with_borrow(Option::is_some)
+}
+pub(super) fn available(ui: &Ui) -> bool {
+    ui.assistant.borrow().is_some()
+}
+
+/// Begin a conversation about the selection or, without one, the document.
+pub(super) fn ask(ui: &Rc<Ui>) {
+    let panel = ui.assistant.borrow().clone();
+    if let Some(panel) = panel {
+        panel.ask();
+    }
 }
 
 /// Take the assistant out of a tab, with its conversations.
@@ -87,9 +109,6 @@ pub(super) fn close(ui: &Rc<Ui>) {
     panel.back();
     panel.talks.borrow_mut().clear();
     ui.navigation_pages.remove(&panel.page);
-    if let Some(bars) = panel.bars.upgrade() {
-        bars.remove(&panel.field.root);
-    }
 }
 
 /// The document changed, or the tab shows another one.
@@ -112,11 +131,6 @@ pub(super) fn keep(ui: &Ui) {
         panel.keep();
     }
 }
-pub(super) fn selection_changed(ui: &Ui) {
-    if let Some(panel) = ui.assistant.borrow().as_ref() {
-        panel.sync_hint();
-    }
-}
 
 fn refresh_review(ui: &Ui) {
     if let Some(review) = ui.review.borrow().as_ref() {
@@ -126,8 +140,11 @@ fn refresh_review(ui: &Ui) {
 
 pub(super) struct AssistantPanel {
     ui: std::rc::Weak<Ui>,
-    bars: glib::WeakRef<ToolbarView>,
+    /// The page where a conversation begins: what it is about and a field.
+    start: gtk::Box,
+    head: Header,
     field: Composer,
+    asking: RefCell<Option<Passage>>,
     page: adw::Bin,
     talks: RefCell<Vec<Rc<Talk>>>,
     open: RefCell<Option<Rc<Talk>>>,
@@ -164,16 +181,14 @@ struct About {
 }
 
 impl AssistantPanel {
-    fn new(ui: &Rc<Ui>) -> Option<Rc<Self>> {
-        let bars = ui
-            .navigation_pages
-            .ancestor(ToolbarView::static_type())
-            .and_downcast::<ToolbarView>()?;
+    fn new(ui: &Rc<Ui>) -> Rc<Self> {
         let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Self>| {
             let weak = weak.clone();
             Self {
                 ui: Rc::downgrade(ui),
-                bars: bars.downgrade(),
+                start: gtk::Box::new(gtk::Orientation::Vertical, 0),
+                head: Header::new(),
+                asking: RefCell::default(),
                 field: Composer::new(move |said| {
                     if let Some(panel) = weak.upgrade() {
                         panel.begin(&said);
@@ -188,54 +203,71 @@ impl AssistantPanel {
                 pending: Debounce::default(),
             }
         });
-        panel.field.root.set_widget_name("assistant-field");
-        bars.add_bottom_bar(&panel.field.root);
+        panel.start.set_widget_name("assistant-start");
+        panel.head.set_goes(false);
+        panel.head.more.set_visible(false);
+        let weak = Rc::downgrade(&panel);
+        panel.head.back.connect_clicked(move |_| {
+            if let Some(panel) = weak.upgrade() {
+                panel.leave();
+            }
+        });
+        panel
+            .field
+            .set_hint(wordcraft_gnome::t!("Ask or Request Changes"));
+        panel.start.append(&panel.head.root);
+        let space = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        space.set_vexpand(true);
+        panel.start.append(&space);
+        panel.start.append(&panel.field.root);
         ui.navigation_pages
             .add_named(&panel.page, Some("assistant"));
-        let weak = Rc::downgrade(&panel);
-        ui.navigation_pages
-            .connect_visible_child_notify(move |pages| {
-                if let Some(panel) = weak.upgrade() {
-                    panel.sync_field(pages);
-                }
-            });
-        panel.sync_field(&ui.navigation_pages);
         let keys = gtk::EventControllerKey::new();
         let weak = Rc::downgrade(&panel);
         keys.connect_key_pressed(move |_, key, _, _| match weak.upgrade() {
             Some(panel) if key == gdk::Key::Escape => {
-                panel.back();
-                panel.field.focus();
+                panel.leave();
                 glib::Propagation::Stop
             }
             _ => glib::Propagation::Proceed,
         });
         panel.page.add_controller(keys);
         panel.document.set(document_identity(ui).map(|id| id.0));
-        panel.sync_hint();
         panel.recall();
-        Some(panel)
+        panel
     }
 
-    fn sync_field(&self, pages: &gtk::Stack) {
-        self.field
-            .root
-            .set_visible(pages.visible_child_name().as_deref() == Some("review"));
-    }
-
-    fn sync_hint(&self) {
-        let Some(ui) = self.ui.upgrade() else { return };
-        let Ok(current) = ui.current.try_borrow() else {
+    /// The passage is a lease, as in a new comment: moving the caret does not change it.
+    fn ask(self: &Rc<Self>) {
+        let Some(ui) = self.ui.upgrade().filter(|ui| !ui.closed.get()) else {
             return;
         };
-        let some = current
-            .as_ref()
-            .is_some_and(|d| !d.session.sel.is_collapsed());
-        self.field.set_hint(if some {
-            wordcraft_gnome::t!("Ask About the Selection")
-        } else {
-            wordcraft_gnome::t!("Ask About the Document")
-        });
+        let here = ui.navigation_pages.visible_child() == Some(self.page.clone().upcast());
+        if self.asking.borrow().is_none() || !here {
+            let Some((passage, place)) =
+                ui.current
+                    .borrow_mut()
+                    .as_mut()
+                    .map(|d| match model::selection(&d.session) {
+                        Some(passage) => {
+                            let place = page_name(&mut d.session, &passage.start());
+                            (passage, place)
+                        }
+                        None => (model::document(&d.session), String::new()),
+                    })
+            else {
+                return;
+            };
+            self.head.set(&name(&passage), &place);
+            self.open.take();
+            self.asking.replace(Some(passage));
+            self.page.set_child(Some(&self.start));
+        }
+        if let Some(review) = ui.review.borrow().as_ref() {
+            review.show(None);
+        }
+        ui.navigation_pages.set_visible_child_name("assistant");
+        self.field.focus();
     }
 
     fn begin(self: &Rc<Self>, said: &str) {
@@ -243,11 +275,7 @@ impl AssistantPanel {
         else {
             return;
         };
-        let Some(passage) =
-            ui.current.borrow().as_ref().map(|d| {
-                model::selection(&d.session).unwrap_or_else(|| model::document(&d.session))
-            })
-        else {
+        let Some(passage) = self.asking.take() else {
             return;
         };
         let talk = self.add(&ui, said, About::new(&ui, passage), account);
@@ -349,7 +377,8 @@ impl AssistantPanel {
 
     fn back(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        if self.open.take().is_some() {
+        let asking = self.asking.take().is_some();
+        if self.open.take().is_some() || asking {
             if ui.navigation_pages.visible_child() == Some(self.page.clone().upcast()) {
                 ui.navigation_pages.set_visible_child_name("review");
             }
@@ -358,11 +387,23 @@ impl AssistantPanel {
         refresh_review(&ui);
     }
 
+    /// Back to the list, and the keyboard with it.
+    fn leave(&self) {
+        self.back();
+        self.focus_button();
+    }
+    fn focus_button(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        if let Some(review) = ui.review.borrow().as_ref() {
+            review.begin.ask.grab_focus();
+        }
+    }
+
     fn delete(&self, number: usize) {
         self.back();
         self.talks.borrow_mut().retain(|t| t.number != number);
         self.keep();
-        self.field.focus();
+        self.focus_button();
     }
 
     /// The cards for Review's list, with the place of each one.
@@ -442,6 +483,15 @@ impl AssistantPanel {
     }
 }
 
+/// What a conversation is about, as its bar says it.
+fn name(passage: &Passage) -> String {
+    let title = passage.title();
+    if title.is_empty() {
+        return wordcraft_gnome::t!("Document").to_string();
+    }
+    wordcraft_gnome::i18n::interpolate(wordcraft_gnome::t!("“{text}”"), &[("text", title)])
+}
+
 impl Talk {
     fn new(
         panel: &Rc<AssistantPanel>,
@@ -451,12 +501,7 @@ impl Talk {
         about: Rc<About>,
         account: Account,
     ) -> Rc<Self> {
-        let title = about.passage.title();
-        let name = if title.is_empty() {
-            wordcraft_gnome::t!("Document").to_string()
-        } else {
-            wordcraft_gnome::i18n::interpolate(wordcraft_gnome::t!("“{text}”"), &[("text", title)])
-        };
+        let name = name(&about.passage);
         let chat = Rc::new(Assistant::new(&[]));
         chat.set_hint(wordcraft_gnome::t!("Ask or Request Changes"));
         let conversation = Conversation::new(&chat, account, Reader(about.clone()));
@@ -466,8 +511,7 @@ impl Talk {
         let weak = Rc::downgrade(panel);
         head.back.connect_clicked(move |_| {
             if let Some(panel) = weak.upgrade() {
-                panel.back();
-                panel.field.focus();
+                panel.leave();
             }
         });
         head.go.set_widget_name("assistant-go");

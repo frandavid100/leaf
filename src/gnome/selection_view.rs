@@ -69,7 +69,6 @@ pub(super) fn refresh_selection(ui: &Rc<Ui>) {
     if let Some(panel) = ui.annotations.borrow().as_ref() {
         panel.sync_caret();
     }
-    assistant::selection_changed(ui);
     refresh_overlay_layers(ui);
     ui.document_box.sync_soon(ui);
     forms::sync(ui);

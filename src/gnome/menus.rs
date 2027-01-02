@@ -835,7 +835,7 @@ pub(super) fn show_editor_help(parent: &ApplicationWindow) {
     w.present(Some(parent));
 }
 pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
-    let groups = [
+    let mut groups = [
         (
             wordcraft_gnome::t!("Documents"),
             vec![
@@ -956,5 +956,12 @@ pub(super) fn show_keyboard_shortcuts(parent: &ApplicationWindow) {
             ],
         ),
     ];
+    if assistant::chosen()
+        && let Some((_, insert)) = groups
+            .iter_mut()
+            .find(|(_, keys)| keys.iter().any(|(_, key)| *key == "<Control><Alt>m"))
+    {
+        insert.push((wordcraft_gnome::t!("Ask the Assistant"), "<Control><Alt>a"));
+    }
     about::present_shortcuts(parent, &groups);
 }

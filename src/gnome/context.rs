@@ -241,6 +241,7 @@ pub(super) fn context_item(
     let accel = match name {
         "link" => Some("<Control>k"),
         "comment" => Some("<Control><Alt>m"),
+        "ask-assistant" => Some("<Control><Alt>a"),
         "cut" => Some("<Control>x"),
         "copy" => Some("<Control>c"),
         "paste" => Some("<Control>v"),
@@ -436,6 +437,18 @@ pub(super) fn show_document_context(
                 .is_some_and(|d| wordcraft_gnome::annotations::can_comment(&d.session)),
             compose_comment,
         );
+        if assistant::available(ui) {
+            context_item(
+                &specific,
+                &group,
+                &pop,
+                ui,
+                wordcraft_gnome::t!("Ask the Assistant…"),
+                "ask-assistant",
+                true,
+                assistant::ask,
+            );
+        }
     }
     let formats = gio::Menu::new();
     match kind {
