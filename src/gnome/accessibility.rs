@@ -17,7 +17,9 @@ pub(super) fn announce(widget: &impl IsA<gtk::Accessible>, news: &str) {
             widget.as_ref().to_glib_none().0,
         ))
     };
-    if context.is_some_and(|c| c.type_().name() == "GtkAtSpiContext") {
+    // AccessKit is for Windows and macOS: packaging/gtk-accesskit.patch makes it announce.
+    let readers = ["GtkAtSpiContext", "GtkAccessKitContext"];
+    if context.is_some_and(|c| readers.contains(&c.type_().name())) {
         widget.announce(news, gtk::AccessibleAnnouncementPriority::Medium);
     }
 }

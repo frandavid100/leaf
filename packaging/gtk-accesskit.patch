@@ -1,0 +1,1497 @@
+--- a/gtk/a11y/gtkaccesskitcontext.c
++++ b/gtk/a11y/gtkaccesskitcontext.c
+@@ -23,6 +23,7 @@
+ #include "gtkaccesskitcontextprivate.h"
+ 
+ #include "gtkaccessibleprivate.h"
++#include "gtkaccessibletextprivate.h"
+ #include "gtkaccesskitrootprivate.h"
+ 
+ #include "gtkactionmuxerprivate.h"
+@@ -80,16 +81,42 @@
+   GtkAccessKitTextLayout single_text_layout;
+   GHashTable *text_view_lines;
+   GHashTable *text_view_lines_by_id;
++
++  /* Contents of an accessible that implements GtkAccessibleText and is not
++     one of GTK's own text widgets, and the bounds of the paragraph split into
++     lines, which is the one with the caret. */
++  char *text;
++  PangoLogAttr *text_attrs;
++  guint text_length;
++  guint text_lines_start;
++  guint text_lines_end;
++
++  /* Last announcement, on the context of the root */
++  char *announcement;
++  guint32 announcement_container;
++  guint32 n_announcements;
++  GtkAccessibleAnnouncementPriority announcement_priority;
+ };
+ 
+ G_DEFINE_TYPE (GtkAccessKitContext, gtk_accesskit_context, GTK_TYPE_AT_CONTEXT)
+ 
+ static void
++clear_accessible_text (GtkAccessKitContext *self)
++{
++  g_clear_pointer (&self->text, g_free);
++  g_clear_pointer (&self->text_attrs, g_free);
++}
++
++static GtkAccessible *get_tree_parent (GtkAccessible *accessible, graphene_point_t *offset);
++
++static void
+ gtk_accesskit_context_finalize (GObject *gobject)
+ {
+   GtkAccessKitContext *self = GTK_ACCESSKIT_CONTEXT (gobject);
+ 
+   g_clear_object (&self->root);
++  clear_accessible_text (self);
++  g_clear_pointer (&self->announcement, g_free);
+   g_clear_pointer (&self->single_text_layout.children, g_array_unref);
+   g_clear_pointer (&self->text_view_lines, g_hash_table_destroy);
+   g_clear_pointer (&self->text_view_lines_by_id, g_hash_table_destroy);
+@@ -132,6 +159,9 @@
+   gtk_accesskit_root_remove_context (self->root, self->id);
+ 
+   g_clear_object (&self->root);
++  clear_accessible_text (self);
++  g_clear_pointer (&self->announcement, g_free);
++  self->announcement_container = 0;
+   self->single_text_layout.id = 0;
+   g_clear_pointer (&self->single_text_layout.children, g_array_unref);
+   g_clear_pointer (&self->text_view_lines, g_hash_table_destroy);
+@@ -251,6 +281,20 @@
+   GtkAccessKitContext *self = GTK_ACCESSKIT_CONTEXT (ctx);
+ 
+   queue_update (self, FALSE);
++
++  if (self->root && GTK_IS_ACCESSIBLE_TEXT (gtk_at_context_get_accessible (ctx)))
++    {
++      GtkAccessible *parent = child ? get_tree_parent (child, NULL) : NULL;
++
++      if (parent)
++        {
++          GtkATContext *parent_ctx = gtk_accessible_get_at_context (parent);
++
++          queue_update (GTK_ACCESSKIT_CONTEXT (parent_ctx), FALSE);
++          g_object_unref (parent_ctx);
++          g_object_unref (parent);
++        }
++    }
+ }
+ 
+ static void
+@@ -258,7 +302,33 @@
+                                 const char                        *message,
+                                 GtkAccessibleAnnouncementPriority  priority)
+ {
+-  /* TODO */
++  GtkAccessible *accessible = gtk_at_context_get_accessible (context);
++  GtkRoot *root;
++  GtkATContext *root_ctx;
++
++  if (!GTK_IS_WIDGET (accessible))
++    return;
++
++  root = gtk_widget_get_root (GTK_WIDGET (accessible));
++  if (!root)
++    return;
++
++  root_ctx = gtk_accessible_get_at_context (GTK_ACCESSIBLE (root));
++  if (!root_ctx)
++    return;
++
++  if (gtk_at_context_is_realized (root_ctx))
++    {
++      GtkAccessKitContext *self = GTK_ACCESSKIT_CONTEXT (root_ctx);
++
++      g_free (self->announcement);
++      self->announcement = g_strdup (message);
++      self->announcement_priority = priority;
++      self->n_announcements++;
++      queue_update (self, FALSE);
++    }
++
++  g_object_unref (root_ctx);
+ }
+ 
+ static void
+@@ -288,6 +358,7 @@
+   GtkAccessible *accessible = gtk_at_context_get_accessible (ctx);
+ 
+   g_clear_pointer (&self->single_text_layout.children, g_array_unref);
++  clear_accessible_text (self);
+ 
+   if (GTK_IS_TEXT_VIEW (accessible) && self->text_view_lines)
+     {
+@@ -688,6 +759,144 @@
+   return self->id;
+ }
+ 
++/* Widgets outside GTK that implement GtkAccessibleText */
++static gboolean
++has_own_text (GtkAccessible *accessible)
++{
++  return GTK_IS_ACCESSIBLE_TEXT (accessible) &&
++         !GTK_IS_TEXT (accessible) &&
++         !GTK_IS_TEXT_VIEW (accessible) &&
++         !GTK_IS_LABEL (accessible) &&
++         !GTK_IS_INSCRIPTION (accessible) &&
++         !GTK_IS_EDITABLE (accessible);
++}
++
++/* Whether the widget is an editable, or is inside one without being part of
++ * what its text opens, such as its menu. */
++static gboolean
++is_in_editable (GtkAccessible *accessible)
++{
++  GtkAccessible *ancestor = g_object_ref (accessible);
++  gboolean result = FALSE;
++
++  while (ancestor && !GTK_IS_ACCESSIBLE_TEXT (ancestor))
++    {
++      GtkAccessible *parent;
++
++      if (GTK_IS_EDITABLE (ancestor))
++        {
++          result = TRUE;
++          break;
++        }
++
++      parent = gtk_accessible_get_accessible_parent (ancestor);
++      g_object_unref (ancestor);
++      ancestor = parent;
++    }
++
++  g_clear_object (&ancestor);
++
++  return result;
++}
++
++/* For AccessKit, the text of a node is that of everything inside it, and an
++ * empty line followed by more text sends it into an endless loop. So what is
++ * inside a widget with text, such as its menus or its placeholder, goes next
++ * to it, or to the editable it belongs to.
++ *
++ * Returns the parent in that tree, adding to the offset the position of the
++ * ones left out. */
++static GtkAccessible *
++get_tree_parent (GtkAccessible *accessible, graphene_point_t *offset)
++{
++  GtkAccessible *parent = gtk_accessible_get_accessible_parent (accessible);
++
++  if (!parent || !GTK_IS_ACCESSIBLE_TEXT (parent))
++    return parent;
++
++  while (parent && (GTK_IS_ACCESSIBLE_TEXT (parent) || is_in_editable (parent)))
++    {
++      GtkAccessible *next = gtk_accessible_get_accessible_parent (parent);
++      int x, y, width, height;
++
++      if (offset && gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
++        {
++          offset->x += x;
++          offset->y += y;
++        }
++
++      g_object_unref (parent);
++      parent = next;
++    }
++
++  return parent;
++}
++
++guint32
++gtk_accesskit_context_get_parent_id (GtkAccessKitContext *self)
++{
++  GtkAccessible *accessible = gtk_at_context_get_accessible (GTK_AT_CONTEXT (self));
++  GtkAccessible *parent = get_tree_parent (accessible, NULL);
++  guint32 id = 0;
++
++  if (parent)
++    {
++      GtkATContext *parent_ctx = gtk_accessible_get_at_context (parent);
++
++      if (gtk_at_context_is_realized (parent_ctx))
++        id = GTK_ACCESSKIT_CONTEXT (parent_ctx)->id;
++      g_object_unref (parent_ctx);
++      g_object_unref (parent);
++    }
++
++  return id;
++}
++
++static void push_text_children (GtkAccessible *accessible, accesskit_node *node);
++
++static void
++push_children (GtkAccessible  *accessible,
++               accesskit_node *node,
++               gboolean        with_text_children)
++{
++  GtkAccessible *child = gtk_accessible_get_first_accessible_child (accessible);
++
++  while (child)
++    {
++      GtkATContext *child_ctx = gtk_accessible_get_at_context (child);
++      GtkAccessible *next = gtk_accessible_get_next_accessible_sibling (child);
++
++      gtk_at_context_realize (child_ctx);
++      accesskit_node_push_child (node, GTK_ACCESSKIT_CONTEXT (child_ctx)->id);
++      if (with_text_children)
++        push_text_children (child, node);
++      g_object_unref (child_ctx);
++      g_object_unref (child);
++      child = next;
++    }
++}
++
++/* What get_tree_parent() takes out of this widget */
++static void
++push_text_children (GtkAccessible *accessible, accesskit_node *node)
++{
++  if (GTK_IS_ACCESSIBLE_TEXT (accessible))
++    push_children (accessible, node, TRUE);
++  else if (is_in_editable (accessible))
++    {
++      GtkAccessible *child = gtk_accessible_get_first_accessible_child (accessible);
++
++      while (child)
++        {
++          GtkAccessible *next = gtk_accessible_get_next_accessible_sibling (child);
++
++          push_text_children (child, node);
++          g_object_unref (child);
++          child = next;
++        }
++    }
++}
++
+ static void
+ set_bounds (GtkAccessible *accessible, accesskit_node *node)
+ {
+@@ -712,8 +921,12 @@
+         }
+       else
+         {
+-          p.x = x;
+-          p.y = y;
++          graphene_point_t offset = GRAPHENE_POINT_INIT (x, y);
++          GtkAccessible *parent = get_tree_parent (accessible, &offset);
++
++          g_clear_object (&parent);
++          p.x = offset.x;
++          p.y = offset.y;
+           transform = accesskit_affine_translate (p);
+         }
+ 
+@@ -927,6 +1140,27 @@
+   return FALSE;
+ }
+ 
++/* Related widgets may be out of the window, for now or for good */
++static gboolean
++is_rooted (GtkAccessible *accessible)
++{
++  GtkAccessible *ancestor = g_object_ref (accessible);
++
++  while (ancestor && !GTK_IS_ROOT (ancestor))
++    {
++      GtkAccessible *parent = gtk_accessible_get_accessible_parent (ancestor);
++
++      g_object_unref (ancestor);
++      ancestor = parent;
++    }
++
++  if (!ancestor)
++    return FALSE;
++
++  g_object_unref (ancestor);
++  return TRUE;
++}
++
+ typedef void (*AccessKitNodeIdSetter) (accesskit_node *, accesskit_node_id);
+ 
+ static gboolean
+@@ -943,15 +1177,18 @@
+       value = gtk_at_context_get_accessible_relation (ctx, relation);
+       target = gtk_reference_accessible_value_get (value);
+ 
+-      if (target)
++      if (target && is_rooted (target))
+         {
+           GtkATContext *target_ctx = gtk_accessible_get_at_context (target);
++          gboolean same_root;
+ 
+           gtk_at_context_realize (target_ctx);
+-          setter (node, GTK_ACCESSKIT_CONTEXT (target_ctx)->id);
++          same_root = GTK_ACCESSKIT_CONTEXT (target_ctx)->root == GTK_ACCESSKIT_CONTEXT (ctx)->root;
++          if (same_root)
++            setter (node, GTK_ACCESSKIT_CONTEXT (target_ctx)->id);
+           g_object_unref (target_ctx);
+ 
+-          return TRUE;
++          return same_root;
+         }
+     }
+ 
+@@ -970,19 +1207,25 @@
+     {
+       GtkAccessibleValue *value;
+       GList *l;
+-      gboolean has_target;
++      gboolean has_target = FALSE;
+ 
+       value = gtk_at_context_get_accessible_relation (ctx, relation);
+       l = gtk_reference_list_accessible_value_get (value);
+-      has_target = (l != NULL);
+ 
+       for (; l; l = l->next)
+         {
+-          GtkATContext *target_ctx =
+-            gtk_accessible_get_at_context (GTK_ACCESSIBLE (l->data));
++          GtkATContext *target_ctx;
++
++          if (!is_rooted (GTK_ACCESSIBLE (l->data)))
++            continue;
+ 
++          target_ctx = gtk_accessible_get_at_context (GTK_ACCESSIBLE (l->data));
+           gtk_at_context_realize (target_ctx);
+-          pusher (node, GTK_ACCESSKIT_CONTEXT (target_ctx)->id);
++          if (GTK_ACCESSKIT_CONTEXT (target_ctx)->root == GTK_ACCESSKIT_CONTEXT (ctx)->root)
++            {
++              pusher (node, GTK_ACCESSKIT_CONTEXT (target_ctx)->id);
++              has_target = TRUE;
++            }
+           g_object_unref (target_ctx);
+         }
+ 
+@@ -1016,12 +1259,12 @@
+ 
+ static void
+ add_run_node (GtkAccessKitTextLayout *layout,
+-              accesskit_tree_update  *update,
++              GtkAccessKitRoot  *root,
+               gint                    start_index,
+               accesskit_node         *node)
+ {
+   accesskit_node_id id = run_node_id (layout, start_index);
+-  accesskit_tree_update_push_node (update, id, node);
++  gtk_accesskit_root_push_node (root, id, node);
+   g_array_append_val (layout->children, id);
+ }
+ 
+@@ -1048,7 +1291,7 @@
+ 
+ static void
+ add_text_layout_inner (GtkAccessKitTextLayout *layout,
+-                       accesskit_tree_update  *update,
++                       GtkAccessKitRoot  *root,
+                        PangoLayout            *pango_layout,
+                        const char             *end_delimiter,
+                        double                  offset_x,
+@@ -1255,7 +1498,7 @@
+                       accesskit_node_set_next_on_line (node, id);
+                     }
+ 
+-                  add_run_node (layout, update, run_start_usv_offset, node);
++                  add_run_node (layout, root, run_start_usv_offset, node);
+                   prev_run_usv_offset = run_start_usv_offset;
+                   g_free (node_text);
+                   g_free (log_widths);
+@@ -1310,7 +1553,7 @@
+               accesskit_node_set_character_positions (node, char_count, &coord);
+               accesskit_node_set_character_widths (node, char_count, &coord);
+ 
+-              add_run_node (layout, update, usv_offset, node);
++              add_run_node (layout, root, usv_offset, node);
+               byte_offset += char_len;
+               usv_offset += g_utf8_strlen (line_text, char_len);
+               g_free (line_text);
+@@ -1330,7 +1573,7 @@
+ 
+ static void
+ add_text_layout (GtkAccessKitTextLayout *layout,
+-                 accesskit_tree_update  *update,
++                 GtkAccessKitRoot  *root,
+                  accesskit_node         *parent_node,
+                  PangoLayout            *pango_layout,
+                  const char             *end_delimiter,
+@@ -1359,7 +1602,7 @@
+         {
+           layout->children =
+             g_array_new (FALSE, FALSE, sizeof (accesskit_node_id));
+-          add_text_layout_inner (layout, update, pango_layout, end_delimiter,
++          add_text_layout_inner (layout, root, pango_layout, end_delimiter,
+                                  inner_offset_x, inner_offset_y);
+         }
+ 
+@@ -1368,7 +1611,7 @@
+                                    (accesskit_node_id *)
+                                    layout->children->data);
+ 
+-      accesskit_tree_update_push_node (update, layout->id, container_node);
++      gtk_accesskit_root_push_node (root, layout->id, container_node);
+     }
+ 
+   accesskit_node_push_child (parent_node, layout->id);
+@@ -1376,7 +1619,7 @@
+ 
+ static void
+ add_single_text_layout (GtkAccessKitContext   *self,
+-                        accesskit_tree_update *update,
++                        GtkAccessKitRoot *root,
+                         accesskit_node        *parent_node,
+                         PangoLayout           *pango_layout,
+                         double                 offset_x,
+@@ -1385,7 +1628,7 @@
+   if (!self->single_text_layout.id)
+     self->single_text_layout.id = gtk_accesskit_root_new_id (self->root);
+ 
+-  add_text_layout (&self->single_text_layout, update, parent_node,
++  add_text_layout (&self->single_text_layout, root, parent_node,
+                    pango_layout, NULL, offset_x, offset_y, 0.0, 0.0);
+ }
+ 
+@@ -1442,6 +1685,208 @@
+ }
+ 
+ static void
++add_accessible_text_run (GtkAccessKitContext   *self,
++                         GtkAccessKitRoot *root,
++                         const char            *text,
++                         guint                  start,
++                         guint                  end,
++                         gboolean               with_bounds)
++{
++  GtkAccessibleText *accessible =
++    GTK_ACCESSIBLE_TEXT (gtk_at_context_get_accessible (GTK_AT_CONTEXT (self)));
++  accesskit_node *node = accesskit_node_new (ACCESSKIT_ROLE_TEXT_RUN);
++  GArray *char_lengths = g_array_new (FALSE, FALSE, sizeof (uint8_t));
++  GArray *word_lengths = g_array_new (FALSE, FALSE, sizeof (uint8_t));
++  const char *current = text;
++  guint i = start;
++  guint word_len = 0;
++  char *value;
++  graphene_rect_t extents;
++
++  while (i < end)
++    {
++      const char *char_start = current;
++      uint8_t char_len;
++
++      if (word_len > 0 &&
++          (self->text_attrs[i].is_word_start || word_len == G_MAXUINT8))
++        {
++          uint8_t len = word_len;
++
++          g_array_append_val (word_lengths, len);
++          word_len = 0;
++        }
++
++      do
++        {
++          current = g_utf8_next_char (current);
++          i++;
++        }
++      while (i < end && !self->text_attrs[i].is_cursor_position &&
++             current - char_start < G_MAXUINT8 - 6);
++
++      char_len = current - char_start;
++      g_array_append_val (char_lengths, char_len);
++      word_len++;
++    }
++
++  if (word_len > 0)
++    {
++      uint8_t len = word_len;
++
++      g_array_append_val (word_lengths, len);
++    }
++
++  value = g_strndup (text, current - text);
++  accesskit_node_set_value (node, value);
++  g_free (value);
++  accesskit_node_set_text_direction (node, ACCESSKIT_TEXT_DIRECTION_LEFT_TO_RIGHT);
++  accesskit_node_set_character_lengths (node, char_lengths->len,
++                                        (uint8_t *) char_lengths->data);
++  accesskit_node_set_word_lengths (node, word_lengths->len,
++                                   (uint8_t *) word_lengths->data);
++  g_array_unref (char_lengths);
++  g_array_unref (word_lengths);
++
++  if (with_bounds && end > start &&
++      gtk_accessible_text_get_extents (accessible, start, end, &extents))
++    {
++      accesskit_rect rect = {
++        extents.origin.x, extents.origin.y,
++        extents.origin.x + extents.size.width,
++        extents.origin.y + extents.size.height
++      };
++
++      accesskit_node_set_bounds (node, rect);
++    }
++
++  add_run_node (&self->single_text_layout, root, start, node);
++}
++
++/* A run for each paragraph, except in the one with the caret, which has a run
++ * for each line on the screen: asking for the lines of a whole document can
++ * take long. */
++static void
++add_accessible_text (GtkAccessKitContext   *self,
++                     GtkAccessKitRoot *root,
++                     accesskit_node        *parent_node,
++                     GtkAccessibleText     *accessible)
++{
++  GtkAccessKitTextLayout *layout = &self->single_text_layout;
++  guint caret;
++
++  if (!layout->id)
++    layout->id = gtk_accesskit_root_new_id (self->root);
++
++  if (!self->text)
++    {
++      GBytes *bytes = gtk_accessible_text_get_contents (accessible, 0, G_MAXUINT);
++      const char *data = bytes ? g_bytes_get_data (bytes, NULL) : NULL;
++
++      self->text = g_utf8_make_valid (data ? data : "", -1);
++      self->text_length = g_utf8_strlen (self->text, -1);
++      self->text_attrs = g_new0 (PangoLogAttr, self->text_length + 1);
++      pango_get_log_attrs (self->text, -1, -1, pango_language_get_default (),
++                           self->text_attrs, self->text_length + 1);
++      g_clear_pointer (&bytes, g_bytes_unref);
++      g_clear_pointer (&layout->children, g_array_unref);
++    }
++
++  caret = MIN (gtk_accessible_text_get_caret_position (accessible), self->text_length);
++
++  if (layout->children &&
++      (caret < self->text_lines_start || caret > self->text_lines_end))
++    g_clear_pointer (&layout->children, g_array_unref);
++
++  if (!layout->children)
++    {
++      accesskit_node *container =
++        accesskit_node_new (ACCESSKIT_ROLE_GENERIC_CONTAINER);
++      const char *text = self->text;
++      guint start = 0;
++      gboolean done = FALSE;
++
++      layout->children = g_array_new (FALSE, FALSE, sizeof (accesskit_node_id));
++
++      while (!done)
++        {
++          const char *newline = strchr (text, '\n');
++          const char *next = newline ? newline + 1 : text + strlen (text);
++          guint end = start + g_utf8_strlen (text, next - text);
++
++          if (caret >= start && (caret < end || !newline))
++            {
++              guint line = start;
++
++              self->text_lines_start = start;
++              self->text_lines_end = newline ? end - 1 : end;
++
++              do
++                {
++                  guint line_start, line_end = end;
++                  GBytes *bytes = NULL;
++
++                  if (line < end)
++                    bytes = gtk_accessible_text_get_contents_at (accessible, line,
++                                                                 GTK_ACCESSIBLE_TEXT_GRANULARITY_LINE,
++                                                                 &line_start, &line_end);
++                  if (!bytes || line_end <= line || line_end > end ||
++                      (newline && line_end == end - 1))
++                    line_end = end;
++                  g_clear_pointer (&bytes, g_bytes_unref);
++
++                  add_accessible_text_run (self, root, text, line, line_end, TRUE);
++                  text = g_utf8_offset_to_pointer (text, line_end - line);
++                  line = line_end;
++                }
++              while (line < end);
++            }
++          else
++            add_accessible_text_run (self, root, text, start, end, FALSE);
++
++          done = !newline;
++          text = next;
++          start = end;
++        }
++
++      accesskit_node_set_children (container, layout->children->len,
++                                   (accesskit_node_id *) layout->children->data);
++      gtk_accesskit_root_push_node (root, layout->id, container);
++    }
++
++  accesskit_node_push_child (parent_node, layout->id);
++}
++
++static void
++accessible_text_position (GtkAccessKitContext     *self,
++                          guint                    offset,
++                          accesskit_text_position *pos)
++{
++  GArray *children = self->single_text_layout.children;
++  guint low = 0, high = children->len - 1;
++  guint i;
++
++  while (low < high)
++    {
++      guint middle = (low + high + 1) / 2;
++
++      if ((g_array_index (children, accesskit_node_id, middle) & 0xffffffff) <= offset)
++        low = middle;
++      else
++        high = middle - 1;
++    }
++
++  pos->node = g_array_index (children, accesskit_node_id, low);
++  pos->character_index = 0;
++
++  for (i = (pos->node & 0xffffffff) + 1; i <= offset; i++)
++    {
++      if (i == self->text_length || self->text_attrs[i].is_cursor_position)
++        pos->character_index++;
++    }
++}
++
++static void
+ text_view_mark_to_text_position (GtkAccessKitContext     *self,
+                                  GtkTextView             *text_view,
+                                  GtkTextMark             *mark,
+@@ -1499,15 +1944,25 @@
+   return TRUE;
+ }
+ 
++/* AccessKit no longer has the nodes of this text, so they can't be reused */
++void
++gtk_accesskit_context_forget_text (GtkAccessKitContext *self)
++{
++  clear_accessible_text (self);
++  g_clear_pointer (&self->single_text_layout.children, g_array_unref);
++  if (self->text_view_lines)
++    g_hash_table_foreach (self->text_view_lines,
++                          invalidate_text_view_line_layout, NULL);
++}
++
+ void
+ gtk_accesskit_context_add_to_update (GtkAccessKitContext   *self,
+-                                     accesskit_tree_update *update)
++                                     GtkAccessKitRoot *root)
+ {
+   GtkATContext *ctx = GTK_AT_CONTEXT (self);
+   accesskit_role role = accesskit_role_for_context (ctx);
+   accesskit_node *node = accesskit_node_new (role);
+   GtkAccessible *accessible = gtk_at_context_get_accessible (ctx);
+-  GtkAccessible *child = gtk_accessible_get_first_accessible_child (accessible);
+ 
+   if (gtk_accessible_get_platform_state (accessible,
+                                          GTK_ACCESSIBLE_PLATFORM_STATE_FOCUSABLE))
+@@ -1571,18 +2026,8 @@
+ 
+   set_bounds (accessible, node);
+ 
+-  while (child)
+-    {
+-      GtkATContext *child_ctx = gtk_accessible_get_at_context (child);
+-      GtkAccessKitContext *child_accesskit_ctx = GTK_ACCESSKIT_CONTEXT (child_ctx);
+-      GtkAccessible *next = gtk_accessible_get_next_accessible_sibling (child);
+-
+-      g_assert (gtk_at_context_is_realized (child_ctx));
+-      accesskit_node_push_child (node, child_accesskit_ctx->id);
+-      g_object_unref (child_ctx);
+-      g_object_unref (child);
+-      child = next;
+-    }
++  if (!GTK_IS_ACCESSIBLE_TEXT (accessible))
++    push_children (accessible, node, !is_in_editable (accessible));
+ 
+   set_flag_from_state (ctx, GTK_ACCESSIBLE_STATE_BUSY,
+                        accesskit_node_set_busy, node);
+@@ -1817,7 +2262,7 @@
+       float x, y;
+ 
+       gtk_label_get_layout_location (label, &x, &y);
+-      add_single_text_layout (self, update, node, layout, x, y);
++      add_single_text_layout (self, root, node, layout, x, y);
+     }
+   else if (GTK_IS_INSCRIPTION (accessible))
+     {
+@@ -1826,7 +2271,7 @@
+       float x, y;
+ 
+       gtk_inscription_get_layout_location (inscription, &x, &y);
+-      add_single_text_layout (self, update, node, layout, x, y);
++      add_single_text_layout (self, root, node, layout, x, y);
+     }
+   else if (GTK_IS_TEXT (accessible))
+     {
+@@ -1835,7 +2280,7 @@
+       int x, y;
+ 
+       gtk_text_get_layout_offsets (text, &x, &y);
+-      add_single_text_layout (self, update, node, layout, x, y);
++      add_single_text_layout (self, root, node, layout, x, y);
+     }
+   else if (GTK_IS_TEXT_VIEW (accessible))
+     {
+@@ -1913,7 +2358,7 @@
+                                                  &widget_offset_x,
+                                                  &widget_offset_y);
+ 
+-          add_text_layout (line_layout, update, node, pango_layout,
++          add_text_layout (line_layout, root, node, pango_layout,
+                            end_delimiter, widget_offset_x, widget_offset_y,
+                            inner_offset_x, inner_offset_y);
+ 
+@@ -1973,8 +2418,9 @@
+           int start, end;
+           accesskit_text_selection selection;
+ 
+-          g_assert (gtk_at_context_is_realized (text_ctx));
+-          g_assert (text_accesskit_ctx->single_text_layout.children);
++          gtk_at_context_realize (text_ctx);
++          if (!text_accesskit_ctx->single_text_layout.children)
++            gtk_accesskit_context_add_to_update (text_accesskit_ctx, root);
+ 
+           gtk_editable_get_selection_bounds (GTK_EDITABLE (text), &start, &end);
+           usv_offset_to_text_position (&text_accesskit_ctx->single_text_layout,
+@@ -1988,9 +2434,52 @@
+         }
+     }
+ 
+-  /* TODO: other text widget types */
++  else if (has_own_text (accessible))
++    {
++      GtkAccessibleText *text = GTK_ACCESSIBLE_TEXT (accessible);
++      accesskit_text_selection selection;
++      GtkAccessibleTextRange *ranges = NULL;
++      gsize n_ranges = 0;
++      guint anchor, focus;
+ 
+-  accesskit_tree_update_push_node (update, self->id, node);
++      add_accessible_text (self, root, node, text);
++
++      focus = MIN (gtk_accessible_text_get_caret_position (text), self->text_length);
++      anchor = focus;
++      if (gtk_accessible_text_get_selection (text, &n_ranges, &ranges) && n_ranges > 0)
++        {
++          guint start = MIN (ranges[0].start, self->text_length);
++          guint end = MIN (ranges[0].start + ranges[0].length, self->text_length);
++
++          anchor = focus == start ? end : start;
++        }
++      g_free (ranges);
++
++      accessible_text_position (self, anchor, &selection.anchor);
++      accessible_text_position (self, focus, &selection.focus);
++      accesskit_node_set_text_selection (node, selection);
++    }
++
++  if (self->announcement)
++    {
++      accesskit_node *live = accesskit_node_new (ACCESSKIT_ROLE_LABEL);
++      accesskit_node_id id;
++
++      if (!self->announcement_container)
++        self->announcement_container = gtk_accesskit_root_new_id (self->root);
++
++      /* A new node each time, so that repeating a message says it again. */
++      id = ((accesskit_node_id) self->announcement_container << 32) | self->n_announcements;
++      accesskit_node_set_value (live, self->announcement);
++      accesskit_node_set_live (live,
++                               self->announcement_priority == GTK_ACCESSIBLE_ANNOUNCEMENT_PRIORITY_HIGH
++                                 ? ACCESSKIT_LIVE_ASSERTIVE
++                                 : ACCESSKIT_LIVE_POLITE);
++      gtk_accesskit_root_push_node (root, id, live);
++      accesskit_node_push_child (node, id);
++    }
++
++  gtk_accesskit_root_push_node (root, self->id, node);
+ }
+ 
+ void
+@@ -2044,7 +2533,7 @@
+   GtkTextLine *line;
+   GtkAccessKitTextLayout *line_layout;
+   GtkTextLineDisplay *display;
+-  gint usv_offset;
++  gint usv_offset, last_offset;
+ 
+   if (pos->node == (pos->node & 0xffffffff))
+     return FALSE;
+@@ -2061,10 +2550,17 @@
+   display = gtk_text_layout_get_line_display (layout, line, FALSE);
+ 
+   usv_offset = text_position_to_usv_offset (line_layout, display->layout, pos);
++  gtk_text_line_display_unref (display);
+   if (usv_offset == -1)
+     return FALSE;
+ 
+-  _gtk_text_btree_get_iter_at_line_ptr_char (btree, iter, line, usv_offset);
++  /* GTK aborts when the offset is past the end, as it is after the line
++     break, or when the text has changed since the request */
++  last_offset = _gtk_text_line_char_count (line) - 1;
++  _gtk_text_btree_get_iter_at_line_ptr_char (btree, iter, line,
++                                             MIN (usv_offset, last_offset));
++  if (usv_offset > last_offset)
++    gtk_text_iter_forward_char (iter);
+   return TRUE;
+ }
+ 
+--- a/gtk/a11y/gtkaccesskitcontextprivate.h
++++ b/gtk/a11y/gtkaccesskitcontextprivate.h
+@@ -30,6 +30,8 @@
+ 
+ G_DECLARE_FINAL_TYPE (GtkAccessKitContext, gtk_accesskit_context, GTK, ACCESSKIT_CONTEXT, GtkATContext)
+ 
++typedef struct _GtkAccessKitRoot GtkAccessKitRoot;
++
+ GtkATContext *
+ gtk_accesskit_create_context (GtkAccessibleRole  accessible_role,
+                               GtkAccessible     *accessible,
+@@ -39,8 +41,14 @@
+ gtk_accesskit_context_get_id (GtkAccessKitContext *self);
+ 
+ void
+-gtk_accesskit_context_add_to_update (GtkAccessKitContext   *self,
+-                                     accesskit_tree_update *update);
++gtk_accesskit_context_add_to_update (GtkAccessKitContext *self,
++                                     GtkAccessKitRoot    *root);
++
++guint32
++gtk_accesskit_context_get_parent_id (GtkAccessKitContext *self);
++
++void
++gtk_accesskit_context_forget_text (GtkAccessKitContext *self);
+ 
+ void
+ gtk_accesskit_context_update_tree (GtkAccessKitContext *self);
+--- a/gtk/a11y/gtkaccesskitroot.c
++++ b/gtk/a11y/gtkaccesskitroot.c
+@@ -43,6 +43,9 @@
+   guint32 next_id;
+   GHashTable *contexts;
+   GArray *update_queue;
++  GHashTable *tree;
++  GPtrArray *pending;
++  gboolean tree_changed;
+   gboolean did_initial_update;
+   gboolean requested_initial_tree;
+ 
+@@ -55,6 +58,35 @@
+ #endif
+ };
+ 
++/* What AccessKit knows about a node, and what it is about to be told.
++ *
++ * AccessKit aborts the process when an update would leave its tree
++ * inconsistent: nodes that are nobody's children, children or related
++ * nodes that don't exist, or two parents for the same node. Widgets come
++ * and go in any order, so updates are collected and checked here first.
++ */
++typedef struct _TreeNode
++{
++  accesskit_node_id id;
++  accesskit_node *node; /* Only while it waits to be sent */
++  GArray *children;
++  GArray *related;
++  struct _TreeNode *parent;
++  gboolean reached;
++  gboolean placed;
++} TreeNode;
++
++static void
++tree_node_free (gpointer data)
++{
++  TreeNode *self = data;
++
++  g_clear_pointer (&self->node, accesskit_node_free);
++  g_clear_pointer (&self->children, g_array_unref);
++  g_clear_pointer (&self->related, g_array_unref);
++  g_free (self);
++}
++
+ enum
+ {
+   PROP_ROOT_WIDGET = 1,
+@@ -73,6 +105,8 @@
+ 
+   g_clear_pointer (&self->contexts, g_hash_table_destroy);
+   g_clear_pointer (&self->update_queue, g_array_unref);
++  g_clear_pointer (&self->pending, g_ptr_array_unref);
++  g_clear_pointer (&self->tree, g_hash_table_unref);
+ 
+ #if defined(GDK_WINDOWING_WIN32)
+   g_clear_pointer (&self->adapter, accesskit_windows_subclassing_adapter_free);
+@@ -158,28 +192,437 @@
+   return accessible;
+ }
+ 
++static void
++add_unrealized_descendants_to_update (GtkAccessKitRoot    *self,
++                                      GtkAccessKitContext *accesskit_ctx);
++
++static GArray *
++copy_ids (accesskit_node_ids ids)
++{
++  GArray *copy = g_array_new (FALSE, FALSE, sizeof (accesskit_node_id));
++
++  if (ids.length > 0)
++    g_array_append_vals (copy, ids.values, ids.length);
++
++  return copy;
++}
++
++static void
++append_ids (GArray *array, accesskit_node_ids ids)
++{
++  if (ids.length > 0)
++    g_array_append_vals (array, ids.values, ids.length);
++}
++
++static GArray *
++related_ids (const accesskit_node *node)
++{
++  GArray *related = copy_ids (accesskit_node_labelled_by (node));
++  accesskit_opt_node_id single;
++
++  append_ids (related, accesskit_node_described_by (node));
++  append_ids (related, accesskit_node_controls (node));
++  append_ids (related, accesskit_node_details (node));
++  append_ids (related, accesskit_node_flow_to (node));
++  append_ids (related, accesskit_node_owns (node));
++
++  single = accesskit_node_active_descendant (node);
++  if (single.has_value)
++    g_array_append_val (related, single.value);
++  single = accesskit_node_error_message (node);
++  if (single.has_value)
++    g_array_append_val (related, single.value);
++
++  return related;
++}
++
++static gboolean
++same_ids (GArray *a, GArray *b)
++{
++  return a && b && a->len == b->len &&
++         (a->len == 0 ||
++          memcmp (a->data, b->data, a->len * sizeof (accesskit_node_id)) == 0);
++}
++
++static TreeNode *
++lookup_node (GtkAccessKitRoot *self, accesskit_node_id id)
++{
++  return g_hash_table_lookup (self->tree, &id);
++}
++
++static GtkAccessKitContext *
++lookup_context (GtkAccessKitRoot *self, accesskit_node_id id)
++{
++  if (id > G_MAXUINT32)
++    return NULL;
++
++  return g_hash_table_lookup (self->contexts, GUINT_TO_POINTER ((guint) id));
++}
++
++/* Takes ownership of the node, which is sent once the whole update is known */
++void
++gtk_accesskit_root_push_node (GtkAccessKitRoot  *self,
++                              accesskit_node_id  id,
++                              accesskit_node    *node)
++{
++  TreeNode *tree_node = lookup_node (self, id);
++  GArray *children = copy_ids (accesskit_node_children (node));
++  GArray *related = related_ids (node);
++
++  if (!tree_node)
++    {
++      tree_node = g_new0 (TreeNode, 1);
++      tree_node->id = id;
++      g_hash_table_insert (self->tree, &tree_node->id, tree_node);
++      self->tree_changed = TRUE;
++    }
++  else if (!same_ids (tree_node->children, children) ||
++           !same_ids (tree_node->related, related))
++    self->tree_changed = TRUE;
++
++  /* The last one wins, and goes after the nodes it depends on */
++  if (tree_node->node)
++    {
++      accesskit_node_free (tree_node->node);
++      g_ptr_array_remove (self->pending, tree_node);
++    }
++
++  g_clear_pointer (&tree_node->children, g_array_unref);
++  g_clear_pointer (&tree_node->related, g_array_unref);
++  tree_node->node = node;
++  tree_node->children = children;
++  tree_node->related = related;
++  g_ptr_array_add (self->pending, tree_node);
++}
++
++static guint32
++realize_id (GtkAccessible *accessible)
++{
++  GtkATContext *ctx = gtk_accessible_get_at_context (accessible);
++  guint32 id;
++
++  gtk_at_context_realize (ctx);
++  id = gtk_accesskit_context_get_id (GTK_ACCESSKIT_CONTEXT (ctx));
++  g_object_unref (ctx);
++
++  return id;
++}
++
++/* Builds a node again, unless it was already done for this update */
++static gboolean
++redo_node (GtkAccessKitRoot  *self,
++           GHashTable        *redone,
++           accesskit_node_id  id)
++{
++  TreeNode *tree_node = lookup_node (self, id);
++  GtkAccessKitContext *accesskit_ctx = lookup_context (self, id);
++
++  if (!accesskit_ctx || (tree_node && tree_node->node) ||
++      !g_hash_table_add (redone, GUINT_TO_POINTER ((guint) id)))
++    return FALSE;
++
++  add_unrealized_descendants_to_update (self, accesskit_ctx);
++  gtk_accesskit_context_add_to_update (accesskit_ctx, self);
++
++  return TRUE;
++}
++
++/* Walks the tree as it will be after the update, and adds what it lacks.
++ * Returns whether something was added, so it has to be walked again. */
++static gboolean
++complete_update (GtkAccessKitRoot  *self,
++                 GHashTable        *redone,
++                 accesskit_node_id  root_id)
++{
++  GArray *wanted = g_array_new (FALSE, FALSE, sizeof (accesskit_node_id));
++  GPtrArray *stack = g_ptr_array_new ();
++  TreeNode *tree_node;
++  GHashTableIter iter;
++  gboolean added = FALSE;
++  guint i;
++
++  g_hash_table_iter_init (&iter, self->tree);
++  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &tree_node))
++    {
++      tree_node->reached = FALSE;
++      tree_node->parent = NULL;
++    }
++
++  tree_node = lookup_node (self, root_id);
++  if (tree_node)
++    {
++      tree_node->reached = TRUE;
++      g_ptr_array_add (stack, tree_node);
++    }
++  else
++    g_array_append_val (wanted, root_id);
++
++  while (stack->len > 0)
++    {
++      tree_node = g_ptr_array_steal_index_fast (stack, stack->len - 1);
++
++      for (i = 0; i < tree_node->children->len; i++)
++        {
++          accesskit_node_id id = g_array_index (tree_node->children, accesskit_node_id, i);
++          TreeNode *child = lookup_node (self, id);
++
++          if (!child)
++            g_array_append_val (wanted, id);
++          else if (!child->reached)
++            {
++              child->reached = TRUE;
++              child->parent = tree_node;
++              g_ptr_array_add (stack, child);
++            }
++          else if (child->parent && child->parent != tree_node)
++            {
++              /* It moved, and the parent it had doesn't know yet */
++              g_array_append_val (wanted, tree_node->id);
++              g_array_append_val (wanted, child->parent->id);
++            }
++        }
++    }
++
++  /* Nodes whose parent doesn't know them yet */
++  for (i = 0; i < self->pending->len; i++)
++    {
++      GtkAccessKitContext *accesskit_ctx;
++      accesskit_node_id parent_id;
++
++      tree_node = g_ptr_array_index (self->pending, i);
++      accesskit_ctx = tree_node->reached ? NULL : lookup_context (self, tree_node->id);
++      if (!accesskit_ctx)
++        continue;
++
++      parent_id = gtk_accesskit_context_get_parent_id (accesskit_ctx);
++      if (parent_id)
++        g_array_append_val (wanted, parent_id);
++    }
++
++  /* Nodes that mention another one that is gone */
++  g_hash_table_iter_init (&iter, self->tree);
++  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &tree_node))
++    {
++      if (!tree_node->reached || tree_node->node)
++        continue;
++
++      for (i = 0; i < tree_node->related->len; i++)
++        {
++          TreeNode *related =
++            lookup_node (self, g_array_index (tree_node->related, accesskit_node_id, i));
++
++          if (!related || !related->reached)
++            {
++              g_array_append_val (wanted, tree_node->id);
++              break;
++            }
++        }
++    }
++
++  for (i = 0; i < wanted->len; i++)
++    added |= redo_node (self, redone, g_array_index (wanted, accesskit_node_id, i));
++
++  g_ptr_array_unref (stack);
++  g_array_unref (wanted);
++
++  return added;
++}
++
++typedef accesskit_node_ids (*NodeIdsGetter) (const accesskit_node *);
++typedef void (*NodeIdsSetter) (accesskit_node *, size_t, const accesskit_node_id *);
++
++static void
++drop_missing_ids (GtkAccessKitRoot *self,
++                  accesskit_node   *node,
++                  NodeIdsGetter     getter,
++                  NodeIdsSetter     setter)
++{
++  GArray *ids = copy_ids (getter (node));
++  guint n = ids->len;
++  guint i = 0;
++
++  while (i < ids->len)
++    {
++      if (lookup_node (self, g_array_index (ids, accesskit_node_id, i)))
++        i++;
++      else
++        g_array_remove_index (ids, i);
++    }
++
++  if (ids->len != n)
++    setter (node, ids->len, (const accesskit_node_id *) ids->data);
++
++  g_array_unref (ids);
++}
++
++static void
++drop_missing_nodes (GtkAccessKitRoot *self,
++                    TreeNode         *tree_node)
++{
++  accesskit_node *node = tree_node->node;
++  accesskit_opt_text_selection selection;
++  accesskit_opt_node_id single;
++  guint n = tree_node->children->len;
++  guint i = 0;
++
++  while (i < tree_node->children->len)
++    {
++      TreeNode *child =
++        lookup_node (self, g_array_index (tree_node->children, accesskit_node_id, i));
++
++      if (child && child->parent == tree_node && !child->placed)
++        {
++          child->placed = TRUE;
++          i++;
++        }
++      else
++        g_array_remove_index (tree_node->children, i);
++    }
++
++  for (i = 0; i < tree_node->children->len; i++)
++    lookup_node (self, g_array_index (tree_node->children, accesskit_node_id, i))->placed = FALSE;
++
++  if (tree_node->children->len != n)
++    accesskit_node_set_children (node, tree_node->children->len,
++                                 (const accesskit_node_id *) tree_node->children->data);
++
++  drop_missing_ids (self, node, accesskit_node_labelled_by, accesskit_node_set_labelled_by);
++  drop_missing_ids (self, node, accesskit_node_described_by, accesskit_node_set_described_by);
++  drop_missing_ids (self, node, accesskit_node_controls, accesskit_node_set_controls);
++  drop_missing_ids (self, node, accesskit_node_details, accesskit_node_set_details);
++  drop_missing_ids (self, node, accesskit_node_flow_to, accesskit_node_set_flow_to);
++  drop_missing_ids (self, node, accesskit_node_owns, accesskit_node_set_owns);
++
++  single = accesskit_node_active_descendant (node);
++  if (single.has_value && !lookup_node (self, single.value))
++    accesskit_node_clear_active_descendant (node);
++  single = accesskit_node_error_message (node);
++  if (single.has_value && !lookup_node (self, single.value))
++    accesskit_node_clear_error_message (node);
++  single = accesskit_node_next_on_line (node);
++  if (single.has_value && !lookup_node (self, single.value))
++    accesskit_node_clear_next_on_line (node);
++  single = accesskit_node_previous_on_line (node);
++  if (single.has_value && !lookup_node (self, single.value))
++    accesskit_node_clear_previous_on_line (node);
++
++  g_array_unref (tree_node->related);
++  tree_node->related = related_ids (node);
++
++  selection = accesskit_node_text_selection (node);
++  if (selection.has_value &&
++      (!lookup_node (self, selection.value.anchor.node) ||
++       !lookup_node (self, selection.value.focus.node)))
++    accesskit_node_clear_text_selection (node);
++}
++
++static void
++process_update_queue (GtkAccessKitRoot *self)
++{
++  while (self->update_queue)
++    {
++      GArray *current_queue = self->update_queue;
++      guint i;
++
++      self->update_queue = NULL;
++
++      for (i = 0; i < current_queue->len; i++)
++        {
++          GtkAccessKitContext *accesskit_ctx =
++            lookup_context (self, g_array_index (current_queue, guint, i));
++
++          if (!accesskit_ctx)
++            continue;
++
++          add_unrealized_descendants_to_update (self, accesskit_ctx);
++          gtk_accesskit_context_add_to_update (accesskit_ctx, self);
++        }
++
++      g_array_unref (current_queue);
++    }
++}
++
++static void
++begin_update (GtkAccessKitRoot *self)
++{
++  if (!self->tree)
++    self->tree = g_hash_table_new_full (g_int64_hash, g_int64_equal,
++                                        NULL, tree_node_free);
++
++  g_clear_pointer (&self->pending, g_ptr_array_unref);
++  self->pending = g_ptr_array_new ();
++}
++
+ static accesskit_tree_update *
+-new_tree_update (GtkAccessKitRoot *self)
++end_update (GtkAccessKitRoot *self)
+ {
+   GtkAccessible *focus = get_focus (self);
+-  GtkATContext *focus_ctx;
+-  guint32 focus_id;
++  accesskit_node_id root_id = realize_id (GTK_ACCESSIBLE (self->root_widget));
++  accesskit_node_id focus_id = focus ? realize_id (focus) : root_id;
++  accesskit_tree_update *update;
++  guint i;
++
++  g_clear_object (&focus);
++  process_update_queue (self);
+ 
+-  if (!focus)
+-    focus = g_object_ref (GTK_ACCESSIBLE (self->root_widget));
++  if (self->tree_changed)
++    {
++      GHashTable *redone = g_hash_table_new (NULL, NULL);
++      GHashTableIter iter;
++      TreeNode *tree_node;
++
++      while (complete_update (self, redone, root_id) || self->update_queue)
++        process_update_queue (self);
++
++      for (i = 0; i < self->pending->len;)
++        {
++          tree_node = g_ptr_array_index (self->pending, i);
++          if (tree_node->reached)
++            i++;
++          else
++            g_ptr_array_remove_index (self->pending, i);
++        }
+ 
+-  focus_ctx = gtk_accessible_get_at_context (focus);
+-  gtk_at_context_realize (focus_ctx);
+-  focus_id = gtk_accesskit_context_get_id (GTK_ACCESSKIT_CONTEXT (focus_ctx));
+-  g_object_unref (focus_ctx);
+-  g_object_unref (focus);
++      g_hash_table_iter_init (&iter, self->tree);
++      while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &tree_node))
++        {
++          GtkAccessKitContext *accesskit_ctx;
++
++          if (tree_node->reached)
++            continue;
++
++          accesskit_ctx = lookup_context (self, tree_node->id);
++          if (accesskit_ctx)
++            gtk_accesskit_context_forget_text (accesskit_ctx);
++          g_hash_table_iter_remove (&iter);
++        }
++
++      g_hash_table_unref (redone);
++    }
++
++  if (!lookup_node (self, focus_id))
++    focus_id = root_id;
++
++  update = accesskit_tree_update_with_capacity_and_focus (self->pending->len, focus_id);
++
++  for (i = 0; i < self->pending->len; i++)
++    {
++      TreeNode *tree_node = g_ptr_array_index (self->pending, i);
+ 
+-  return accesskit_tree_update_with_focus (focus_id);
++      if (self->tree_changed)
++        drop_missing_nodes (self, tree_node);
++      accesskit_tree_update_push_node (update, tree_node->id,
++                                       g_steal_pointer (&tree_node->node));
++    }
++
++  g_ptr_array_set_size (self->pending, 0);
++  self->tree_changed = FALSE;
++
++  return update;
+ }
+ 
+ static void
+ add_subtree_to_update (GtkAccessKitRoot      *self,
+-                       accesskit_tree_update *update,
+                        GtkAccessible         *accessible)
+ {
+   GtkATContext *ctx = gtk_accessible_get_at_context (accessible);
+@@ -190,13 +633,13 @@
+     {
+       GtkAccessible *next = gtk_accessible_get_next_accessible_sibling (child);
+ 
+-      add_subtree_to_update (self, update, child);
++      add_subtree_to_update (self, child);
+       g_object_unref (child);
+       child = next;
+     }
+ 
+   gtk_at_context_realize (ctx);
+-  gtk_accesskit_context_add_to_update (accesskit_ctx, update);
++  gtk_accesskit_context_add_to_update (accesskit_ctx, self);
+ 
+   g_object_unref (ctx);
+ }
+@@ -205,13 +648,20 @@
+ build_full_update (void *data)
+ {
+   GtkAccessKitRoot *self = data;
+-  accesskit_tree_update *update = new_tree_update (self);
++  accesskit_tree_update *update;
+   GtkAccessible *root = GTK_ACCESSIBLE (self->root_widget);
+   GtkATContext *root_ctx = gtk_accessible_get_at_context (root);
+   guint32 root_id;
+ 
++  /* AccessKit starts again from scratch */
++  g_clear_pointer (&self->pending, g_ptr_array_unref);
++  g_clear_pointer (&self->tree, g_hash_table_unref);
++  begin_update (self);
++  self->tree_changed = TRUE;
++
+   gtk_at_context_realize (root_ctx);
+-  add_subtree_to_update (self, update, root);
++  add_subtree_to_update (self, root);
++  update = end_update (self);
+   root_id = gtk_accesskit_context_get_id (GTK_ACCESSKIT_CONTEXT (root_ctx));
+   accesskit_tree_update_set_tree (update, accesskit_tree_new (root_id));
+   g_object_unref (root_ctx);
+@@ -331,6 +781,8 @@
+   guint i;
+ 
+   g_clear_pointer (&self->update_queue, g_array_unref);
++  g_clear_pointer (&self->pending, g_ptr_array_unref);
++  g_clear_pointer (&self->tree, g_hash_table_unref);
+   self->did_initial_update = FALSE;
+   self->requested_initial_tree = FALSE;
+ 
+@@ -487,9 +939,8 @@
+ }
+ 
+ static void
+-add_unrealized_descendants_to_update (GtkAccessKitRoot      *self,
+-                                      accesskit_tree_update *update,
+-                                      GtkAccessKitContext   *accesskit_ctx)
++add_unrealized_descendants_to_update (GtkAccessKitRoot    *self,
++                                      GtkAccessKitContext *accesskit_ctx)
+ {
+   GtkATContext *ctx = GTK_AT_CONTEXT (accesskit_ctx);
+   GtkAccessible *accessible = gtk_at_context_get_accessible (ctx);
+@@ -508,9 +959,8 @@
+           gtk_at_context_realize (child_ctx);
+           remove_from_update_queue (self,
+                                     gtk_accesskit_context_get_id (child_accesskit_ctx));
+-          add_unrealized_descendants_to_update (self, update,
+-                                                child_accesskit_ctx);
+-          gtk_accesskit_context_add_to_update (child_accesskit_ctx, update);
++          add_unrealized_descendants_to_update (self, child_accesskit_ctx);
++          gtk_accesskit_context_add_to_update (child_accesskit_ctx, self);
+         }
+ 
+       g_object_unref (child_ctx);
+@@ -523,28 +973,11 @@
+ build_incremental_update (void *data)
+ {
+   GtkAccessKitRoot *self = data;
+-  accesskit_tree_update *update = new_tree_update (self);
+-
+-  while (self->update_queue)
+-    {
+-      GArray *current_queue = self->update_queue;
+-      guint i;
+ 
+-      self->update_queue = NULL;
+-
+-      for (i = 0; i < current_queue->len; i++)
+-        {
+-          guint id = g_array_index (current_queue, guint, i);
+-          GtkAccessKitContext *accesskit_ctx =
+-            g_hash_table_lookup (self->contexts, GUINT_TO_POINTER (id));
+-          add_unrealized_descendants_to_update (self, update, accesskit_ctx);
+-          gtk_accesskit_context_add_to_update (accesskit_ctx, update);
+-        }
++  begin_update (self);
++  process_update_queue (self);
+ 
+-      g_array_unref (current_queue);
+-    }
+-
+-  return update;
++  return end_update (self);
+ }
+ 
+ void
+--- a/gtk/a11y/gtkaccesskitrootprivate.h
++++ b/gtk/a11y/gtkaccesskitrootprivate.h
+@@ -45,6 +45,11 @@
+ gtk_accesskit_root_remove_context (GtkAccessKitRoot *self, guint32 id);
+ 
+ void
++gtk_accesskit_root_push_node (GtkAccessKitRoot  *self,
++                              accesskit_node_id  id,
++                              accesskit_node    *node);
++
++void
+ gtk_accesskit_root_queue_update (GtkAccessKitRoot *self,
+                                  guint32           id,
+                                  gboolean          force_to_end);

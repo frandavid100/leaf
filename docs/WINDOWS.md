@@ -54,7 +54,9 @@ Linux tags. Signing is not configured.
 ## Limits
 
 Automated success is not human validation on a personal Windows computer.
-Physical printing, assistive technology and GPU-specific behavior are unverified.
+Physical printing and GPU-specific behavior are unverified. Screen readers can use the
+window and read the text of the page, because `packaging/gtk-accesskit.sh` builds GTK with
+AccessKit; a check asks Windows for both, but no person has tried it with a screen reader.
 The packaged checks use GTK's Cairo renderer. File chooser, clipboard transfers
 with third-party apps and real printer drivers still need interactive testing.
 Use copies of important documents; the existing DOCX/ODT preservation limits apply.

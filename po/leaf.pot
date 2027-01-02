@@ -381,7 +381,7 @@ msgstr ""
 msgid "Body Text"
 msgstr ""
 
-#: src/gnome/accessibility.rs:137 src/gnome/canvas.rs:282 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:340 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
+#: src/gnome/accessibility.rs:139 src/gnome/canvas.rs:282 src/gnome/font_install.rs:366 src/gnome/menus.rs:886 src/gnome/tab.rs:340 src/gnome/text_palette.rs:41 src/history.rs:211 src/toolbar.rs:126
 msgid "Bold"
 msgstr ""
 
@@ -1413,7 +1413,7 @@ msgstr ""
 msgid "Document"
 msgstr ""
 
-#: src/gnome/accessibility.rs:107
+#: src/gnome/accessibility.rs:109
 msgid "Document Content"
 msgstr ""
 
@@ -1769,7 +1769,7 @@ msgstr ""
 msgid "Extra space"
 msgstr ""
 
-#: src/gnome/accessibility.rs:112
+#: src/gnome/accessibility.rs:114
 msgid "F6 switches between the document, sidebar and formatting controls. Tab moves between table cells. Shift+F10 opens the context menu."
 msgstr ""
 
@@ -1885,7 +1885,7 @@ msgstr ""
 msgid "Font Color"
 msgstr ""
 
-#: src/gnome/accessibility.rs:125
+#: src/gnome/accessibility.rs:127
 msgid "Font Family"
 msgstr ""
 
@@ -1897,7 +1897,7 @@ msgstr ""
 msgid "Font Size"
 msgstr ""
 
-#: src/gnome/accessibility.rs:129
+#: src/gnome/accessibility.rs:131
 msgid "Font Size in Points"
 msgstr ""
 
@@ -2489,7 +2489,7 @@ msgstr ""
 msgid "Italian"
 msgstr ""
 
-#: src/gnome/accessibility.rs:138 src/gnome/canvas.rs:283 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:343 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
+#: src/gnome/accessibility.rs:140 src/gnome/canvas.rs:283 src/gnome/font_install.rs:367 src/gnome/menus.rs:887 src/gnome/tab.rs:343 src/gnome/text_palette.rs:42 src/history.rs:213 src/toolbar.rs:127
 msgid "Italic"
 msgstr ""
 
@@ -2761,7 +2761,7 @@ msgstr ""
 msgid "Lists from Hyphens and Numbers"
 msgstr ""
 
-#: src/gnome/accessibility.rs:131 src/gnome/accessibility.rs:132 src/gnome/menus.rs:945 src/gnome/tab.rs:41 src/gnome/tab.rs:79
+#: src/gnome/accessibility.rs:133 src/gnome/accessibility.rs:134 src/gnome/menus.rs:945 src/gnome/tab.rs:41 src/gnome/tab.rs:79
 msgid "Main Menu"
 msgstr ""
 
@@ -4361,7 +4361,7 @@ msgstr ""
 msgid "Show Page Numbers"
 msgstr ""
 
-#: src/gnome/accessibility.rs:116 src/gnome/menus.rs:934
+#: src/gnome/accessibility.rs:118 src/gnome/menus.rs:934
 msgid "Show or Hide Sidebar"
 msgstr ""
 
@@ -5641,7 +5641,7 @@ msgstr ""
 msgid "Zoom"
 msgstr ""
 
-#: src/gnome/accessibility.rs:118 src/gnome/menus.rs:935
+#: src/gnome/accessibility.rs:120 src/gnome/menus.rs:935
 msgid "Zoom In"
 msgstr ""
 
@@ -5649,7 +5649,7 @@ msgstr ""
 msgid "Zoom In (Ctrl++)"
 msgstr ""
 
-#: src/gnome/accessibility.rs:121 src/gnome/menus.rs:936
+#: src/gnome/accessibility.rs:123 src/gnome/menus.rs:936
 msgid "Zoom Out"
 msgstr ""
 
