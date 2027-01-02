@@ -257,6 +257,11 @@ async fn page_groups(ui: &Rc<Ui>) {
     }
     settle().await;
     settle().await;
+    let label = |clamp: &adw::Clamp| {
+        let button = clamp.child().and_downcast::<gtk::MenuButton>().unwrap();
+        let content = button.child().unwrap();
+        content.first_child().and_downcast::<gtk::Label>().unwrap()
+    };
     // What the list has from top to bottom: a name, or the number of a page.
     let listed = || {
         let pages = ui.current.borrow().as_ref().unwrap().thumb_buttons.clone();
@@ -266,9 +271,8 @@ async fn page_groups(ui: &Rc<Ui>) {
             rows.push(match pages.iter().position(|p| *p == widget) {
                 Some(page) => (page + 1).to_string(),
                 None => {
-                    let content = widget.downcast_ref::<gtk::MenuButton>().unwrap().child();
-                    let label = content.unwrap().first_child().unwrap();
-                    label.downcast::<gtk::Label>().unwrap().text().to_string()
+                    let clamp = widget.downcast_ref::<adw::Clamp>().unwrap();
+                    label(clamp).text().to_string()
                 }
             });
             next = widget.next_sibling();
@@ -296,6 +300,26 @@ async fn page_groups(ui: &Rc<Ui>) {
     act(2, "up");
     settle().await;
     assert_eq!(listed(), ["1", "Two", "2", "Three", "3", "One", "4"]);
+    // A name keeps within the edges of the pages, and a long one is cut.
+    run(ui, "caret.set", serde_json::json!({"pos": Pos::body(1, 0)}));
+    let long = "A very long name that no thumbnail has room for ";
+    run(ui, "text.insert", serde_json::json!({"text": long}));
+    settle().await;
+    settle().await;
+    let edges = |widget: &gtk::Widget| {
+        let r = widget.compute_bounds(&ui.thumbnails_box).unwrap();
+        (r.x(), r.x() + r.width())
+    };
+    let page = edges(ui.current.borrow().as_ref().unwrap().thumbs[1].upcast_ref());
+    for i in 0..3 {
+        let content = name(i).child().unwrap();
+        let (start, end) = edges(&content);
+        assert!((start - page.0).abs() <= 1., "{start} {page:?}");
+        assert!(end <= page.1 + 1., "{end} {page:?}");
+        let cut = content.first_child().and_downcast::<gtk::Label>().unwrap();
+        assert_eq!(cut.layout().is_ellipsized(), i == 0);
+    }
+    run(ui, "edit.undo", serde_json::json!({}));
     // Without headings there are only pages.
     run(ui, "edit.undo", serde_json::json!({}));
     run(ui, "edit.undo", serde_json::json!({}));

@@ -8,8 +8,12 @@ use wordcraft_gnome::navigation::{self, PageGroup};
 pub(super) struct PageGroups {
     revision: Option<u64>,
     shown: Vec<PageGroup>,
-    names: Vec<gtk::MenuButton>,
+    names: Vec<adw::Clamp>,
 }
+
+/// As wide as the button of a thumbnail, with its page (169 pixels once rounded), the page's border
+/// and the same padding. Both are centred, so the name keeps within the edges of the pages.
+const WIDTH: i32 = 169 + 2 * (1 + 12);
 
 /// Show the groups of the current revision. Only for a visible Pages panel.
 pub(super) fn refresh(ui: &Rc<Ui>) {
@@ -41,7 +45,7 @@ pub(super) fn refresh(ui: &Rc<Ui>) {
     for name in old {
         ui.thumbnails_box.remove(&name);
     }
-    let names: Vec<gtk::MenuButton> = groups
+    let names: Vec<adw::Clamp> = groups
         .iter()
         .enumerate()
         .map(|(i, group)| heading(ui, i, group))
@@ -56,7 +60,7 @@ pub(super) fn refresh(ui: &Rc<Ui>) {
 }
 
 /// The name of a group. Pressing it opens its menu, which is made then.
-fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> gtk::MenuButton {
+fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> adw::Clamp {
     let label = gtk::Label::builder()
         .label(&group.text)
         .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -115,7 +119,13 @@ fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> gtk::MenuButton {
                 .set_has_arrow(false);
         }
     });
-    button
+    adw::Clamp::builder()
+        .child(&button)
+        .unit(adw::LengthUnit::Px)
+        .maximum_size(WIDTH)
+        .tightening_threshold(WIDTH)
+        .css_classes(["page-group-row"])
+        .build()
 }
 
 fn move_group(ui: &Rc<Ui>, i: usize, up: bool) {
@@ -144,7 +154,7 @@ fn move_group(ui: &Rc<Ui>, i: usize, up: bool) {
         let at = doc.page_groups.shown.iter().position(same)?;
         doc.page_groups.names.get(at).cloned()
     });
-    if let Some(name) = name {
+    if let Some(name) = name.and_then(|name| name.child()) {
         name.grab_focus();
     }
 }

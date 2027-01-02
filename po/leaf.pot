@@ -2101,7 +2101,7 @@ msgstr ""
 msgid "Heading 6"
 msgstr ""
 
-#: src/gnome/navigation.rs:416 src/gnome/page_groups.rs:84
+#: src/gnome/navigation.rs:416 src/gnome/page_groups.rs:88
 msgid "Heading Actions: {heading}"
 msgstr ""
 
@@ -2877,11 +2877,11 @@ msgstr ""
 msgid "Move Paragraph Up"
 msgstr ""
 
-#: src/gnome/navigation.rs:431 src/gnome/page_groups.rs:95
+#: src/gnome/navigation.rs:431 src/gnome/page_groups.rs:99
 msgid "Move Section Down"
 msgstr ""
 
-#: src/gnome/navigation.rs:425 src/gnome/page_groups.rs:94
+#: src/gnome/navigation.rs:425 src/gnome/page_groups.rs:98
 msgid "Move Section Up"
 msgstr ""
 
