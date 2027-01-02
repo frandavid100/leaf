@@ -288,3 +288,43 @@ laying it out anew.
 
 What is left with many photos is the pictures as they are in the file, which Leaf keeps in memory
 once.
+
+### Sixth round: opening and the program itself
+
+2 January 2027, after beta.4, same machine without a graphics card. Five rounds in the same run, whole
+memory of the process (Pss), beta.4 and now:
+
+| | beta.4 | now |
+| --- | --- | --- |
+| Blank document | 88.7 MiB | 71.4 MiB |
+| Letter | 96.7 MiB | 77.8 MiB |
+| Novel, DOCX | 156.7 MiB | 140.6 MiB |
+| Thesis, DOCX | 143.9 MiB | 128.3 MiB |
+| Long table | 215.5 MiB | 192.6 MiB |
+| Mean of 13 documents | 136.5 MiB | 119.2 MiB |
+| Open a large file | 1.10 s | 0.96 s |
+| Open the application | 0.33 s | 0.32 s |
+| A letter | 6.7 ms | 6.5 ms |
+
+The last two are within the variation of the measure. The mean includes the fifth round, seen above all
+in documents with pictures.
+
+- Laying out a document checked the spelling of all of it before showing the first page. Each paragraph
+  is now checked the first time it is drawn.
+- The file waited for the window. It is now read and laid out in another thread while the window is
+  built (`read_ahead`), and so is the dictionary (`read_dictionary`).
+- The review of the document looked for the corrections of a word each time it appeared. It now keeps
+  them by word and language (`Corrections`).
+- Plain text went through the rules for joined letters and East Asian lines.
+- The program holds 52 MB of code and runs 3 of them to open, spread over all of it, and the system
+  brings code in blocks of 64 KB. `tools/link_in_order.py` places the functions that run first
+  together, as listed in `packaging/startup-functions.txt`. This alone is about 25 MB less.
+
+The list loses names as the code changes. A build says how many it found; `tools/record-startup.sh`
+writes it again in about two minutes, and it is best done for each version. Without LLD the program is
+linked as before. Windows and macOS are linked as before too.
+
+Rejected: whole-program optimization (fat LTO) makes the program 9 MB smaller, but not faster nor lighter
+in memory, and its link takes 8 minutes instead of 3.
+
+The pages of 2,516 documents, with their spelling marks, are the same with both engines.

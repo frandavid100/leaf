@@ -58,6 +58,15 @@ pub fn open_document(path: &Path) -> Result<Session, String> {
     open_protected(path, None)
 }
 
+/// Open a document and lay out its pages, so that the window that shows it finds them done.
+pub fn open_laid_out(path: &Path) -> Result<Session, String> {
+    let mut session = open_document(path)?;
+    proofing::configure(&mut session);
+    proofing::read_dictionary(&session);
+    session.layout();
+    Ok(session)
+}
+
 /// Open a file that may have a password. Without the right one the error satisfies
 /// `wordcraft_engine::io::needs_password` or `wrong_password`.
 pub fn open_protected(path: &Path, password: Option<&str>) -> Result<Session, String> {

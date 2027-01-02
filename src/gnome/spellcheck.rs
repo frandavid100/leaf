@@ -79,6 +79,7 @@ pub(super) struct SpellReview {
     snapshot: RefCell<Option<wordcraft_doc::Document>>,
     // What the listed findings were found with, besides the document.
     rules: Cell<Option<proofing::Rules>>,
+    corrections: Arc<std::sync::Mutex<proofing::Corrections>>,
     cards: RefCell<Vec<(ProofIssue, Vec<String>, gtk::Widget)>>,
 }
 impl SpellReview {
@@ -254,24 +255,19 @@ impl SpellReview {
         let (tx, rx) = std::sync::mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         self.worker_cancel.replace(Some(cancel.clone()));
+        let known = self.corrections.clone();
         std::thread::spawn(move || {
             if cancel.load(Ordering::Acquire) {
                 return;
             }
             let mut session = Session::new(doc);
             session.prefs = prefs;
-            let issues = proofing::issues(&session);
-            let mut entries = Vec::with_capacity(issues.len());
-            for issue in issues {
-                // Closing a tab also releases its worker's immutable snapshot;
-                // there is no reason to compute hundreds of obsolete choices.
-                if cancel.load(Ordering::Acquire) {
-                    return;
-                }
-                let choices = proofing::suggestions(&mut session, &issue);
-                entries.push((issue, choices));
-            }
-            if !cancel.load(Ordering::Acquire) {
+            // Closing a tab also releases its worker's immutable snapshot;
+            // there is no reason to compute hundreds of obsolete choices.
+            let cancelled = || cancel.load(Ordering::Acquire);
+            let mut known = known.lock().unwrap_or_else(|e| e.into_inner());
+            let entries = proofing::issues_with_corrections(&session, &mut known, cancelled);
+            if let Some(entries) = entries.filter(|_| !cancelled()) {
                 let _ = tx.send(entries);
             }
         });
@@ -654,6 +650,7 @@ pub(super) fn install_spelling(ui: &Rc<Ui>, toggle: &gtk::ToggleButton) -> Rc<Sp
         worker_cancel: RefCell::new(None),
         snapshot: RefCell::new(None),
         rules: Cell::new(None),
+        corrections: Default::default(),
         cards: RefCell::new(Vec::new()),
     });
     let weak = Rc::downgrade(&s);

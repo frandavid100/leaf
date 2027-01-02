@@ -33,6 +33,9 @@ Format the Leaf package only; do not reformat or modify vendor as part of a
 frontend cleanup. The installed application is Leaf; the internal Cargo target
 keeps its existing wordcraft-gnome name.
 
+With LLD installed (`ld.lld`; Rust brings it for x86-64), the optimized program keeps together the
+functions that run at startup. Without it, it is linked as usual and uses more memory.
+
 For Windows build, packaging and validation, see [the Windows guide](docs/WINDOWS.md).
 Windows packages are generated occasionally rather than for every Linux alpha.
 

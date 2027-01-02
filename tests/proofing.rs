@@ -243,3 +243,33 @@ fn bundled_spanish_dictionaries_check_their_own_country() {
         assert!(path.is_some_and(|p| p.ends_with(name)), "{tag}");
     }
 }
+
+/// Corrections kept from a word seen before are the ones it would be given, whatever its
+/// language, and those of other rules are not used.
+#[test]
+fn kept_corrections_are_those_of_each_word() {
+    proofing::initialize();
+    let mut s = Session::new(Document::from_text(
+        "A speling eror and a  gap.\nAnother speling eror.\nUn eror con acento.",
+    ));
+    proofing::language(&mut s, "en-US", false, true).unwrap();
+    s.sel = wordcraft_engine::Selection::caret(Pos::body(2, 0));
+    s.run("select.paragraph", &json!({})).unwrap();
+    proofing::language(&mut s, "es-ES", false, false).unwrap();
+    let mut known = proofing::Corrections::default();
+    for _ in 0..2 {
+        let found = proofing::issues_with_corrections(&s, &mut known, || false).unwrap();
+        let issues: Vec<_> = found.iter().map(|(issue, _)| issue.clone()).collect();
+        assert_eq!(issues, proofing::issues(&s));
+        assert!(issues.iter().filter(|i| i.text == "speling").count() == 2);
+        assert!(issues.iter().any(|i| !i.spelling));
+        for (issue, corrections) in found {
+            assert_eq!(
+                corrections,
+                proofing::suggestions(&mut s, &issue),
+                "{issue:?}"
+            );
+        }
+    }
+    assert!(proofing::issues_with_corrections(&s, &mut known, || true).is_none());
+}
