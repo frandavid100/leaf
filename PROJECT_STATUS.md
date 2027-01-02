@@ -1,5 +1,21 @@
 # Current state of Leaf
 
+## 01/01/2027 — what a save does to the file already there, after beta.4
+
+Checked with every way Leaf writes a file (DOCX, ODT, RTF, Markdown, automatic saving, copies, pictures,
+templates), on a full disk, in a folder that refuses new files, on files with a hard link, a symbolic link or
+another owner, and on an SFTP server with its disk full. Documents were never lost: the engine writes a new
+file and moves it over the old one. Three things were wrong:
+
+- A picture saved over another on a server with no mounted folder went through GIO's `replace_contents`, which
+  empties the old one first: with the disk full it stayed at 0 bytes. `server_file.rs` writes a new file
+  beside it and moves it. Never call `replace` or `replace_contents` on a file of the user.
+- Saving through a symbolic link replaced the link, and the file it leads to kept its old contents.
+- The file's group became that of the person saving, which could close a shared document to the others.
+
+A hard link is still separated from its other names, which keep the version before: writing in place would put
+the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
+
 ## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, for after beta.4
 
 Titles made with WordArt in line with the text of a DOC were lost, with their words (5 of the 5,000 DOC), and
