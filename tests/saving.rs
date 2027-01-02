@@ -115,6 +115,34 @@ fn a_write_that_does_not_fit_leaves_the_file_as_it_was() {
     assert_eq!(left, 3, "no half-written file stays");
 }
 
+/// Every way of writing goes into the file a link leads to, in another folder, and keeps the link.
+#[cfg(unix)]
+#[test]
+fn saving_through_a_link_keeps_the_link() {
+    let folder = wordcraft_gnome::private_folder::PrivateFolder::new().unwrap();
+    let real = folder.path().join("real");
+    std::fs::create_dir(&real).unwrap();
+    for name in ["a.docx", "a.odt", "a.rtf", "a.md", "a.html", "a.pdf"] {
+        let (file, link) = (real.join(name), folder.path().join(name));
+        std::fs::write(&file, "old").unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        let mut session = Session::new(Document::from_text("new"));
+        match name {
+            "a.html" => saving::export(&session, &link),
+            "a.pdf" => saving::replace_file(&link, b"new"),
+            _ => saving::save(&mut session, &link),
+        }
+        .unwrap();
+        assert_eq!(std::fs::read_link(&link).unwrap(), file, "{name}");
+        assert_ne!(std::fs::read(&file).unwrap(), b"old", "{name}");
+        if name == "a.docx" {
+            // Nothing changed since, so automatic saving doesn't take it for another program's.
+            saving::save_unattended(&mut session, &link).unwrap();
+        }
+    }
+    assert_eq!(std::fs::read_dir(&real).unwrap().count(), 6);
+}
+
 /// A document in a file, and another program's version of that file.
 fn shared(name: &str) -> (std::path::PathBuf, Session, impl Fn(&str)) {
     let dir = std::env::temp_dir().join(format!("leaf-disk-{}-{name}", std::process::id()));

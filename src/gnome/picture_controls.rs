@@ -357,20 +357,9 @@ pub(super) fn save_picture(ui: &Rc<Ui>, parent: &ApplicationWindow) {
             return;
         };
         let Ok(file) = result else { return };
-        // GIO can empty the file already there when the disk is full, so it only writes to
-        // places without a path, such as a server.
         let saved = match file.path() {
             Some(path) => wordcraft_gnome::saving::replace_file(&path, &bytes),
-            None => file
-                .replace_contents(
-                    &bytes,
-                    None,
-                    false,
-                    gio::FileCreateFlags::NONE,
-                    None::<&gio::Cancellable>,
-                )
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
+            None => server_file::replace_on_server(&file, &bytes),
         };
         let text = match saved {
             Ok(_) => wordcraft_gnome::t!("Image Saved").to_owned(),
