@@ -1314,11 +1314,12 @@ impl<'a> Saver<'a> {
             }
         }
         for (endnote, written) in self.notes_written.into_iter().enumerate() {
-            let (n, format, usual, p) = match endnote {
-                0 => (&set.footnote_pr, set.footnote_format, NumFormat::Decimal, "ftn"),
-                _ => (&set.endnote_pr, set.endnote_format, NumFormat::LowerRoman, "aftn"),
+            // Endnotes always say their numbers: without them RTF's are 1, 2, 3, not the model's i, ii.
+            let (n, format, written, p) = match endnote {
+                0 => (&set.footnote_pr, set.footnote_format, written || set.footnote_format != NumFormat::Decimal, "ftn"),
+                _ => (&set.endnote_pr, set.endnote_format, true, "aftn"),
             };
-            if written || *n != NoteProps::default() || format != usual {
+            if written || *n != NoteProps::default() {
                 o.push_str(&note_words(&NoteProps { num_fmt: n.num_fmt.or(Some(format)), ..*n }, p));
             }
         }

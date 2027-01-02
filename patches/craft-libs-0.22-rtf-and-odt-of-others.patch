@@ -1,6 +1,6 @@
 diff -ruN a/craft-doc-binary/src/art.rs b/craft-doc-binary/src/art.rs
 --- a/craft-doc-binary/src/art.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-doc-binary/src/art.rs	2027-01-02 00:58:08.784498650 +0000
++++ b/craft-doc-binary/src/art.rs	2027-01-02 01:13:03.081017238 +0000
 @@ -0,0 +1,277 @@
 +//! Drawings that another format describes with the properties of this one: RTF's `\shp`, whose
 +//! `\sp` names are those of [MS-ODRAW]. They become the same objects as a `.doc` file's.
@@ -281,7 +281,7 @@ diff -ruN a/craft-doc-binary/src/art.rs b/craft-doc-binary/src/art.rs
 +}
 diff -ruN a/craft-doc-binary/src/drawing.rs b/craft-doc-binary/src/drawing.rs
 --- a/craft-doc-binary/src/drawing.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/drawing.rs	2027-01-02 00:58:08.784367227 +0000
++++ b/craft-doc-binary/src/drawing.rs	2027-01-02 01:13:03.080880563 +0000
 @@ -102,41 +102,56 @@
          if !seen.insert(spid) {
              continue;
@@ -370,7 +370,7 @@ diff -ruN a/craft-doc-binary/src/drawing.rs b/craft-doc-binary/src/drawing.rs
      matches!(sp.spt, 24..=31 | 136..=175) && !sp.props.art.is_empty()
 diff -ruN a/craft-doc-binary/src/lang.rs b/craft-doc-binary/src/lang.rs
 --- a/craft-doc-binary/src/lang.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/lang.rs	2027-01-02 00:58:08.784615446 +0000
++++ b/craft-doc-binary/src/lang.rs	2027-01-02 01:13:03.081132554 +0000
 @@ -89,6 +89,67 @@
  ];
  
@@ -442,7 +442,7 @@ diff -ruN a/craft-doc-binary/src/lang.rs b/craft-doc-binary/src/lang.rs
 +}
 diff -ruN a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
 --- a/craft-doc-binary/src/lib.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/lib.rs	2027-01-02 00:58:08.784536823 +0000
++++ b/craft-doc-binary/src/lib.rs	2027-01-02 01:13:03.081051029 +0000
 @@ -18,6 +18,7 @@
  #[doc = include_str!("../README.md")]
  struct ReadmeExamples;
@@ -471,7 +471,7 @@ diff -ruN a/craft-doc-binary/src/lib.rs b/craft-doc-binary/src/lib.rs
  
 diff -ruN a/craft-doc-binary/src/media.rs b/craft-doc-binary/src/media.rs
 --- a/craft-doc-binary/src/media.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/media.rs	2027-01-02 00:58:08.784625292 +0000
++++ b/craft-doc-binary/src/media.rs	2027-01-02 01:13:03.081141868 +0000
 @@ -131,6 +131,11 @@
          }
      }
@@ -486,7 +486,7 @@ diff -ruN a/craft-doc-binary/src/media.rs b/craft-doc-binary/src/media.rs
      pub(crate) fn bse(&mut self, pib: u32, bstore: &[&[u8]], delay: &[u8]) -> Option<String> {
 diff -ruN a/craft-doc-binary/src/officeart.rs b/craft-doc-binary/src/officeart.rs
 --- a/craft-doc-binary/src/officeart.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/officeart.rs	2027-01-02 00:58:08.784515485 +0000
++++ b/craft-doc-binary/src/officeart.rs	2027-01-02 01:13:03.081028529 +0000
 @@ -509,8 +509,6 @@
  }
  
@@ -507,7 +507,7 @@ diff -ruN a/craft-doc-binary/src/officeart.rs b/craft-doc-binary/src/officeart.r
          let mut complex_at = n * 6;
 diff -ruN a/craft-doc-binary/src/ole.rs b/craft-doc-binary/src/ole.rs
 --- a/craft-doc-binary/src/ole.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/ole.rs	2027-01-02 00:58:08.784565942 +0000
++++ b/craft-doc-binary/src/ole.rs	2027-01-02 01:13:03.081079409 +0000
 @@ -65,6 +65,32 @@
      shapes: usize,
  }
@@ -760,7 +760,7 @@ diff -ruN a/craft-doc-binary/src/ole.rs b/craft-doc-binary/src/ole.rs
      let bytes = file.read_capped(at, *left).ok()?;
 diff -ruN a/craft-doc-binary/src/style_ids.rs b/craft-doc-binary/src/style_ids.rs
 --- a/craft-doc-binary/src/style_ids.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/style_ids.rs	2027-01-02 00:58:08.784987088 +0000
++++ b/craft-doc-binary/src/style_ids.rs	2027-01-02 01:13:03.081549709 +0000
 @@ -52,6 +52,16 @@
      ids
  }
@@ -780,7 +780,7 @@ diff -ruN a/craft-doc-binary/src/style_ids.rs b/craft-doc-binary/src/style_ids.r
      style_ids(raw).into_iter().map(|s| s.id).collect()
 diff -ruN a/craft-doc-binary/src/write/grpprl.rs b/craft-doc-binary/src/write/grpprl.rs
 --- a/craft-doc-binary/src/write/grpprl.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-doc-binary/src/write/grpprl.rs	2027-01-02 00:58:08.784880607 +0000
++++ b/craft-doc-binary/src/write/grpprl.rs	2027-01-02 01:13:03.081388266 +0000
 @@ -242,15 +242,15 @@
          let i = ctx.font(f);
          g.u16(C_FTC_BI, i);
@@ -870,7 +870,7 @@ diff -ruN a/craft-doc-binary/src/write/grpprl.rs b/craft-doc-binary/src/write/gr
  const P_JC: u16 = 0x2461;
 diff -ruN a/craft-flow/src/from_doc.rs b/craft-flow/src/from_doc.rs
 --- a/craft-flow/src/from_doc.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-flow/src/from_doc.rs	2027-01-02 00:58:08.786575332 +0000
++++ b/craft-flow/src/from_doc.rs	2027-01-02 01:13:03.083196301 +0000
 @@ -438,7 +438,7 @@
      (!own.is_empty()).then(|| Box::new(own))
  }
@@ -1003,7 +1003,7 @@ diff -ruN a/craft-flow/src/from_doc.rs b/craft-flow/src/from_doc.rs
      // The others still get its direction (RTF's `\taprtl`), when it runs right to left.
 diff -ruN a/craft-flow/src/lib.rs b/craft-flow/src/lib.rs
 --- a/craft-flow/src/lib.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-flow/src/lib.rs	2027-01-02 00:58:08.786543022 +0000
++++ b/craft-flow/src/lib.rs	2027-01-02 01:13:03.083156613 +0000
 @@ -32,12 +32,12 @@
  
  pub use color::parse_color;
@@ -1022,7 +1022,7 @@ diff -ruN a/craft-flow/src/lib.rs b/craft-flow/src/lib.rs
      Kind, Label, ListInfo, MAX_DEPTH, MAX_FONT_NAME, MAX_GROUP_DEPTH, MAX_LINK, MONO_FONT, Member, Meta, OdfObject, Para, RUBY_BASE_SIZE, RevMark,
 diff -ruN a/craft-flow/src/to_doc.rs b/craft-flow/src/to_doc.rs
 --- a/craft-flow/src/to_doc.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-flow/src/to_doc.rs	2027-01-02 00:58:08.786556087 +0000
++++ b/craft-flow/src/to_doc.rs	2027-01-02 01:13:03.083171972 +0000
 @@ -89,6 +89,7 @@
          });
          self.lang = x.lang.as_deref().map(clean_text).filter(|l| !l.is_empty() && l.len() <= 64);
@@ -1138,7 +1138,7 @@ diff -ruN a/craft-flow/src/to_doc.rs b/craft-flow/src/to_doc.rs
                  g += span;
 diff -ruN a/craft-flow/src/types.rs b/craft-flow/src/types.rs
 --- a/craft-flow/src/types.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-flow/src/types.rs	2027-01-02 00:58:08.786633869 +0000
++++ b/craft-flow/src/types.rs	2027-01-02 01:13:03.083257768 +0000
 @@ -472,6 +472,27 @@
      name.eq_ignore_ascii_case("ASK") || name.eq_ignore_ascii_case("SET")
  }
@@ -1198,7 +1198,7 @@ diff -ruN a/craft-flow/src/types.rs b/craft-flow/src/types.rs
  impl FTable {
 diff -ruN a/craft-odf/src/text/body/drawing.rs b/craft-odf/src/text/body/drawing.rs
 --- a/craft-odf/src/text/body/drawing.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/body/drawing.rs	2027-01-02 00:58:08.787045775 +0000
++++ b/craft-odf/src/text/body/drawing.rs	2027-01-02 01:13:03.083660153 +0000
 @@ -72,6 +72,26 @@
      pub(in crate::text) members: Vec<model::Member>,
  }
@@ -1310,7 +1310,7 @@ diff -ruN a/craft-odf/src/text/body/drawing.rs b/craft-odf/src/text/body/drawing
  
 diff -ruN a/craft-odf/src/text/body/indexes.rs b/craft-odf/src/text/body/indexes.rs
 --- a/craft-odf/src/text/body/indexes.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/body/indexes.rs	2027-01-02 00:58:08.787062779 +0000
++++ b/craft-odf/src/text/body/indexes.rs	2027-01-02 01:13:03.083675595 +0000
 @@ -98,15 +98,19 @@
          let instr = index_instr(&kind);
          let blocks = self.container();
@@ -1337,7 +1337,7 @@ diff -ruN a/craft-odf/src/text/body/indexes.rs b/craft-odf/src/text/body/indexes
          let (Some(first), Some(last)) = (first, last) else { return };
 diff -ruN a/craft-odf/src/text/body/notes.rs b/craft-odf/src/text/body/notes.rs
 --- a/craft-odf/src/text/body/notes.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/body/notes.rs	2027-01-02 00:58:08.787071508 +0000
++++ b/craft-odf/src/text/body/notes.rs	2027-01-02 01:13:03.083684035 +0000
 @@ -125,12 +125,14 @@
      /// schema, never written by Word or LibreOffice), or one in deleted text or a frame, is left
      /// out with its content.
@@ -1435,7 +1435,7 @@ diff -ruN a/craft-odf/src/text/body/notes.rs b/craft-odf/src/text/body/notes.rs
              None => {
 diff -ruN a/craft-odf/src/text/body/tracked.rs b/craft-odf/src/text/body/tracked.rs
 --- a/craft-odf/src/text/body/tracked.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/body/tracked.rs	2027-01-02 00:58:08.787119807 +0000
++++ b/craft-odf/src/text/body/tracked.rs	2027-01-02 01:13:03.083704332 +0000
 @@ -11,7 +11,9 @@
      pub(in crate::text) id: u32,
      pub(in crate::text) author: String,
@@ -1611,7 +1611,7 @@ diff -ruN a/craft-odf/src/text/body/tracked.rs b/craft-odf/src/text/body/tracked
          self.para = Some(rest);
 diff -ruN a/craft-odf/src/text/body.rs b/craft-odf/src/text/body.rs
 --- a/craft-odf/src/text/body.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/body.rs	2027-01-02 00:58:08.787002476 +0000
++++ b/craft-odf/src/text/body.rs	2027-01-02 01:13:03.083612745 +0000
 @@ -436,6 +436,13 @@
      /// read sits (unturned, from where the group is anchored).
      group: Option<OpenGroup>,
@@ -1791,7 +1791,7 @@ diff -ruN a/craft-odf/src/text/body.rs b/craft-odf/src/text/body.rs
              rows: Vec::new(),
 diff -ruN a/craft-odf/src/text/forms.rs b/craft-odf/src/text/forms.rs
 --- a/craft-odf/src/text/forms.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/forms.rs	2027-01-02 00:58:08.787186182 +0000
++++ b/craft-odf/src/text/forms.rs	2027-01-02 01:13:03.083770475 +0000
 @@ -493,6 +493,78 @@
      Some(c)
  }
@@ -1873,7 +1873,7 @@ diff -ruN a/craft-odf/src/text/forms.rs b/craft-odf/src/text/forms.rs
      if let ControlKind::DropDown { items, .. } | ControlKind::ComboBox { items, .. } = &mut c.kind
 diff -ruN a/craft-odf/src/text/shapes.rs b/craft-odf/src/text/shapes.rs
 --- a/craft-odf/src/text/shapes.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/shapes.rs	2027-01-02 00:58:08.787358170 +0000
++++ b/craft-odf/src/text/shapes.rs	2027-01-02 01:13:03.083958681 +0000
 @@ -23,6 +23,8 @@
              | "draw:path"
              | "draw:regular-polygon"
@@ -1895,7 +1895,7 @@ diff -ruN a/craft-odf/src/text/shapes.rs b/craft-odf/src/text/shapes.rs
          _ => ShapeKind::Rectangle,
 diff -ruN a/craft-odf/src/text/tests_more/indexes.rs b/craft-odf/src/text/tests_more/indexes.rs
 --- a/craft-odf/src/text/tests_more/indexes.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/tests_more/indexes.rs	2027-01-02 00:58:08.787801087 +0000
++++ b/craft-odf/src/text/tests_more/indexes.rs	2027-01-02 01:13:03.084319180 +0000
 @@ -54,10 +54,11 @@
      assert_eq!(
          paras(&d),
@@ -1927,7 +1927,7 @@ diff -ruN a/craft-odf/src/text/tests_more/indexes.rs b/craft-odf/src/text/tests_
  #[test]
 diff -ruN a/craft-odf/src/text/writer/indexes.rs b/craft-odf/src/text/writer/indexes.rs
 --- a/craft-odf/src/text/writer/indexes.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/writer/indexes.rs	2027-01-02 00:58:08.788265369 +0000
++++ b/craft-odf/src/text/writer/indexes.rs	2027-01-02 01:13:03.084807464 +0000
 @@ -70,6 +70,12 @@
  /// WordCraft inserts a table), or a field starting a paragraph and ending in a later one.
  pub(in crate::text) fn index_at(blocks: &[FBlock], i: usize) -> Option<(usize, IndexKind, bool)> {
@@ -2000,7 +2000,7 @@ diff -ruN a/craft-odf/src/text/writer/indexes.rs b/craft-odf/src/text/writer/ind
          let (title, entries) = if titled { blocks.split_at(blocks.len().min(1)) } else { (&[][..], blocks) };
 diff -ruN a/craft-odf/src/text/writer/tracked.rs b/craft-odf/src/text/writer/tracked.rs
 --- a/craft-odf/src/text/writer/tracked.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/writer/tracked.rs	2027-01-02 00:58:08.788303768 +0000
++++ b/craft-odf/src/text/writer/tracked.rs	2027-01-02 01:13:03.084846087 +0000
 @@ -1,12 +1,14 @@
  //! Tracked changes written (ODF 1.3 §5.5): changed regions, insertions open around the text, and
  //! deleted content, paragraph marks included.
@@ -2038,7 +2038,7 @@ diff -ruN a/craft-odf/src/text/writer/tracked.rs b/craft-odf/src/text/writer/tra
      }
 diff -ruN a/craft-odf/src/text/writer.rs b/craft-odf/src/text/writer.rs
 --- a/craft-odf/src/text/writer.rs	2027-01-02 00:51:22.000000000 +0000
-+++ b/craft-odf/src/text/writer.rs	2027-01-02 00:58:08.788193168 +0000
++++ b/craft-odf/src/text/writer.rs	2027-01-02 01:13:03.084731710 +0000
 @@ -835,11 +835,17 @@
          };
          out.push_str(&std::mem::take(&mut self.floats));
@@ -2061,7 +2061,7 @@ diff -ruN a/craft-odf/src/text/writer.rs b/craft-odf/src/text/writer.rs
                  }
 diff -ruN a/craft-rtf/src/doc/export.rs b/craft-rtf/src/doc/export.rs
 --- a/craft-rtf/src/doc/export.rs	2027-01-02 00:58:08.776290403 +0000
-+++ b/craft-rtf/src/doc/export.rs	2027-01-02 00:58:08.789795398 +0000
++++ b/craft-rtf/src/doc/export.rs	2027-01-02 01:13:03.086489355 +0000
 @@ -1,13 +1,8 @@
 -use super::state::{MARK_CLOSE, MARK_OPEN, MAX_COLUMN_TWIPS, MAX_NOTE_BLOCKS, MAX_SECTION_COLUMNS};
 -use super::styles::{style_fmt, styled};
@@ -3114,7 +3114,7 @@ diff -ruN a/craft-rtf/src/doc/export.rs b/craft-rtf/src/doc/export.rs
          return None;
 diff -ruN a/craft-rtf/src/doc/field.rs b/craft-rtf/src/doc/field.rs
 --- a/craft-rtf/src/doc/field.rs	2027-01-02 00:58:08.776427731 +0000
-+++ b/craft-rtf/src/doc/field.rs	2027-01-02 00:58:08.789803519 +0000
++++ b/craft-rtf/src/doc/field.rs	2027-01-02 01:13:03.086498511 +0000
 @@ -6,16 +6,21 @@
  //! (`\fldinst`) and that result, as for a DOCX field. Any other field, a result over several
  //! paragraphs or formats, or one holding pictures or other objects stays what the reader made of
@@ -3361,7 +3361,7 @@ diff -ruN a/craft-rtf/src/doc/field.rs b/craft-rtf/src/doc/field.rs
 +}
 diff -ruN a/craft-rtf/src/doc/lists.rs b/craft-rtf/src/doc/lists.rs
 --- a/craft-rtf/src/doc/lists.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/lists.rs	2027-01-02 00:58:08.790187027 +0000
++++ b/craft-rtf/src/doc/lists.rs	2027-01-02 01:13:03.086635944 +0000
 @@ -0,0 +1,405 @@
 +//! Leaf: the lists of a file as the document's own, with all their levels say: where a number
 +//! starts, what stands before and after it, its formatting and its place. The list table of Word
@@ -3770,7 +3770,7 @@ diff -ruN a/craft-rtf/src/doc/lists.rs b/craft-rtf/src/doc/lists.rs
 +}
 diff -ruN a/craft-rtf/src/doc/looks.rs b/craft-rtf/src/doc/looks.rs
 --- a/craft-rtf/src/doc/looks.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/looks.rs	2027-01-02 00:58:08.790057511 +0000
++++ b/craft-rtf/src/doc/looks.rs	2027-01-02 01:13:03.086602070 +0000
 @@ -0,0 +1,575 @@
 +//! Leaf: the formatting words beyond the usual ones: underlines of every kind, capitals, letter
 +//! spacing, tab stops, shading, frames, and the settings of a table's rows and of the document.
@@ -4349,7 +4349,7 @@ diff -ruN a/craft-rtf/src/doc/looks.rs b/craft-rtf/src/doc/looks.rs
 +}
 diff -ruN a/craft-rtf/src/doc/more.rs b/craft-rtf/src/doc/more.rs
 --- a/craft-rtf/src/doc/more.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/more.rs	2027-01-02 00:58:08.789762610 +0000
++++ b/craft-rtf/src/doc/more.rs	2027-01-02 01:13:03.086454420 +0000
 @@ -0,0 +1,548 @@
 +//! Leaf: what a file says beside its text: entries for an index or a table of contents, form
 +//! fields, the numbering of its notes and the properties of the document; and what of a file is
@@ -4901,7 +4901,7 @@ diff -ruN a/craft-rtf/src/doc/more.rs b/craft-rtf/src/doc/more.rs
 +}
 diff -ruN a/craft-rtf/src/doc/object.rs b/craft-rtf/src/doc/object.rs
 --- a/craft-rtf/src/doc/object.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/object.rs	2027-01-02 00:58:08.789737768 +0000
++++ b/craft-rtf/src/doc/object.rs	2027-01-02 01:13:03.086397204 +0000
 @@ -0,0 +1,195 @@
 +//! Files in the text (`\object`): what they show is read from `\result`, like any text, and the
 +//! file itself from `\objdata`, which holds it as OLE 1 does ([MS-OLEDS] §2.2).
@@ -5100,7 +5100,7 @@ diff -ruN a/craft-rtf/src/doc/object.rs b/craft-rtf/src/doc/object.rs
 +}
 diff -ruN a/craft-rtf/src/doc/parse.rs b/craft-rtf/src/doc/parse.rs
 --- a/craft-rtf/src/doc/parse.rs	2027-01-02 00:58:08.776491026 +0000
-+++ b/craft-rtf/src/doc/parse.rs	2027-01-02 00:58:08.789816012 +0000
++++ b/craft-rtf/src/doc/parse.rs	2027-01-02 01:13:03.086510059 +0000
 @@ -27,6 +27,12 @@
      headers_footers: Vec<Vec<(HeaderFooter, Vec<FBlock>)>>,
      notes: Vec<NoteData>,
@@ -5344,7 +5344,7 @@ diff -ruN a/craft-rtf/src/doc/parse.rs b/craft-rtf/src/doc/parse.rs
                  _ => (None, Default::default()),
 diff -ruN a/craft-rtf/src/doc/reader.rs b/craft-rtf/src/doc/reader.rs
 --- a/craft-rtf/src/doc/reader.rs	2027-01-02 00:58:08.776554980 +0000
-+++ b/craft-rtf/src/doc/reader.rs	2027-01-02 00:58:08.789828915 +0000
++++ b/craft-rtf/src/doc/reader.rs	2027-01-02 01:13:03.086523455 +0000
 @@ -7,6 +7,9 @@
  use super::{Arc, Cell, FBlock, FTable, Fmt, HashMap, HashSet, Inline, Kind, Meta, Para, Rgb, model};
  use crate::date::{dttm_to_iso, iso_date};
@@ -5621,8 +5621,8 @@ diff -ruN a/craft-rtf/src/doc/reader.rs b/craft-rtf/src/doc/reader.rs
  }
 diff -ruN a/craft-rtf/src/doc/save.rs b/craft-rtf/src/doc/save.rs
 --- a/craft-rtf/src/doc/save.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/save.rs	2027-01-02 00:58:08.789776085 +0000
-@@ -0,0 +1,1462 @@
++++ b/craft-rtf/src/doc/save.rs	2027-01-02 01:13:03.086467711 +0000
+@@ -0,0 +1,1463 @@
 +//! Leaf: the document written as RTF with all that RTF has a form for, from the word model
 +//! itself rather than from the flow the other text formats share.
 +//!
@@ -6939,11 +6939,12 @@ diff -ruN a/craft-rtf/src/doc/save.rs b/craft-rtf/src/doc/save.rs
 +            }
 +        }
 +        for (endnote, written) in self.notes_written.into_iter().enumerate() {
-+            let (n, format, usual, p) = match endnote {
-+                0 => (&set.footnote_pr, set.footnote_format, NumFormat::Decimal, "ftn"),
-+                _ => (&set.endnote_pr, set.endnote_format, NumFormat::LowerRoman, "aftn"),
++            // Endnotes always say their numbers: without them RTF's are 1, 2, 3, not the model's i, ii.
++            let (n, format, written, p) = match endnote {
++                0 => (&set.footnote_pr, set.footnote_format, written || set.footnote_format != NumFormat::Decimal, "ftn"),
++                _ => (&set.endnote_pr, set.endnote_format, true, "aftn"),
 +            };
-+            if written || *n != NoteProps::default() || format != usual {
++            if written || *n != NoteProps::default() {
 +                o.push_str(&note_words(&NoteProps { num_fmt: n.num_fmt.or(Some(format)), ..*n }, p));
 +            }
 +        }
@@ -7087,7 +7088,7 @@ diff -ruN a/craft-rtf/src/doc/save.rs b/craft-rtf/src/doc/save.rs
 +}
 diff -ruN a/craft-rtf/src/doc/save_shape.rs b/craft-rtf/src/doc/save_shape.rs
 --- a/craft-rtf/src/doc/save_shape.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/save_shape.rs	2027-01-02 00:58:08.789749371 +0000
++++ b/craft-rtf/src/doc/save_shape.rs	2027-01-02 01:13:03.086439647 +0000
 @@ -0,0 +1,568 @@
 +//! Leaf: pictures, shapes, text boxes and groups, written for [`Saver`]. One in line with the
 +//! text or floating is a `\shp` with its properties (`\sp`), except for a picture in line, which
@@ -7659,7 +7660,7 @@ diff -ruN a/craft-rtf/src/doc/save_shape.rs b/craft-rtf/src/doc/save_shape.rs
 +}
 diff -ruN a/craft-rtf/src/doc/shape.rs b/craft-rtf/src/doc/shape.rs
 --- a/craft-rtf/src/doc/shape.rs	2027-01-02 00:58:08.776637832 +0000
-+++ b/craft-rtf/src/doc/shape.rs	2027-01-02 00:58:08.789842717 +0000
++++ b/craft-rtf/src/doc/shape.rs	2027-01-02 01:13:03.086538388 +0000
 @@ -1,116 +1,319 @@
 -//! Drawing shapes and text boxes (`\shp`, #6212). Word describes a shape in `\shpinst`: its
 +//! Drawings (`\shp`, `\shpgrp` and Word 6's `\do`). Word describes a shape in `\shpinst`: its
@@ -8507,7 +8508,7 @@ diff -ruN a/craft-rtf/src/doc/shape.rs b/craft-rtf/src/doc/shape.rs
 +}
 diff -ruN a/craft-rtf/src/doc/sheet.rs b/craft-rtf/src/doc/sheet.rs
 --- a/craft-rtf/src/doc/sheet.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/sheet.rs	2027-01-02 00:58:08.790074037 +0000
++++ b/craft-rtf/src/doc/sheet.rs	2027-01-02 01:13:03.086614004 +0000
 @@ -0,0 +1,416 @@
 +//! Leaf: the stylesheet with all the formatting of its styles, and what each paragraph and run
 +//! changes of its own.
@@ -8927,7 +8928,7 @@ diff -ruN a/craft-rtf/src/doc/sheet.rs b/craft-rtf/src/doc/sheet.rs
 +}
 diff -ruN a/craft-rtf/src/doc/state.rs b/craft-rtf/src/doc/state.rs
 --- a/craft-rtf/src/doc/state.rs	2027-01-02 00:58:08.776714271 +0000
-+++ b/craft-rtf/src/doc/state.rs	2027-01-02 00:58:08.879965306 +0000
++++ b/craft-rtf/src/doc/state.rs	2027-01-02 01:13:03.086696765 +0000
 @@ -1,3 +1,9 @@
 +use std::sync::Arc;
 +
@@ -9101,7 +9102,7 @@ diff -ruN a/craft-rtf/src/doc/state.rs b/craft-rtf/src/doc/state.rs
  }
 diff -ruN a/craft-rtf/src/doc/styles.rs b/craft-rtf/src/doc/styles.rs
 --- a/craft-rtf/src/doc/styles.rs	2027-01-02 00:58:08.776770268 +0000
-+++ b/craft-rtf/src/doc/styles.rs	2027-01-02 00:58:08.789857224 +0000
++++ b/craft-rtf/src/doc/styles.rs	2027-01-02 01:13:03.086554837 +0000
 @@ -9,6 +9,12 @@
          if self.styles.len() < 4096 {
              self.styles.insert(self.style_cur, name);
@@ -9189,7 +9190,7 @@ diff -ruN a/craft-rtf/src/doc/styles.rs b/craft-rtf/src/doc/styles.rs
  /// The spacing and indents in points of the paragraph formatting `st`.
 diff -ruN a/craft-rtf/src/doc/tests.rs b/craft-rtf/src/doc/tests.rs
 --- a/craft-rtf/src/doc/tests.rs	2027-01-02 00:58:08.777146573 +0000
-+++ b/craft-rtf/src/doc/tests.rs	2027-01-02 00:58:08.878347665 +0000
++++ b/craft-rtf/src/doc/tests.rs	2027-01-02 01:13:03.086648141 +0000
 @@ -1311,7 +1311,7 @@
      use model::{FmtChange, ListInfo};
      // A numbered item Alice centred (it was left-aligned), and a second plain item.
@@ -9487,7 +9488,7 @@ diff -ruN a/craft-rtf/src/doc/tests.rs b/craft-rtf/src/doc/tests.rs
 +}
 diff -ruN a/craft-rtf/src/doc/tests_fields.rs b/craft-rtf/src/doc/tests_fields.rs
 --- a/craft-rtf/src/doc/tests_fields.rs	2027-01-02 00:58:08.777397632 +0000
-+++ b/craft-rtf/src/doc/tests_fields.rs	2027-01-02 00:58:08.789973511 +0000
++++ b/craft-rtf/src/doc/tests_fields.rs	2027-01-02 01:13:03.086564512 +0000
 @@ -1,13 +1,13 @@
  //! Page fields read from RTF (#6222): a page-dependent field whose result is plain text in one
 -//! paragraph comes in as a field, so the layout works out its number; other fields stay their
@@ -9600,7 +9601,7 @@ diff -ruN a/craft-rtf/src/doc/tests_fields.rs b/craft-rtf/src/doc/tests_fields.r
  #[test]
 diff -ruN a/craft-rtf/src/doc/tests_leaf.rs b/craft-rtf/src/doc/tests_leaf.rs
 --- a/craft-rtf/src/doc/tests_leaf.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/craft-rtf/src/doc/tests_leaf.rs	2027-01-02 00:58:08.790175492 +0000
++++ b/craft-rtf/src/doc/tests_leaf.rs	2027-01-02 01:13:03.086624915 +0000
 @@ -0,0 +1,244 @@
 +//! Leaf: what a document read from an RTF file has after it is saved as RTF and read again.
 +
@@ -9848,7 +9849,7 @@ diff -ruN a/craft-rtf/src/doc/tests_leaf.rs b/craft-rtf/src/doc/tests_leaf.rs
 +}
 diff -ruN a/craft-rtf/src/doc/tests_shapes.rs b/craft-rtf/src/doc/tests_shapes.rs
 --- a/craft-rtf/src/doc/tests_shapes.rs	2027-01-02 00:58:08.777438486 +0000
-+++ b/craft-rtf/src/doc/tests_shapes.rs	2027-01-02 00:58:08.790030691 +0000
++++ b/craft-rtf/src/doc/tests_shapes.rs	2027-01-02 01:13:03.086581133 +0000
 @@ -117,22 +117,22 @@
      let field = |t: u32| format!(r"{{\rtf1\ansi {{\field{{\*\fldinst SHAPE }}{{\fldrslt {}{pict}}}}} caption\par}}", shape(t));
      let d = import(field(13).as_bytes()).unwrap();
@@ -9922,7 +9923,7 @@ diff -ruN a/craft-rtf/src/doc/tests_shapes.rs b/craft-rtf/src/doc/tests_shapes.r
  #[test]
 diff -ruN a/craft-rtf/src/doc/text.rs b/craft-rtf/src/doc/text.rs
 --- a/craft-rtf/src/doc/text.rs	2027-01-02 00:58:08.777497812 +0000
-+++ b/craft-rtf/src/doc/text.rs	2027-01-02 00:58:08.790045245 +0000
++++ b/craft-rtf/src/doc/text.rs	2027-01-02 01:13:03.086591547 +0000
 @@ -160,13 +160,19 @@
          if std::mem::take(&mut self.pict_defshp) && after_shape {
              return;
@@ -10005,7 +10006,7 @@ diff -ruN a/craft-rtf/src/doc/text.rs b/craft-rtf/src/doc/text.rs
      }
 diff -ruN a/craft-rtf/src/doc/word.rs b/craft-rtf/src/doc/word.rs
 --- a/craft-rtf/src/doc/word.rs	2027-01-02 00:58:08.777558850 +0000
-+++ b/craft-rtf/src/doc/word.rs	2027-01-02 00:58:08.879981083 +0000
++++ b/craft-rtf/src/doc/word.rs	2027-01-02 01:13:03.086707844 +0000
 @@ -1,3 +1,5 @@
 +use std::ops::AddAssign;
 +
@@ -10401,7 +10402,7 @@ diff -ruN a/craft-rtf/src/doc/word.rs b/craft-rtf/src/doc/word.rs
          "f" | "u"
 diff -ruN a/craft-rtf/src/doc.rs b/craft-rtf/src/doc.rs
 --- a/craft-rtf/src/doc.rs	2027-01-02 00:58:08.776261674 +0000
-+++ b/craft-rtf/src/doc.rs	2027-01-02 00:58:08.789703114 +0000
++++ b/craft-rtf/src/doc.rs	2027-01-02 01:13:03.086360019 +0000
 @@ -3,37 +3,23 @@
  //!
  //! WordCraft's RTF reader and writer.

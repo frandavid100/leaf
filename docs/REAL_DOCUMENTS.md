@@ -415,9 +415,11 @@ them either:
 - **RTF** kept little more than text and its basic formatting. Now Leaf writes styles, lists, sections, headers
   and footers, notes, comments, tracked changes, tables, pictures, shapes, fields and embedded files. The 26 left
   have embedded files (7), shapes (6), pictures (6), links (5) or others (2) that can't be read.
+  Equations still have no place in an RTF file that Leaf writes, and it says so before saving.
 - **ODT**: tables of contents that Leaf emptied or made again when any other thing was edited, boxes inside
   boxes, comments inside boxes and notes, deleted tables and pictures, and lists to choose from. Of the 42, most
   differ in what is not the document's text: the number of an index, or the description of a picture that the
   file lacks.
 - **Warnings**: Leaf now also warns of pictures in formats it can't read (`.svm`, some TIFF), linked pictures,
   media and other objects of an ODT file.
+- **Word files**, which share part of this code: the 10,000 again, with the same result as before.
