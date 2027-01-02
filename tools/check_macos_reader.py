@@ -29,7 +29,13 @@ func read(_ element: AXUIElement, _ depth: Int) {
     if let name = value(element, "AXTitle") as? String, !name.isEmpty {
         print("\\(role)\\t\\(name)")
     }
-    if let text = value(element, "AXValue") as? String, !text.isEmpty {
+    // A page has no value: VoiceOver asks for its characters, by range.
+    if let count = value(element, "AXNumberOfCharacters") as? Int, count > 0 {
+        var range = CFRange(location: 0, length: count)
+        var found: CFTypeRef?
+        let error = AXUIElementCopyParameterizedAttributeValue(
+            element, "AXStringForRange" as CFString, AXValueCreate(.cfRange, &range)!, &found)
+        let text = found as? String ?? "error \\(error.rawValue)"
         print("text\\t\\(text.replacingOccurrences(of: "\\n", with: " / "))")
     }
     for child in value(element, "AXChildren") as? [AXUIElement] ?? [] { read(child, depth + 1) }
