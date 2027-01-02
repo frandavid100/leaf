@@ -1,5 +1,7 @@
 # Beta.5: RTF, ODT and older Word files keep more, with less memory
 
+Published and verified; this maintenance release claims no issue closures. See [published identity and validation](LATEST_RELEASE.md).
+
 ## Contents
 
 | PR | Change |

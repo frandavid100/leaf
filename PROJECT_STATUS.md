@@ -878,10 +878,10 @@ transfers it when deleting the whole paragraph. #1, #52, #99, #171 and #185 also
 The deferrals of public screenshots, Weblate and occasional Windows are kept.
 
 <!-- published-alpha:start -->
-## Latest verified release: 0.1.0-beta.4
+## Latest verified release: 0.1.0-beta.5
 
-[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.4). Closed issues: none.
-Still open: #348, #377, #378, #379, #384, #393, #403, #404, #405, #413, #415, #437.
+[Release](https://github.com/frandavid100/leaf/releases/tag/v0.1.0-beta.5). Closed issues: none.
+Still open: #348, #377, #378, #384, #393, #403, #415, #452.
 [Source, validation and limits](docs/LATEST_RELEASE.md).
 <!-- published-alpha:end -->
 
