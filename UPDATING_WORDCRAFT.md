@@ -7,7 +7,7 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
 
 ## Current boundary
 
-- Engine/doc/render: `0182e1312c75e825fd5806b3179322e947dc2f0e` of
+- Engine/doc/render: `f11d934668cb0c6e24c17d700b73f087ccc891c4` of
   [frandavid100/wordcraft](https://github.com/frandavid100/wordcraft/tree/leaf/0.22.0), in
   [Cargo.toml](Cargo.toml). Based on upstream 0.22.0, `e059dd7ec2d5477a367195d7789ad085a39a8368`.
 - PDF backend patch: the craft-libs revision declared in Cargo.toml.
@@ -17,7 +17,8 @@ upgrade is a separate, explicitly authorized task, not part of routine cleanup.
   [patches/README.md](patches/README.md), plus [vendor/craft-docx](vendor/craft-docx) and
   [vendor/craft-wordmodel](vendor/craft-wordmodel), which carry picture outlines and
   words-only underlining to and from DOCX, and [vendor/craft-doc-binary](vendor/craft-doc-binary),
-  which reads the tables of older Word files.
+  which reads the tables of older Word files, and [vendor/craft-proof](vendor/craft-proof),
+  which checks Argentine Spanish with its own dictionary.
 - Notices to ship with every package: [vendor/licenses](vendor/licenses).
 - GTK lives in [src/gnome](src/gnome); the top-level [src library](src/lib.rs)
   contains GTK-independent adapters. [Architecture](docs/ARCHITECTURE.md) maps each feature.

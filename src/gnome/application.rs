@@ -27,7 +27,7 @@ fn choose_renderer() {
 }
 
 pub(super) fn run() {
-    wordcraft_gnome::memory::share_among_threads();
+    wordcraft_gnome::memory::keep_little();
     choose_renderer();
     wordcraft_gnome::i18n::init();
     if diagnostics::startup_commands::run_command() {
@@ -84,6 +84,7 @@ pub(super) fn run() {
         })
         .build();
     app.connect_startup(move |app| {
+        show_spin_rows();
         if cfg!(target_os = "macos") {
             system_menu(app);
         }

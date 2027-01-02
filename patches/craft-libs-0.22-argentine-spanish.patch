@@ -1,0 +1,349 @@
+--- a/craft-proof/src/es/mod.rs
++++ b/craft-proof/src/es/mod.rs
+@@ -1,9 +1,9 @@
+ //! Spanish proofing (#3360, #3553) using the installed Hunspell dictionaries (never bundled;
+ //! LibreOffice ships them as its `dict-es` extension, Debian and Ubuntu as `hunspell-es`). Each
+ //! variety reads its own dictionary: Spain ([`ProofLang::Es`]) `es_ES`, Mexico
+-//! ([`ProofLang::EsMx`]) `es_MX`, Latin America ([`ProofLang::Es419`]) `es_419` and Uruguay
+-//! ([`ProofLang::EsUy`]) `es_UY`, each falling back to a nearby or generic one. Uruguayan Spanish
+-//! also accepts the `vos` forms of every verb in the dictionary ([`voseo`]: `tenés`, `vení`,
++//! ([`ProofLang::EsMx`]) `es_MX`, Latin America ([`ProofLang::Es419`]) `es_419`, Argentina
++//! ([`ProofLang::EsAr`]) `es_AR` and Uruguay ([`ProofLang::EsUy`]) `es_UY`, each falling back to a
++//! nearby or generic one. The Spanish of Argentina and Uruguay also accepts the `vos` forms of every verb in the dictionary ([`voseo`]: `tenés`, `vení`,
+ //! `decime`). Suggestions use the dictionary's own MAP/REP/TRY/KEY tables (the regional
+ //! dictionaries' REP tables carry their differences, such as `vosotros` forms in Mexico).
+ //! Grammar is limited to generic repeated-word and spacing checks and the Spanish opening
+@@ -28,6 +28,7 @@
+ pub(crate) static SPAIN_DICT: DictSlot<AffixDict> = DictSlot::new(SPAIN, "Spanish (Spain)");
+ pub(crate) static MEXICO_DICT: DictSlot<AffixDict> = DictSlot::new(MEXICO, "Spanish (Mexico)");
+ pub(crate) static LATIN_AMERICA_DICT: DictSlot<AffixDict> = DictSlot::new(LATIN_AMERICA, "Spanish (Latin America)");
++pub(crate) static ARGENTINA_DICT: DictSlot<AffixDict> = DictSlot::new(ARGENTINA, "Spanish (Argentina)");
+ pub(crate) static URUGUAY_DICT: DictSlot<AffixDict> = DictSlot::new(URUGUAY, "Spanish (Uruguay)");
+ 
+ /// File names of a Spanish Hunspell dictionary for Spain, most specific first (`es_ANY` is the
+@@ -37,8 +38,11 @@
+ const MEXICO: &[&str] = &["es_MX", "es-MX", "es_419", "es-419", "es_ANY", "es"];
+ /// For Latin America: its own or a generic one, then the United States' and Mexico's, which
+ /// LibreOffice ships (it has no `es_419`) and which use Latin American spelling, then
+-/// Argentina's, so `es-AR` text is checked when that is the only one installed.
++/// Argentina's, so the text is checked when that is the only one installed.
+ const LATIN_AMERICA: &[&str] = &["es_419", "es-419", "es_ANY", "es", "es_US", "es_MX", "es_AR", "es-AR"];
++/// For Argentina: its own, then Uruguay's (the same Rioplatense Spanish), then a Latin American or
++/// generic one, in the order of [`LATIN_AMERICA`].
++const ARGENTINA: &[&str] = &["es_AR", "es-AR", "es_UY", "es-UY", "es_419", "es-419", "es_ANY", "es", "es_US", "es_MX"];
+ /// For Uruguay: its own, then Argentina's (the same Rioplatense Spanish), then a Latin American
+ /// or generic one.
+ const URUGUAY: &[&str] = &["es_UY", "es-UY", "es_AR", "es-AR", "es_419", "es-419", "es_ANY", "es"];
+@@ -48,13 +52,14 @@
+     match lang {
+         ProofLang::EsMx => &MEXICO_DICT,
+         ProofLang::Es419 => &LATIN_AMERICA_DICT,
++        ProofLang::EsAr => &ARGENTINA_DICT,
+         ProofLang::EsUy => &URUGUAY_DICT,
+         _ => &SPAIN_DICT,
+     }
+ }
+ 
+ /// The Hunspell name each variety's dictionary is known by (`es_ES`, `es_MX`, `es_419`,
+-/// `es_UY`): the first of its file names, used for the status-bar hint and load errors.
++/// `es_AR`, `es_UY`): the first of its file names, used for the status-bar hint and load errors.
+ pub fn dictionary_name(lang: ProofLang) -> &'static str {
+     slot(lang).name()
+ }
+@@ -80,8 +85,8 @@
+ /// Is `word` spelled correctly in `lang`'s Spanish? Numbers, single letters, short words in
+ /// capitals (acronyms: `ONU`, `CDMX`), words with digits and words in other scripts are accepted,
+ /// and so is every word when no dictionary is installed for the variety. Hyphenated compounds
+-/// are checked part by part (`teórico-práctico`, `franco-mexicano`). In Uruguayan Spanish the
+-/// `vos` forms of the dictionary's verbs are correct too ([`voseo`]).
++/// are checked part by part (`teórico-práctico`, `franco-mexicano`). In the Spanish of Argentina
++/// and Uruguay the `vos` forms of the dictionary's verbs are correct too ([`voseo`]).
+ pub fn is_correct(word: &str, lang: ProofLang) -> bool {
+     is_correct_with(&dictionary(lang), word, lang)
+ }
+@@ -109,8 +114,8 @@
+     known(d, w, lang)
+ }
+ 
+-/// Is one word in the dictionary or the user dictionary, or (in Uruguayan Spanish) the `vos`
++/// Is one word in the dictionary or the user dictionary, or (in the Spanish of Argentina and Uruguay) the `vos`
+ /// form of one of the dictionary's verbs?
+ fn known(d: &AffixDict, w: &str, lang: ProofLang) -> bool {
+-    d.check(w) || crate::in_user_dictionary(&w.to_lowercase()) || (lang == ProofLang::EsUy && voseo::is_vos_form(w, |inf| d.check(inf)))
++    d.check(w) || crate::in_user_dictionary(&w.to_lowercase()) || (voseo::used_in(lang) && voseo::is_vos_form(w, |inf| d.check(inf)))
+ }
+--- a/craft-proof/src/es/suggest.rs
++++ b/craft-proof/src/es/suggest.rs
+@@ -2,7 +2,7 @@
+ //! ([`crate::affix_suggest`]: case, MAP — the Spanish dictionaries map each vowel to
+ //! its accented forms and `n` to `ñ`, so `tambien` → `también` comes first —, REP, missing spaces,
+ //! KEY, TRY edits and a stem scan); every table comes from the variety's installed dictionary.
+-//! In Uruguayan Spanish a `vos` form typed without its accent is offered with it first
++//! In Argentine and Uruguayan Spanish a `vos` form typed without its accent is offered with it first
+ //! (`veni` → `vení`, `tenes` → `tenés`; [`super::voseo`]).
+ 
+ use crate::ProofLang;
+@@ -19,7 +19,7 @@
+ pub fn suggest_in(d: &AffixDict, word: &str, max: usize, lang: ProofLang) -> Vec<String> {
+     let mut out = Vec::new();
+     let word = word.trim();
+-    if lang == ProofLang::EsUy
++    if super::voseo::used_in(lang)
+         && !d.is_empty()
+         && word.chars().count() <= MAX_LETTERS
+         && let Some(v) = super::voseo::accented(&word.to_lowercase(), |inf| d.check(inf))
+@@ -44,11 +44,13 @@
+     use super::*;
+ 
+     #[test]
+-    fn uruguayan_vos_forms_get_their_accent_back_first() {
++    fn rioplatense_vos_forms_get_their_accent_back_first() {
+         crate::es::test_dict::install();
+         for (word, want) in [("veni", "vení"), ("tenes", "tenés"), ("Veni", "Vení"), ("TENES", "TENÉS"), ("queres", "querés")] {
+-            assert_eq!(suggest(word, 4, ProofLang::EsUy).first().map(String::as_str), Some(want), "{word}");
+-            assert!(!suggest(word, 8, ProofLang::Es419).contains(&want.into()), "{word}: no vos forms outside Uruguay");
++            for lang in [ProofLang::EsAr, ProofLang::EsUy] {
++                assert_eq!(suggest(word, 4, lang).first().map(String::as_str), Some(want), "{word}");
++            }
++            assert!(!suggest(word, 8, ProofLang::Es419).contains(&want.into()), "{word}: no vos forms outside Argentina and Uruguay");
+         }
+     }
+ }
+--- a/craft-proof/src/es/test_dict.rs
++++ b/craft-proof/src/es/test_dict.rs
+@@ -104,7 +104,13 @@
+ /// America and Uruguay.
+ pub fn install() {
+     crate::hold_dictionary_tests();
+-    for (lang, dic) in [(ProofLang::Es, DIC), (ProofLang::EsMx, DIC_AMERICAS), (ProofLang::Es419, DIC_AMERICAS), (ProofLang::EsUy, DIC_AMERICAS)] {
++    for (lang, dic) in [
++        (ProofLang::Es, DIC),
++        (ProofLang::EsMx, DIC_AMERICAS),
++        (ProofLang::Es419, DIC_AMERICAS),
++        (ProofLang::EsAr, DIC_AMERICAS),
++        (ProofLang::EsUy, DIC_AMERICAS),
++    ] {
+         if let Err(e) = super::install_dictionary(lang, AFF, dic) {
+             panic!("test dictionary: {e}");
+         }
+--- a/craft-proof/src/es/voseo.rs
++++ b/craft-proof/src/es/voseo.rs
+@@ -1,4 +1,4 @@
+-//! The `vos` forms of verbs in Uruguayan Spanish ([`crate::ProofLang::EsUy`]), which dictionaries
++//! The `vos` forms of verbs in the Spanish of Argentina and Uruguay ([`crate::ProofLang::EsAr`], [`crate::ProofLang::EsUy`]), which dictionaries
+ //! built around `tú` may lack (#3360). Rioplatense `voseo` builds them regularly from the
+ //! infinitive, stress on the ending, without the stem changes `tú` has:
+ //!
+@@ -20,6 +20,11 @@
+ /// short stems would let nouns such as `bar` pass for verbs).
+ const MIN_INFINITIVE: usize = 4;
+ 
++/// Does `lang`'s Spanish use `vos` with these forms?
++pub(crate) fn used_in(lang: crate::ProofLang) -> bool {
++    matches!(lang, crate::ProofLang::EsAr | crate::ProofLang::EsUy)
++}
++
+ /// Is `word` (one word, any case) a `vos` form of a verb whose infinitive `is_word` accepts?
+ pub fn is_vos_form(word: &str, is_word: impl Fn(&str) -> bool) -> bool {
+     let w = word.to_lowercase();
+--- a/craft-proof/src/lang.rs
++++ b/craft-proof/src/lang.rs
+@@ -55,7 +55,7 @@
+     /// messages. Hyphenation keeps the fallback English patterns.
+     Id,
+     /// Spanish of Spain (`es`, `es-ES`, and every region not listed for [`ProofLang::EsMx`],
+-    /// [`ProofLang::Es419`] or [`ProofLang::EsUy`]; also ISO 639-2 `spa`): the installed
++    /// [`ProofLang::Es419`], [`ProofLang::EsAr`] or [`ProofLang::EsUy`]; also ISO 639-2 `spa`): the installed
+     /// Hunspell `es_ES` dictionary (or a generic Spanish one), dictionary-driven suggestions and
+     /// generic checks with Spanish messages ([`crate::es`]). Hyphenation keeps the fallback
+     /// English patterns.
+@@ -63,10 +63,13 @@
+     /// Mexican Spanish (`es-MX`): [`ProofLang::Es`]'s tools with the installed `es_MX`
+     /// dictionary, else a Latin American or generic Spanish one.
+     EsMx,
+-    /// Latin American Spanish (`es-419`, and the Spanish of the Americas other than Mexico and
+-    /// Uruguay: `es-AR`, `es-CO`, `es-US`…): [`ProofLang::Es`]'s tools with the installed `es_419`
++    /// Latin American Spanish (`es-419`, and the Spanish of the Americas other than Mexico,
++    /// Argentina and Uruguay: `es-CO`, `es-US`…): [`ProofLang::Es`]'s tools with the installed `es_419`
+     /// dictionary, else a generic or another Latin American Spanish one.
+     Es419,
++    /// Argentine Spanish (`es-AR`): [`ProofLang::EsUy`]'s tools, `vos` forms included, with the
++    /// installed `es_AR` dictionary (else Uruguay's `es_UY`, a Latin American or a generic one).
++    EsAr,
+     /// Uruguayan Spanish (`es-UY`): [`ProofLang::Es`]'s tools with the installed `es_UY`
+     /// dictionary (else the neighbouring Rioplatense `es_AR`, a Latin American or a generic one),
+     /// and the `vos` forms of verbs (`tenés`, `vení`, `decime`) accepted ([`crate::es::voseo`]).
+@@ -100,7 +103,7 @@
+ 
+ impl ProofLang {
+     /// Every language with a spelling dictionary, in display order.
+-    pub const PROOFED: [ProofLang; 18] = [
++    pub const PROOFED: [ProofLang; 19] = [
+         ProofLang::En,
+         ProofLang::EnGb,
+         ProofLang::EnAu,
+@@ -116,6 +119,7 @@
+         ProofLang::Es,
+         ProofLang::EsMx,
+         ProofLang::Es419,
++        ProofLang::EsAr,
+         ProofLang::EsUy,
+         ProofLang::Gu,
+         ProofLang::Hi,
+@@ -190,12 +194,13 @@
+         }
+     }
+ 
+-    /// The Spanish of a Spanish tag, by its [`region`]: Mexico is [`ProofLang::EsMx`], Uruguay
+-    /// [`ProofLang::EsUy`], Latin America (`419`) and the other countries of the Americas are
++    /// The Spanish of a Spanish tag, by its [`region`]: Mexico is [`ProofLang::EsMx`], Argentina
++    /// [`ProofLang::EsAr`], Uruguay [`ProofLang::EsUy`], Latin America (`419`) and the other countries of the Americas are
+     /// [`ProofLang::Es419`], and Spain, any other region and no region are [`ProofLang::Es`].
+     fn spanish(tag: &str) -> ProofLang {
+         match region(tag) {
+             Some(r) if r.eq_ignore_ascii_case("MX") => ProofLang::EsMx,
++            Some(r) if r.eq_ignore_ascii_case("AR") => ProofLang::EsAr,
+             Some(r) if r.eq_ignore_ascii_case("UY") => ProofLang::EsUy,
+             Some(r) if LATIN_AMERICA.iter().any(|l| l.eq_ignore_ascii_case(r)) => ProofLang::Es419,
+             _ => ProofLang::Es,
+@@ -220,9 +225,9 @@
+     }
+ 
+     /// Is this one of the Spanishes ([`ProofLang::Es`], [`ProofLang::EsMx`], [`ProofLang::Es419`],
+-    /// [`ProofLang::EsUy`])?
++    /// [`ProofLang::EsAr`], [`ProofLang::EsUy`])?
+     pub fn is_spanish(self) -> bool {
+-        matches!(self, ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsUy)
++        matches!(self, ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsAr | ProofLang::EsUy)
+     }
+ 
+     /// The primary language subtag (`en`, `pl`, `bg`, `tr`, `ru`, `cs`, `id`, `de`, `es`); empty for
+@@ -245,7 +250,7 @@
+             ProofLang::Id => "id",
+             ProofLang::Gu => "gu",
+             ProofLang::Hi => "hi",
+-            ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsUy => "es",
++            ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsAr | ProofLang::EsUy => "es",
+             ProofLang::De => "de",
+             ProofLang::Other => "",
+         }
+@@ -429,10 +434,10 @@
+ 
+ /// Regions whose Spanish is Latin American ([`ProofLang::Es419`]): Latin America and the
+ /// Caribbean (`419`) and its parts (South America `005`, Central America `013`, the Caribbean
+-/// `029`), the Spanish-speaking countries of the Americas other than Mexico and Uruguay, and the
++/// `029`), the Spanish-speaking countries of the Americas other than Mexico, Argentina and Uruguay, and the
+ /// United States.
+-const LATIN_AMERICA: [&str; 22] =
+-    ["419", "005", "013", "029", "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "GT", "HN", "NI", "PA", "PE", "PR", "PY", "SV", "US", "VE"];
++const LATIN_AMERICA: [&str; 21] =
++    ["419", "005", "013", "029", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "GT", "HN", "NI", "PA", "PE", "PR", "PY", "SV", "US", "VE"];
+ 
+ /// Regions whose Portuguese is Portugal's (the `pt-pt` [`ProofLang::Pack`]): Portugal and the
+ /// regions CLDR gives `pt_PT` as their parent locale: Angola, Cape Verde, Equatorial Guinea,
+--- a/craft-proof/src/languages.rs
++++ b/craft-proof/src/languages.rs
+@@ -21,7 +21,7 @@
+ 
+ /// Every language proofed against a Hunspell dictionary, in the order File › Options › Proofing
+ /// lists them. English has a built-in word list and is handled apart.
+-pub(super) static LANGUAGES: [Language; 14] = [
++pub(super) static LANGUAGES: [Language; 15] = [
+     Language {
+         lang: ProofLang::Pl,
+         slot: &pl::DICT,
+@@ -126,6 +126,14 @@
+         message: "Posible error ortográfico",
+         is_correct: es::is_correct_with_options,
+         suggest: es::suggest,
++        grammar: |t, l, _| es::grammar::check(t, l),
++    },
++    Language {
++        lang: ProofLang::EsAr,
++        slot: &es::ARGENTINA_DICT,
++        message: "Posible error ortográfico",
++        is_correct: es::is_correct_with_options,
++        suggest: es::suggest,
+         grammar: |t, l, _| es::grammar::check(t, l),
+     },
+     Language {
+--- a/craft-proof/src/lib.rs
++++ b/craft-proof/src/lib.rs
+@@ -42,9 +42,9 @@
+ //!   (not bundled, matching nukta letters however either side spells them), dictionary-driven
+ //!   suggestions and the generic checks Gujarati shares, with Hindi messages. Hyphenation breaks
+ //!   between aksharas ([`indic`]).
+-//! - **Spanish** ([`ProofLang::Es`], [`ProofLang::EsMx`], [`ProofLang::Es419`], [`ProofLang::EsUy`],
++//! - **Spanish** ([`ProofLang::Es`], [`ProofLang::EsMx`], [`ProofLang::Es419`], [`ProofLang::EsAr`], [`ProofLang::EsUy`],
+ //!   module [`es`]): each variety's installed Hunspell dictionary (`es_ES`, `es_MX`, `es_419`,
+-//!   `es_UY`, with fallbacks; not bundled), dictionary-driven suggestions, Uruguayan `vos` forms,
++//!   `es_AR`, `es_UY`, with fallbacks; not bundled), dictionary-driven suggestions, Rioplatense `vos` forms,
+ //!   and generic checks plus the opening `¿`/`¡` with Spanish messages. Hyphenation uses the
+ //!   existing English fallback.
+ //! - **German** ([`ProofLang::De`]): hyphenation by `hyph-utf8`'s German patterns (reformed
+@@ -332,7 +332,7 @@
+ }
+ 
+ /// The Hunspell name `lang` needs when `installed` is false (the first name its module looks for;
+-/// a Spanish variety's is its own: `es_ES`, `es_MX`, `es_419`, `es_UY`).
++/// a Spanish variety's is its own: `es_ES`, `es_MX`, `es_419`, `es_AR`, `es_UY`).
+ fn dictionary_needed(lang: ProofLang, installed: bool) -> Option<&'static str> {
+     if installed {
+         return None;
+--- a/craft-proof/src/packs.rs
++++ b/craft-proof/src/packs.rs
+@@ -582,6 +582,7 @@
+         ProofLang::Es => &["es-es", "es"],
+         ProofLang::EsMx => &["es-mx", "es-419", "es"],
+         ProofLang::Es419 => &["es-419", "es"],
++        ProofLang::EsAr => &["es-ar", "es-419", "es"],
+         ProofLang::EsUy => &["es-uy", "es-419", "es"],
+         ProofLang::De => &["de", "de-1996", "de-de"],
+         ProofLang::Pack(l) => return crate::pack_lang::hyphenation_locales(l),
+--- a/craft-proof/src/tests.rs
++++ b/craft-proof/src/tests.rs
+@@ -18,6 +18,7 @@
+         ("es_ES", es::test_dict::AFF, es::test_dict::DIC),
+         ("es_MX", es::test_dict::AFF, es::test_dict::DIC_AMERICAS),
+         ("es_419", es::test_dict::AFF, es::test_dict::DIC_AMERICAS),
++        ("es_AR", es::test_dict::AFF, es::test_dict::DIC_AMERICAS),
+         ("es_UY", es::test_dict::AFF, es::test_dict::DIC_AMERICAS),
+     ] {
+         std::fs::write(dir.join(format!("{name}.aff")), aff).unwrap();
+@@ -228,7 +229,7 @@
+     packs::reload();
+     assert_eq!(chosen_dictionary(tag("es-UY"), &system), Some(es_ar.clone()), "Uruguay: its own, then Argentina's");
+     assert_eq!(chosen_dictionary(tag("es-CO"), &system), Some(es_mx.clone()), "Latin America: Mexico's before Argentina's");
+-    assert_eq!(chosen_dictionary(tag("es-AR"), &system), Some(es_mx.clone()), "es-AR is Latin American Spanish");
++    assert_eq!(chosen_dictionary(tag("es-AR"), &system), Some(es_ar.clone()), "Argentina: its own, before Mexico's");
+     assert_eq!(chosen_dictionary(tag("es-MX"), &system), Some(es_mx.clone()));
+     assert_eq!(chosen_dictionary(tag("es-ES"), &system), Some(es.clone()));
+     std::fs::remove_dir_all(es_mx.parent().unwrap()).unwrap();
+@@ -237,6 +238,10 @@
+         assert_eq!(chosen_dictionary(tag(t), &system), Some(es_ar.clone()), "{t}: never Spain's bare pack first");
+     }
+     std::fs::remove_dir_all(&packs_dir).unwrap();
++    let es_mx = pack("es-mx");
++    packs::reload();
++    assert_eq!(chosen_dictionary(tag("es-AR"), &system), Some(es_mx), "Argentina without its own: Latin American Spanish");
++    std::fs::remove_dir_all(&packs_dir).unwrap();
+ 
+     // de + de-ch, system de_DE: Swiss text reads the de-ch pack; German text the bare one.
+     let sys_de = sys("de_DE");
+@@ -709,7 +714,7 @@
+     // Stops compiling when a language is added: add it to the list below too.
+     let _ = |l: L| match l {
+         L::En | L::EnGb | L::EnAu | L::EnCa | L::Pl | L::Bg | L::Pt | L::It | L::Hr | L::Tr | L::Ru | L::Cs | L::Id => (),
+-        L::Es | L::EsMx | L::Es419 | L::EsUy | L::Gu | L::Hi | L::De | L::Pack(_) | L::Other => (),
++        L::Es | L::EsMx | L::Es419 | L::EsAr | L::EsUy | L::Gu | L::Hi | L::De | L::Pack(_) | L::Other => (),
+     };
+     let fr = ProofLang::from_tag(Some("fr"));
+     assert!(matches!(fr, L::Pack(_)), "{fr:?}");
+@@ -730,6 +735,7 @@
+         L::Es,
+         L::EsMx,
+         L::Es419,
++        L::EsAr,
+         L::EsUy,
+         L::Gu,
+         L::Hi,

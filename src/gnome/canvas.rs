@@ -207,7 +207,7 @@ pub(super) mod document_canvas {
             };
             let change = next
                 .as_ref()
-                .and_then(|n| self.imp().state.borrow().text.change(n));
+                .and_then(|n| self.imp().state.borrow().text.change_to_tell(n, caret));
             // No RefCell borrow is held while GTK emits synchronous notifications:
             // clients must be able to query the OLD deletion and NEW insertion.
             if let Some(c) = change.filter(|c| c.old_end > c.start) {
@@ -251,18 +251,8 @@ pub(super) mod document_canvas {
         }
         /// Tell a screen reader what it can't know from the text.
         fn say(&self, news: &str) {
-            // GTK's contexts for tests have no way to announce, and it calls it without looking.
-            // There may be no context at all, which the binding doesn't expect.
-            use glib::translate::{FromGlibPtrFull, ToGlibPtr};
-            let accessible: &gtk::Accessible = self.upcast_ref();
-            let context: Option<gtk::ATContext> = unsafe {
-                Option::from_glib_full(gtk::ffi::gtk_accessible_get_at_context(
-                    accessible.to_glib_none().0,
-                ))
-            };
-            let reader = context.is_some_and(|c| c.type_().name() == "GtkAtSpiContext");
-            if reader && self.has_focus() {
-                self.announce(news, gtk::AccessibleAnnouncementPriority::Medium);
+            if self.has_focus() {
+                announce(self, news);
             }
         }
         /// Say that the bold, for example, is now on, when the same text had it off: nothing
