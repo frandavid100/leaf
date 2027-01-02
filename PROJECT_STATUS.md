@@ -24,6 +24,15 @@ file and moves it over the old one. Three things were wrong:
 A hard link is still separated from its other names, which keep the version before: writing in place would put
 the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
 
+## 02/01/2027 — screen readers on Windows and macOS, after beta.4
+
+The GTK of MSYS2 and of Homebrew has no AccessKit, so a screen reader saw nothing of Leaf there.
+`packaging/gtk-accesskit.sh` builds the same GTK with it before packaging (the library is kept in the
+cache of Actions, by version), and `gtk-accesskit.patch` adds what GTK 4.24 lacks: the text of a canvas
+as Leaf's, the announcements, and not closing or hanging with a reader on. Both are Posy's (posy-ui
+fccd59b), but here a patch that doesn't fit stops the package. `check_windows_reader.ps1` and
+`check_macos_reader.py` ask each system for Leaf's controls and for the text of the page.
+
 ## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, for after beta.4
 
 Titles made with WordArt in line with the text of a DOC were lost, with their words (5 of the 5,000 DOC), and

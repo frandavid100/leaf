@@ -1,1 +1,2 @@
 vendor/** linguist-vendored
+packaging/gtk-accesskit.* text eol=lf
