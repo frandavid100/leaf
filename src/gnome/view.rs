@@ -262,7 +262,17 @@ pub(super) fn release_memory_later(ui: &Rc<Ui>) {
         ui,
         std::time::Duration::from_secs(4),
         |ui| &ui.memory_release_pending,
-        |_| wordcraft_gnome::memory::release_unused(),
+        |ui| {
+            if let Ok(current) = ui.current.try_borrow()
+                && let Some(doc) = current.as_ref()
+            {
+                wordcraft_gnome::ShownPage::keep_only_pictures_of(
+                    &doc.session.doc,
+                    doc.shown_pages.values(),
+                );
+            }
+            wordcraft_gnome::memory::release_unused();
+        },
     );
 }
 

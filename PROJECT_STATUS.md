@@ -1,12 +1,20 @@
 # Current state of Leaf
 
-## 01/01/2027 — pages grouped by headings, on its own branch until 0.1 is out
+## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
 
-David asked for Petal's sections in Leaf. In the Pages panel, the pages are under the name of their part,
-and its menu moves the part up or down. The parts are the headings of the highest level used more than once,
-and those above it (`page_groups` in `src/navigation.rs`), so nothing is stored in the document. A document
-with fewer than two parts looks as before. It is worked out only with the panel in view, once for each
-revision (`src/gnome/page_groups.rs`). Tests: the module's own and `--gnome145-ui-test`.
+Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",
+"querés" and "decime" were underlined as mistakes. Now it uses its own, and suggests the forms of *vos*. Of the
+languages Leaf brings, no other was mixed up. Countries without a dictionary in Leaf (Chile, Colombia...) still
+use Mexico's. Patch `patches/craft-libs-0.22-argentine-spanish.patch`; test: `tests/proofing.rs`.
+
+## 01/01/2027 — memory of pictures and contents, for after beta.4
+
+After going through a document with photos, Leaf gives back the decoded pictures that are no longer
+in view and the gaps large blocks leave: a brochure stays at 45 MB instead of 80. The recovery copy's
+pictures are checked one by one. The first pause after opening a thesis whose contents LibreOffice
+wrote keeps 84 MB instead of 127. Typing and opening take as long as before, and nothing changes in
+the interface nor in the pages.
+Figures and causes: [audit](docs/HOST_PERFORMANCE_AUDIT.md#fifth-round-pictures-and-the-first-pause).
 
 ## 01/01/2027 — shapes of DOC files that older Word versions don't have, for after beta.4
 
@@ -14,6 +22,14 @@ Word saves them in a DOC with their points, and Leaf drew a box instead: stars, 
 frames of an organisation chart (88 shapes in 11 of the 5,000 DOC). Shapes drawn point by point, in DOC and
 DOCX, also have their shadow and, when open, their dashes. Patch `patches/craft-libs-0.22-doc-outlines.patch`,
 one engine change; tests: the vendored reader's and the engine's.
+
+## 01/01/2027 — pages grouped by headings, on its own branch until 0.1 is out
+
+David asked for Petal's sections in Leaf. In the Pages panel, the pages are under the name of their part,
+and its menu moves the part up or down. The parts are the headings of the highest level used more than once,
+and those above it (`page_groups` in `src/navigation.rs`), so nothing is stored in the document. A document
+with fewer than two parts looks as before. It is worked out only with the panel in view, once for each
+revision (`src/gnome/page_groups.rs`). Tests: the module's own and `--gnome145-ui-test`.
 
 ## 01/01/2027 — drawings, WordArt and framed tables where Word puts them, after beta.4
 
