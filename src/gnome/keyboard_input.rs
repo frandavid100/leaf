@@ -407,6 +407,12 @@ pub(super) fn install_keyboard_input(
                 if !modifiers.contains(gdk::ModifierType::CONTROL_MASK) {
                     return glib::Propagation::Proceed;
                 }
+                // libadwaita can't open or close tabs while one is dragged out.
+                if key_host.tabs.is_transferring_page()
+                    && matches!(key.to_lower(), gdk::Key::n | gdk::Key::t | gdk::Key::w)
+                {
+                    return glib::Propagation::Stop;
+                }
                 if key == gdk::Key::n || key == gdk::Key::N {
                     if shift {
                         make_window(

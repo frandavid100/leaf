@@ -76,6 +76,10 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
   after the letter is on screen. A new item in the middle of a list is told with its own number
   (`change_to_tell`), although the ones after it change too.
 - The headings of the structure panel are read by their text, and say if they are expanded.
+- In that panel, Alt+Up and Alt+Down move the focused section and Ctrl+Z undoes it. The rows are made again
+  after each change, so `refresh` gives the focus back to the one of the caret. Moving up goes before the
+  previous section of the same or a higher level, as moving down did; before, it could land between a
+  heading and its subsections.
 - libadwaita marks `AdwSpinRow` as decoration, so its class gets another role at startup (`show_spin_rows`).
 
 ## 01/01/2027 — what a screen reader is told, after beta.4
@@ -90,6 +94,19 @@ now, also with Update Indexes. Patch `patches/craft-libs-0.22-word-sources.patch
   must have a name, or `can_focus` off when nothing inside can be used; `focusable` off leaves Tab stuck in it.
 - `accessible_name` removes the name that GTK takes from a button's label. Orca is checked with
   `tools/accessibility_audit.py`. The names and the tooltips of the table tools come from Posy's review.
+
+## 01/01/2027 — dragging tabs could close Leaf, after beta.4
+
+libadwaita (1.5 to 1.10) closed the program in two ways. Each tab has its own tab bar, and the dragged tab is
+lost when that bar is hidden or when another tab opens, closes or changes window meanwhile: with the real
+pointer and random keys, 8 of 24 runs of 50 drags with GTK 4.14 and 1 of 24 with GTK 4.24. And a tab pulled
+out in one move, after closing others, is looked for in a place that no longer exists: every time.
+
+`steady_tabs.rs` is Posy's `tabs` (posy-ui 0a68002), kept the same to compare them. Only the tab in view can be
+dragged (the others never could: the press shows them, which hides their bar), and no drag starts for 0.6 s
+after tabs change. Every new tab bar needs `watch`, every `close_page_finish` needs `prepare_close` first, and
+no tab may be opened or closed while `is_transferring_page`. The 24 runs and eleven fixed cases pass with both
+versions of GTK.
 
 ## 01/01/2027 — two crashes of GTK that Leaf avoids, after beta.4
 
