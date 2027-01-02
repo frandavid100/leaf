@@ -1,4 +1,5 @@
 //! The names of the document's main parts, above the thumbnails of their pages.
+use super::section_name::SectionName;
 use super::*;
 use wordcraft_gnome::navigation::{self, PageGroup};
 
@@ -8,12 +9,11 @@ use wordcraft_gnome::navigation::{self, PageGroup};
 pub(super) struct PageGroups {
     revision: Option<u64>,
     shown: Vec<PageGroup>,
-    names: Vec<adw::Clamp>,
+    names: Vec<SectionName>,
 }
 
-/// As wide as the button of a thumbnail, with its page (169 pixels once rounded), the page's border
-/// and the same padding. Both are centred, so the name keeps within the edges of the pages.
-const WIDTH: i32 = 169 + 2 * (1 + 12);
+/// A thumbnail: its page, 169 pixels once rounded, and its border.
+const WIDTH: i32 = 169 + 2;
 
 /// Show the groups of the current revision. Only for a visible Pages panel.
 pub(super) fn refresh(ui: &Rc<Ui>) {
@@ -43,15 +43,15 @@ pub(super) fn refresh(ui: &Rc<Ui>) {
     // Changing the widgets can move the focus, which reads the document.
     drop(current);
     for name in old {
-        ui.thumbnails_box.remove(&name);
+        ui.thumbnails_box.remove(&name.root);
     }
-    let names: Vec<adw::Clamp> = groups
+    let names: Vec<SectionName> = groups
         .iter()
         .enumerate()
         .map(|(i, group)| heading(ui, i, group))
         .collect();
     for (name, page) in names.iter().zip(&places) {
-        name.insert_before(&ui.thumbnails_box, Some(page));
+        name.root.insert_before(&ui.thumbnails_box, Some(page));
     }
     if let Some(doc) = ui.current.borrow_mut().as_mut() {
         doc.page_groups.shown = groups;
@@ -59,39 +59,15 @@ pub(super) fn refresh(ui: &Rc<Ui>) {
     }
 }
 
-/// The name of a group. Pressing it opens its menu, which is made then.
-fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> adw::Clamp {
-    let label = gtk::Label::builder()
-        .label(&group.text)
-        .ellipsize(gtk::pango::EllipsizeMode::End)
-        .xalign(0.0)
-        .build();
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    content.append(&label);
-    content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
-    let button = gtk::MenuButton::builder()
-        .child(&content)
-        .css_classes(["flat", "page-group"])
-        .halign(gtk::Align::Start)
-        .has_tooltip(true)
-        .build();
-    button.set_widget_name(&format!("page-group-{i}"));
-    // Only a name that is cut needs to be read whole.
-    button.connect_query_tooltip(move |button, _, _, _, tip| {
-        let cut = label.layout().is_ellipsized() && !button.is_active();
-        tip.set_text(cut.then(|| label.text()).as_deref());
-        cut
-    });
-    accessible_name(
-        &button,
-        &wordcraft_gnome::i18n::interpolate(
-            wordcraft_gnome::t!("Heading Actions: {heading}"),
-            &[("heading", group.text.clone())],
-        ),
+/// The name of a group, with the menu that moves it.
+fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> SectionName {
+    let spoken = wordcraft_gnome::i18n::interpolate(
+        wordcraft_gnome::t!("Heading Actions: {heading}"),
+        &[("heading", group.text.clone())],
     );
     let weak = Rc::downgrade(ui);
     let (up, down) = (group.up.is_some(), group.down.is_some());
-    button.set_create_popup_func(move |button| {
+    let name = SectionName::new(&group.text, &spoken, WIDTH, move |button| {
         let actions = gio::SimpleActionGroup::new();
         let menu = gio::Menu::new();
         for (name, label, enabled) in [
@@ -110,22 +86,10 @@ fn heading(ui: &Rc<Ui>, i: usize, group: &PageGroup) -> adw::Clamp {
             menu.append(Some(label), Some(&format!("group.{name}")));
         }
         button.insert_action_group("group", Some(&actions));
-        button.set_menu_model(Some(&menu));
-        if let Some(popover) = button.popover() {
-            popover.set_halign(gtk::Align::Start);
-            popover
-                .downcast_ref::<gtk::Popover>()
-                .unwrap()
-                .set_has_arrow(false);
-        }
+        menu
     });
-    adw::Clamp::builder()
-        .child(&button)
-        .unit(adw::LengthUnit::Px)
-        .maximum_size(WIDTH)
-        .tightening_threshold(WIDTH)
-        .css_classes(["page-group-row"])
-        .build()
+    name.button.set_widget_name(&format!("page-group-{i}"));
+    name
 }
 
 fn move_group(ui: &Rc<Ui>, i: usize, up: bool) {
@@ -152,9 +116,9 @@ fn move_group(ui: &Rc<Ui>, i: usize, up: bool) {
     let name = ui.current.borrow().as_ref().and_then(|doc| {
         let same = |g: &PageGroup| g.text == group.text && (g.heading < group.heading) == up;
         let at = doc.page_groups.shown.iter().position(same)?;
-        doc.page_groups.names.get(at).cloned()
+        Some(doc.page_groups.names.get(at)?.button.clone())
     });
-    if let Some(name) = name.and_then(|name| name.child()) {
+    if let Some(name) = name {
         name.grab_focus();
     }
 }

@@ -150,6 +150,7 @@ mod recent;
 mod recent_previews;
 mod references;
 mod reopen;
+mod section_name;
 mod template_save;
 mod word_lists;
 use references::*;
