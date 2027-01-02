@@ -31,9 +31,41 @@ async fn dialog(window: &ApplicationWindow, name: &str) -> adw::Dialog {
     window.visible_dialog().unwrap()
 }
 
+/// Pictures saved over another where there is no path go through GIO, which must not touch the one
+/// already there until the new one is whole.
+fn server_save(folder: &Path) {
+    use server_file::replace_on_server;
+    let folder = folder.join("server");
+    std::fs::create_dir(&folder).unwrap();
+    let path = folder.join("picture.png");
+    let file = gio::File::for_path(&path);
+    let names = || std::fs::read_dir(&folder).unwrap().count();
+    for bytes in ["first", "second"] {
+        replace_on_server(&file, bytes.as_bytes()).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), bytes);
+        assert_eq!(names(), 1);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |mode| {
+            std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode)).unwrap()
+        };
+        allow(0o555);
+        // An administrator can write there all the same.
+        if std::fs::File::create(folder.join("probe")).is_err() {
+            assert!(replace_on_server(&file, b"third").is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "second");
+        }
+        allow(0o755);
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 pub(in crate::gnome) fn run(ui: &Rc<Ui>, window: &ApplicationWindow, _app: &Application) {
     let (ui, window) = (ui.clone(), window.clone());
     let folder = PathBuf::from(std::env::var_os("LEAF48_FOLDER").expect("LEAF48_FOLDER"));
+    server_save(&folder);
     glib::spawn_future_local(async move {
         let host = ui.host.upgrade().unwrap();
         opened(

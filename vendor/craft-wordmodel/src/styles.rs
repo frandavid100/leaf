@@ -784,6 +784,32 @@ impl StyleSheet {
         s
     }
 
+    /// The borders `style` has with those of the styles it builds on, each side from the nearest
+    /// one that says something of it, as Word has them.
+    pub(crate) fn box_of(&self, style: &str) -> Option<Borders> {
+        self.chain(style).iter().filter_map(|s| s.para.borders).reduce(|mut all, nearer| {
+            all.overlay(&nearer);
+            all
+        })
+    }
+
+    /// `props` of a paragraph of `style` with the sides its box leaves unsaid written as no line
+    /// where the style draws one: unwritten, Word takes them from the style.
+    pub fn with_unsaid_sides_off(&self, props: &mut ParaProps, style: &str) {
+        let (Some(own), Some(from)) = (props.borders.as_mut(), self.box_of(style)) else { return };
+        let off = |side: Option<Border>| side.filter(Border::is_drawn).map(|b| Border { style: BorderStyle::None, width: 0.0, ..b });
+        let mut full = Borders {
+            top: off(from.top),
+            left: off(from.left),
+            bottom: off(from.bottom),
+            right: off(from.right),
+            between: off(from.between),
+            inside_v: None,
+        };
+        full.overlay(own);
+        *own = full;
+    }
+
     pub fn get(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|s| s.id == id)
     }

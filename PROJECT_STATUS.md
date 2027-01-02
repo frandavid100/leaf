@@ -1,5 +1,35 @@
 # Current state of Leaf
 
+## 01/01/2027 — what a save does to the file already there, after beta.4
+
+Checked with every way Leaf writes a file (DOCX, ODT, RTF, Markdown, automatic saving, copies, pictures,
+templates), on a full disk, in a folder that refuses new files, on files with a hard link, a symbolic link or
+another owner, and on an SFTP server with its disk full. Documents were never lost: the engine writes a new
+file and moves it over the old one. Three things were wrong:
+
+- A picture saved over another on a server with no mounted folder went through GIO's `replace_contents`, which
+  empties the old one first: with the disk full it stayed at 0 bytes. `server_file.rs` writes a new file
+  beside it and moves it. Never call `replace` or `replace_contents` on a file of the user.
+- Saving through a symbolic link replaced the link, and the file it leads to kept its old contents.
+- The file's group became that of the person saving, which could close a shared document to the others.
+
+A hard link is still separated from its other names, which keep the version before: writing in place would put
+the only copy at risk. One engine change; tests: `tests/saving.rs`, the engine's and `tools/files48-key-test.sh`.
+
+## 01/01/2027 — lost WordArt titles, upside-down logos and old shapes, for after beta.4
+
+Titles made with WordArt in line with the text of a DOC were lost, with their words (5 of the 5,000 DOC), and
+logos of about 30 DOC were drawn upside down. Boxes take the sides they don't say from their style (51 files),
+rounded and other old shapes have the proportions they were given (about 50), text boxes of DOC have no empty
+line at their end (about 700), and a paragraph taken out of a list loses the list's indents (76). Check boxes
+whose font isn't installed are empty boxes and not unrelated icons (about 60), the text of old headers stays
+over its banner, two floating tables that share a border stay side by side, text frames don't cover each
+other's text, and an organisation chart in a table row that splits goes whole to one page. Pictures of a DOC
+shown in grey, in black and white, lighter or with a see-through colour are shown so (about 180), shapes turned
+and mirrored at once no longer point the opposite way (21), and logos, banners and boxes of a DOC that were cut
+by the side of the paper are seen whole (about 150). Patch `patches/craft-libs-0.22-box-sides-and-old-shapes.patch`,
+6 engine changes; tests: the vendored readers', the engine's and `tests/real_documents.rs`.
+
 ## 01/01/2027 — Argentine Spanish with its own dictionary, for after beta.4
 
 Text in Spanish of Argentina was checked with Mexico's dictionary, although Leaf brings Argentina's: "tenés",

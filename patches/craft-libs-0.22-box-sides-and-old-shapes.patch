@@ -1,0 +1,930 @@
+--- a/craft-doc-binary/src/drawing.rs
++++ b/craft-doc-binary/src/drawing.rs
+@@ -106,17 +106,14 @@
+         let (mut x, mut y) = (tw(xl as i64), tw(yt as i64));
+         let (mut w, mut h) = (tw(xr as i64 - xl as i64).clamp(0.0, MAX_PT), tw(yb as i64 - yt as i64).clamp(0.0, MAX_PT));
+         let sp = node.sp();
+-        let rot = craft_wordmodel::geom::normalize_degrees(if sp.props.rot.is_finite() { sp.props.rot } else { 0.0 });
+-        if on_its_side(rot) {
++        if on_its_side(sp.props.rot) {
+             (x, y, w, h) = unturned(x, y, w, h);
+         }
+         let mut float = spa_float(flags, &sp.props);
+         float.x = x;
+         float.y = y;
+-        float.rot = rot;
+         float.z = sp.z;
+-        float.flip_h = sp.flip_h();
+-        float.flip_v = sp.flip_v();
++        float.set_spin(sp.spin());
+         if header
+             && let Some(mark) = watermark(sp, w, h)
+         {
+@@ -142,6 +139,53 @@
+     matches!(sp.spt, 24..=31 | 136..=175) && !sp.props.art.is_empty()
+ }
+ 
++/// What stands for the part of inline WordArt `i` (`Pictures::arts`) until
++/// [`finish_inline_art`]: no part has so high a number.
++pub(crate) fn art_place(i: usize) -> u32 {
++    u32::MAX - u32::try_from(i).unwrap_or(u32::MAX / 2).min(u32::MAX / 2)
++}
++
++/// Put the letters of the WordArt that is in line with text where its place was kept.
++pub(crate) fn finish_inline_art(doc: &mut Document, arts: &[Sp]) {
++    if arts.is_empty() {
++        return;
++    }
++    let mut pics = Pictures::default();
++    let first = art_place(arts.len() - 1);
++    let none = HashMap::new();
++    let mut ids: Vec<Option<u32>> = vec![None];
++    ids.extend(doc.parts.keys().copied().map(Some));
++    for id in ids {
++        let blocks = match id {
++            None => Some(&mut doc.body),
++            Some(id) => doc.parts.get_mut(&id).map(|p| &mut p.blocks),
++        };
++        let Some(mut blocks) = blocks.map(std::mem::take) else { continue };
++        let build = Build { bstore: &[], delay: &[], stories: &none, doc: std::cell::RefCell::new(&mut *doc) };
++        for b in &mut blocks {
++            craft_wordmodel::walk::each_para_mut(std::sync::Arc::make_mut(b), 0, &mut |p| {
++                for obj in &mut p.objects {
++                    let InlineObject::Shape { w, h, story: story @ Some(_), .. } = obj else { continue };
++                    let Some(place) = story.filter(|s| *s >= first) else { continue };
++                    *story = None;
++                    let sp = arts.get((u32::MAX - place) as usize);
++                    if let Some(art) = sp.and_then(|sp| draw(sp, *w, *h, Float::default(), &build, &mut pics)) {
++                        *obj = art;
++                    }
++                }
++            });
++        }
++        match id {
++            None => doc.body = blocks,
++            Some(id) => {
++                if let Some(p) = doc.parts.get_mut(&id) {
++                    p.blocks = blocks;
++                }
++            }
++        }
++    }
++}
++
+ /// Word's text watermark (Design › Watermark), a WordArt shape of that name in a header, or one
+ /// centred both ways; any other WordArt there is a logo or a title.
+ pub(crate) fn watermark(sp: &Sp, w: f32, h: f32) -> Option<Watermark> {
+@@ -241,7 +285,7 @@
+     let p = &sp.props;
+     if let Some(pib) = p.pib {
+         let media = pics.bse(pib, b.bstore, b.delay)?;
+-        return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: Default::default(), ole: None });
++        return Some(InlineObject::Image { media, w, h, alt: p.alt.clone(), float, crop: p.crop, fx: p.picture_effects(), ole: None });
+     }
+     let story = b.stories.get(&sp.spid).copied().filter(|_| sp.textbox || sp.spt == 202);
+     let mut figures = Vec::new();
+@@ -264,6 +308,11 @@
+             }),
+             outline,
+             shadow: shadow(p),
++            align: match p.art_align {
++                2 => Some(craft_wordmodel::props::Align::Left),
++                3 => Some(craft_wordmodel::props::Align::Right),
++                _ => None,
++            },
+         };
+         return Some(InlineObject::Shape {
+             kind: ShapeKind::TextBox,
+@@ -348,7 +397,7 @@
+         story,
+         freeform,
+         effects: ShapeEffects { shadow: shadow(p), ..ShapeEffects::default() },
+-        extra: line_look(p, preset),
++        extra: ShapeExtra { corner: shape.corner, ..line_look(p, preset) },
+     };
+     let (Some(media), Some(float)) = (picture, group) else { return Some(shape) };
+     let picture = InlineObject::Image { media, w, h, alt: String::new(), float: Float::default(), crop: [0.0; 4], fx: Default::default(), ole: None };
+@@ -540,7 +589,8 @@
+                 members_into(members, nt, depth + 1, b, pics, out);
+             }
+             Node::Shape(sp) => {
+-                let float = Float { rot: sp.props.rot, flip_h: sp.flip_h(), flip_v: sp.flip_v(), ..Float::default() };
++                let mut float = Float::default();
++                float.set_spin(sp.spin());
+                 let (mut x, mut y, mut w, mut h) = (fit(x0 + ox * sx), fit(y0 + oy * sy), fit(ew * sx).max(0.0), fit(eh * sy).max(0.0));
+                 if on_its_side(float.rot) {
+                     (x, y, w, h) = unturned(x, y, w, h);
+--- a/craft-doc-binary/src/lib.rs
++++ b/craft-doc-binary/src/lib.rs
+@@ -441,7 +441,7 @@
+             if doc.parts.len() >= MAX_PARTS || tb_stories.contains_key(&spid) {
+                 continue;
+             }
+-            let blocks = story_blocks(&ctx, a, b, &mut pics)?;
++            let blocks = guarded_story_blocks(&ctx, a, b, &mut pics)?;
+             tb_stories.insert(spid, doc.add_part(PartKind::TextBox, blocks));
+         }
+     }
+@@ -469,7 +469,7 @@
+                 0 | 1 | 4 => PartKind::Header,
+                 _ => PartKind::Footer,
+             };
+-            let blocks = header_story_blocks(&ctx, a, b, &mut pics)?;
++            let blocks = guarded_story_blocks(&ctx, a, b, &mut pics)?;
+             if !blocks.is_empty() {
+                 let id = doc.add_part(kind, blocks);
+                 hf_ids.push((si, k, id));
+@@ -567,8 +567,10 @@
+     doc.media.extend(pics.media);
+     doc.revisions = revs.take();
+     doc.body = table::assemble(paras);
++    drawing::finish_inline_art(&mut doc, &pics.arts);
+     doc.ensure_nonempty();
+     doc.unstyle_toc_links();
++    doc.take_box_sides_of_styles();
+     work.log();
+     Ok((doc, unread))
+ }
+@@ -661,16 +663,17 @@
+     Ok(table::assemble(paras))
+ }
+ 
+-/// A header or footer story's blocks without its guard paragraph mark. [MS-DOC] 2.3.3: a
++/// The blocks of a header, footer or text box story without its guard paragraph mark. [MS-DOC] 2.3.3: a
+ /// non-empty header story ends with a paragraph mark that only separates it from the next story
+ /// and is not part of its contents, so a one-line header is stored as `text\r\r`. Laid out, the
+ /// guard would add an empty paragraph to every header and footer and push the body down when
+-/// the header reaches past the top margin (#5922).
++/// the header reaches past the top margin (#5922). A text box's story ends with one too: without
++/// it a box that fits its text comes to the height Word wrote for it.
+ ///
+ /// Only an empty last paragraph after an ordinary one is dropped: a story that is nothing but a
+ /// mark stays a part (an empty header, not one linked to the previous section), and a mark right
+ /// after a table row stays the paragraph that closes the table.
+-fn header_story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -> Result<craft_wordmodel::Blocks, DocbinError> {
++fn guarded_story_blocks(ctx: &WalkCtx<'_>, a: u32, b: u32, pics: &mut media::Pictures) -> Result<craft_wordmodel::Blocks, DocbinError> {
+     let mut paras = walk(ctx, a, b, pics);
+     ctx.check_budgets()?;
+     let outside_table = |p: &table::ParaOut| p.row.as_ref().is_none_or(|r| !r.in_table && !r.ttp && !r.cell_mark);
+@@ -1214,7 +1217,7 @@
+                                 stroke: None,
+                                 stroke_width: 0.0,
+                                 float: Default::default(),
+-                                story: None,
++                                story: p.art.map(drawing::art_place),
+                                 freeform: None,
+                                 effects: Default::default(),
+                                 extra: Default::default(),
+@@ -1229,7 +1232,7 @@
+                             alt,
+                             float: Default::default(),
+                             crop: p.crop,
+-                            fx: Default::default(),
++                            fx: p.fx.clone(),
+                             ole: None,
+                         };
+                         attach_object(ctx, field.as_mut(), &mut image);
+@@ -1817,7 +1820,14 @@
+     let mut para_rmark = rmark::PropRMark::default();
+     for prl in sprm::iter(papx) {
+         match prl.op {
+-            P_ILVL | P_ILFO => list.apply(&prl),
++            P_ILVL | P_ILFO => {
++                list.apply(&prl);
++                // Taken out of any list, a paragraph has no indents but those that follow.
++                if prl.op == P_ILFO && prl.operand == [0, 0] {
++                    props.indent_left = style.and_then(|s| s.indent_left).map(|_| 0.0);
++                    props.indent_first = style.and_then(|s| s.indent_first).map(|_| 0.0);
++                }
++            }
+             rmark::P_WALL => {
+                 old_para = if rmark::wall_on(prl.operand) {
+                     let mut snap = props.clone();
+--- a/craft-doc-binary/src/media.rs
++++ b/craft-doc-binary/src/media.rs
+@@ -63,6 +63,9 @@
+     pub(crate) unread: crate::unread::Unread,
+     /// Pictures kept as placeholders (formats we can't draw).
+     placeholders: usize,
++    /// WordArt in line with text: its letters are added as a text box once the stories are read
++    /// (`drawing::finish_inline_art`).
++    pub(crate) arts: Vec<officeart::Sp>,
+ }
+ 
+ impl Default for Pictures {
+@@ -78,18 +81,22 @@
+             dropped: 0,
+             unread: Default::default(),
+             placeholders: 0,
++            arts: Vec::new(),
+         }
+     }
+ }
+ 
+-/// An inline picture: its media key, display size (points), crop fractions and alt text.
++/// An inline picture: its media key, display size (points), crop fractions and alt text. With no
++/// key it is the room of a drawing, or the WordArt `art` of `Pictures::arts`.
+ #[derive(Clone, Debug)]
+ pub(crate) struct Inline {
+     pub(crate) key: String,
+     pub(crate) w: f32,
+     pub(crate) h: f32,
+     pub(crate) crop: [f32; 4],
++    pub(crate) fx: craft_wordmodel::picfx::PicFx,
+     pub(crate) alt: String,
++    pub(crate) art: Option<usize>,
+ }
+ 
+ impl Pictures {
+@@ -124,10 +131,16 @@
+             Found::Range(pic) => {
+                 let bytes = data.get(pic.range.clone()).filter(|b| b.len() <= room)?.to_vec();
+                 let key = self.insert(bytes, pic.ext, false)?;
+-                Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], alt: String::new() })
++                Some(Inline { key, w: pic.w, h: pic.h, crop: [0.0; 4], fx: Default::default(), alt: String::new(), art: None })
++            }
++            Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, fx: props.picture_effects(), alt: props.alt, art: None }),
++            Found::Room { w, h, art } => {
++                let art = art.map(|sp| {
++                    self.arts.push(*sp);
++                    self.arts.len() - 1
++                });
++                Some(Inline { key: String::new(), w, h, crop: [0.0; 4], fx: Default::default(), alt: String::new(), art })
+             }
+-            Found::Shape { w, h, key, props } => Some(Inline { key: key?, w, h, crop: props.crop, alt: props.alt }),
+-            Found::Room { w, h } => Some(Inline { key: String::new(), w, h, crop: [0.0; 4], alt: String::new() }),
+         }
+     }
+ 
+@@ -204,10 +217,12 @@
+         props: officeart::Props,
+     },
+     /// A shape with no picture: the room in the line of a drawing in line with text, itself a
+-    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`).
++    /// floating object placed from that line ([MS-ODRAW] §2.3.4.42, `fPseudoInline`); or WordArt
++    /// that is in the line itself.
+     Room {
+         w: f32,
+         h: f32,
++        art: Option<Box<officeart::Sp>>,
+     },
+ }
+ 
+@@ -237,15 +252,15 @@
+         if mm == MM_SHAPEFILE {
+             at = at.checked_add(1 + *pic.get(at)? as usize)?;
+         }
+-        let (picture, props) = inline_shape(pic.get(at..end)?, data, pics)?;
++        let (picture, sp) = inline_shape(pic.get(at..end)?, data, pics)?;
+         // The scale is that of what is left of a cropped picture against the whole one's goal size:
+         // 119 cropped pictures of real files keep their proportions only this way, and the signature
+         // at the foot of a letter its size.
+         let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
+         let h = (dya_goal / 20.0 * scale(my)).clamp(1.0, 1584.0);
+         return Some(match picture {
+-            Some(key) => Found::Shape { w, h, key, props },
+-            None => Found::Room { w, h },
++            Some(key) => Found::Shape { w, h, key, props: sp.props },
++            None => Found::Room { w, h, art: crate::drawing::is_art(&sp).then(|| Box::new(sp)) },
+         });
+     }
+     let w = (dxa_goal / 20.0 * scale(mx)).clamp(1.0, 1584.0);
+@@ -262,7 +277,7 @@
+ /// once per record, however many pictures (and FBSE sizes) name it. The outer `None` is no shape;
+ /// the next, one without a picture; the last, a picture that can't be read.
+ #[allow(clippy::option_option)]
+-fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Props)> {
++fn inline_shape(buf: &[u8], data: &[u8], pics: &mut Pictures) -> Option<(Option<Option<String>>, officeart::Sp)> {
+     let mut budget = 10_000usize;
+     let recs = officeart::children(buf, &mut budget);
+     let sp = recs.iter().find(|r| r.typ == officeart::rt::SP_CONTAINER).map(|r| officeart::shape(r.body, &mut budget))?;
+@@ -273,7 +288,7 @@
+         None if sp.props.pib.is_none() => None,
+         None => Some(None),
+     };
+-    Some((key, sp.props))
++    Some((key, sp))
+ }
+ 
+ /// Offset of the first embedded raster image inside the payload, skipping the small
+--- a/craft-doc-binary/src/officeart.rs
++++ b/craft-doc-binary/src/officeart.rs
+@@ -326,8 +326,13 @@
+     pub(crate) drawing: Vec<u8>,
+     /// Crop fractions (left, top, right, bottom).
+     pub(crate) crop: [f32; 4],
+-    /// `adjustValue`, `adjust2Value`: what the first two handles of a preset shape are set to.
+-    pub(crate) adjust: [Option<i64>; 2],
++    /// `pictureContrast` and `pictureBrightness`, which VML calls `gain` and `blacklevel`.
++    pub(crate) gain: Option<u32>,
++    pub(crate) black_level: u32,
++    /// `pictureTransparent`, and `fPictureGray` and `fPictureBiLevel`.
++    pub(crate) recolor: craft_wordmodel::picfx::Recolor,
++    /// `adjustValue` to `adjust4Value`: what the first handles of a preset shape are set to.
++    pub(crate) adjust: [Option<i64>; 4],
+     pub(crate) fill_color: Option<Rgb>,
+     pub(crate) filled: Option<bool>,
+     /// `fillType` (MSOFILLTYPE): 0 is one colour.
+@@ -380,6 +385,8 @@
+     pub(crate) art: String,
+     pub(crate) art_font: String,
+     pub(crate) art_bold: bool,
++    /// `gtextAlign`: 2 to the left, 3 to the right, mostly in the middle.
++    pub(crate) art_align: u32,
+     pub(crate) art_italic: bool,
+     /// `fillOpacity`, 0 to 1.
+     pub(crate) fill_opacity: Option<f32>,
+@@ -576,6 +583,7 @@
+                 // fFitShapeToText (bit 1) is valid when fUsefFitShapeToText (bit 17) is set.
+                 0x00BF if op & (1 << 17) != 0 => self.fit_text = op & (1 << 1) != 0,
+                 0x00BF => {}
++                0x00C2 => self.art_align = op,
+                 // fItalic (bit 4) and fBold (bit 5) are valid when bits 20 and 21 are set.
+                 0x00FF => {
+                     self.art_italic = op & (1 << 20 | 1 << 4) == 1 << 20 | 1 << 4;
+@@ -588,10 +596,17 @@
+                     self.crop[slot] = if v.is_finite() { v.clamp(0.0, 0.99) } else { 0.0 };
+                 }
+                 0x0104 => self.pib = Some(op),
++                0x0107 => self.recolor.clear = color(op),
++                0x0108 => self.gain = Some(op),
++                0x0109 => self.black_level = op,
++                // fPictureBiLevel (bit 1) and fPictureGray (bit 2) are valid with bits 17 and 18.
++                0x013F => {
++                    self.recolor.black_white = (op & (1 << 17 | 1 << 1) == 1 << 17 | 1 << 1).then_some(50_000);
++                    self.recolor.gray = op & (1 << 18 | 1 << 2) == 1 << 18 | 1 << 2;
++                }
+                 0x0140..=0x0143 => self.path.space[(pid - 0x0140) as usize] = op as i32,
+                 0x0144 => self.path.join = op,
+-                0x0147 => self.adjust[0] = Some(i64::from(op as i32)),
+-                0x0148 => self.adjust[1] = Some(i64::from(op as i32)),
++                0x0147..=0x014A => self.adjust[(pid - 0x0147) as usize] = Some(i64::from(op as i32)),
+                 0x0180 => self.fill_type = op,
+                 0x0181 => self.fill_color = color(op),
+                 0x0182 => self.fill_opacity = Some(fixed(op).clamp(0.0, 1.0)),
+@@ -645,6 +660,15 @@
+     }
+ }
+ 
++impl Props {
++    /// What the picture's colours go through before they are drawn.
++    pub(crate) fn picture_effects(&self) -> craft_wordmodel::picfx::PicFx {
++        let fixed = |v: u32| f64::from(v as i32) / 65_536.0;
++        let fx = craft_wordmodel::picfx::PicFx::from_vml(self.gain.map_or(1.0, fixed), fixed(self.black_level));
++        craft_wordmodel::picfx::PicFx { recolor: self.recolor, ..fx }
++    }
++}
++
+ /// An `OfficeArtCOLORREF` holding a literal RGB value (palette, scheme and system colour
+ /// references are not resolved).
+ pub(crate) fn color(v: u32) -> Option<Rgb> {
+@@ -676,6 +700,11 @@
+ }
+ 
+ impl Sp {
++    /// How it is turned and mirrored.
++    pub(crate) fn spin(&self) -> craft_wordmodel::geom::Spin {
++        craft_wordmodel::geom::Spin::from_vml(self.props.rot, self.flip_h(), self.flip_v())
++    }
++
+     pub(crate) fn flip_h(&self) -> bool {
+         self.flags & (1 << 6) != 0
+     }
+--- a/craft-doc-binary/src/tests/drawing.rs
++++ b/craft-doc-binary/src/tests/drawing.rs
+@@ -107,6 +107,42 @@
+     [picf.as_slice(), rest].concat()
+ }
+ 
++/// WordArt in line with text, Word 97's way: letters, not a picture.
++#[test]
++fn word_art_in_line_with_text_keeps_its_letters() {
++    let data = picf_shape(&sp(&[fsp(136, 1026, 0xA00), fopt(&[], &[(0x00C0, wz("Top\r\nTips"))])]));
++    let text = "A\u{1}B\r";
++    let spec = StructSpec { text, data_stream: data, chpx_runs: vec![(0, grpprl(&[(0x6A03, &0u32.to_le_bytes())]))], ..structured_spec(text, 4) };
++    let doc = read(&struct_doc(&spec)).expect("opens");
++    let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
++    let [InlineObject::Shape { float, story: Some(story), .. }] = &p.objects[..] else { panic!("{:?}", p.objects) };
++    assert_eq!(float.wrap, Wrap::Inline);
++    let letters = doc.parts[story].blocks.first().and_then(|b| b.as_para()).expect("letters");
++    assert_eq!((letters.text.as_str(), letters.props.align), ("Top\nTips", Some(craft_wordmodel::props::Align::Center)));
++}
++
++/// Where a shape's handles were moved to: 21600ths of its frame, unlike DrawingML's.
++#[test]
++fn a_shape_keeps_its_proportions() {
++    let shape = |spt: u16, handles: &[(u16, u32)]| {
++        let art = art_content(&[], &[sp(&[fsp(spt, 1026, 0xA00), fopt(handles, &[])])]);
++        let spas = plc(&[0, 2], &spa(1026, [0, 0, 4000, 1000], spa_flags(2, 2, 3, false)));
++        let text = "\u{8}\r";
++        let doc = read(&struct_doc(&StructSpec { text, extra_pairs: vec![(40, spas), (50, art)], ..structured_spec(text, 2) })).expect("opens");
++        let p = doc.body.first().and_then(|b| b.as_para()).expect("para");
++        let Some(InlineObject::Shape { freeform, extra, .. }) = p.objects.first().cloned() else { panic!("{:?}", p.objects) };
++        (freeform, extra)
++    };
++    assert_eq!(shape(2, &[]).1.corner, None);
++    assert_eq!(shape(2, &[(0x0147, 2160)]).1.corner, Some(10_000));
++    // An arrow 200 pt long and 50 pt high, its head from three quarters of the way.
++    let (drawn, extra) = shape(13, &[]);
++    let drawn = drawn.expect("its own outline");
++    let xs: Vec<f32> = drawn.paths[0].pts.iter().map(|p| p[0]).collect();
++    assert!(xs.iter().any(|x| (x - 150.0).abs() < 0.1), "{xs:?}");
++    assert!(extra.preset.is_some_and(|p| p.contains("rightArrow")));
++}
++
+ #[test]
+ fn inline_officeart_picture_with_crop_and_alt_text() {
+     let png = tiny_png();
+@@ -130,6 +166,27 @@
+     assert_eq!(doc.media.get(media).map(|b| b.as_slice()), Some(png.as_slice()));
+ }
+ 
++/// The logos of real letters are kept in colour and shown in grey.
++#[test]
++fn an_inline_picture_keeps_its_changes_of_colour() {
++    let fx = |props: &[(u16, u32)]| {
++        let shape = sp(&[fsp(75, 1025, 0xA00), fopt(&[&[(0x0104, 1)], props].concat(), &[])]);
++        let data = picf_shape(&[shape, fbse_png(&tiny_png())].concat());
++        let chpx_runs = vec![(0, grpprl(&[(0x6A03, &0u32.to_le_bytes())]))];
++        let doc = read(&struct_doc(&StructSpec { text: "\u{1}\r", data_stream: data, chpx_runs, ..structured_spec("\u{1}\r", 2) })).expect("opens");
++        match doc.body[0].as_para().expect("para").objects.first() {
++            Some(InlineObject::Image { fx, .. }) => fx.clone(),
++            o => panic!("no image: {o:?}"),
++        }
++    };
++    assert_eq!(fx(&[(0x013F, 0x0006_0000)]), Default::default(), "both said to be off");
++    assert!(fx(&[(0x013F, 0x0006_0004)]).recolor.gray);
++    assert!(fx(&[(0x013F, 0x0006_0002)]).recolor.black_white.is_some());
++    assert_eq!(fx(&[(0x0107, 0x0000_00FF)]).recolor.clear, Some(Rgb(255, 0, 0)));
++    let washed = fx(&[(0x0108, 19_661), (0x0109, 22_938)]);
++    assert!(washed.bright > 0 && washed.contrast < 0, "{washed:?}");
++}
++
+ #[test]
+ fn floating_picture_from_the_blip_store_keeps_position_and_wrap() {
+     let png = tiny_png();
+@@ -217,15 +274,15 @@
+     let ftxbxs =
+         [1i32.to_le_bytes().as_slice(), &0i32.to_le_bytes(), &0i16.to_le_bytes(), &0i32.to_le_bytes(), &1027u32.to_le_bytes(), &0i32.to_le_bytes()]
+             .concat();
+-    let txbx = plc(&[0, 7], &ftxbxs);
++    let txbx = plc(&[0, 8], &ftxbxs);
+     let text = "A\u{8}\u{8}B\r";
+     let ccp = text.chars().count() as u32;
+     // The text box story is stored as the subdocument right after the main text; the endnote
+     // slot of the fixture writes it there and the FIB is then patched to call it the text box
+-    // subdocument (ccpEdn = 0, ccpTxbx = 7).
++    // subdocument (ccpEdn = 0, ccpTxbx = 8).
+     let spec =
+-        StructSpec { text, endnote_stories: vec!["Inside\r"], extra_pairs: vec![(40, spas), (50, art), (56, txbx)], ..structured_spec(text, ccp) };
+-    let file = patch_word(&struct_doc(&spec), &[(0x60, 0), (0x64, 7)]);
++        StructSpec { text, endnote_stories: vec!["Inside\r\r"], extra_pairs: vec![(40, spas), (50, art), (56, txbx)], ..structured_spec(text, ccp) };
++    let file = patch_word(&struct_doc(&spec), &[(0x60, 0), (0x64, 8)]);
+     let doc = read(&file).expect("opens");
+     let p0 = doc.body.first().and_then(|b| b.as_para()).expect("para");
+     assert_eq!(p0.objects.len(), 2, "{:?}", p0.objects);
+@@ -237,6 +294,7 @@
+     assert_eq!((*kind, fill.clone(), float.wrap), (ShapeKind::TextBox, None, Wrap::TopAndBottom));
+     let part = story.and_then(|id| doc.parts.get(&id)).expect("text box story part");
+     assert_eq!(part.kind, craft_wordmodel::PartKind::TextBox);
++    assert_eq!(part.blocks.len(), 1, "the mark that ends the story is no paragraph of the box");
+     assert_eq!(part.blocks.first().and_then(|b| b.as_para()).map(|p| p.text.as_str()), Some("Inside"));
+ }
+ 
+--- a/craft-doc-binary/src/tests.rs
++++ b/craft-doc-binary/src/tests.rs
+@@ -2144,6 +2144,41 @@
+     assert_eq!(names, ["Normal", "Body text", "Body Text"]);
+ }
+ 
++/// List number 0 takes the style's indents from a paragraph too, unless it gives its own after.
++#[test]
++fn a_paragraph_taken_out_of_its_list_has_no_indents_of_the_style() {
++    let indent = |left: u16, first: u16| grpprl(&[(0x840F, &left.to_le_bytes()), (0x8411, &first.to_le_bytes())]);
++    let none = grpprl(&[(0x460B, &[0, 0])]);
++    let spec = RichSpec {
++        text: "a\rb\rc\rd\r",
++        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Indented", indent(1985, 20), Vec::new())],
++        fonts: vec!["Times New Roman"],
++        chpx_runs: vec![(0, Vec::new())],
++        papx_entries: vec![(0, 1, Vec::new()), (2, 1, none.clone()), (4, 1, [none.clone(), indent(360, 40)].concat()), (6, 0, none)],
++    };
++    let doc = read(&rich_doc(&spec)).expect("opens");
++    let paras = doc.body.iter().filter_map(|b| b.as_para()).map(|p| (p.props.indent_left, p.props.indent_first));
++    assert_eq!(paras.collect::<Vec<_>>(), [(None, None), (Some(0.0), Some(0.0)), (Some(18.0), Some(2.0)), (None, None)]);
++}
++
++/// A paragraph that says one side of its box has the others of its style.
++#[test]
++fn a_box_has_the_sides_its_paragraph_leaves_unsaid_from_the_style() {
++    let side = |op: u16, eighths: u8| (op, [eighths, 1, 0, 0]);
++    let sides = |all: &[(u16, [u8; 4])]| grpprl(&all.iter().map(|(op, b)| (*op, &b[..])).collect::<Vec<_>>());
++    let boxed = sides(&[side(0x6424, 8), side(0x6425, 8), side(0x6426, 8), side(0x6427, 8)]);
++    let spec = RichSpec {
++        text: "a\rb\r",
++        styles: vec![(1, 0x0FFF, "Normal", Vec::new(), Vec::new()), (1, 0, "Boxed", boxed, Vec::new())],
++        fonts: vec!["Times New Roman"],
++        chpx_runs: vec![(0, Vec::new())],
++        papx_entries: vec![(0, 1, sides(&[side(0x6424, 24)])), (2, 0, sides(&[side(0x6424, 24)]))],
++    };
++    let doc = read(&rich_doc(&spec)).expect("opens");
++    let widths = doc.body.iter().filter_map(|b| b.as_para()?.props.borders).map(|b| [b.top, b.right].map(|s| s.map(|s| s.width)));
++    assert_eq!(widths.collect::<Vec<_>>(), [[Some(3.0), Some(1.0)], [Some(3.0), None]]);
++}
++
+ #[test]
+ fn more_than_the_list_cap_keeps_the_first_lists() {
+     // 2001 simple lists: the 2001st is dropped, the numbering of the others stays.
+--- a/craft-docx/src/read/shape_style.rs
++++ b/craft-docx/src/read/shape_style.rs
+@@ -197,26 +197,71 @@
+     pub own: Option<(Arc<Freeform>, Arc<String>)>,
+     /// How far in from each side it keeps its text (`TextBody::area`).
+     pub area: Option<[u32; 4]>,
++    /// The corner of a rounded rectangle that isn't the usual one (`ShapeExtra::corner`).
++    pub corner: Option<u32>,
+ }
+ 
+-/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first two adjust
+-/// values, used where they mean the same as the DrawingML preset's: the tip of a callout, in
+-/// 21600ths of the frame. The others take the preset's own.
+-pub fn mso_shape(spt: u32, adj: [Option<i64>; 2], w: f32, h: f32, painted: Painted) -> MsoShape {
++/// Most a DrawingML handle may differ from the preset's own and still be drawn as the plain kind,
++/// in 100000ths.
++const SAME_HANDLE: f64 = 500.0;
++
++/// What the handles of legacy shape type `spt` come to in the DrawingML preset of the same shape,
++/// for the types whose proportions the two measure differently. A legacy handle is a coordinate in
++/// 21600ths of the frame; DrawingML's is a length in 100000ths, most often of the shorter side.
++fn legacy_handles(spt: u32, adj: [Option<i64>; 4], w: f32, h: f32) -> Vec<Option<i64>> {
++    let (w, h) = (f64::from(w), f64::from(h));
++    let short = w.min(h);
++    let at = |i: usize, default: i64| adj.get(i).copied().flatten().unwrap_or(default).clamp(0, 21_600) as f64 / 21_600.0;
++    let part = |v: f64| Some((v * 100_000.0).round() as i64);
++    let length = |v: f64| if short > 0.0 { part(v / short) } else { None };
++    let shaft = |v: f64| part((1.0 - 2.0 * v).max(0.0));
++    match spt {
++        2 | 185 => vec![part(at(0, 3_600))],
++        186 => vec![part(at(0, 1_800))],
++        10 => vec![part(at(0, 6_326))],
++        7..=9 => vec![length(at(0, 5_400) * w)],
++        13 | 94 => vec![shaft(at(1, 5_400)), length((1.0 - at(0, 16_200)) * w)],
++        67 => vec![shaft(at(1, 5_400)), length((1.0 - at(0, 16_200)) * h)],
++        66 => vec![shaft(at(1, 5_400)), length(at(0, 5_400) * w)],
++        68 => vec![shaft(at(1, 5_400)), length(at(0, 5_400) * h)],
++        69 => vec![shaft(at(1, 5_400)), length(at(0, 4_320) * w)],
++        70 => vec![shaft(at(0, 5_400)), length(at(1, 4_320) * h)],
++        15 | 55 => vec![length((1.0 - at(0, 16_200)) * w)],
++        22 => vec![length(at(0, 5_400) * h)],
++        85 | 86 => vec![length(at(0, 1_800) * h)],
++        87 | 88 => vec![length(at(0, 1_800) * h), part(at(1, 10_800))],
++        78 => vec![
++            length((1.0 - 2.0 * at(3, 8_100)).max(0.0) * h),
++            length((0.5 - at(1, 5_400)).max(0.0) * h),
++            length((1.0 - at(2, 18_000)) * w),
++            part(at(0, 14_400)),
++        ],
++        // The tip of a callout, from the middle of the frame.
++        61..=63 | 106 => {
++            let tip = |v: i64| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600;
++            adj.iter().take(2).map(|v| v.map(tip)).collect()
++        }
++        _ => Vec::new(),
++    }
++}
++
++/// How a shape of legacy type `spt`, `w` × `h` points, is drawn. `adj` are its first adjust
++/// values, used where it is known what they are in DrawingML ([`legacy_handles`]). The others take
++/// the preset's own.
++pub fn mso_shape(spt: u32, adj: [Option<i64>; 4], w: f32, h: f32, painted: Painted) -> MsoShape {
+     let Some(name) = mso_preset(spt).filter(|_| spt != 202) else { return MsoShape::default() };
+     let kind = preset_kind(name);
+-    let adj: Vec<Option<i64>> = if matches!(spt, 61..=63 | 106) {
+-        adj.iter().map(|v| v.map(|v| v.clamp(-1 << 24, 1 << 24).saturating_sub(10_800).saturating_mul(100_000) / 21_600)).collect()
+-    } else {
+-        Vec::new()
+-    };
++    let adj = legacy_handles(spt, adj, w, h);
+     let Some((f, area)) = preset_geom(name, &adj, w, h, painted).filter(|_| !kind.is_open() && name != "rect") else { return MsoShape::default() };
+-    let own = !crate::write::preset_name(kind).eq(name) && name != "flowChartProcess";
++    let usual = craft_drawingml::preset::adjust_defaults(name);
++    let reshaped = adj.iter().zip(usual).any(|(a, usual)| a.is_some_and(|a| (a as f64 - usual).abs() > SAME_HANDLE));
++    let corner = adj.first().copied().flatten().filter(|_| reshaped && kind == ShapeKind::RoundedRectangle).map(|c| c as u32);
++    let own = (!crate::write::preset_name(kind).eq(name) || reshaped && corner.is_none()) && name != "flowChartProcess";
+     let markup = || {
+         let gd = |(i, v): (usize, &Option<i64>)| v.map(|v| format!(r#"<a:gd name="adj{}" fmla="val {v}"/>"#, i + 1));
+         format!(r#"<a:prstGeom prst="{name}"><a:avLst>{}</a:avLst></a:prstGeom>"#, adj.iter().enumerate().filter_map(gd).collect::<String>())
+     };
+-    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area) }
++    MsoShape { own: own.then(|| (Arc::new(f), Arc::new(markup()))), area: (area != [0; 4]).then_some(area), corner }
+ }
+ 
+ /// A shape's fill and outline.
+--- a/craft-docx/src/read/story/vml.rs
++++ b/craft-docx/src/read/story/vml.rs
+@@ -358,13 +358,21 @@
+         // What that preset is drawn from, when no kind draws it.
+         let mso = if kind.is_some() && shape.local() == "shape" {
+             let mut adj = shape.attr("adj").unwrap_or("").split(',').map(|v| v.trim().parse::<i64>().ok());
+-            let adj = [adj.next().flatten(), adj.next().flatten()];
++            let adj = std::array::from_fn(|_| adj.next().flatten());
+             let painted = Painted { outline: stroke.is_some(), fill: fill.is_some() };
+             vml_spt(shape, shapetype, type_id).map(|spt| mso_shape(spt, adj, w, h, painted)).unwrap_or_default()
++        } else if shape.local() == "roundrect" {
++            // `arcsize`: a part of the shorter side, in 65536ths with an `f` after it.
++            let arc = shape.attr("arcsize").map(str::trim).and_then(|v| match v.strip_suffix('f') {
++                Some(v) => v.parse::<f32>().ok().map(|v| v / 65_536.0),
++                None => measure(v.trim_end_matches('%'), 1.0).map(|n| if v.ends_with('%') { n / 100.0 } else { n }),
++            });
++            let adj = [arc.filter(|v| (0.0..=1.0).contains(v)).map(|v| (v * 21_600.0).round() as i64), None, None, None];
++            mso_shape(2, adj, w, h, Painted { outline: stroke.is_some(), fill: fill.is_some() })
+         } else {
+             MsoShape::default()
+         };
+-        let area = mso.area;
++        let (area, corner) = (mso.area, mso.corner);
+         let (geometry, preset) = mso.own.unzip();
+         // Word 2007 WordArt: a `v:shape` whose `v:textpath` draws its `string` (the header watermark
+         // is taken before this). Shown as a text box holding that text, in the textpath's font and the
+@@ -386,7 +394,13 @@
+                 transparency: (1.0 - stroke_opacity) * 100.0,
+             });
+             let warp = vml_spt(shape, shapetype, type_id).and_then(mso_text_warp);
+-            let art = WordArt { text: &text, font, color: attr("fillcolor").and_then(vml_color), outline, shadow: effects.shadow, ..WordArt::default() };
++            let align = tp.attr("style").and_then(|s| vml_style(s, "v-text-align")).and_then(|v| match v {
++                "left" => Some(craft_wordmodel::props::Align::Left),
++                "right" => Some(craft_wordmodel::props::Align::Right),
++                _ => None,
++            });
++            let color = attr("fillcolor").and_then(vml_color);
++            let art = WordArt { text: &text, font, color, outline, shadow: effects.shadow, align, ..WordArt::default() };
+             let id = art.add(&mut self.doc, w, h);
+             return Some(InlineObject::Shape {
+                 kind: ShapeKind::TextBox,
+@@ -463,7 +477,7 @@
+                 story,
+                 freeform: geometry,
+                 effects,
+-                extra: ShapeExtra { cap, preset, dash, ..Default::default() },
++                extra: ShapeExtra { cap, preset, dash, corner, ..Default::default() },
+             });
+         }
+         // A freeform: its `path`, in its `coordsize` space; a `v:fill` with no opacity
+@@ -496,7 +510,7 @@
+             });
+         }
+         let kind = if geometry.is_some() { ShapeKind::Freeform } else { kind? };
+-        let mut extra = ShapeExtra { cap, preset, dash, ..Default::default() };
++        let mut extra = ShapeExtra { cap, preset, dash, corner, ..Default::default() };
+         // A horizontal rule (`o:hr`, a pasted `<hr>`): across `o:hrpct` tenths of a percent of its
+         // line, or its own width (`o:hrpct="0"`); a width of 0 with no percentage is the whole
+         // line. `o:hralign` places a shorter one (Word, measured: 50 % centred, left, right).
+@@ -901,5 +915,5 @@
+         None => v.trim().parse::<f32>().ok(),
+     });
+     let flip = get("flip").unwrap_or("");
+-    craft_wordmodel::geom::Spin::new(rot.unwrap_or(0.0), flip.contains('x'), flip.contains('y'))
++    craft_wordmodel::geom::Spin::from_vml(rot.unwrap_or(0.0), flip.contains('x'), flip.contains('y'))
+ }
+--- a/craft-docx/src/read/wordart.rs
++++ b/craft-docx/src/read/wordart.rs
+@@ -4,7 +4,7 @@
+ 
+ use craft_wordmodel::effects::{Glow, Shadow};
+ use craft_wordmodel::para::Paragraph;
+-use craft_wordmodel::props::{CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
++use craft_wordmodel::props::{Align, CharProps, LineSpacing, ParaProps, Rgb, TextColor, VAlign};
+ use craft_wordmodel::styles::StyleSheet;
+ use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline, TextWarp};
+ use craft_wordmodel::{Document, PartKind, para_block};
+@@ -128,6 +128,8 @@
+     pub color: Option<Rgb>,
+     pub outline: Option<TextOutline>,
+     pub shadow: Option<Shadow>,
++    /// Where its shorter lines go against the longest; in the middle when the file doesn't say.
++    pub align: Option<Align>,
+ }
+ 
+ impl WordArt<'_> {
+@@ -151,7 +153,8 @@
+                 .then(|| Box::new(TextEffects { outline: self.outline, shadow: self.shadow, ..Default::default() })),
+             ..CharProps::default()
+         };
+-        let (para, chr) = plain_format(&doc.styles, props);
++        let (mut para, chr) = plain_format(&doc.styles, props);
++        para.align = Some(self.align.unwrap_or(Align::Center));
+         let mut text = Paragraph::with_text(self.text, chr);
+         text.props = para;
+         let id = doc.add_part(PartKind::TextBox, vec![para_block(text)]);
+@@ -257,7 +260,7 @@
+         normal.para.indent_left = Some(54.0);
+         normal.para.space_after = Some(12.0);
+         normal.chr.spacing = Some(3.0);
+-        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None };
++        let art = WordArt { text: "Prevent", font: None, bold: false, italic: false, color: None, outline: None, shadow: None, align: None };
+         let id = art.add(&mut doc, 200.0, 40.0);
+         let Some(Block::Para(p)) = doc.parts[&id].blocks.first().map(|b| &**b) else { panic!("no paragraph") };
+         let (para, chr) = (doc.styles.resolve_para(&p.props), doc.styles.resolve_char(None, &p.runs[0].props));
+--- a/craft-docx/src/read.rs
++++ b/craft-docx/src/read.rs
+@@ -353,6 +353,8 @@
+         }
+     }
+ 
++    r.doc.take_box_sides_of_styles();
++
+     let core = root_rels.by_type(rt::CORE).map(|x| x.target.clone()).unwrap_or_else(|| "docProps/core.xml".into());
+     r.read_core(&core);
+     if let Some(app) = root_rels.by_type(rt::APP).map(|x| x.target.clone()) {
+--- a/craft-docx/src/write/embed.rs
++++ b/craft-docx/src/write/embed.rs
+@@ -923,7 +923,7 @@
+     // VML `rotation`: degrees clockwise; `flip`: `x` and/or `y` (as `read::story::vml_float` reads them).
+     let spin = float.spin();
+     if spin.deg != 0.0 {
+-        out.push(format!("rotation:{}", pt(spin.deg)));
++        out.push(format!("rotation:{}", pt(spin.vml_deg())));
+     }
+     let flip: Vec<&str> = [(spin.flip_h, "x"), (spin.flip_v, "y")].into_iter().filter(|(on, _)| *on).map(|(_, f)| f).collect();
+     if !flip.is_empty() {
+--- a/craft-docx/src/write/story/object.rs
++++ b/craft-docx/src/write/story/object.rs
+@@ -310,7 +310,7 @@
+         let mut style = format!("width:{width};height:{:.2}pt", sh.max(0.0));
+         let spin = float.spin();
+         if spin.deg != 0.0 {
+-            style.push_str(&format!(";rotation:{}", spin.deg));
++            style.push_str(&format!(";rotation:{}", spin.vml_deg()));
+         }
+         match (spin.flip_h, spin.flip_v) {
+             (true, true) => style.push_str(";flip:x y"),
+@@ -442,7 +442,7 @@
+         style.push(format!("height:{}", pt(sh.max(0.0))));
+         let spin = float.spin();
+         if spin.deg != 0.0 {
+-            style.push(format!("rotation:{}", spin.deg));
++            style.push(format!("rotation:{}", spin.vml_deg()));
+         }
+         match (spin.flip_h, spin.flip_v) {
+             (true, true) => style.push("flip:x y".into()),
+--- a/craft-docx/src/write/story/para.rs
++++ b/craft-docx/src/write/story/para.rs
+@@ -94,6 +94,10 @@
+             if pp.align == Some(craft_wordmodel::props::Align::Justify) && pp.kashida.is_none() {
+                 pp.kashida = Some(self.styles().resolve_para(&pp).kashida);
+             }
++            if pp.borders.is_some() {
++                let style = pp.style.clone().unwrap_or_else(|| "Normal".into());
++                self.styles().with_unsaid_sides_off(&mut pp, &style);
++            }
+             ppr_inner(w, &pp, framed, num_change.as_ref());
+             if has_mark {
+                 self.write_mark_rpr(w, &p.mark, &mark_revs);
+--- a/craft-docx/src/write/styles.rs
++++ b/craft-docx/src/write/styles.rs
+@@ -249,6 +249,9 @@
+             probe.style = Some(st.id.clone());
+             ppr.kashida = Some(wr.styles().resolve_para(&probe).kashida);
+         }
++        if let Some(base) = &st.based_on {
++            wr.styles().with_unsaid_sides_off(&mut ppr, base);
++        }
+         props::ppr_inner(w, &ppr, false, None);
+         if let Some(ch) = para_change {
+             let a = wr.change_attrs(ch.rev);
+--- a/craft-wordmodel/src/document.rs
++++ b/craft-wordmodel/src/document.rs
+@@ -5,6 +5,7 @@
+ use super::position::{Path, Pos, StoryRef};
+ use super::settings::{CoreProps, CustomProp, Settings};
+ use super::text_walk::{TextMode, notes_and_boxes, story_word_count_of, text_of, walk};
++use crate::props::Borders;
+ use std::sync::Arc;
+ 
+ use super::{BTreeMap, CharProps, Document, InlineObject, Paragraph, SectionProps, StyleSheet, Table, numbering, para, section};
+@@ -202,6 +203,40 @@
+             && skipped_parts == other_skipped_parts
+     }
+ 
++    /// Give every box of a file just read the sides it leaves unsaid from its paragraph's style, and
++    /// every style's from the styles it builds on. Word takes each side of a box on its own, where
++    /// the model takes the whole box of whoever says anything of it.
++    pub fn take_box_sides_of_styles(&mut self) {
++        let boxes: std::collections::HashMap<String, Borders> =
++            self.styles.styles.iter().filter_map(|s| Some((s.id.clone(), self.styles.box_of(&s.id)?))).collect();
++        if !boxes.values().any(Borders::any_drawn) {
++            return;
++        }
++        for st in &mut Arc::make_mut(&mut self.styles).styles {
++            if st.para.borders.is_some() {
++                st.para.borders = boxes.get(&st.id).copied();
++            }
++        }
++        let from_style = |p: &mut Paragraph| {
++            let Some(own) = p.props.borders else { return };
++            if let Some(mut all) = boxes.get(p.props.style.as_deref().unwrap_or("Normal")).copied() {
++                all.overlay(&own);
++                p.props.borders = Some(all);
++            }
++        };
++        let says = |b: &Block| {
++            let mut any = false;
++            crate::walk::each_para(b, 0, &mut |p| any |= p.props.borders.is_some());
++            any
++        };
++        for s in self.story_refs() {
++            let Ok(blocks) = self.story_mut(s) else { continue };
++            for b in blocks.iter_mut().filter(|b| says(b)) {
++                crate::walk::each_para_mut(Arc::make_mut(b), 0, &mut |p| from_style(p));
++            }
++        }
++    }
++
+     pub fn story(&self, s: StoryRef) -> Option<&Blocks> {
+         match s {
+             StoryRef::Body => Some(&self.body),
+--- a/craft-wordmodel/src/fields.rs
++++ b/craft-wordmodel/src/fields.rs
+@@ -84,7 +84,7 @@
+ }
+ 
+ impl Document {
+-    fn story_refs(&self) -> Vec<StoryRef> {
++    pub(crate) fn story_refs(&self) -> Vec<StoryRef> {
+         std::iter::once(StoryRef::Body).chain(self.parts.keys().map(|k| StoryRef::Part(*k))).collect()
+     }
+ 
+--- a/craft-wordmodel/src/geom.rs
++++ b/craft-wordmodel/src/geom.rs
+@@ -205,6 +205,18 @@
+         Spin { deg: normalize_degrees(deg), flip_h, flip_v }
+     }
+ 
++    /// The spin that VML (`rotation`, `flip`) and the drawings of .doc files mean, which turn first
++    /// and mirror after: mirrored one way, the angle is the opposite of DrawingML's. Word writes
++    /// `rotation:-90;flip:x` beside `rot="5400000" flipH="1"` for the same shape.
++    pub fn from_vml(deg: f32, flip_h: bool, flip_v: bool) -> Spin {
++        Spin::new(if flip_h == flip_v { deg } else { -deg }, flip_h, flip_v)
++    }
++
++    /// The angle that [`Spin::from_vml`] reads back.
++    pub fn vml_deg(&self) -> f32 {
++        normalize_degrees(if self.flip_h == self.flip_v { self.deg } else { -self.deg })
++    }
++
+     /// No rotation and no mirroring.
+     pub fn is_identity(&self) -> bool {
+         normalize_degrees(self.deg) == 0.0 && !self.flip_h && !self.flip_v
+@@ -333,6 +345,17 @@
+ mod tests {
+     use super::*;
+ 
++    /// The same shape in both forms, as Word wrote it: `rotation:-90;flip:x` and
++    /// `rot="5400000" flipH="1"`.
++    #[test]
++    fn a_vml_shape_mirrored_one_way_turns_the_other_way() {
++        assert_eq!(Spin::from_vml(-90.0, true, false), Spin::new(90.0, true, false));
++        for (h, v) in [(false, false), (true, false), (false, true), (true, true)] {
++            assert_eq!(Spin::from_vml(30.0, h, v).vml_deg(), 30.0);
++        }
++        assert_eq!(Spin::from_vml(30.0, true, true).deg, 30.0);
++    }
++
+     #[test]
+     fn unit_round_trips() {
+         assert_eq!(twips(1440), 72.0);
+--- a/craft-wordmodel/src/styles.rs
++++ b/craft-wordmodel/src/styles.rs
+@@ -784,6 +784,32 @@
+         s
+     }
+ 
++    /// The borders `style` has with those of the styles it builds on, each side from the nearest
++    /// one that says something of it, as Word has them.
++    pub(crate) fn box_of(&self, style: &str) -> Option<Borders> {
++        self.chain(style).iter().filter_map(|s| s.para.borders).reduce(|mut all, nearer| {
++            all.overlay(&nearer);
++            all
++        })
++    }
++
++    /// `props` of a paragraph of `style` with the sides its box leaves unsaid written as no line
++    /// where the style draws one: unwritten, Word takes them from the style.
++    pub fn with_unsaid_sides_off(&self, props: &mut ParaProps, style: &str) {
++        let (Some(own), Some(from)) = (props.borders.as_mut(), self.box_of(style)) else { return };
++        let off = |side: Option<Border>| side.filter(Border::is_drawn).map(|b| Border { style: BorderStyle::None, width: 0.0, ..b });
++        let mut full = Borders {
++            top: off(from.top),
++            left: off(from.left),
++            bottom: off(from.bottom),
++            right: off(from.right),
++            between: off(from.between),
++            inside_v: None,
++        };
++        full.overlay(own);
++        *own = full;
++    }
++
+     pub fn get(&self, id: &str) -> Option<&Style> {
+         self.styles.iter().find(|s| s.id == id)
+     }

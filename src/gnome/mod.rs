@@ -175,6 +175,7 @@ use selection_drag::*;
 mod selection_style;
 use selection_style::*;
 mod selection_view;
+mod server_file;
 use selection_view::*;
 mod simple_format;
 mod spellcheck;
